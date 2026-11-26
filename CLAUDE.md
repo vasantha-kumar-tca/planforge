@@ -23,6 +23,7 @@ cleverness, and every shortcut has to be justified in writing.
 | `src/web/` | Angular frontend |
 | `tests/` | One test project per source project, plus `ReqMapper.ArchitectureTests` |
 | `docs/` | Architecture, ADRs, codebase tour, product blueprint |
+| `tools/agent-board/` | Developer tool to watch the Claude agent team (`agent-board.cmd`). **Not part of the application**: never reference it from app code, and do not change it during feature work unless asked. |
 
 Dependency direction and the reasons for it: [docs/architecture.md](docs/architecture.md).
 `ReqMapper.ArchitectureTests` fails the build if a layer references something it must not.

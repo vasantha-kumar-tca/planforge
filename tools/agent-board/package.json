@@ -1,0 +1,20 @@
+{
+  "name": "reqmapper-agent-board",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local, read-only board to watch the ReqMapper Claude Code agent team, plus a browser terminal for talking to the scrum-master. Not part of the application.",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@lydell/node-pty": "1.2.0-beta.18",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "ws": "8.23.0"
+  }
+}

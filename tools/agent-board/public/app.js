@@ -1,0 +1,321 @@
+// Board shell: connection, state, routing between views, replay and notifications.
+import { characterHeadSvg } from './character.js';
+import { deriveModel } from './model.js';
+import { TalkPanel } from './talk.js';
+import { timeOfDay } from './util.js';
+import { renderBoard } from './views/board.js';
+import { renderChat } from './views/chat.js';
+import { updateFloor } from './views/floor.js';
+import { renderInsights } from './views/insights.js';
+import { renderOffice } from './views/office.js';
+import { renderStandup } from './views/standup.js';
+import { renderTeam } from './views/team.js';
+import { renderTerminals } from './views/terminals.js';
+import { renderTicket } from './views/ticket.js';
+
+// Stateful views keep their DOM between updates (the floor animates agents walking).
+const statefulViews = { floor: updateFloor };
+const views = {
+  floor: null, office: renderOffice, board: renderBoard, chat: renderChat, standup: renderStandup,
+  terminals: renderTerminals, team: renderTeam, insights: renderInsights,
+};
+const MinRenderIntervalMs = 400;
+const WaitingNotifyDelayMs = 12_000;
+
+const accessKey = document.querySelector('meta[name="board-key"]').content;
+const $ = (id) => document.getElementById(id);
+
+const state = {
+  roster: { mainAgent: 'scrum-master', members: [] },
+  repoRoot: '',
+  sessions: [],
+  sessionId: null,
+  follow: true,
+  events: [],
+  cutoff: null,
+  replayTimer: null,
+};
+const ui = { view: localStorage.getItem('board:view') ?? 'floor', showChatter: true, terminalAgent: null, standupDay: null, ticketKey: null };
+
+let socket;
+let renderQueued = false;
+let lastRender = 0;
+let waitingTimer = null;
+let model = null;
+
+const talk = new TalkPanel({
+  terminal: $('talk-terminal'), start: $('talk-start'), resume: $('talk-resume'), stop: $('talk-stop'),
+  status: $('talk-status'), form: $('talk-form'), input: $('talk-input'), send: $('talk-send'),
+}, send);
+
+connect();
+wireControls();
+selectView(ui.view);
+
+// ---------------------------------------------------------------- Connection
+
+function connect() {
+  socket = new WebSocket(`ws://${location.host}/ws?k=${accessKey}`);
+  socket.addEventListener('open', () => setConnection('live', 'online'));
+  socket.addEventListener('close', () => {
+    setConnection('reconnecting…', '');
+    setTimeout(connect, 2000);
+  });
+  socket.addEventListener('message', (event) => onMessage(JSON.parse(event.data)));
+}
+
+function send(message) {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+}
+
+function onMessage(message) {
+  switch (message.type) {
+    case 'hello':
+      state.roster = message.roster;
+      state.repoRoot = message.repoRoot;
+      $('repo-name').textContent = message.repoName;
+      showTalkAvatar();
+      updateSessions(message.sessions);
+      break;
+    case 'sessions':
+      updateSessions(message.sessions);
+      break;
+    case 'snapshot':
+      state.sessionId = message.sessionId;
+      state.events = message.events;
+      $('session-select').value = message.sessionId ?? '';
+      queueRender();
+      break;
+    case 'events':
+      if (message.sessionId === state.sessionId) {
+        state.events.push(...message.events);
+        watchForAttention(message.events);
+        queueRender();
+      }
+      break;
+    case 'term-data':
+      talk.write(message.data);
+      break;
+    case 'term-status':
+      talk.setRunning(message.running, message.exitCode);
+      break;
+    default:
+      break;
+  }
+}
+
+function showTalkAvatar() {
+  const main = state.roster.members.find((m) => m.name === state.roster.mainAgent);
+  if (!main) return;
+  $('talk-avatar').innerHTML = characterHeadSvg(main.persona);
+  $('talk-avatar').style.setProperty('--c', main.persona.color);
+}
+
+function setConnection(text, className) {
+  $('connection').textContent = text;
+  $('connection').className = `pill ${className}`;
+}
+
+function updateSessions(sessions) {
+  state.sessions = sessions;
+  const select = $('session-select');
+  select.innerHTML = sessions.length
+    ? sessions.map((s) => `<option value="${s.id}">${s.title ? s.title.replace(/</g, '&lt;') : s.id.slice(0, 8)} · ${timeOfDay(s.updatedAt)}</option>`).join('')
+    : '<option value="">No sessions yet</option>';
+  select.value = state.sessionId ?? '';
+}
+
+// ---------------------------------------------------------------- Rendering
+
+function queueRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  const wait = Math.max(0, MinRenderIntervalMs - (performance.now() - lastRender));
+  setTimeout(() => requestAnimationFrame(render), wait);
+}
+
+function render() {
+  renderQueued = false;
+  lastRender = performance.now();
+  model = deriveModel(state.events, { roster: state.roster, cutoff: state.cutoff, repoRoot: state.repoRoot });
+
+  const root = $('view');
+  if (statefulViews[ui.view]) {
+    statefulViews[ui.view](root, model, ui);
+    renderModal();
+    updateReplayUi();
+    return;
+  }
+  root.dataset.mounted = '';
+  const scrollState = [...root.querySelectorAll('[data-scroll]')].map((el) => ({
+    key: el.dataset.scroll, top: el.scrollTop, atBottom: el.scrollHeight - el.scrollTop - el.clientHeight < 60,
+  }));
+  const openDetails = new Set([...root.querySelectorAll('details')].map((d, i) => (d.open ? detailKey(d, i) : null)).filter(Boolean));
+
+  root.innerHTML = views[ui.view](model, ui);
+
+  root.querySelectorAll('details').forEach((d, i) => { if (openDetails.has(detailKey(d, i))) d.open = true; });
+  for (const el of root.querySelectorAll('[data-scroll]')) {
+    const previous = scrollState.find((s) => s.key === el.dataset.scroll);
+    el.scrollTop = !previous || previous.atBottom ? el.scrollHeight : previous.top;
+  }
+
+  renderModal();
+  updateReplayUi();
+}
+
+function renderModal() {
+  const ticket = ui.ticketKey && model.tickets.find((t) => t.key === ui.ticketKey);
+  $('modal-root').innerHTML = ticket ? renderTicket(ticket, model) : '';
+}
+
+/** Identifies a <details> element across re-renders, so expanded sections stay expanded. */
+function detailKey(details, index) {
+  return `${index}|${details.querySelector('summary')?.textContent ?? ''}`;
+}
+
+function selectView(view) {
+  ui.view = view in views ? view : 'floor';
+  localStorage.setItem('board:view', ui.view);
+  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.view === ui.view));
+  queueRender();
+}
+
+// ---------------------------------------------------------------- Controls
+
+function wireControls() {
+  document.querySelector('.tabs').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-view]');
+    if (button) selectView(button.dataset.view);
+  });
+
+  document.addEventListener('click', (event) => {
+    const target = event.target.closest('[data-action]');
+    if (!target) return;
+    if (target.dataset.action === 'close-modal' && event.target.closest('[data-stop]') && !event.target.closest('button')) return;
+    const actions = {
+      'open-ticket': () => { ui.ticketKey = target.dataset.ticket; event.stopPropagation(); },
+      'close-modal': () => { ui.ticketKey = null; },
+      'open-terminal': () => { ui.terminalAgent = target.dataset.agent; selectView('terminals'); },
+      'select-terminal': () => { ui.terminalAgent = target.dataset.agent; },
+      'standup-day': () => { ui.standupDay = target.dataset.day; },
+    };
+    actions[target.dataset.action]?.();
+    queueRender();
+  });
+
+  document.addEventListener('change', (event) => {
+    if (event.target.dataset.action === 'toggle-chatter') {
+      ui.showChatter = event.target.checked;
+      queueRender();
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && ui.ticketKey) {
+      ui.ticketKey = null;
+      queueRender();
+    }
+  });
+
+  $('session-select').addEventListener('change', (event) => {
+    state.follow = false;
+    $('follow-latest').checked = false;
+    stopReplay();
+    send({ type: 'subscribe', sessionId: event.target.value, follow: false });
+  });
+  $('follow-latest').addEventListener('change', (event) => {
+    state.follow = event.target.checked;
+    send({ type: 'subscribe', sessionId: $('session-select').value, follow: state.follow });
+  });
+
+  $('replay-slider').addEventListener('input', (event) => {
+    stopReplay(false);
+    setCutoffFromSlider(Number(event.target.value));
+  });
+  $('replay-play').addEventListener('click', toggleReplay);
+  $('replay-label').addEventListener('click', () => { stopReplay(); state.cutoff = null; queueRender(); });
+
+  $('talk-toggle').addEventListener('click', () => document.body.classList.toggle('talk-hidden'));
+  $('notify-button').addEventListener('click', async () => {
+    if ('Notification' in window) {
+      const permission = await Notification.requestPermission();
+      $('notify-button').textContent = permission === 'granted' ? '🔔 On' : '🔕 Blocked';
+    }
+  });
+
+  setInterval(() => { if (!state.cutoff) queueRender(); }, 5000); // keeps "x ago" and statuses fresh
+}
+
+// ---------------------------------------------------------------- Replay
+
+function sessionRange() {
+  if (!state.events.length) return null;
+  return { from: state.events[0].ts, to: state.events.at(-1).ts };
+}
+
+function setCutoffFromSlider(value) {
+  const range = sessionRange();
+  if (!range) return;
+  state.cutoff = value >= 1000 ? null : range.from + ((range.to - range.from) * value) / 1000;
+  queueRender();
+}
+
+function toggleReplay() {
+  if (state.replayTimer) return stopReplay(false);
+  const range = sessionRange();
+  if (!range) return undefined;
+  if (!state.cutoff) state.cutoff = range.from;
+  const step = Math.max(1000, (range.to - range.from) / 400);
+  state.replayTimer = setInterval(() => {
+    state.cutoff += step;
+    if (state.cutoff >= range.to) stopReplay();
+    queueRender();
+  }, 120);
+  $('replay-play').textContent = '⏸';
+  return undefined;
+}
+
+function stopReplay(goLive = true) {
+  clearInterval(state.replayTimer);
+  state.replayTimer = null;
+  $('replay-play').textContent = '▶';
+  if (goLive) state.cutoff = null;
+}
+
+function updateReplayUi() {
+  const range = sessionRange();
+  const label = $('replay-label');
+  if (!state.cutoff || !range) {
+    $('replay-slider').value = 1000;
+    label.textContent = '● Live';
+    label.className = 'pill live';
+    return;
+  }
+  $('replay-slider').value = Math.round(((state.cutoff - range.from) / Math.max(1, range.to - range.from)) * 1000);
+  label.textContent = `⏪ ${timeOfDay(state.cutoff)} · back to live`;
+  label.className = 'pill replaying';
+}
+
+// ---------------------------------------------------------------- Notifications
+
+function watchForAttention(fresh) {
+  const main = state.roster.mainAgent;
+  const question = fresh.find((e) => e.agent === main && e.kind === 'tool' && e.name === 'AskUserQuestion');
+  if (question) notify('📋 Sam has a question for you', question.summary);
+
+  const lastMain = [...fresh].reverse().find((e) => e.agent === main && e.kind !== 'usage');
+  if (lastMain?.kind === 'say') {
+    clearTimeout(waitingTimer);
+    waitingTimer = setTimeout(() => {
+      const latest = [...state.events].reverse().find((e) => e.agent === main && e.kind !== 'usage' && e.kind !== 'stop-check');
+      if (latest?.id === lastMain.id) notify('📋 Sam is waiting for you', lastMain.text.slice(0, 140));
+    }, WaitingNotifyDelayMs);
+  }
+}
+
+function notify(title, body) {
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+    new Notification(title, { body });
+  }
+}
