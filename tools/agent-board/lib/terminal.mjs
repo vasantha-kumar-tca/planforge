@@ -9,6 +9,7 @@ export class ClaudeTerminal {
   #scrollback = '';
   #listeners = new Set();
 
+  /** agent: the main-session agent to start as, or null for Claude Code's default. */
   constructor({ cwd, agent }) {
     this.cwd = cwd;
     this.agent = agent;
@@ -34,7 +35,7 @@ export class ClaudeTerminal {
     if (this.#process) {
       return;
     }
-    const args = ['--agent', this.agent, ...(resume ? ['--continue'] : [])];
+    const args = [...(this.agent ? ['--agent', this.agent] : []), ...(resume ? ['--continue'] : [])];
     const isWindows = process.platform === 'win32';
     const file = isWindows ? (process.env.ComSpec ?? 'cmd.exe') : 'claude';
     const fileArgs = isWindows ? ['/d', '/s', '/c', ['claude', ...args].join(' ')] : args;

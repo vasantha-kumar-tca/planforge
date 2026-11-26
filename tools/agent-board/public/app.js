@@ -1,6 +1,7 @@
 // Board shell: connection, state, routing between views, replay and notifications.
 import { characterHeadSvg } from './character.js';
 import { deriveModel } from './model.js';
+import { personaFor } from './persona-generator.js';
 import { TalkPanel } from './talk.js';
 import { timeOfDay } from './util.js';
 import { renderBoard } from './views/board.js';
@@ -26,7 +27,7 @@ const accessKey = document.querySelector('meta[name="board-key"]').content;
 const $ = (id) => document.getElementById(id);
 
 const state = {
-  roster: { mainAgent: 'scrum-master', members: [] },
+  roster: { mainAgent: 'main', members: [], seats: {} },
   repoRoot: '',
   sessions: [],
   sessionId: null,
@@ -105,10 +106,17 @@ function onMessage(message) {
 }
 
 function showTalkAvatar() {
+  const persona = leadPersona();
+  $('talk-avatar').innerHTML = characterHeadSvg(persona);
+  $('talk-avatar').style.setProperty('--c', persona.color);
+  $('talk-name').textContent = persona.nickname;
+  $('talk-role').textContent = state.roster.mainAgent === 'main' ? 'main session' : state.roster.mainAgent;
+  talk.setLead(persona.nickname);
+}
+
+function leadPersona() {
   const main = state.roster.members.find((m) => m.name === state.roster.mainAgent);
-  if (!main) return;
-  $('talk-avatar').innerHTML = characterHeadSvg(main.persona);
-  $('talk-avatar').style.setProperty('--c', main.persona.color);
+  return main?.persona ?? personaFor(state.roster.mainAgent);
 }
 
 function setConnection(text, className) {
@@ -302,14 +310,14 @@ function updateReplayUi() {
 function watchForAttention(fresh) {
   const main = state.roster.mainAgent;
   const question = fresh.find((e) => e.agent === main && e.kind === 'tool' && e.name === 'AskUserQuestion');
-  if (question) notify('📋 Sam has a question for you', question.summary);
+  if (question) notify(`${leadPersona().avatar} ${leadPersona().nickname} has a question for you`, question.summary);
 
   const lastMain = [...fresh].reverse().find((e) => e.agent === main && e.kind !== 'usage');
   if (lastMain?.kind === 'say') {
     clearTimeout(waitingTimer);
     waitingTimer = setTimeout(() => {
       const latest = [...state.events].reverse().find((e) => e.agent === main && e.kind !== 'usage' && e.kind !== 'stop-check');
-      if (latest?.id === lastMain.id) notify('📋 Sam is waiting for you', lastMain.text.slice(0, 140));
+      if (latest?.id === lastMain.id) notify(`${leadPersona().avatar} ${leadPersona().nickname} is waiting for you`, lastMain.text.slice(0, 140));
     }, WaitingNotifyDelayMs);
   }
 }

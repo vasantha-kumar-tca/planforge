@@ -1,5 +1,6 @@
 // Turns the raw event stream into everything the views show. Pure functions: the same events
 // always give the same board, which is what makes replay work.
+import { personaFor } from './persona-generator.js';
 import { dayKey } from './util.js';
 
 const ActiveWindowMs = 25_000;
@@ -18,6 +19,8 @@ export function deriveModel(allEvents, context) {
   return {
     now,
     mainAgent,
+    seats: roster.seats ?? {},
+    leadName: members.find((m) => m.name === mainAgent)?.persona.nickname ?? 'the lead',
     members,
     memberByName: Object.fromEntries(members.map((m) => [m.name, m])),
     tickets,
@@ -39,16 +42,16 @@ function membersFor(roster, events) {
     .filter((name) => name && !known.has(name) && name !== 'main')
     .map((name) => ({
       name,
-      description: 'Built-in Claude Code helper (not part of the ReqMapper team).',
+      description: 'Built-in Claude Code helper (not one of the agents in .claude/agents).',
       model: null,
       skills: [],
-      persona: { nickname: name, avatar: '👻', color: '#64748b', title: 'Visiting helper', standupIntro: 'Just helping out.', idleLine: 'Floating around.' },
+      persona: { ...personaFor(name), title: `Visiting helper (${name})` },
       guest: true,
     }));
   const main = roster.members.find((m) => m.name === roster.mainAgent);
   const fallbackMain = main ? [] : [{
-    name: roster.mainAgent, description: 'Main session', model: null, skills: [],
-    persona: { nickname: 'Main', avatar: '🧑‍💼', color: '#475569', title: 'Main session', standupIntro: 'Hello!', idleLine: 'Waiting.' },
+    name: roster.mainAgent, description: 'The main Claude Code session.', model: null, skills: [],
+    persona: { ...personaFor(roster.mainAgent), title: 'Main session' },
   }];
   return [...fallbackMain, ...roster.members, ...guests];
 }

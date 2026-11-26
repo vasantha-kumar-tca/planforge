@@ -12,3 +12,4 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0005 | [Minimal APIs with explicit use cases, no mediator](0005-minimal-apis-and-explicit-use-cases.md) | Accepted |
 | 0006 | [Strict build, central package versions, and SDK choice](0006-strict-build-and-sdk.md) | Accepted |
 | 0007 | [Claude Code workspace: rules, subagents, skills and hooks](0007-claude-code-workspace.md) | Accepted |
+| 0008 | [Agent board as a workspace-neutral developer tool](0008-workspace-neutral-agent-board.md) | Accepted |

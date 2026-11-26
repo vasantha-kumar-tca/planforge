@@ -1,4 +1,4 @@
-// #team group chat: you, the scrum-master's briefs, the agents' reports and their chatter.
+// #team group chat: you, the main agent's briefs, the agents' reports and their chatter.
 import { avatar, escapeHtml, richText, shorten, timeOfDay } from '../util.js';
 
 const ciBot = { name: 'ci-bot', persona: { nickname: 'CI Bot', avatar: '🚦', color: '#475569', title: 'Build & test checks' } };
@@ -13,7 +13,7 @@ export function renderChat(model, ui) {
         <label class="toggle"><input type="checkbox" data-action="toggle-chatter" ${ui.showChatter ? 'checked' : ''}> Show what agents mutter while working</label>
       </header>
       <div class="messages" data-scroll="chat">
-        ${messages.map((m) => message(m, model)).join('') || '<p class="empty">No messages yet. Say hi to the scrum-master in the panel on the right →</p>'}
+        ${messages.map((m) => message(m, model)).join('') || `<p class="empty">No messages yet. Say hi to ${escapeHtml(model.leadName)} in the panel on the right →</p>`}
       </div>
     </section>`;
 }

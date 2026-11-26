@@ -1,10 +1,12 @@
-// "Talk to the scrum-master" panel: a real Claude Code terminal (xterm.js) plus a friendly
+// "Talk to the main agent" panel: a real Claude Code terminal (xterm.js) plus a friendly
 // message box that pastes your text into it.
 export class TalkPanel {
   #terminal;
   #fit;
   #send;
   #elements;
+  #leadName = 'the main agent';
+  #running = false;
 
   constructor(elements, send) {
     this.#elements = elements;
@@ -45,7 +47,14 @@ export class TalkPanel {
     this.#terminal.write(data);
   }
 
+  /** The name used in the message box prompt, e.g. "Sam". */
+  setLead(name) {
+    this.#leadName = name;
+    this.#updatePlaceholder();
+  }
+
   setRunning(running, exitCode) {
+    this.#running = running;
     const { status, start, resume, stop, input, send } = this.#elements;
     status.textContent = running ? 'Online' : exitCode != null ? `Stopped (exit ${exitCode})` : 'Offline';
     status.className = `pill ${running ? 'online' : ''}`;
@@ -54,7 +63,13 @@ export class TalkPanel {
     stop.hidden = !running;
     input.disabled = !running;
     send.disabled = !running;
-    input.placeholder = running ? 'Message the scrum-master… (Enter to send, Shift+Enter for a new line)' : 'Start or resume the scrum-master to chat';
+    this.#updatePlaceholder();
+  }
+
+  #updatePlaceholder() {
+    this.#elements.input.placeholder = this.#running
+      ? `Message ${this.#leadName}… (Enter to send, Shift+Enter for a new line)`
+      : `Start or resume ${this.#leadName} to chat`;
   }
 
   #start(resume) {

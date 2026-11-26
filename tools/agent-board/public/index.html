@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="board-key" content="__BOARD_KEY__">
-  <title>Agent Board · ReqMapper</title>
+  <title>Agent Board · __BOARD_TITLE__</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏢</text></svg>">
   <link rel="stylesheet" href="/vendor/xterm.css">
   <link rel="stylesheet" href="/styles.css">
@@ -41,10 +41,10 @@
 
   <div class="layout">
     <main id="view" tabindex="-1"></main>
-    <aside id="talk" class="talk" aria-label="Talk to the scrum-master">
+    <aside id="talk" class="talk" aria-label="Talk to the main agent">
       <header class="talk-head">
         <span id="talk-avatar" class="avatar lg" style="--c:#f97316"></span>
-        <div><strong>Sam</strong> <span class="muted small">scrum-master</span><br><span id="talk-status" class="pill">Offline</span></div>
+        <div><strong id="talk-name">Lead</strong> <span id="talk-role" class="muted small"></span><br><span id="talk-status" class="pill">Offline</span></div>
         <div class="talk-actions">
           <button id="talk-resume" title="Continue your last conversation">↩ Resume</button>
           <button id="talk-start" class="ghost" title="Start a fresh conversation">＋ New</button>
@@ -53,7 +53,7 @@
       </header>
       <div id="talk-terminal" class="talk-terminal"></div>
       <form id="talk-form" class="talk-form">
-        <textarea id="talk-input" rows="2" disabled placeholder="Start or resume the scrum-master to chat"></textarea>
+        <textarea id="talk-input" rows="2" disabled placeholder="Start or resume to chat"></textarea>
         <button id="talk-send" type="submit" disabled>Send</button>
       </form>
     </aside>

@@ -1,7 +1,8 @@
 # Agent Board
 
-A local web page to watch the ReqMapper **Claude Code agent team** at work, and to talk to the
-scrum-master without opening the Claude app.
+A local web page to watch a repository's **Claude Code agent team** at work, and to talk to its
+main agent without opening the Claude app. It works with **any repository**: each repo gets its
+own board, with zero setup.
 
 > This is a developer tool, not part of the product. It has nothing to do with the application's
 > own agent visualisation, and the application never references it.
@@ -14,32 +15,83 @@ Close the console window to stop it.
 
 Prerequisites: Node 20+, and the Claude Code CLI (`claude`) logged in once.
 
+## Use it in any repository
+
+Copy two things into the other repository, then double-click its `agent-board.cmd`:
+
+```
+agent-board.cmd          (repository root)
+tools/agent-board/       (this folder, without node_modules)
+```
+
+Nothing else is needed. The board:
+
+- finds the project by itself: the nearest folder above it that has a `.claude/` directory
+  (or pass `--project <path>` to `node server.mjs`);
+- reads that repo's agents from `.claude/agents/*.md` and its main agent from `"agent"` in
+  `.claude/settings.json` (without one, the talk panel runs plain `claude`);
+- gives every agent a **stable, generated character**: name, look, colour, role emoji and desk
+  are derived from the agent's name, so the same agent always looks the same;
+- seats an agent with "architect"/"design" in its name at the whiteboard and one with "review"
+  in the review corner; everyone else gets an open-office desk.
+
+### Optional: customise the cast (`.claude/agent-board.json`)
+
+Every field is optional. Anything you leave out is generated.
+
+```json
+{
+  "title": "My Project",
+  "mainAgent": "scrum-master",
+  "personas": {
+    "backend-dev": {
+      "nickname": "Bruno",
+      "avatar": "🛠️",
+      "color": "#b45309",
+      "title": "Backend Developer",
+      "standupIntro": "Bear with me, the domain model is looking strong.",
+      "idleLine": "Napping until the next ticket.",
+      "look": { "skin": "#e0ac69", "hair": "#4a3222", "hairStyle": "short", "accessory": "beanie", "pants": "#1e3a8a" }
+    }
+  },
+  "seats": { "backend-dev": "desk-1", "solution-architect": "whiteboard", "code-reviewer": "review" }
+}
+```
+
+- `hairStyle`: `short`, `spiky`, `bob`, `long`, `bun`, `ponytail`, `curly`
+- `accessory`: `none`, `glasses`, `headset`, `beanie`, `cap`, `bow`, `antenna`, `clipboard`, `magnifier`
+- seats: `main` (the lead's office), `whiteboard`, `review`, or `desk-1`, `desk-2`, …
+
+This repository's own cast (Sam, Ari, Bruno, Ada, Fifi, Tess, Rex, Dot) lives in
+[`.claude/agent-board.json`](../../.claude/agent-board.json).
+
 ## What you see
 
 | View | Shows |
 |---|---|
-| 🗺️ Floor | A top-down office: agents walk to Sam's office for briefs and reports, work at their desks, chill in the lounge when idle; sprint post-its on the whiteboard, a CI rack that blinks red when a build breaks, night mode after 7 pm |
+| 🗺️ Floor | A top-down office: agents walk to the lead's office for briefs and reports, work at their desks, chill in the lounge when idle; sprint post-its on the whiteboard, a CI rack that blinks red when a build breaks, night mode after 7 pm |
 | 🏢 Desks | One card per agent with a live status bubble: working, thinking, waiting for you, idle |
 | 🗂️ Board | A Jira-style ticket for every delegation, moving To Do → In Progress → In Review → Done (or Needs Attention); click for brief, report and diff |
-| # team | Group chat: you, the scrum-master's briefs, each agent's report, and (optionally) their muttering while they work |
+| # team | Group chat: you, the lead's briefs, each agent's report, and (optionally) their muttering while they work |
 | ☕ Standup | Per agent, per day: done, doing, blockers |
 | 🖥️ Terminals | Each agent's commands, edits, outputs and narration, like the Claude app shows them (read-only) |
 | 👥 Team | Profiles from `.claude/agents/*.md`: role, model, skills, stats |
 | 📊 Insights | Token usage per agent, timeline, file heatmap with blame by agent, build/test check history |
 
 Extras: replay any session with the slider (▶ to play it back), follow the latest session
-automatically, and desktop notifications when the scrum-master is waiting for you.
+automatically, and desktop notifications when the lead is waiting for you. Built-in Claude Code
+helpers (for example Explore or web-fetch) show up as visiting characters.
 
-**Talk panel (right):** a real Claude Code terminal running `claude --agent scrum-master`.
+**Talk panel (right):** a real Claude Code terminal running `claude --agent <main agent>`.
 ↩ Resume continues your last conversation; ＋ New starts a fresh one. Type in the message box
 (Enter sends) or directly in the terminal for menus and permission prompts.
 
 ## How it works
 
-- Reads Claude Code's local transcripts in `~/.claude/projects/<this-repo>/` **read-only**:
+- Reads Claude Code's local transcripts in `~/.claude/projects/<project>/` **read-only**:
   the main session file and one file per subagent run.
 - The talk panel runs the real `claude` CLI in a pseudo-terminal with your own login.
-- No hooks, no settings changes, nothing added to the .NET solution or the Angular app.
+- No hooks, no settings changes, nothing added to the project's build.
 
 ## Cost
 
@@ -53,6 +105,7 @@ automatically, and desktop notifications when the scrum-master is waiting for yo
   agents *say* between actions, and how long they thought.
 - **Format:** transcripts are Claude Code's internal format, not a public API. An update may
   break parts of the board; development itself is never affected.
+- **Large sessions** take a few seconds to load the first time (the whole transcript is read).
 - **Security:** the server listens on `127.0.0.1` only and every request needs the random key
   in the URL the launcher opens. Do not share that URL.
 
@@ -61,10 +114,14 @@ automatically, and desktop notifications when the scrum-master is waiting for yo
 | File | Purpose |
 |---|---|
 | `server.mjs` | HTTP + WebSocket server, polling, startup |
+| `lib/project.mjs` | Finds the project (`--project` or nearest `.claude/` folder) |
+| `lib/board-config.mjs` | Loads the optional `.claude/agent-board.json` |
+| `lib/roster.mjs` | Team from `.claude/agents`, personas, seats |
 | `lib/transcripts.mjs` | Incremental, defensive transcript reader → events |
 | `lib/terminal.mjs` | Claude Code CLI in a pseudo-terminal |
-| `lib/roster.mjs`, `lib/personas.mjs` | Team from `.claude/agents`, plus names and faces |
 | `lib/security.mjs` | Access key, host and origin checks |
+| `public/persona-generator.js` | Stable generated personas (shared by server and browser) |
+| `public/character.js` | The cute SVG characters |
 | `public/model.js` | Pure functions: events → tickets, statuses, chat, standups, insights |
 | `public/views/*.js` | One file per view |
 | `public/talk.js` | xterm.js talk panel |
