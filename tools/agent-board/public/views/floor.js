@@ -1,12 +1,18 @@
-// Office floor: a little top-down office that comes alive.
-// - Busy agents work at their desks (sitting on their chair); briefs and reports happen in the
-//   lead's office; the lead waves at the door when waiting for you.
-// - Idle agents roam freely: they wander between the lounge, the coffee machine, the bookshelf
-//   and the whiteboard, and pop little emotes.
-// - Cursor play: eyes follow the cursor, curious idle agents walk over to it, hovering makes them
-//   happy, a click gets a greeting with hearts, a double-click opens their terminal.
-// The DOM is kept between updates so movement animates; the layout is generic (see roster seats).
+// Office floor: a cosy, illustrated office where the agent team lives.
+//
+// Behaviour
+// - Busy agents walk to their desk and sit; briefs and reports happen in the lead's office; the
+//   lead waits at their door when they need you.
+// - Idle agents live calmly: they pick an activity (sofa, beanbag, coffee, window, whiteboard,
+//   bookshelf, water cooler, a chat with a colleague, a sit at their own desk), walk there slowly
+//   along the hallway and through doorways, and stay a while before choosing again.
+// - Cursor: eyes follow it; if it rests, one curious agent strolls over; hover = happy face,
+//   click = greeting with hearts, double-click = their terminal.
+//
+// Movement follows a small walking map (rooms, doorways, hallway) instead of straight lines, so
+// nobody walks through walls. The DOM is kept between updates so walking animates.
 import { characterSvg } from '../character.js';
+import { furniture } from '../furniture.js';
 import { hashOf } from '../persona-generator.js';
 import { escapeHtml, shorten, timeOfDay, toolIcon } from '../util.js';
 
@@ -14,46 +20,83 @@ const BriefingWindowMs = 20_000;
 const ReportingWindowMs = 15_000;
 const AlarmWindowMs = 90_000;
 const MinimumDesks = 6;
-const WalkSpeedPercentPerSecond = 7;
-const CursorAttentionMs = 4000;
-const RoamTickMs = 700;
+const WalkSpeed = 3.4; // floor-percent per second: slow and steady
+const TickMs = 1000;
+const CursorRestMs = 1400;
+const CuriosityCooldownMs = 18_000;
 
-// Positions are percentages of the floor (x, y). Tokens stand with their feet on these spots.
-const fixedSpots = { main: [13, 26], whiteboard: [38, 27], review: [86, 66] };
-const officeVisitorSpots = [[21, 16], [21, 33], [6, 36]];
-const leadDoorSpot = [24, 41];
-const openOffice = { left: 1, top: 45, width: 71, height: 53 };
-const roamZones = [
-  { x: [58, 94], y: [14, 38], weight: 4 },   // lounge
-  { x: [6, 66], y: [74, 80], weight: 3 },    // open-office aisle
-  { x: [6, 66], y: [55, 59], weight: 2 },    // front of the open office
-  { x: [30, 50], y: [31, 40], weight: 1 },   // whiteboard room
-  { x: [77, 95], y: [76, 93], weight: 1 },   // review corner
+// ---------------------------------------------------------------- Floor plan (percent of the floor)
+const rooms = {
+  lead: { x: [1, 26], y: [2, 40] },
+  meeting: { x: [27, 52], y: [2, 40] },
+  lounge: { x: [53, 99], y: [2, 40] },
+  hall: { x: [1, 99], y: [40, 49] },
+  open: { x: [1, 72], y: [49, 98] },
+  review: { x: [73, 99], y: [49, 98] },
+};
+const fixedSpots = { main: [13, 28], whiteboard: [40, 27], review: [86, 70] };
+const officeVisitorSpots = [[21, 19], [21, 33], [6, 33]];
+const leadDoorSpot = [22, 44.5];
+
+// Walking map: nodes and the corridors between them.
+const nodes = {
+  c1: [6, 44.5], c2: [20, 44.5], c3: [40, 44.5], c4: [55, 44.5], c5: [66, 44.5], c6: [86, 44.5], c7: [95, 44.5],
+  dLead: [20, 40], dMeet: [40, 40], dLounge: [66, 40], dOpen1: [20, 49], dOpen2: [55, 49], dReview: [86, 49],
+  l1: [20, 34], l2: [12, 33],
+  m1: [40, 34], m2: [33, 31],
+  g1: [66, 34], g2: [78, 31], g3: [90, 31], g4: [60, 21], g5: [80, 19],
+  o1: [20, 56], o2: [55, 56], o7: [38, 56], o3: [6, 78], o4: [21, 78], o5: [40, 78], o6: [60, 78], o8: [66, 62], o9: [66, 90],
+  r1: [86, 56], r2: [86, 82],
+};
+const edges = [
+  ['c1', 'c2'], ['c2', 'c3'], ['c3', 'c4'], ['c4', 'c5'], ['c5', 'c6'], ['c6', 'c7'],
+  ['c2', 'dLead'], ['dLead', 'l1'], ['l1', 'l2'],
+  ['c3', 'dMeet'], ['dMeet', 'm1'], ['m1', 'm2'],
+  ['c5', 'dLounge'], ['dLounge', 'g1'], ['g1', 'g2'], ['g2', 'g3'], ['g1', 'g4'], ['g2', 'g5'], ['g4', 'g5'],
+  ['c2', 'dOpen1'], ['dOpen1', 'o1'], ['c4', 'dOpen2'], ['dOpen2', 'o2'], ['o1', 'o7'], ['o7', 'o2'],
+  ['o1', 'o4'], ['o7', 'o5'], ['o2', 'o6'], ['o3', 'o4'], ['o4', 'o5'], ['o5', 'o6'], ['o6', 'o8'], ['o6', 'o9'], ['o2', 'o8'],
+  ['c6', 'dReview'], ['dReview', 'r1'], ['r1', 'r2'],
 ];
-const pointsOfInterest = [
-  { at: [57, 33], emote: '☕', text: 'Coffee time!' },
-  { at: [69, 35], emote: '😌', text: 'Comfy sofa…' },
-  { at: [80, 35], emote: '🎮', text: 'One more level.' },
-  { at: [88, 33], emote: '🍩', text: 'Donut break!' },
-  { at: [66, 52], emote: '📖', text: 'Reading the docs, for fun.' },
-  { at: [66, 86], emote: '💧', text: 'Hydrating.' },
-  { at: [42, 31], emote: '✏️', text: 'Doodling on the whiteboard.' },
+const neighbours = buildNeighbours();
+
+// Places idle agents like to be. pose: how they spend the time there.
+const hangouts = [
+  { id: 'sofa-1', at: [66.5, 31.5], pose: 'sit', emote: '😌', text: 'Comfy sofa…', stay: [30, 70] },
+  { id: 'sofa-2', at: [71.5, 31.5], pose: 'sit', emote: '📱', text: 'Scrolling cat videos.', stay: [30, 70] },
+  { id: 'sofa-3', at: [76.5, 31.5], pose: 'sit', emote: '💭', text: 'Daydreaming…', stay: [30, 70] },
+  { id: 'beanbag-1', at: [89, 23], pose: 'sit', emote: '🎮', text: 'One more level.', stay: [30, 80] },
+  { id: 'beanbag-2', at: [94, 33], pose: 'sit', emote: '📖', text: 'Good book.', stay: [30, 80] },
+  { id: 'coffee', at: [60, 17], pose: 'stand', emote: '☕', text: 'Coffee time!', stay: [10, 20] },
+  { id: 'window-1', at: [70, 10], pose: 'stand', emote: '✨', text: 'Nice view.', stay: [12, 25] },
+  { id: 'window-2', at: [12, 10], pose: 'stand', emote: '☁️', text: 'Cloud watching.', stay: [12, 25] },
+  { id: 'whiteboard', at: [44, 24], pose: 'stand', emote: '✏️', text: 'Doodling on the whiteboard.', stay: [12, 25] },
+  { id: 'meeting-chair-1', at: [33, 33], pose: 'sit', emote: '🤔', text: 'Thinking quietly.', stay: [20, 45] },
+  { id: 'meeting-chair-2', at: [47, 33], pose: 'sit', emote: '📝', text: 'Taking notes.', stay: [20, 45] },
+  { id: 'bookshelf', at: [66, 56], pose: 'stand', emote: '📚', text: 'Browsing books.', stay: [12, 22] },
+  { id: 'water', at: [66, 92], pose: 'stand', emote: '💧', text: 'Hydrating.', stay: [8, 14] },
+  { id: 'plant', at: [6, 60], pose: 'stand', emote: '🪴', text: 'Watering the plant.', stay: [8, 14] },
+  { id: 'hall-stretch', at: [31, 44.5], pose: 'stand', emote: '🙆', text: 'Stretch break!', stay: [6, 12] },
+  { id: 'review-armchair', at: [93, 88], pose: 'sit', emote: '🍵', text: 'Tea in the quiet corner.', stay: [25, 50] },
 ];
 const greetings = ['Hi boss! 👋', 'Need anything?', 'Hehe, hello!', "I'm on it! ✨", 'You found me!', 'Coffee? ☕', '*happy wiggle*', 'Ready for a ticket!'];
-const ambientEmotes = ['♪', '✨', '💭', '☕', '😊', '💡', '🌱', '♥'];
+const chatLines = ['Did you see the build?', 'Lunch later?', 'Nice hoodie!', 'Tabs or spaces? 😏', 'Teach me that trick!'];
 
-const roamers = new Map(); // agent name -> { x, y, nextMoveAt, curious }
-const cursor = { x: 0, y: 0, at: 0, inside: false };
+const actors = new Map(); // name -> { pos, mode, walkId, hangout, nextDecisionAt, curiousAt }
+const reserved = new Map(); // hangout id -> agent name
+const cursor = { x: 0, y: 0, movedAt: 0, inside: false, visitedAt: 0 };
 let floorEl = null;
-let roamTimer = null;
+let tickTimer = null;
+let currentLayout = null;
 
 export function updateFloor(root, model) {
   const layout = buildLayout(model);
+  currentLayout = layout;
   if (root.dataset.mounted !== 'floor' || root.dataset.layout !== layout.signature) {
     root.innerHTML = skeleton(model, layout);
     root.dataset.mounted = 'floor';
     root.dataset.layout = layout.signature;
-    roamers.clear();
+    actors.clear();
+    reserved.clear();
     wireFloor(root.querySelector('.floor'));
   }
   const tokens = root.querySelector('.floor-tokens');
@@ -68,7 +111,7 @@ export function updateFloor(root, model) {
   updateRoomState(root, model, layout);
 }
 
-// ---------------------------------------------------------------- Layout
+// ---------------------------------------------------------------- Seats and desks
 
 function buildLayout(model) {
   const visible = model.members.filter((m) => !m.guest || model.agents[m.name]?.last);
@@ -92,6 +135,7 @@ function buildLayout(model) {
 
   return {
     visible,
+    seats,
     spotFor: (name) => spotOf(seats[name] ?? 'main'),
     deskSpots,
     reviewer,
@@ -103,19 +147,19 @@ function buildLayout(model) {
 /** Up to six desks in a 3×2 grid; more desks switch to four columns and add rows. */
 function openOfficeDeskSpots(count) {
   if (count <= MinimumDesks) {
-    return [[12, 66], [31, 66], [50, 66], [12, 89], [31, 89], [50, 89]];
+    return [[12, 67], [31, 67], [50, 67], [12, 89], [31, 89], [50, 89]];
   }
   const columns = 4;
   const rows = Math.ceil(count / columns);
   const xs = [10, 26, 42, 58];
   return Array.from({ length: count }, (_, i) => {
     const row = Math.floor(i / columns);
-    const y = rows === 1 ? 70 : 60 + (row * 32) / (rows - 1);
+    const y = rows === 1 ? 70 : 62 + (row * 30) / (rows - 1);
     return [xs[i % columns], Math.round(y)];
   });
 }
 
-// ---------------------------------------------------------------- Who goes where
+// ---------------------------------------------------------------- What each agent should be doing
 
 function placeEveryone(model, layout) {
   const visitors = [...officeVisitorSpots];
@@ -128,18 +172,17 @@ function placeFor(member, model, layout, visitors) {
   const own = layout.spotFor(name);
 
   if (name === model.mainAgent) {
-    if (state.status === 'waiting') return { spot: leadDoorSpot, mood: 'waiting', icon: '🙋', text: 'Boss, I need you!' };
+    if (state.status === 'waiting') return { spot: leadDoorSpot, pose: 'stand', mood: 'waiting', icon: '🙋', text: 'Boss, I need you!' };
     if (state.status === 'idle') return { roam: true, mood: 'idle', icon: '💤', text: member.persona.idleLine };
     return deskPlace(own, state);
   }
-
   const justBriefed = model.tickets.find((t) => t.assignee === name && model.now - t.createdAt < BriefingWindowMs && (!t.startedAt || model.now - t.startedAt < 6000));
   if (justBriefed && visitors.length) {
-    return { spot: visitors.shift(), mood: 'briefing', icon: '📨', text: `Got it: ${justBriefed.title}` };
+    return { spot: visitors.shift(), pose: 'stand', mood: 'briefing', icon: '📨', text: `Got it: ${justBriefed.title}` };
   }
   const justReported = model.tickets.find((t) => t.assignee === name && t.report && model.now - (t.endedAt ?? 0) < ReportingWindowMs);
   if (justReported && visitors.length) {
-    return { spot: visitors.shift(), mood: 'reporting', icon: '📬', text: `Done: ${justReported.title}` };
+    return { spot: visitors.shift(), pose: 'stand', mood: 'reporting', icon: '📬', text: `Done: ${justReported.title}` };
   }
   if (state.status === 'working' || state.status === 'thinking') {
     return deskPlace(own, state);
@@ -149,18 +192,251 @@ function placeFor(member, model, layout, visitors) {
 
 function deskPlace(spot, state) {
   const bubble = state.bubble;
-  const icon = bubble.icon ?? toolIcon(bubble.tool);
-  return { spot, mood: state.status === 'idle' ? 'at-desk' : state.status, icon, text: bubble.text, seated: true };
+  return { spot, pose: 'sit', mood: state.status === 'idle' ? 'at-desk' : state.status, icon: bubble.icon ?? toolIcon(bubble.tool), text: bubble.text };
 }
 
-// ---------------------------------------------------------------- Tokens
+function applyPlacement(token, placement) {
+  const name = token.dataset.agent;
+  setMood(token, placement.mood);
+  if (!token.dataset.greeting && (placement.mood !== 'idle' || !token.dataset.activityText)) {
+    setBubble(token, placement.icon, placement.text);
+  }
+  const actor = actors.get(name) ?? createActor(token, placement);
+
+  if (placement.roam) {
+    if (actor.mode !== 'roam') {
+      actor.mode = 'roam';
+      actor.nextDecisionAt = Date.now() + 3000 + Math.random() * 6000; // finished work: stretch, then wander off
+    }
+    return;
+  }
+  const key = `${placement.spot.join(',')}|${placement.pose}`;
+  if (actor.mode === key) return;
+  actor.mode = key;
+  release(name);
+  delete token.dataset.activityText;
+  walkTo(token, placement.spot, placement.pose);
+}
+
+/** New tokens appear already settled (no long walk on page load). */
+function createActor(token, placement) {
+  const name = token.dataset.agent;
+  let start = placement.spot;
+  let pose = placement.pose ?? 'stand';
+  if (placement.roam) {
+    const hangout = pickHangout(name, true);
+    start = hangout?.at ?? nodes.c3;
+    pose = hangout?.pose ?? 'stand';
+    if (hangout) {
+      reserved.set(hangout.id, name);
+      token.dataset.activityText = hangout.text;
+      setBubble(token, hangout.emote, hangout.text);
+    }
+  }
+  const actor = { pos: start, mode: placement.roam ? 'roam' : `${start.join(',')}|${pose}`, walkId: 0, nextDecisionAt: Date.now() + 15_000 + Math.random() * 45_000 };
+  actors.set(name, actor);
+  place(token, start, 0);
+  setPose(token, pose);
+  return actor;
+}
+
+// ---------------------------------------------------------------- Calm idle life
+
+function tick() {
+  if (!floorEl?.isConnected) return;
+  const now = Date.now();
+  maybeVisitCursor(now);
+  for (const [name, actor] of actors) {
+    if (actor.mode !== 'roam' || actor.walking || now < actor.nextDecisionAt) continue;
+    const token = tokenOf(name);
+    if (!token || token.dataset.greeting) continue;
+    chooseActivity(token, actor, now);
+  }
+}
+
+function chooseActivity(token, actor, now) {
+  const name = token.dataset.agent;
+  release(name);
+
+  // Often just stay put a while longer: nobody moves all the time.
+  if (Math.random() < 0.45) {
+    actor.nextDecisionAt = now + 15_000 + Math.random() * 25_000;
+    return;
+  }
+  // Sometimes visit a colleague who is idling somewhere and have a chat.
+  const friend = Math.random() < 0.2 ? idleFriendOf(name) : null;
+  if (friend) {
+    const [fx, fy] = friend.actor.pos;
+    const spot = clampToRoom([fx + (fx > 50 ? -5 : 5), fy + 1], fx, fy);
+    walkTo(token, spot, 'stand', () => {
+      faceTowards(token, fx);
+      faceTowards(friend.token, spot[0]);
+      const line = chatLines[Math.floor(Math.random() * chatLines.length)];
+      setActivity(token, '💬', line);
+      emote(token, '💬');
+      setTimeout(() => emote(friend.token, '😄'), 900);
+    });
+    actor.nextDecisionAt = now + 15_000 + Math.random() * 10_000;
+    return;
+  }
+  // Their own desk is a nice place to idle too.
+  if (Math.random() < 0.15 && currentLayout) {
+    walkTo(token, currentLayout.spotFor(name), 'sit', () => setActivity(token, '☕', 'Sipping coffee at my desk.'));
+    actor.nextDecisionAt = now + 40_000 + Math.random() * 40_000;
+    return;
+  }
+  const hangout = pickHangout(name, false);
+  if (!hangout) {
+    actor.nextDecisionAt = now + 8000;
+    return;
+  }
+  reserved.set(hangout.id, name);
+  const travelMs = walkTo(token, hangout.at, hangout.pose, () => {
+    setActivity(token, hangout.emote, hangout.text);
+    emote(token, hangout.emote);
+  });
+  const [minStay, maxStay] = hangout.stay;
+  const StayStretch = 1.5; // linger longer than the listed minimum: calm, not busy
+  actor.nextDecisionAt = now + travelMs + (minStay + Math.random() * (maxStay - minStay)) * StayStretch * 1000;
+}
+
+function pickHangout(name, initial) {
+  const current = [...reserved.entries()].find(([, who]) => who === name)?.[0];
+  const free = hangouts.filter((h) => !reserved.has(h.id) && h.id !== current);
+  if (!free.length) return null;
+  // Each agent has favourite spots (stable per name), but still varies.
+  const weighted = free.flatMap((h) => Array(1 + (hashOf(`${name}:${h.id}`) % 3)).fill(h));
+  const pool = initial ? weighted.filter((h) => h.pose === 'sit').concat(weighted) : weighted;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function idleFriendOf(name) {
+  const candidates = [...actors.entries()].filter(([other, a]) => other !== name && a.mode === 'roam' && !a.walking);
+  if (!candidates.length) return null;
+  const [friendName, friendActor] = candidates[Math.floor(Math.random() * candidates.length)];
+  const token = tokenOf(friendName);
+  return token ? { actor: friendActor, token } : null;
+}
+
+function release(name) {
+  for (const [id, who] of reserved) {
+    if (who === name) reserved.delete(id);
+  }
+}
+
+function setActivity(token, icon, text) {
+  token.dataset.activityText = text;
+  if (!token.dataset.greeting && token.classList.contains('mood-idle')) setBubble(token, icon, text);
+}
+
+// ---------------------------------------------------------------- Walking along paths
+
+/** Walks the token along the walking map to a spot, then takes a pose. Returns the travel time. */
+function walkTo(token, target, pose = 'stand', onArrive = null) {
+  const actor = actors.get(token.dataset.agent);
+  if (!actor) return 0;
+  const walkId = ++actor.walkId;
+  const route = [...findPath(actor.pos, target), target];
+  const totalMs = route.reduce((sum, point, i) => sum + segmentMs(i === 0 ? actor.pos : route[i - 1], point), 0);
+
+  actor.walking = true;
+  setPose(token, 'stand');
+  token.classList.add('walking');
+  let from = actor.pos;
+  const step = (index) => {
+    if (actor.walkId !== walkId) return;
+    if (index >= route.length) {
+      actor.walking = false;
+      token.classList.remove('walking');
+      setPose(token, pose);
+      onArrive?.();
+      return;
+    }
+    const point = route[index];
+    const ms = segmentMs(from, point);
+    faceTowards(token, point[0], from[0]);
+    place(token, point, ms);
+    actor.pos = point;
+    from = point;
+    setTimeout(() => step(index + 1), ms);
+  };
+  step(0);
+  return totalMs;
+}
+
+function segmentMs(a, b) {
+  return Math.round((Math.hypot(b[0] - a[0], b[1] - a[1]) / WalkSpeed) * 1000);
+}
+
+/** Shortest route through the walking map between the nodes nearest to start and end. */
+function findPath(start, end) {
+  const from = nearestNode(start);
+  const to = nearestNode(end);
+  if (!from || !to || from === to) return from && Math.hypot(start[0] - nodes[from][0], start[1] - nodes[from][1]) > 4 ? [nodes[from]] : [];
+  const distance = { [from]: 0 };
+  const previous = {};
+  const queue = new Set(Object.keys(nodes));
+  while (queue.size) {
+    let current = null;
+    for (const n of queue) if (distance[n] !== undefined && (current === null || distance[n] < distance[current])) current = n;
+    if (current === null || current === to) break;
+    queue.delete(current);
+    for (const next of neighbours[current]) {
+      const d = distance[current] + Math.hypot(nodes[next][0] - nodes[current][0], nodes[next][1] - nodes[current][1]);
+      if (distance[next] === undefined || d < distance[next]) {
+        distance[next] = d;
+        previous[next] = current;
+      }
+    }
+  }
+  const path = [];
+  for (let n = to; n; n = previous[n]) path.unshift(nodes[n]);
+  return path;
+}
+
+/** Nearest walking-map node in the same room, so routes never start through a wall. */
+function nearestNode(point) {
+  const room = roomOf(point);
+  let best = null;
+  let bestDistance = Infinity;
+  for (const [id, at] of Object.entries(nodes)) {
+    if (room && roomOf(at) !== room && !id.startsWith('d')) continue;
+    const d = Math.hypot(at[0] - point[0], at[1] - point[1]);
+    if (d < bestDistance) {
+      best = id;
+      bestDistance = d;
+    }
+  }
+  return best;
+}
+
+function roomOf([x, y]) {
+  return Object.entries(rooms).find(([, r]) => x >= r.x[0] && x <= r.x[1] && y >= r.y[0] && y < r.y[1])?.[0] ?? null;
+}
+
+function clampToRoom([x, y], refX, refY) {
+  const room = rooms[roomOf([refX, refY])] ?? rooms.hall;
+  return [Math.min(room.x[1] - 3, Math.max(room.x[0] + 3, x)), Math.min(room.y[1] - 2, Math.max(room.y[0] + 6, y))];
+}
+
+function buildNeighbours() {
+  const map = Object.fromEntries(Object.keys(nodes).map((n) => [n, []]));
+  for (const [a, b] of edges) {
+    map[a].push(b);
+    map[b].push(a);
+  }
+  return map;
+}
+
+// ---------------------------------------------------------------- Token DOM
 
 function createToken(member) {
   const token = document.createElement('button');
-  token.className = 'token';
+  token.className = 'token pose-stand';
   token.dataset.agent = member.name;
   token.style.setProperty('--c', member.persona.color);
   token.style.setProperty('--face', '1');
+  token.style.setProperty('--sway-delay', `${(hashOf(member.name) % 1000) / -500}s`);
   token.title = `${member.persona.nickname} (${member.name}). Click to say hi, double-click for their terminal.`;
   token.innerHTML = `
     <span class="token-bubble"><span class="token-icon"></span> <span class="token-text"></span></span>
@@ -183,113 +459,47 @@ function createToken(member) {
   return token;
 }
 
-function applyPlacement(token, placement) {
-  const name = token.dataset.agent;
-  token.classList.toggle('seated', Boolean(placement.seated));
-  setMood(token, placement.mood);
-  if (!token.dataset.greeting) {
-    token.querySelector('.token-icon').textContent = placement.icon ?? '';
-    token.querySelector('.token-text').textContent = shorten(placement.text, 70);
-  }
+function place(token, [x, y], ms) {
+  token.style.transitionDuration = `${ms}ms`;
+  token.style.left = `${x}%`;
+  token.style.top = `${y}%`;
+  token.style.zIndex = String(10 + Math.round(y));
+}
 
-  if (placement.roam) {
-    if (!roamers.has(name)) {
-      const start = currentSpot(token) ?? randomRoamPoint();
-      roamers.set(name, { x: start[0], y: start[1], nextMoveAt: Date.now() + 300 + Math.random() * 1500, curious: hashOf(name) % 3 !== 0 });
-      if (!currentSpot(token)) moveTo(token, start, { instant: true });
-    }
-    return;
-  }
-  roamers.delete(name);
-  moveTo(token, placement.spot);
+function setPose(token, pose) {
+  token.classList.toggle('pose-sit', pose === 'sit');
+  token.classList.toggle('pose-stand', pose !== 'sit');
 }
 
 function setMood(token, mood) {
-  for (const cls of [...token.classList]) {
-    if (cls.startsWith('mood-')) token.classList.remove(cls);
-  }
+  for (const cls of [...token.classList]) if (cls.startsWith('mood-')) token.classList.remove(cls);
   token.classList.add(`mood-${mood}`);
 }
 
-function currentSpot(token) {
-  if (!token.dataset.spot) return null;
-  return token.dataset.spot.split(',').map(Number);
+function setBubble(token, icon, text) {
+  token.querySelector('.token-icon').textContent = icon ?? '';
+  token.querySelector('.token-text').textContent = shorten(text ?? '', 70);
 }
 
-/** Walks the token to a spot at a steady speed, facing the direction of travel. */
-function moveTo(token, spot, { instant = false } = {}) {
-  const [x, y] = spot;
-  const from = currentSpot(token);
-  const key = `${x},${y}`;
-  if (token.dataset.spot === key) return 0;
-  const distance = from ? Math.hypot(x - from[0], y - from[1]) : 0;
-  const seconds = instant || !from ? 0 : Math.min(7, Math.max(0.8, distance / WalkSpeedPercentPerSecond));
-  token.style.transitionDuration = `${seconds}s`;
-  if (from && Math.abs(x - from[0]) > 0.5) token.style.setProperty('--face', x < from[0] ? '-1' : '1');
-  if (seconds > 0) {
-    token.classList.add('walking');
-    clearTimeout(Number(token.dataset.walkTimer));
-    token.dataset.walkTimer = String(setTimeout(() => token.classList.remove('walking'), seconds * 1000));
-  }
-  token.dataset.spot = key;
-  token.style.left = `${x}%`;
-  token.style.top = `${y}%`;
-  return seconds * 1000;
+function faceTowards(token, targetX, fromX) {
+  const origin = fromX ?? Number(token.style.left.replace('%', ''));
+  if (Math.abs(targetX - origin) > 0.4) token.style.setProperty('--face', targetX < origin ? '-1' : '1');
 }
 
-// ---------------------------------------------------------------- Roaming
-
-function roamTick() {
-  if (!floorEl?.isConnected) return;
-  const now = Date.now();
-  for (const [name, roamer] of roamers) {
-    const token = floorEl.querySelector(`.token[data-agent="${CSS.escape(name)}"]`);
-    if (!token || now < roamer.nextMoveAt || token.dataset.greeting) continue;
-
-    const cursorActive = cursor.inside && now - cursor.at < CursorAttentionMs;
-    let target;
-    let poi = null;
-    if (cursorActive && roamer.curious && Math.random() < 0.55) {
-      const angle = Math.random() * Math.PI * 2;
-      target = clampToFloor([cursor.x + Math.cos(angle) * 5, cursor.y + Math.sin(angle) * 4 + 3]);
-    } else if (Math.random() < 0.35) {
-      poi = pointsOfInterest[Math.floor(Math.random() * pointsOfInterest.length)];
-      target = [poi.at[0] + (Math.random() * 4 - 2), poi.at[1] + (Math.random() * 3 - 1.5)];
-    } else {
-      target = randomRoamPoint();
-    }
-
-    const walkMs = moveTo(token, target.map((v) => Math.round(v * 10) / 10));
-    roamer.x = target[0];
-    roamer.y = target[1];
-    roamer.nextMoveAt = now + walkMs + 2500 + Math.random() * 6000;
-    if (poi) setTimeout(() => emote(token, poi.emote, poi.text), walkMs);
-    else if (Math.random() < 0.3) setTimeout(() => emote(token, ambientEmotes[Math.floor(Math.random() * ambientEmotes.length)]), walkMs);
-  }
-}
-
-function randomRoamPoint() {
-  const total = roamZones.reduce((sum, z) => sum + z.weight, 0);
-  let pick = Math.random() * total;
-  const zone = roamZones.find((z) => (pick -= z.weight) < 0) ?? roamZones[0];
-  return [zone.x[0] + Math.random() * (zone.x[1] - zone.x[0]), zone.y[0] + Math.random() * (zone.y[1] - zone.y[0])];
-}
-
-function clampToFloor([x, y]) {
-  return [Math.min(95, Math.max(5, x)), Math.min(95, Math.max(12, y))];
+function tokenOf(name) {
+  return floorEl?.querySelector(`.token[data-agent="${CSS.escape(name)}"]`) ?? null;
 }
 
 // ---------------------------------------------------------------- Cursor play
 
 function wireFloor(floor) {
   floorEl = floor;
-  if (!roamTimer) roamTimer = setInterval(roamTick, RoamTickMs);
-
+  if (!tickTimer) tickTimer = setInterval(tick, TickMs);
   floor.addEventListener('pointermove', (event) => {
     const rect = floor.getBoundingClientRect();
     cursor.x = ((event.clientX - rect.left) / rect.width) * 100;
     cursor.y = ((event.clientY - rect.top) / rect.height) * 100;
-    cursor.at = Date.now();
+    cursor.movedAt = Date.now();
     cursor.inside = true;
     lookAtCursor(floor, event.clientX, event.clientY);
   });
@@ -302,35 +512,54 @@ function wireFloor(floor) {
   });
 }
 
-/** Everyone's eyes follow the cursor; idle agents also turn to face it. */
 function lookAtCursor(floor, clientX, clientY) {
   for (const token of floor.querySelectorAll('.token')) {
     const body = token.querySelector('.token-body').getBoundingClientRect();
     const dx = clientX - (body.left + body.width / 2);
-    const dy = clientY - (body.top + body.height * 0.3);
+    const dy = clientY - (body.top + body.height * 0.4);
     const length = Math.max(1, Math.hypot(dx, dy));
     const reach = Math.min(1, length / 60);
-    token.style.setProperty('--look-x', `${((dx / length) * 1.3 * reach).toFixed(2)}px`);
-    token.style.setProperty('--look-y', `${((dy / length) * 1.1 * reach).toFixed(2)}px`);
-    if (roamers.has(token.dataset.agent) && !token.classList.contains('walking') && Math.abs(dx) > 8) {
-      token.style.setProperty('--face', dx < 0 ? '-1' : '1');
-    }
+    token.style.setProperty('--look-x', `${((dx / length) * 1.2 * reach).toFixed(2)}px`);
+    token.style.setProperty('--look-y', `${((dy / length) * 0.9 * reach).toFixed(2)}px`);
   }
+}
+
+/** When the cursor rests on the floor, the nearest idle agent strolls over to say hi. */
+function maybeVisitCursor(now) {
+  if (!cursor.inside || now - cursor.movedAt < CursorRestMs || now - cursor.visitedAt < CuriosityCooldownMs) return;
+  const point = [cursor.x, cursor.y];
+  if (!roomOf(point)) return;
+  let nearest = null;
+  for (const [name, actor] of actors) {
+    if (actor.mode !== 'roam' || actor.walking) continue;
+    const d = Math.hypot(actor.pos[0] - point[0], actor.pos[1] - point[1]);
+    if (!nearest || d < nearest.d) nearest = { name, actor, d };
+  }
+  if (!nearest) return;
+  cursor.visitedAt = now;
+  const token = tokenOf(nearest.name);
+  release(nearest.name);
+  const spot = clampToRoom([point[0], point[1] + 4], point[0], point[1]);
+  walkTo(token, spot, 'stand', () => {
+    setActivity(token, '👀', 'Ooh, what is that?');
+    emote(token, '❓');
+    token.classList.add('happy');
+    setTimeout(() => token.classList.remove('happy'), 2500);
+  });
+  nearest.actor.nextDecisionAt = now + 25_000;
 }
 
 function greet(token) {
   token.dataset.greeting = '1';
-  token.classList.add('happy', 'hop');
-  const text = greetings[Math.floor(Math.random() * greetings.length)];
-  token.querySelector('.token-icon').textContent = '';
-  token.querySelector('.token-text').textContent = text;
-  token.classList.add('greeting');
+  token.classList.add('happy', 'hop', 'greeting');
+  setBubble(token, '', greetings[Math.floor(Math.random() * greetings.length)]);
   spawnHearts(token);
   clearTimeout(Number(token.dataset.greetTimer));
   token.dataset.greetTimer = String(setTimeout(() => {
     delete token.dataset.greeting;
     token.classList.remove('happy', 'hop', 'greeting');
-  }, 2200));
+    if (token.dataset.activityText && token.classList.contains('mood-idle')) setBubble(token, '', token.dataset.activityText);
+  }, 2400));
 }
 
 function spawnHearts(token) {
@@ -341,21 +570,20 @@ function spawnHearts(token) {
     heart.style.setProperty('--dx', `${(Math.random() * 40 - 20).toFixed(0)}px`);
     heart.style.animationDelay = `${i * 90}ms`;
     token.append(heart);
-    setTimeout(() => heart.remove(), 1500 + i * 90);
+    setTimeout(() => heart.remove(), 1600 + i * 90);
   }
 }
 
-function emote(token, symbol, text) {
-  if (!token.isConnected || token.dataset.greeting) return;
+function emote(token, symbol) {
+  if (!token?.isConnected || token.dataset.greeting) return;
   const el = token.querySelector('.token-emote');
   el.textContent = symbol;
   el.classList.remove('pop');
   void el.offsetWidth; // restart the animation
   el.classList.add('pop');
-  if (text && token.classList.contains('mood-idle')) token.querySelector('.token-text').textContent = text;
 }
 
-// ---------------------------------------------------------------- Rooms
+// ---------------------------------------------------------------- Rooms, lamps and lighting
 
 function updateRoomState(root, model, layout) {
   const lastFailure = model.checks.failures.at(-1);
@@ -366,65 +594,92 @@ function updateRoomState(root, model, layout) {
   const active = model.tickets.filter((t) => t.status === 'progress' || t.status === 'review' || t.status === 'todo');
   root.querySelector('.whiteboard').innerHTML = active.length
     ? active.slice(0, 6).map((t) => `<span class="postit" data-action="open-ticket" data-ticket="${t.key}" title="${escapeHtml(t.title)}">${t.key}</span>`).join('')
-    : '<span class="whiteboard-empty">sprint goal: 🚀</span>';
+    : '<span class="whiteboard-empty">sprint goal ✿</span>';
 
-  // Monitors glow while their owner is working at the desk.
+  const hour = new Date(model.now).getHours();
+  const night = hour >= 19 || hour < 7;
+  const floor = root.querySelector('.floor');
+  floor.classList.toggle('night', night);
+  floor.classList.toggle('evening', hour >= 17 && hour < 19);
+
   for (const deskEl of root.querySelectorAll('.desk-set')) {
     const owner = layout.owners[deskEl.dataset.seat];
     const status = owner ? model.agents[owner]?.status : null;
-    deskEl.classList.toggle('on', status === 'working' || status === 'thinking');
+    const busy = status === 'working' || status === 'thinking';
+    deskEl.classList.toggle('on', busy);
+    deskEl.classList.toggle('lamp-on', busy || night);
   }
-
-  const hour = new Date(model.now).getHours();
-  root.querySelector('.floor').classList.toggle('night', hour >= 19 || hour < 7);
-  root.querySelector('.floor-clock').textContent = `🕒 ${timeOfDay(model.now)}`;
+  root.querySelector('.floor-clock').textContent = `${night ? '🌙' : '☀️'} ${timeOfDay(model.now)}`;
 }
 
 function skeleton(model, layout) {
   const lead = model.memberByName[model.mainAgent];
   const leadName = lead?.persona.nickname ?? 'the lead';
-  const leadRoom = lead ? `${lead.persona.avatar} ${escapeHtml(leadName)}'s office` : '🚪 Lead office';
-  const reviewRoom = layout.reviewer ? `${layout.reviewer.persona.avatar} Review & CI corner` : '🚦 CI corner';
+  const leadRoom = lead ? `${escapeHtml(leadName)}'s office` : 'Lead office';
+  const reviewRoom = layout.reviewer ? 'Review & CI corner' : 'CI corner';
+  const at = (x, y, w, html, cls = '') => `<div class="item ${cls}" style="left:${x}%;top:${y}%;--w:${w}">${html}</div>`;
   const openDesks = layout.deskSpots.map(([x, y], i) => deskSet(x, y, `desk-${i + 1}`)).join('');
+
   return `
     <section class="view floor-view">
       <header class="view-head">
         <div>
           <h2>🗺️ Office Floor</h2>
-          <p>Busy agents sit at their desks; idle ones wander about. Move your mouse around: they notice. Click someone to say hi, double-click for their terminal.</p>
+          <p>Busy agents sit at their desks; the rest take it easy around the office. Rest your mouse somewhere and someone will come say hi. Click to greet, double-click for a terminal.</p>
         </div>
       </header>
       <p class="floor-hint">← Swipe to look around the office →</p>
       <div class="floor-scroll">
       <div class="floor">
-        <div class="window-strip" style="left:4%;width:20%"></div>
-        <div class="window-strip" style="left:30%;width:19%"></div>
-        <div class="window-strip" style="left:57%;width:38%"></div>
-        <div class="room room-lead" style="left:1%;top:2%;width:25%;height:41%"><span class="room-label">${leadRoom}</span>
-          <span class="furniture" style="left:84%;top:22%">🗄️</span><span class="furniture" style="left:10%;top:84%">🪴</span>
-          <span class="rug rug-lead"></span>
-          <span class="door" style="left:88%;top:97%"></span></div>
-        <div class="room room-meeting" style="left:27%;top:2%;width:25%;height:41%"><span class="room-label">📐 Whiteboard room</span>
-          <div class="whiteboard"></div>
-          <span class="furniture" style="left:24%;top:80%">🪑</span><span class="furniture" style="left:76%;top:80%">🪑</span>
-          <span class="door" style="left:50%;top:97%"></span></div>
-        <div class="room room-lounge" style="left:53%;top:2%;width:46%;height:41%"><span class="room-label">☕ Lounge</span>
-          <span class="rug rug-lounge"></span>
-          <span class="furniture big" style="left:9%;top:76%">☕</span><span class="furniture big" style="left:35%;top:84%">🛋️</span>
-          <span class="furniture" style="left:94%;top:84%">🪴</span><span class="furniture" style="left:59%;top:86%">🎮</span>
-          <span class="furniture" style="left:76%;top:86%">🍩</span><span class="furniture" style="left:92%;top:30%">🖼️</span>
-          <span class="door" style="left:20%;top:97%"></span></div>
-        <div class="room room-open" style="left:${openOffice.left}%;top:${openOffice.top}%;width:${openOffice.width}%;height:${openOffice.height}%"><span class="room-label">💻 Open office</span>
-          <span class="furniture" style="left:93%;top:14%">📚</span><span class="furniture" style="left:93%;top:78%">🚰</span>
-          <span class="furniture" style="left:4%;top:44%">🪴</span><span class="furniture" style="left:93%;top:46%">🪴</span></div>
-        <div class="room room-review" style="left:73%;top:45%;width:26%;height:53%"><span class="room-label">${reviewRoom}</span>
-          <div class="ci-rack"><span class="ci-light"></span><span class="ci-light"></span><span class="ci-light"></span></div>
-          <span class="ci-label"></span><span class="furniture" style="left:14%;top:88%">🌵</span></div>
+        <div class="room room-lead" style="left:1%;top:2%;width:25%;height:38%"><span class="room-label">${leadRoom}</span></div>
+        <div class="room room-meeting" style="left:27%;top:2%;width:25%;height:38%"><span class="room-label">Whiteboard room</span><div class="whiteboard"></div></div>
+        <div class="room room-lounge" style="left:53%;top:2%;width:46%;height:38%"><span class="room-label">Lounge</span></div>
+        <div class="hall" style="left:1%;top:40%;width:98%;height:9%"><span class="runner"></span></div>
+        <div class="room room-open" style="left:1%;top:49%;width:71%;height:49%"><span class="room-label">Open office</span></div>
+        <div class="room room-review" style="left:73%;top:49%;width:26%;height:49%"><span class="room-label">${reviewRoom}</span>
+          <div class="ci-rack"><span class="ci-light"></span><span class="ci-light"></span><span class="ci-light"></span></div><span class="ci-label"></span></div>
+
+        ${[[20, 40], [40, 40], [66, 40], [20, 49], [55, 49], [86, 49]].map(([x, y]) => `<span class="doorway" style="left:${x}%;top:${y}%"></span>`).join('')}
+        ${[[4, 2, 18], [29, 2, 21], [57, 2, 13], [77, 2, 18]].map(([x, y, w]) => `<span class="window" style="left:${x}%;top:${y}%;width:${w}%"></span><span class="sunbeam" style="left:${x}%;width:${w}%"></span>`).join('')}
+
+        <div class="decor">
+          <span class="rug rug-lead" style="left:4%;top:22%;width:18%;height:14%"></span>
+          <span class="rug rug-lounge" style="left:61%;top:24%;width:24%;height:14%"></span>
+          <span class="rug rug-review" style="left:79%;top:76%;width:18%;height:16%"></span>
+          ${at(5.5, 20, 3.2, furniture.cabinet())}
+          ${at(3.6, 36, 3.4, furniture.plant('tall'))}
+          ${at(23, 9, 3.6, furniture.frame('#fecdd3'))}
+          ${at(6, 30, 4, furniture.armchair('#f9c79a'))}
+          ${at(29.5, 36, 3, furniture.plant('round'))}
+          ${at(50, 9, 3.2, furniture.clock())}
+          ${at(60, 14, 7.4, furniture.coffeeBar())}
+          ${at(71.5, 34.5, 13.5, furniture.sofa('#f4a6b8'))}
+          ${at(72.5, 25, 6.2, furniture.roundTable())}
+          ${at(84, 14, 7, furniture.tvConsole())}
+          ${at(89, 25, 5.2, furniture.beanbag('#c4b5fd'))}
+          ${at(94, 35, 5.2, furniture.beanbag('#a7f3d0'))}
+          ${at(55.5, 36, 3.8, furniture.plant('monstera'))}
+          ${at(97, 18, 3, furniture.floorLamp('#ffe8b0'))}
+          ${at(55.5, 22, 3, furniture.floorLamp('#fbcfe8'))}
+          ${at(23.5, 30, 2.6, furniture.floorLamp('#ffe8b0'))}
+          ${at(68.5, 58, 6, furniture.bookshelf())}
+          ${at(68.5, 92, 2.8, furniture.waterCooler())}
+          ${at(3.5, 58, 3.6, furniture.plant('monstera'))}
+          ${at(3.5, 95, 3.4, furniture.plant('round'))}
+          ${at(93, 89, 5.4, furniture.armchair('#9ad0c2'))}
+          ${at(76, 95, 3, furniture.plant('cactus'))}
+          ${at(96.5, 60, 2.8, furniture.floorLamp('#d9f99d'))}
+          ${at(33, 34, 4.2, furniture.armchair('#c4b5fd'))}
+          ${at(47, 34, 4.2, furniture.armchair('#c4b5fd'))}
+          ${[[21.5, 57], [40.5, 57], [21.5, 80], [40.5, 80]].map(([x, y]) => at(x, y, 2.2, furniture.pendant(), 'pendant')).join('')}
+        </div>
+
         <div class="desks-layer">
           ${deskSet(...fixedSpots.main, 'main')}
           ${openDesks}
           ${layout.reviewer ? deskSet(...fixedSpots.review, 'review') : ''}
         </div>
+
         <span class="floor-clock"></span>
         <div class="floor-tokens"></div>
       </div>
@@ -432,13 +687,13 @@ function skeleton(model, layout) {
     </section>`;
 }
 
-/** A desk with a monitor in front and an office chair behind, centred on an agent's spot. */
+/** A desk with a monitor and a lamp, and an office chair behind it, centred on an agent's spot. */
 function deskSet(x, y, seat) {
-  const extras = ['☕', '🪴', '📎', '🧸', '🍪', '📒'];
+  const extras = ['☕', '🪴', '🧸', '🍪', '📒', '🎧'];
   const extra = extras[hashOf(seat) % extras.length];
   return `
-    <div class="desk-set" data-seat="${seat}" style="left:${x}%;top:${y}%">
+    <div class="desk-set" data-seat="${seat}" style="left:${x}%;top:${y}%;--z-back:${9 + Math.round(y)};--z-front:${11 + Math.round(y)}">
       <span class="chair" aria-hidden="true"></span>
-      <span class="desk-top"><span class="monitor"></span><span class="desk-extra">${extra}</span></span>
+      <span class="desk-top"><span class="monitor"></span><span class="desk-extra">${extra}</span><span class="desk-lamp">${furniture.deskLamp()}</span></span>
     </div>`;
 }

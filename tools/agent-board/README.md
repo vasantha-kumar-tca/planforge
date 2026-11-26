@@ -69,7 +69,7 @@ This repository's own cast (Sam, Ari, Bruno, Ada, Fifi, Tess, Rex, Dot) lives in
 
 | View | Shows |
 |---|---|
-| 🗺️ Floor | A top-down office: agents walk to the lead's office for briefs and reports, work at their desks, chill in the lounge when idle; sprint post-its on the whiteboard, a CI rack that blinks red when a build breaks, night mode after 7 pm |
+| 🗺️ Floor | A cosy illustrated office: busy agents sit at their desks; idle ones take it easy (sofa, beanbags, coffee, window, whiteboard, bookshelf, chats with colleagues) and walk slowly along the hallway and through doorways. Rest your mouse and someone strolls over; click to greet, double-click for a terminal. Lamps glow softly in the evening, gentle sunbeams by day; sprint post-its on the whiteboard; a CI rack that blinks red when a build breaks |
 | 🏢 Desks | One card per agent with a live status bubble: working, thinking, waiting for you, idle |
 | 🗂️ Board | A Jira-style ticket for every delegation, moving To Do → In Progress → In Review → Done (or Needs Attention); click for brief, report and diff |
 | # team | Group chat: you, the lead's briefs, each agent's report, and (optionally) their muttering while they work |

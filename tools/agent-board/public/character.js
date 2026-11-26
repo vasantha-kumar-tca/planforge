@@ -1,125 +1,255 @@
-// Cute chibi characters drawn as inline SVG: big head, sparkly eyes that can follow the cursor,
-// a happy face for greetings, and a white sticker outline. Each persona has a "look" (skin,
-// hair, style, accessory, pants); the outfit colour is the persona colour. Parts carry classes so
-// CSS can animate blinking, walking legs, typing arms, waving and the happy face.
+// Illustrated chibi people, drawn as inline SVG with soft outlines and gradient shading.
+// Proportions: a big expressive head, a small body in a role outfit, arms with hands, legs and
+// shoes. Parts carry classes so CSS can animate them (blink, look at the cursor, walk, sit,
+// type, wave, happy face).
+//
+// A persona "look" sets: skin, hair, hairStyle, accessory, pants, and optionally outfit and eyes.
+// Without an outfit, one is chosen to suit the accessory (clipboard → cardigan, and so on).
 
-const defaultLook = { skin: '#f3cfa8', hair: '#6b7280', hairStyle: 'short', accessory: 'none', pants: '#3b3b58' };
-const ink = '#2a2440';
+const ink = '#3d2b3f';
+const outline = `stroke="${ink}" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"`;
+const defaultLook = { skin: '#f6d0b1', hair: '#5b4031', hairStyle: 'short', accessory: 'none', pants: '#4a4e69' };
+const outfitForAccessory = {
+  clipboard: 'cardigan', glasses: 'turtleneck', beanie: 'hoodie', headset: 'jacket',
+  bow: 'overalls', magnifier: 'labcoat', cap: 'polo', antenna: 'stripes', none: 'hoodie',
+};
+const irisColors = ['#6b3f2a', '#2f6db5', '#3f8a5d', '#7c4dbe', '#8a5a2b'];
+let instance = 0;
 
 /** Full-body character (for the office floor). */
 export function characterSvg(persona) {
-  return svg(persona, '0 -2 40 62', 'char char-full');
+  return svg(persona, '4 0 52 80', 'char char-full');
 }
 
 /** Head-and-shoulders character (for avatars). */
 export function characterHeadSvg(persona) {
-  return svg(persona, '4 0 32 34', 'char char-head');
+  return svg(persona, '9 4 42 42', 'char char-head');
 }
 
 function svg(persona, viewBox, className) {
+  const id = `c${(instance += 1)}`;
   const look = { ...defaultLook, ...(persona.look ?? {}) };
-  const shirt = persona.color ?? '#64748b';
-  const shade = 'rgba(0,0,0,0.12)';
+  const outfit = look.outfit ?? outfitForAccessory[look.accessory] ?? 'hoodie';
+  const color = persona.color ?? '#8b9bb4';
+  const iris = look.eyes ?? irisColors[hash(persona.nickname ?? color) % irisColors.length];
+  const c = { id, look, color, iris, light: tint(color, 22), dark: tint(color, -22), skinDark: tint(look.skin, -12), hairDark: tint(look.hair, -25) };
+
   return `
     <svg class="${className}" viewBox="${viewBox}" aria-hidden="true">
-      <g class="body-group">
-        <g class="leg leg-l"><rect x="15" y="45" width="4.6" height="9" rx="2.3" fill="${look.pants}"/><ellipse cx="16.8" cy="55" rx="3.6" ry="2.1" fill="${ink}"/></g>
-        <g class="leg leg-r"><rect x="20.4" y="45" width="4.6" height="9" rx="2.3" fill="${look.pants}"/><ellipse cx="23.2" cy="55" rx="3.6" ry="2.1" fill="${ink}"/></g>
-        <g class="arm arm-l"><rect x="9" y="33" width="4.6" height="10" rx="2.3" fill="${shirt}"/><circle cx="11.3" cy="43.2" r="2.5" fill="${look.skin}"/></g>
-        <g class="arm arm-r"><rect x="26.4" y="33" width="4.6" height="10" rx="2.3" fill="${shirt}"/><circle cx="28.7" cy="43.2" r="2.5" fill="${look.skin}"/></g>
-        <path d="M12 39 Q12 31 20 31 Q28 31 28 39 L28 45 Q28 48 25 48 L15 48 Q12 48 12 45 Z" fill="${shirt}"/>
-        <path d="M12 43 Q20 46 28 43 L28 45 Q28 48 25 48 L15 48 Q12 48 12 45 Z" fill="${shade}"/>
-        <circle cx="20" cy="38.5" r="1.1" fill="rgba(255,255,255,0.7)"/>
-        ${bodyAccessory(look.accessory)}
-      </g>
-      <g class="head">
-        ${hairBack(look)}
-        <ellipse cx="20" cy="31.5" rx="5" ry="1.6" fill="${shade}"/>
-        <circle cx="20" cy="18" r="13" fill="${look.skin}"/>
-        <ellipse cx="7.4" cy="19" rx="2" ry="2.6" fill="${look.skin}"/><ellipse cx="32.6" cy="19" rx="2" ry="2.6" fill="${look.skin}"/>
-        <g class="eyes-open">
-          <ellipse cx="15" cy="19.5" rx="2.5" ry="3" fill="${ink}"/><ellipse cx="25" cy="19.5" rx="2.5" ry="3" fill="${ink}"/>
-          <g class="pupils">
-            <circle cx="15.9" cy="18.3" r="1.05" fill="white"/><circle cx="25.9" cy="18.3" r="1.05" fill="white"/>
-            <circle cx="14.3" cy="20.8" r="0.5" fill="white" opacity="0.85"/><circle cx="24.3" cy="20.8" r="0.5" fill="white" opacity="0.85"/>
-          </g>
+      <defs>
+        <radialGradient id="${id}-skin" cx="40%" cy="32%" r="75%"><stop offset="0" stop-color="${tint(look.skin, 10)}"/><stop offset="0.7" stop-color="${look.skin}"/><stop offset="1" stop-color="${c.skinDark}"/></radialGradient>
+        <linearGradient id="${id}-cloth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.light}"/><stop offset="1" stop-color="${color}"/></linearGradient>
+        <linearGradient id="${id}-hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tint(look.hair, 18)}"/><stop offset="1" stop-color="${look.hair}"/></linearGradient>
+        <linearGradient id="${id}-iris" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#241a2e"/><stop offset="0.55" stop-color="${tint(iris, -30)}"/><stop offset="1" stop-color="${tint(iris, 25)}"/></linearGradient>
+      </defs>
+      <g class="figure">
+        ${hairBehind(c)}
+        <g class="legs">
+          <g class="leg leg-l"><rect x="21.6" y="60" width="7" height="10.5" rx="3.2" fill="${look.pants}" ${outline}/>${shoe(25, c)}</g>
+          <g class="leg leg-r"><rect x="31.4" y="60" width="7" height="10.5" rx="3.2" fill="${look.pants}" ${outline}/>${shoe(35, c)}</g>
         </g>
-        <g class="eyes-happy" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linecap="round">
-          <path d="M12.6 20.4 Q15 17.2 17.4 20.4"/><path d="M22.6 20.4 Q25 17.2 27.4 20.4"/>
+        <g class="arm arm-l">${arm('l', c, outfit)}</g>
+        ${torso(c, outfit)}
+        <g class="arm arm-r">${arm('r', c, outfit)}</g>
+        ${heldItem(c)}
+        <g class="head">
+          <circle cx="13.6" cy="30" r="3.2" fill="url(#${id}-skin)" ${outline}/>
+          <circle cx="46.4" cy="30" r="3.2" fill="url(#${id}-skin)" ${outline}/>
+          <ellipse cx="30" cy="27.5" rx="16.8" ry="15.6" fill="url(#${id}-skin)" ${outline}/>
+          ${face(c)}
+          ${hairFront(c)}
+          ${headAccessory(c)}
         </g>
-        <ellipse cx="11.6" cy="23.6" rx="2.6" ry="1.6" fill="#ff8fab" opacity="0.6"/>
-        <ellipse cx="28.4" cy="23.6" rx="2.6" ry="1.6" fill="#ff8fab" opacity="0.6"/>
-        <path class="mouth mouth-smile" d="M18.4 24.2 Q20 25.8 21.6 24.2" fill="none" stroke="${ink}" stroke-width="1.1" stroke-linecap="round"/>
-        <path class="mouth mouth-open" d="M17.8 23.8 Q20 23.6 22.2 23.8 Q21.6 27 20 27 Q18.4 27 17.8 23.8 Z" fill="#c2414b"/>
-        ${hairFront(look)}
-        ${headAccessory(look.accessory)}
       </g>
     </svg>`;
 }
 
-function hairBack(look) {
-  const h = look.hair;
-  switch (look.hairStyle) {
+// ---------------------------------------------------------------- Body
+
+function shoe(cx, c) {
+  return `<path d="M${cx - 5.2} 72.4 Q${cx - 5.2} 68.6 ${cx} 68.6 Q${cx + 5.2} 68.6 ${cx + 5.2} 72.4 Z" fill="${tint(c.look.pants, -35)}" ${outline}/>
+    <path d="M${cx - 3.6} 70 Q${cx - 1} 69.2 ${cx + 1} 69.6" stroke="rgba(255,255,255,0.45)" stroke-width="0.8" fill="none" stroke-linecap="round"/>`;
+}
+
+function arm(side, c, outfit) {
+  const left = side === 'l';
+  const x = left ? 15.6 : 44.4;
+  const sleeve = outfit === 'labcoat' ? '#fbfbff' : outfit === 'overalls' ? '#fff7ed' : `url(#${c.id}-cloth)`;
+  const rotate = left ? 14 : -14;
+  return `<rect x="${x - 3.3}" y="45.5" width="6.6" height="12.5" rx="3.3" fill="${sleeve}" ${outline} transform="rotate(${rotate} ${x} 46)"/>
+    <circle cx="${left ? 13.4 : 46.6}" cy="58" r="2.8" fill="url(#${c.id}-skin)" ${outline}/>`;
+}
+
+function torso(c, outfit) {
+  const body = 'M18.4 50 Q18.4 43.6 24.6 43.6 L35.4 43.6 Q41.6 43.6 41.6 50 L42.4 60.6 Q42.4 63 40 63 L20 63 Q17.6 63 17.6 60.6 Z';
+  const cloth = `<path d="${body}" fill="url(#${c.id}-cloth)" ${outline}/>`;
+  const neck = `<rect x="27" y="40.5" width="6" height="4.6" rx="1.5" fill="${c.skinDark}"/>`;
+  const shade = `<path d="M18 58 Q30 61.5 42 58 L42.4 60.6 Q42.4 63 40 63 L20 63 Q17.6 63 17.6 60.6 Z" fill="rgba(0,0,0,0.08)"/>`;
+  switch (outfit) {
+    case 'cardigan':
+      return `${neck}${cloth}<path d="M26 43.8 L30 52 L34 43.8 Z" fill="#fffaf2" ${outline}/>
+        <path d="M30 52 L30 62.5" stroke="${c.dark}" stroke-width="0.9"/>
+        <circle cx="28.4" cy="55" r="0.8" fill="${ink}"/><circle cx="28.4" cy="58.6" r="0.8" fill="${ink}"/>${shade}`;
+    case 'turtleneck':
+      return `${neck}${cloth}<rect x="24.4" y="41.6" width="11.2" height="4.6" rx="2.3" fill="${c.light}" ${outline}/>
+        <path d="M23 52 L37 52 M22.4 55.5 L37.6 55.5" stroke="${c.dark}" stroke-width="0.6" opacity="0.5"/>${shade}`;
+    case 'jacket':
+      return `${neck}${cloth}<path d="M24.6 43.6 L27.6 48 L30 46 L32.4 48 L35.4 43.6" fill="${c.light}" ${outline}/>
+        <path d="M30 46.4 L30 62.6" stroke="#e2e8f0" stroke-width="1.1"/><rect x="21" y="55.4" width="5" height="3" rx="1" fill="${c.dark}"/>${shade}`;
+    case 'overalls':
+      return `${neck}<path d="${body}" fill="#fff7ed" ${outline}/>
+        <path d="M21.6 52 L38.4 52 L39 62.6 L21 62.6 Z" fill="url(#${c.id}-cloth)" ${outline}/>
+        <path d="M23 52 L24.4 44 M37 52 L35.6 44" stroke="${c.dark}" stroke-width="2"/>
+        <circle cx="23.4" cy="52.8" r="0.9" fill="#fde68a"/><circle cx="36.6" cy="52.8" r="0.9" fill="#fde68a"/>
+        <rect x="27" y="55" width="6" height="4" rx="1.2" fill="${c.dark}"/>`;
+    case 'labcoat':
+      return `${neck}<path d="${body}" fill="#fbfbff" ${outline}/>
+        <path d="M26 43.8 L30 51 L34 43.8 Z" fill="url(#${c.id}-cloth)" ${outline}/>
+        <path d="M26 43.8 L28.4 53 M34 43.8 L31.6 53" stroke="#cbd5e1" stroke-width="0.9" fill="none"/>
+        <rect x="33.6" y="54.6" width="5" height="4.2" rx="0.8" fill="none" stroke="#cbd5e1" stroke-width="0.8"/><path d="M35 54.6 L35 52.6" stroke="#3b82f6" stroke-width="1"/>
+        <path d="M18 58 Q30 61.5 42 58 L42.4 60.6 Q42.4 63 40 63 L20 63 Q17.6 63 17.6 60.6 Z" fill="rgba(0,0,0,0.04)"/>`;
+    case 'polo':
+      return `${neck}${cloth}<path d="M25 43.8 L28.4 47.6 L30 45.2 L31.6 47.6 L35 43.8 Z" fill="${c.light}" ${outline}/>
+        <path d="M30 45.4 L30 50.4" stroke="${c.dark}" stroke-width="0.8"/><circle cx="30" cy="48.4" r="0.6" fill="#fff"/>${shade}`;
+    case 'stripes':
+      return `${neck}${cloth}<clipPath id="${c.id}-clip"><path d="${body}"/></clipPath>
+        <g clip-path="url(#${c.id}-clip)" fill="#3d2b3f" opacity="0.75"><rect x="16" y="48" width="28" height="2.6"/><rect x="16" y="53.4" width="28" height="2.6"/><rect x="16" y="58.8" width="28" height="2.6"/></g>
+        <path d="${body}" fill="none" ${outline}/>`;
+    case 'hoodie':
+    default:
+      return `${neck}${cloth}<path d="M22.4 44.6 Q30 50 37.6 44.6" fill="none" stroke="${c.dark}" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M28 47.4 L27.6 51.6 M32 47.4 L32.4 51.6" stroke="#fff" stroke-width="0.8" stroke-linecap="round"/>
+        <path d="M24 56 L36 56 L35 61 L25 61 Z" fill="${c.dark}" opacity="0.35"/>${shade}`;
+  }
+}
+
+// ---------------------------------------------------------------- Face
+
+function face(c) {
+  const brow = c.hairDark;
+  return `
+    <path d="M19.6 21.6 Q22.4 20 25.2 21.4" stroke="${brow}" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <path d="M34.8 21.4 Q37.6 20 40.4 21.6" stroke="${brow}" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <g class="eyes-open">
+      <ellipse class="eye" cx="23.4" cy="28.6" rx="3.3" ry="4.1" fill="url(#${c.id}-iris)"/>
+      <ellipse class="eye" cx="36.6" cy="28.6" rx="3.3" ry="4.1" fill="url(#${c.id}-iris)"/>
+      <g class="shine"><circle cx="24.6" cy="27" r="1.35" fill="#fff"/><circle cx="37.8" cy="27" r="1.35" fill="#fff"/>
+        <circle cx="22.4" cy="30.4" r="0.6" fill="#fff" opacity="0.85"/><circle cx="35.6" cy="30.4" r="0.6" fill="#fff" opacity="0.85"/></g>
+    </g>
+    <g class="eyes-happy" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linecap="round">
+      <path d="M20.2 29.4 Q23.4 25.6 26.6 29.4"/><path d="M33.4 29.4 Q36.6 25.6 39.8 29.4"/>
+    </g>
+    <ellipse cx="18.8" cy="33.6" rx="3" ry="1.8" fill="#ff8fab" opacity="0.45"/>
+    <ellipse cx="41.2" cy="33.6" rx="3" ry="1.8" fill="#ff8fab" opacity="0.45"/>
+    <path d="M29.4 32.4 Q30 33.3 30.6 32.4" stroke="${c.skinDark}" stroke-width="1" fill="none" stroke-linecap="round"/>
+    <path class="mouth mouth-smile" d="M27.6 35.4 Q30 37.6 32.4 35.4" stroke="${ink}" stroke-width="1.15" fill="none" stroke-linecap="round"/>
+    <g class="mouth mouth-open"><path d="M27 35 Q30 34.7 33 35 Q32.2 39.6 30 39.6 Q27.8 39.6 27 35 Z" fill="#b83250" ${outline}/>
+      <ellipse cx="30" cy="38.3" rx="1.7" ry="0.9" fill="#ff8fa3"/></g>`;
+}
+
+// ---------------------------------------------------------------- Hair
+
+function hairBehind(c) {
+  const h = `url(#${c.id}-hair)`;
+  switch (c.look.hairStyle) {
     case 'long':
-      return `<path d="M6.5 33 Q3.5 5 20 4.5 Q36.5 5 33.5 33 Q30 35 27 33 L13 33 Q10 35 6.5 33 Z" fill="${h}"/>`;
-    case 'ponytail':
-      return `<ellipse cx="33.5" cy="19" rx="3.6" ry="8" fill="${h}" transform="rotate(20 33.5 19)"/>`;
+      return `<path d="M11.6 48 Q7 10 30 9 Q53 10 48.4 48 Q44 51 40.4 47.6 L40 30 L20 30 L19.6 47.6 Q16 51 11.6 48 Z" fill="${h}" ${outline}/>`;
+    case 'bob':
+      return `<path d="M11.6 37.6 Q9 9 30 8.6 Q51 9 48.4 37.6 Q45.6 39.6 42.6 37.6 L42 27 L18 27 L17.4 37.6 Q14.4 39.6 11.6 37.6 Z" fill="${h}" ${outline}/>`;
     case 'bun':
-      return `<circle cx="20" cy="3.6" r="5" fill="${h}"/>`;
+      return `<circle cx="30" cy="8.4" r="6.6" fill="${h}" ${outline}/><path d="M26.6 6 Q29 4 31.6 4.8" stroke="rgba(255,255,255,0.4)" stroke-width="1" fill="none" stroke-linecap="round"/>`;
+    case 'ponytail':
+      return `<ellipse cx="47.6" cy="31" rx="4.6" ry="10.6" fill="${h}" ${outline} transform="rotate(24 47.6 31)"/>`;
+    case 'curly':
+      return [[13.6, 22], [12.8, 31], [46.4, 22], [47.2, 31]]
+        .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="${h}" ${outline}/>`).join('');
     default:
       return '';
   }
 }
 
-function hairFront(look) {
-  const h = look.hair;
-  switch (look.hairStyle) {
+function hairFront(c) {
+  const h = `url(#${c.id}-hair)`;
+  const shine = `<path d="M18.6 15.6 Q22 11.6 27 11" stroke="rgba(255,255,255,0.45)" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
+  switch (c.look.hairStyle) {
     case 'spiky':
-      return `<path d="M7 18 L7.6 8 L11.5 10.5 L13.5 3 L17.5 8 L21 1.5 L23.5 7.5 L28 3.5 L29 10 L33 8.5 L33 18 Q29.5 10.5 20 10.5 Q10.5 10.5 7 18 Z" fill="${h}"/>`;
+      return `<path d="M13 25 L13.6 14 L18 16.6 L20 9 L24.6 14 L28.6 6.4 L32 13.6 L37 8.4 L38.4 15.4 L43 13 L47 25 Q43 18.4 37 18 Q33 21.6 26 19.4 Q19.6 21.4 13 25 Z" fill="${h}" ${outline}/>${shine}`;
     case 'bob':
-      return `<path d="M6 24 Q4.5 4.5 20 4.5 Q35.5 4.5 34 24 L31 24 Q31.5 12 25 10.5 Q21 14 12 12 Q9 15 9 24 Z" fill="${h}"/>`;
-    case 'curly':
-      return [[9, 12, 4.6], [13, 7.5, 4.6], [20, 5.5, 5], [27, 7.5, 4.6], [31, 12, 4.6]]
-        .map(([cx, cy, r]) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${h}"/>`).join('');
+      return `<path d="M13.6 26 Q13.4 10.4 30 10 Q46.6 10.4 46.4 26 Q43 18 37 17.6 Q32 22 24 18.8 Q18.4 20.6 13.6 26 Z" fill="${h}" ${outline}/>${shine}`;
     case 'long':
+      return `<path d="M13.4 27 Q13 10.4 30 10 Q47 10.4 46.6 27 Q44.6 19 36 16.6 Q30 22.4 21 18.4 Q16 21.4 13.4 27 Z" fill="${h}" ${outline}/>${shine}`;
+    case 'curly':
+      return [[17, 15.6], [22.6, 11.4], [30, 9.8], [37.4, 11.4], [43, 15.6], [14.4, 21], [45.6, 21]]
+        .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5.4" fill="${h}" ${outline}/>`).join('')
+        + `<path d="M15 19 Q30 13 45 19 Q30 17 15 19 Z" fill="${h}"/>`;
     case 'bun':
     case 'ponytail':
     case 'short':
     default:
-      return `<path d="M7 17.5 Q7 4.5 20 4.5 Q33 4.5 33 17.5 Q30 10 23 10.5 Q18.5 13.5 12.5 12 Q9 14 7 17.5 Z" fill="${h}"/>`;
+      return `<path d="M13.2 26 Q12.6 10 30 9.6 Q47.4 10 46.8 26 Q44.4 18.4 37.6 17.2 Q33.4 21.4 26.4 19 Q21 21.6 17 19.6 Q14.6 22 13.2 26 Z" fill="${h}" ${outline}/>${shine}`;
   }
 }
 
-function headAccessory(accessory) {
-  switch (accessory) {
+// ---------------------------------------------------------------- Accessories
+
+function headAccessory(c) {
+  switch (c.look.accessory) {
     case 'glasses':
-      return `<g fill="rgba(255,255,255,0.18)" stroke="${ink}" stroke-width="1"><circle cx="15" cy="19.5" r="4"/><circle cx="25" cy="19.5" r="4"/></g><path d="M19 19.3 L21 19.3" stroke="${ink}" stroke-width="1"/>`;
+      return `<g ${outline} fill="rgba(255,255,255,0.18)"><circle cx="23.4" cy="28.6" r="5.2"/><circle cx="36.6" cy="28.6" r="5.2"/></g>
+        <path d="M28.6 28.2 Q30 27.2 31.4 28.2" ${outline} fill="none"/>
+        <path d="M20.6 25.6 L22.4 24.6 M33.8 25.6 L35.6 24.6" stroke="#fff" stroke-width="0.9" stroke-linecap="round" opacity="0.8"/>`;
     case 'headset':
-      return `<path d="M6.5 19 Q6.5 2.5 20 2.5 Q33.5 2.5 33.5 19" fill="none" stroke="#374151" stroke-width="2"/>
-        <rect x="4.3" y="15.5" width="4.4" height="7.5" rx="2" fill="#374151"/><rect x="31.3" y="15.5" width="4.4" height="7.5" rx="2" fill="#374151"/>
-        <path d="M6.5 22.5 Q8.5 28 15 27" fill="none" stroke="#374151" stroke-width="1.1"/><circle cx="15.3" cy="27" r="1.2" fill="#374151"/>`;
+      return `<path d="M11.6 28 Q11.6 7.6 30 7.6 Q48.4 7.6 48.4 28" fill="none" stroke="#334155" stroke-width="2.4"/>
+        <rect x="8.4" y="24" width="5.6" height="9.4" rx="2.6" fill="#475569" ${outline}/><rect x="46" y="24" width="5.6" height="9.4" rx="2.6" fill="#475569" ${outline}/>
+        <path d="M11.4 33 Q13.6 39.6 21.6 38.4" fill="none" stroke="#334155" stroke-width="1.3"/><circle cx="21.8" cy="38.4" r="1.4" fill="#334155"/>`;
     case 'beanie':
-      return `<path d="M6.8 14.5 Q7 1.5 20 1.5 Q33 1.5 33.2 14.5 Z" fill="#c2410c"/><rect x="6" y="12.2" width="28" height="4.2" rx="2.1" fill="#9a3412"/><circle cx="20" cy="1.4" r="2.8" fill="#fdba74"/>`;
+      return `<path d="M13 22.6 Q13.4 5.4 30 5.4 Q46.6 5.4 47 22.6 Z" fill="#e66a3c" ${outline}/>
+        <path d="M18 18 L18 8.8 M22.6 18 L22.6 6.8 M27.2 18 L27.2 5.8 M31.8 18 L31.8 5.8 M36.4 18 L36.4 6.6 M41 18 L41 8.4" stroke="#c4502a" stroke-width="0.8"/>
+        <rect x="12" y="18.6" width="36" height="5.6" rx="2.8" fill="#c4502a" ${outline}/><circle cx="30" cy="5" r="4.2" fill="#ffd0a8" ${outline}/>`;
     case 'cap':
-      return `<path d="M7 13.5 Q7.5 2.5 20 2.5 Q32.5 2.5 33 13.5 Z" fill="#16a34a"/><path d="M20 12.3 L38 13 Q38 15.4 32 15.4 L20 14.8 Z" fill="#15803d"/><circle cx="20" cy="2.8" r="1.2" fill="#15803d"/>`;
+      return `<path d="M13.4 21 Q14 6.6 30 6.6 Q46 6.6 46.6 21 Z" fill="#22a35a" ${outline}/>
+        <path d="M30 19.4 L54.6 20.4 Q54.6 24 46.4 24 L30 23 Z" fill="#15803d" ${outline}/>
+        <circle cx="30" cy="13" r="2.6" fill="#fff"/><path d="M29 13 L30 14.2 L31.4 12" stroke="#22a35a" stroke-width="0.8" fill="none"/>`;
     case 'bow':
-      return `<g transform="translate(28 6.5) rotate(18)"><path d="M0 0 L-6 -4.2 L-6 4.2 Z M0 0 L6 -4.2 L6 4.2 Z" fill="#f472b6"/><circle r="1.7" fill="#db2777"/></g>`;
+      return `<g transform="translate(41.6 12) rotate(16)"><path d="M0 0 L-7 -5 L-7 5 Z M0 0 L7 -5 L7 5 Z" fill="#fb7185" ${outline}/><circle r="2" fill="#e11d48" ${outline}/></g>`;
     case 'antenna':
-      return `<g stroke="${ink}" stroke-width="1" fill="none"><path d="M15 6 Q12 -0.5 9.5 0"/><path d="M25 6 Q28 -0.5 30.5 0"/></g>
-        <circle cx="9.5" cy="0.3" r="2" fill="#facc15"/><circle cx="30.5" cy="0.3" r="2" fill="#facc15"/>`;
+      return `<path d="M14 20 Q30 8 46 20" fill="none" stroke="${ink}" stroke-width="1.6"/>
+        <path d="M23 13.4 Q20 5 15.6 4.4 M37 13.4 Q40 5 44.4 4.4" stroke="${ink}" stroke-width="1.2" fill="none"/>
+        <circle cx="15.4" cy="4.4" r="2.6" fill="#facc15" ${outline}/><circle cx="44.6" cy="4.4" r="2.6" fill="#facc15" ${outline}/>`;
     default:
       return '';
   }
 }
 
-function bodyAccessory(accessory) {
-  switch (accessory) {
+function heldItem(c) {
+  switch (c.look.accessory) {
     case 'clipboard':
-      return `<g class="prop"><rect x="27" y="36" width="8" height="10" rx="1.2" fill="#fef3c7" stroke="#92400e" stroke-width="0.8"/>
-        <rect x="29.5" y="35" width="3" height="2" rx="0.6" fill="#92400e"/><path d="M28.5 39.5 H33.5 M28.5 41.5 H33.5 M28.5 43.5 H31.5" stroke="#b45309" stroke-width="0.6"/></g>`;
+      return `<g class="prop"><rect x="43.4" y="50.6" width="9" height="11.6" rx="1.4" fill="#fdf6e3" ${outline}/>
+        <rect x="46" y="49.4" width="3.8" height="2.4" rx="0.8" fill="#a16207" ${outline}/>
+        <path d="M45.2 54.6 H50.6 M45.2 56.8 H50.6 M45.2 59 H48.6" stroke="#d6a35c" stroke-width="0.7"/></g>`;
     case 'magnifier':
-      return `<g class="prop"><circle cx="33" cy="40" r="3.4" fill="rgba(186,230,253,0.75)" stroke="#475569" stroke-width="1.3"/><path d="M31 42.6 L29.4 45" stroke="#475569" stroke-width="1.7" stroke-linecap="round"/></g>`;
+      return `<g class="prop"><path d="M47.6 59.6 L50.4 64.4" stroke="#7c5a3a" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="46.4" cy="56.4" r="4.2" fill="rgba(186,230,253,0.75)" ${outline}/><path d="M44.4 54.6 Q45.4 53.6 46.8 53.6" stroke="#fff" stroke-width="0.9" fill="none" stroke-linecap="round"/></g>`;
     default:
       return '';
   }
+}
+
+// ---------------------------------------------------------------- Colour helpers
+
+/** Lightens (positive) or darkens (negative) a #rrggbb colour by a percentage. */
+function tint(hex, percent) {
+  const n = parseInt(String(hex).replace('#', ''), 16);
+  if (Number.isNaN(n)) return hex;
+  const adjust = (v) => Math.max(0, Math.min(255, Math.round(v + (percent / 100) * (percent > 0 ? 255 - v : v))));
+  const r = adjust((n >> 16) & 255);
+  const g = adjust((n >> 8) & 255);
+  const b = adjust(n & 255);
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+}
+
+function hash(text) {
+  let h = 0;
+  for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h;
 }
