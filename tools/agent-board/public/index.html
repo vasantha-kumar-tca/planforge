@@ -2,62 +2,95 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="board-key" content="__BOARD_KEY__">
+  <meta name="color-scheme" content="light dark">
   <title>Agent Board · __BOARD_TITLE__</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏢</text></svg>">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/vendor/nunito/index.css">
   <link rel="stylesheet" href="/vendor/xterm.css">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/cosy.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">🏢 <strong>Agent Board</strong> <span class="muted" id="repo-name"></span></div>
-    <div class="session-controls">
-      <select id="session-select" aria-label="Session"></select>
-      <label class="toggle"><input type="checkbox" id="follow-latest" checked> Follow latest</label>
-    </div>
-    <div class="replay" aria-label="Replay">
-      <button id="replay-play" class="icon-button" title="Replay this session">▶</button>
-      <input id="replay-slider" type="range" min="0" max="1000" value="1000" aria-label="Replay position">
-      <span id="replay-label" class="pill live">● Live</span>
-    </div>
-    <div class="top-actions">
-      <button id="notify-button" class="ghost">🔔 Notify me</button>
-      <button id="talk-toggle" class="ghost">💬 Talk panel</button>
-      <span id="connection" class="pill">connecting…</span>
-    </div>
-  </header>
+  <a class="skip-link" href="#view">Skip to content</a>
+  <div class="app" id="app">
+    <header class="appbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">🏢</span>
+        <div class="brand-text"><strong>Agent Board</strong><span id="repo-name" class="brand-sub"></span></div>
+      </div>
 
-  <nav class="tabs" aria-label="Views">
-    <button data-view="floor" class="active">🗺️ Floor</button>
-    <button data-view="office">🏢 Desks</button>
-    <button data-view="board">🗂️ Board</button>
-    <button data-view="chat"># team</button>
-    <button data-view="standup">☕ Standup</button>
-    <button data-view="terminals">🖥️ Terminals</button>
-    <button data-view="team">👥 Team</button>
-    <button data-view="insights">📊 Insights</button>
-  </nav>
+      <div class="appbar-controls" id="appbar-controls">
+        <label class="field">
+          <span class="field-label">Session</span>
+          <select id="session-select"></select>
+        </label>
+        <label class="switch" title="Follow the latest session" aria-label="Follow the latest session">
+          <input type="checkbox" id="follow-latest" checked>
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>Follow latest</span>
+        </label>
+        <div class="replay" role="group" aria-label="Replay">
+          <button id="replay-play" class="icon-button" title="Replay this session" aria-label="Play replay">▶</button>
+          <input id="replay-slider" type="range" min="0" max="1000" value="1000" aria-label="Replay position">
+          <button id="replay-label" class="pill live" title="Back to live">● Live</button>
+        </div>
+      </div>
 
-  <div class="layout">
+      <div class="appbar-actions">
+        <span id="connection" class="pill" role="status">connecting…</span>
+        <button id="notify-button" class="icon-button" title="Desktop notifications" aria-label="Enable notifications">🔔</button>
+        <button id="theme-button" class="icon-button" title="Theme: system" aria-label="Change theme">🌓</button>
+        <button id="talk-toggle" class="icon-button talk-toggle" title="Show or hide the talk panel" aria-label="Toggle talk panel">💬</button>
+        <button id="menu-button" class="icon-button menu-button" aria-expanded="false" aria-controls="appbar-controls" aria-label="Session and replay controls">⋯</button>
+      </div>
+    </header>
+
+    <nav class="nav" aria-label="Views">
+      <button data-view="floor" class="active"><span class="nav-icon" aria-hidden="true">🗺️</span><span class="nav-label">Floor</span></button>
+      <button data-view="office"><span class="nav-icon" aria-hidden="true">🏢</span><span class="nav-label">Desks</span></button>
+      <button data-view="board"><span class="nav-icon" aria-hidden="true">🗂️</span><span class="nav-label">Board</span></button>
+      <button data-view="chat"><span class="nav-icon" aria-hidden="true">💬</span><span class="nav-label">Team chat</span></button>
+      <button data-view="standup"><span class="nav-icon" aria-hidden="true">☕</span><span class="nav-label">Standup</span></button>
+      <button data-view="terminals"><span class="nav-icon" aria-hidden="true">🖥️</span><span class="nav-label">Terminals</span></button>
+      <button data-view="team"><span class="nav-icon" aria-hidden="true">👥</span><span class="nav-label">Team</span></button>
+      <button data-view="insights"><span class="nav-icon" aria-hidden="true">📊</span><span class="nav-label">Insights</span></button>
+    </nav>
+
     <main id="view" tabindex="-1"></main>
+
+    <div id="talk-resizer" class="talk-resizer" role="separator" aria-orientation="vertical" aria-label="Resize talk panel" tabindex="0"></div>
+
     <aside id="talk" class="talk" aria-label="Talk to the main agent">
       <header class="talk-head">
         <span id="talk-avatar" class="avatar lg" style="--c:#f97316"></span>
-        <div><strong id="talk-name">Lead</strong> <span id="talk-role" class="muted small"></span><br><span id="talk-status" class="pill">Offline</span></div>
+        <div class="talk-who">
+          <strong id="talk-name">Lead</strong>
+          <span id="talk-role" class="muted small"></span>
+          <span id="talk-status" class="pill">Offline</span>
+        </div>
         <div class="talk-actions">
-          <button id="talk-resume" title="Continue your last conversation">↩ Resume</button>
-          <button id="talk-start" class="ghost" title="Start a fresh conversation">＋ New</button>
-          <button id="talk-stop" class="ghost" hidden>■ Stop</button>
+          <button id="talk-resume" class="button primary" title="Continue your last conversation">↩ Resume</button>
+          <button id="talk-start" class="button" title="Start a fresh conversation">＋ New</button>
+          <button id="talk-stop" class="button danger" hidden>■ Stop</button>
+          <button id="talk-close" class="icon-button talk-close" aria-label="Close talk panel">✕</button>
         </div>
       </header>
       <div id="talk-terminal" class="talk-terminal"></div>
       <form id="talk-form" class="talk-form">
         <textarea id="talk-input" rows="2" disabled placeholder="Start or resume to chat"></textarea>
-        <button id="talk-send" type="submit" disabled>Send</button>
+        <button id="talk-send" class="button primary" type="submit" disabled>Send</button>
       </form>
     </aside>
   </div>
+
+  <button id="talk-fab" class="talk-fab" aria-label="Open the talk panel">
+    <span id="talk-fab-avatar" class="avatar lg"></span>
+    <span class="fab-dot" aria-hidden="true"></span>
+  </button>
+  <div id="scrim" class="scrim" hidden></div>
   <div id="modal-root"></div>
 
   <script src="/vendor/xterm.js"></script>

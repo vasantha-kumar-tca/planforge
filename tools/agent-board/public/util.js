@@ -70,7 +70,8 @@ export function formatTokens(n) {
 
 export function avatar(member, size = '') {
   const p = member.persona;
-  return `<span class="avatar ${size}" style="--c:${p.color}" title="${escapeHtml(p.nickname)} · ${escapeHtml(member.name)}">${characterHeadSvg(p)}</span>`;
+  const face = p.emojiAvatar ? `<span class="avatar-emoji">${p.avatar}</span>` : characterHeadSvg(p);
+  return `<span class="avatar ${size}" style="--c:${p.color}" title="${escapeHtml(p.nickname)} · ${escapeHtml(member.name)}">${face}</span>`;
 }
 
 export function toolIcon(name) {
