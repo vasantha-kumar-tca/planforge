@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.cs     text eol=lf diff=csharp
+*.slnx   text eol=lf
+*.csproj text eol=lf
+*.ps1    text eol=crlf
+*.cmd    text eol=crlf
+*.png    binary
+*.jpg    binary
+*.pptx   binary
+*.potx   binary

@@ -1,0 +1,60 @@
+---
+name: add-use-case
+description: Backend-dev recipe for a ReqMapper application use case in ReqMapper.Application - command or query record, response DTO, validator, handler with one HandleAsync method returning Result, ports it needs, mapping between domain, DTOs and agent contracts, DI registration, and unit tests.
+context: fork
+agent: backend-dev
+---
+
+# Add a use case
+
+## Task
+
+$ARGUMENTS
+
+(If no task is given above, apply this skill to the task in your brief.)
+
+Location: `src/App/ReqMapper.Application/<Feature>/<UseCase>/`, e.g.
+`ResourcePool/AddTeamMember/`.
+
+## Files
+
+| File | Content |
+|---|---|
+| `AddTeamMemberCommand.cs` | `public sealed record AddTeamMemberCommand(string Name, int WeeklyHours, IReadOnlyList<SkillInput> Skills);` |
+| `AddTeamMemberValidator.cs` | `internal sealed`; returns `Result` with field-level errors (required, lengths, ranges, known enums) |
+| `TeamMemberResponse.cs` | response record; only what callers need, never a domain entity |
+| `AddTeamMemberHandler.cs` | `public sealed class` with `Task<Result<TeamMemberResponse>> HandleAsync(AddTeamMemberCommand command, CancellationToken cancellationToken)` |
+
+## Handler shape
+
+1. Validate input (validator). Return its errors as `Result` failure.
+2. Load what is needed through **ports** (`IResourcePoolRepository`), declared in
+   `Application/<Feature>/` with the minimum members.
+3. Create or change domain objects through their methods; propagate domain `Result` errors.
+4. Persist through the port; map to the response DTO.
+
+Keep handlers short and linear. Extract a private method or a small collaborator when a step
+grows, never a "helper" class.
+
+## Shared building blocks (create once, in `Application/Common/`)
+
+- `Result`, `Result<T>`, `Error` (code, message, type: Validation | NotFound | Conflict |
+  Failure). The Api maps `Error.Type` to HTTP status codes.
+- Mapping lives in static `<Feature>Mappings` extension methods (`ToResponse()`), or, for agents,
+  `ToAgentContract()` methods in Infrastructure adapters. No mapping library.
+
+## Agents
+
+A use case that runs agents calls the agents library only through its facade/contracts from
+`ReqMapper.Agents.Abstractions` (e.g. `IPlanningWorkflow`), never agent classes directly.
+
+## Registration and tests
+
+- Register the handler (scoped) in `Application/DependencyInjection.cs`.
+- `tests/ReqMapper.Application.Tests/<Feature>/<UseCase>HandlerTests.cs`: success, each
+  validation error, each domain/business failure, port interactions that matter (with
+  NSubstitute). Create the project if missing.
+
+## Verify
+
+Build and tests green.

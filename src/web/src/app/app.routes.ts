@@ -1,0 +1,4 @@
+import { type Routes } from '@angular/router';
+
+/** Feature routes are lazy-loaded: each feature adds one loadChildren or loadComponent entry. */
+export const routes: Routes = [];

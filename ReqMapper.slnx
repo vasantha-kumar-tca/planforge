@@ -1,0 +1,26 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="CLAUDE.md" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Agents/">
+    <Project Path="src/Agents/ReqMapper.Agents.Abstractions/ReqMapper.Agents.Abstractions.csproj" />
+    <Project Path="src/Agents/ReqMapper.Agents/ReqMapper.Agents.csproj" />
+    <Project Path="src/Agents/ReqMapper.Agents.Presentation/ReqMapper.Agents.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/App/">
+    <Project Path="src/App/ReqMapper.Domain/ReqMapper.Domain.csproj" />
+    <Project Path="src/App/ReqMapper.Application/ReqMapper.Application.csproj" />
+    <Project Path="src/App/ReqMapper.Infrastructure/ReqMapper.Infrastructure.csproj" />
+    <Project Path="src/App/ReqMapper.Api/ReqMapper.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ReqMapper.ArchitectureTests/ReqMapper.ArchitectureTests.csproj" />
+    <Project Path="tests/ReqMapper.Api.IntegrationTests/ReqMapper.Api.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

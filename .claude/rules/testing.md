@@ -1,0 +1,51 @@
+---
+paths:
+  - "tests/**"
+  - "src/web/**/*.spec.ts"
+---
+
+# Testing standard
+
+Every change ships with tests in the same change. Tests are documentation: a newcomer should
+understand a feature's behaviour from its test names alone.
+
+## Backend (xUnit v3, Shouldly, NSubstitute)
+
+- One test project per source project: `tests/<Project>.Tests`, folders mirror the source.
+  API tests live in `tests/ReqMapper.Api.IntegrationTests` (WebApplicationFactory).
+- Test class per unit under test: `<ClassName>Tests`. Test names describe behaviour in plain
+  words: `Assign_fails_when_engineer_has_no_remaining_capacity`.
+- Arrange / Act / Assert, separated by blank lines. One behaviour per test; several asserts are
+  fine when they describe one outcome.
+- Assertions with Shouldly (`result.ShouldBe(...)`). Do not use FluentAssertions (its licence
+  changed).
+- Mock only ports (interfaces at architecture boundaries) with NSubstitute. Never mock the class
+  under test, value objects, or the domain. Prefer real domain objects built by small
+  `...Builder`/factory helpers in a `TestData/` folder.
+- No real network, no real LLM, no shared mutable state, no `Thread.Sleep`, no dependence on
+  test order or the current time (inject `TimeProvider`; use `FakeTimeProvider`).
+- Integration tests use a fresh SQLite in-memory database per test class.
+- Use `TestContext.Current.CancellationToken` for async calls.
+
+## What must be tested
+
+- Domain rules and invariants: every rule, including boundaries (exactly at capacity, zero,
+  negative).
+- Use cases: success path, each validation failure, each business failure.
+- Deterministic agent tools: exhaustively; these protect the "no hallucinated capacity" promise.
+- Endpoints: status codes and response shapes, including ProblemDetails for failures.
+- Architecture rules: update `ReqMapper.ArchitectureTests` when a new project or rule appears.
+
+## Frontend (Vitest via `ng test`)
+
+- `.spec.ts` next to every component, store, service and pipe.
+- Test behaviour through the DOM for components (what the user sees and does), and through
+  public signals/methods for stores. Do not test private members.
+- Mock HTTP with `provideHttpClientTesting()` + `HttpTestingController`; never real calls.
+- Use `fixture.whenStable()` with signals; no arbitrary timeouts.
+
+## Never
+
+- Skip, comment out, or weaken a failing test to make the build green. Fix the code, or if the
+  test is wrong, fix the test and explain why in the commit message.
+- Assert on implementation details (private methods, call counts on non-port collaborators).

@@ -1,0 +1,31 @@
+# No shortcuts
+
+Applies to all work. This codebase is read and demonstrated by people, so maintainability beats
+speed. If one of these is truly needed, stop and ask the user, or record an ADR.
+
+## Never
+
+- Suppress a warning, analyzer or lint rule in code (`#pragma warning disable`,
+  `[SuppressMessage]`, `// eslint-disable`, `@ts-ignore`, `as any`, `!`). Fix the cause.
+- Disable, skip or weaken tests, hooks, or build checks to get green.
+- Hard-code values that belong in configuration or constants (URLs, model names, hours, limits).
+- Put business logic in endpoints, Angular components, EF configurations, or prompts.
+- Let the LLM do arithmetic or enforce constraints that C# can check deterministically.
+- Create "God" classes, `Helper`/`Util`/`Manager`/`Common` dumping grounds, or service locators.
+- Catch and ignore exceptions; return `null` to signal failure where a `Result` is expected.
+- Duplicate code instead of extracting it, or extract prematurely for a single use.
+- Leave commented-out code, debug output (`Console.WriteLine`, `console.log`), or unreferenced
+  files and dependencies behind.
+- Add a NuGet or npm package without saying why in the change summary (and an ADR if it
+  shapes the architecture).
+- Mix unrelated changes (refactor + feature) in one change.
+- Generate placeholder or fake data paths that look real ("mock" responses in production code).
+- Edit generated files, lock files by hand, or files under `bin/`, `obj/`, `dist/`, `node_modules/`.
+
+## Always
+
+- Name things so the code reads like the domain: `ResourcePool`, `CapacityPolicy`,
+  `SkillGap`, `TechBlueprint`. Avoid abbreviations except well-known ones (`Id`, `Dto`, `Api`).
+- Keep functions small and at one level of abstraction.
+- Leave code a little cleaner than you found it, within the scope of the task.
+- When unsure whether something is a shortcut, assume it is and ask.
