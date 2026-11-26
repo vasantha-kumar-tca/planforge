@@ -9,8 +9,14 @@
 // - Cursor: eyes follow it; if it rests, one curious agent strolls over; hover = happy face,
 //   click = greeting with hearts, double-click = their terminal.
 //
+// - Biscuit the office cat naps in sunny spots, eats, grooms, rubs against people, and is
+//   curious about the cursor. Click her for a purr.
+// - Dance party: when a ticket is delivered or the build turns green again after failing,
+//   everyone dances under falling confetti. The 🎉 button throws one any time.
+//
 // Movement follows a small walking map (rooms, doorways, hallway) instead of straight lines, so
 // nobody walks through walls. The DOM is kept between updates so walking animates.
+import { CatName, catPersona, catSvg } from '../cat.js';
 import { characterSvg } from '../character.js';
 import { furniture } from '../furniture.js';
 import { hashOf } from '../persona-generator.js';
@@ -24,6 +30,24 @@ const WalkSpeed = 3.4; // floor-percent per second: slow and steady
 const TickMs = 1000;
 const CursorRestMs = 1400;
 const CuriosityCooldownMs = 18_000;
+const CatSpeed = 5; // cats trot a little faster than people stroll
+const PartyMs = 9000;
+const ConfettiPieces = 70;
+const confettiColors = ['#ff6f91', '#ffc75f', '#845ec2', '#00c9a7', '#4d8bf5', '#f9f871', '#ff9671'];
+
+// Biscuit's favourite places: sunny window spots, rugs, the beanbag, under desks, her bowl.
+const catSpots = [
+  { at: [64, 12], doing: 'nap', emote: '💤', text: 'Sunbathing by the window.', stay: [45, 120] },
+  { at: [36, 12], doing: 'nap', emote: '💤', text: 'Napping in the sun.', stay: [45, 120] },
+  { at: [70, 28], doing: 'groom', emote: '✨', text: 'Grooming on the rug.', stay: [20, 40] },
+  { at: [87, 26], doing: 'nap', emote: '💤', text: 'Stole the beanbag.', stay: [60, 140] },
+  { at: [86, 85], doing: 'nap', emote: '💤', text: 'Curled up on the rug.', stay: [50, 120] },
+  { at: [31, 72], doing: 'sit', emote: '👀', text: 'Hiding under a desk.', stay: [20, 45] },
+  { at: [50, 94], doing: 'sit', emote: '🐾', text: 'Watching the office.', stay: [20, 40] },
+  { at: [8, 45.5], doing: 'eat', emote: '🐟', text: 'Snack time!', stay: [12, 20] },
+  { at: [45, 44.5], doing: 'groom', emote: '✨', text: 'Stretching in the hallway.', stay: [12, 25] },
+];
+const catGreetings = ['Mrrp! 💕', 'Purrrr…', '*slow blink*', 'Meow?', '*headbutt*', 'Prrrt!'];
 
 // ---------------------------------------------------------------- Floor plan (percent of the floor)
 const rooms = {
@@ -97,6 +121,7 @@ export function updateFloor(root, model) {
     root.dataset.layout = layout.signature;
     actors.clear();
     reserved.clear();
+    resetCelebrations();
     wireFloor(root.querySelector('.floor'));
   }
   const tokens = root.querySelector('.floor-tokens');
@@ -108,6 +133,8 @@ export function updateFloor(root, model) {
     }
     applyPlacement(token, placement);
   }
+  ensureCat(tokens);
+  celebrateNews(model);
   updateRoomState(root, model, layout);
 }
 
@@ -247,10 +274,11 @@ function tick() {
   const now = Date.now();
   maybeVisitCursor(now);
   for (const [name, actor] of actors) {
-    if (actor.mode !== 'roam' || actor.walking || now < actor.nextDecisionAt) continue;
+    if ((actor.mode !== 'roam' && actor.mode !== 'cat') || actor.walking || now < actor.nextDecisionAt) continue;
     const token = tokenOf(name);
     if (!token || token.dataset.greeting) continue;
-    chooseActivity(token, actor, now);
+    if (actor.mode === 'cat') chooseCatActivity(token, actor, now);
+    else chooseActivity(token, actor, now);
   }
 }
 
@@ -336,8 +364,9 @@ function walkTo(token, target, pose = 'stand', onArrive = null) {
   const actor = actors.get(token.dataset.agent);
   if (!actor) return 0;
   const walkId = ++actor.walkId;
+  const speed = actor.speed ?? WalkSpeed;
   const route = [...findPath(actor.pos, target), target];
-  const totalMs = route.reduce((sum, point, i) => sum + segmentMs(i === 0 ? actor.pos : route[i - 1], point), 0);
+  const totalMs = route.reduce((sum, point, i) => sum + segmentMs(i === 0 ? actor.pos : route[i - 1], point, speed), 0);
 
   actor.walking = true;
   setPose(token, 'stand');
@@ -353,7 +382,7 @@ function walkTo(token, target, pose = 'stand', onArrive = null) {
       return;
     }
     const point = route[index];
-    const ms = segmentMs(from, point);
+    const ms = segmentMs(from, point, speed);
     faceTowards(token, point[0], from[0]);
     place(token, point, ms);
     actor.pos = point;
@@ -364,8 +393,8 @@ function walkTo(token, target, pose = 'stand', onArrive = null) {
   return totalMs;
 }
 
-function segmentMs(a, b) {
-  return Math.round((Math.hypot(b[0] - a[0], b[1] - a[1]) / WalkSpeed) * 1000);
+function segmentMs(a, b, speed = WalkSpeed) {
+  return Math.round((Math.hypot(b[0] - a[0], b[1] - a[1]) / speed) * 1000);
 }
 
 /** Shortest route through the walking map between the nodes nearest to start and end. */
@@ -495,6 +524,7 @@ function tokenOf(name) {
 function wireFloor(floor) {
   floorEl = floor;
   if (!tickTimer) tickTimer = setInterval(tick, TickMs);
+  floor.closest('.floor-view')?.querySelector('#party-button')?.addEventListener('click', () => throwParty('🎉 Party time! Great work, team!'));
   floor.addEventListener('pointermove', (event) => {
     const rect = floor.getBoundingClientRect();
     cursor.x = ((event.clientX - rect.left) / rect.width) * 100;
@@ -552,7 +582,10 @@ function maybeVisitCursor(now) {
 function greet(token) {
   token.dataset.greeting = '1';
   token.classList.add('happy', 'hop', 'greeting');
-  setBubble(token, '', greetings[Math.floor(Math.random() * greetings.length)]);
+  const isCat = token.dataset.agent === CatName;
+  if (isCat) token.classList.remove('napping');
+  const lines = isCat ? catGreetings : greetings;
+  setBubble(token, '', lines[Math.floor(Math.random() * lines.length)]);
   spawnHearts(token);
   clearTimeout(Number(token.dataset.greetTimer));
   token.dataset.greetTimer = String(setTimeout(() => {
@@ -581,6 +614,149 @@ function emote(token, symbol) {
   el.classList.remove('pop');
   void el.offsetWidth; // restart the animation
   el.classList.add('pop');
+}
+
+// ---------------------------------------------------------------- Biscuit the office cat
+
+function ensureCat(tokens) {
+  if (tokens.querySelector(`[data-agent="${CatName}"]`)) return;
+  const token = document.createElement('button');
+  token.className = 'token cat pose-stand mood-idle';
+  token.dataset.agent = CatName;
+  token.style.setProperty('--c', catPersona.color);
+  token.style.setProperty('--face', '1');
+  token.title = 'Biscuit, the office cat. Click to pet her.';
+  token.innerHTML = `
+    <span class="token-bubble"><span class="token-icon"></span> <span class="token-text"></span></span>
+    <span class="token-emote" aria-hidden="true"></span>
+    <span class="token-body">${catSvg()}</span>
+    <span class="token-shadow"></span>
+    <span class="token-name">${catPersona.nickname} 🐾</span>`;
+  token.addEventListener('click', (event) => {
+    event.stopPropagation();
+    greet(token);
+    spawnHearts(token);
+  });
+  token.addEventListener('pointerenter', () => token.classList.add('happy'));
+  token.addEventListener('pointerleave', () => {
+    if (!token.dataset.greeting) token.classList.remove('happy');
+  });
+  tokens.append(token);
+
+  const spot = catSpots[Math.floor(Math.random() * catSpots.length)];
+  actors.set(CatName, { pos: spot.at, mode: 'cat', walkId: 0, speed: CatSpeed, nextDecisionAt: Date.now() + 20_000 + Math.random() * 40_000 });
+  place(token, spot.at, 0);
+  settleCat(token, spot);
+}
+
+function chooseCatActivity(token, actor, now) {
+  token.classList.remove('napping');
+  const cursorResting = cursor.inside && now - cursor.movedAt > CursorRestMs && roomOf([cursor.x, cursor.y]);
+  if (cursorResting && Math.random() < 0.4) {
+    const spot = clampToRoom([cursor.x + 3, cursor.y + 3], cursor.x, cursor.y);
+    walkTo(token, spot, 'stand', () => settleCat(token, { doing: 'sit', emote: '❓', text: 'What is that thing?' }));
+    actor.nextDecisionAt = now + 25_000;
+    return;
+  }
+  // Rub against whoever is sitting still nearby.
+  const friend = Math.random() < 0.25 ? idleFriendOf(CatName) : null;
+  if (friend) {
+    const [fx, fy] = friend.actor.pos;
+    const spot = clampToRoom([fx + (fx > 50 ? -3 : 3), fy + 1.5], fx, fy);
+    walkTo(token, spot, 'stand', () => {
+      settleCat(token, { doing: 'sit', emote: '💕', text: 'Rubbing against a friend.' });
+      friend.token.classList.add('happy');
+      setTimeout(() => friend.token.classList.remove('happy'), 3000);
+      emote(friend.token, '😻');
+    });
+    actor.nextDecisionAt = now + 20_000 + Math.random() * 15_000;
+    return;
+  }
+  const spot = catSpots[Math.floor(Math.random() * catSpots.length)];
+  const travelMs = walkTo(token, spot.at, 'stand', () => settleCat(token, spot));
+  const [minStay, maxStay] = spot.stay;
+  actor.nextDecisionAt = now + travelMs + (minStay + Math.random() * (maxStay - minStay)) * 1000;
+}
+
+function settleCat(token, spot) {
+  token.classList.toggle('napping', spot.doing === 'nap');
+  token.classList.toggle('grooming', spot.doing === 'groom');
+  token.dataset.activityText = spot.text;
+  setBubble(token, spot.emote, spot.text);
+  emote(token, spot.emote);
+}
+
+// ---------------------------------------------------------------- Dance party
+
+const celebration = { initialised: false, seenDone: new Set(), lastGreenAt: 0, timer: null };
+
+function resetCelebrations() {
+  celebration.initialised = false;
+  celebration.seenDone = new Set();
+  celebration.lastGreenAt = 0;
+}
+
+/** Parties for news that arrives while the board is open (not for history already on screen). */
+function celebrateNews(model) {
+  const done = model.tickets.filter((t) => t.status === 'done');
+  const failures = model.checks.failures;
+  const lastFailureAt = failures.at(-1)?.ts ?? 0;
+  const greenAfterFailure = lastFailureAt ? model.checks.runs.find((c) => c.ts > lastFailureAt && !c.blocked) : null;
+
+  if (!celebration.initialised) {
+    celebration.initialised = true;
+    done.forEach((t) => celebration.seenDone.add(t.key));
+    celebration.lastGreenAt = greenAfterFailure?.ts ?? 0;
+    return;
+  }
+  const delivered = done.filter((t) => !celebration.seenDone.has(t.key));
+  delivered.forEach((t) => celebration.seenDone.add(t.key));
+  if (delivered.length) {
+    const first = delivered[0];
+    throwParty(delivered.length === 1 ? `🎉 ${first.key} delivered: ${shorten(first.title, 40)}` : `🎉 ${delivered.length} tickets delivered!`);
+  }
+  if (greenAfterFailure && greenAfterFailure.ts > celebration.lastGreenAt) {
+    celebration.lastGreenAt = greenAfterFailure.ts;
+    throwParty('✅ The build is green again!');
+  }
+}
+
+function throwParty(message) {
+  if (!floorEl?.isConnected) return;
+  const banner = floorEl.querySelector('.party-banner');
+  banner.textContent = message;
+  floorEl.classList.add('party');
+  rainConfetti(floorEl.querySelector('.confetti'));
+  const notes = ['🎵', '🎶', '✨', '🥳'];
+  [...floorEl.querySelectorAll('.token')].forEach((token, i) => {
+    token.classList.add('dancing', 'happy');
+    token.classList.remove('napping');
+    setTimeout(() => emote(token, notes[i % notes.length]), 200 + i * 150);
+  });
+  clearTimeout(celebration.timer);
+  celebration.timer = setTimeout(() => {
+    floorEl?.classList.remove('party');
+    for (const token of floorEl?.querySelectorAll('.token') ?? []) {
+      token.classList.remove('dancing');
+      if (!token.dataset.greeting) token.classList.remove('happy');
+    }
+  }, PartyMs);
+}
+
+function rainConfetti(layer) {
+  layer.innerHTML = '';
+  for (let i = 0; i < ConfettiPieces; i += 1) {
+    const piece = document.createElement('span');
+    piece.className = 'confetti-piece';
+    piece.style.left = `${Math.random() * 100}%`;
+    piece.style.background = confettiColors[i % confettiColors.length];
+    piece.style.animationDelay = `${(Math.random() * 1.8).toFixed(2)}s`;
+    piece.style.animationDuration = `${(3 + Math.random() * 2.5).toFixed(2)}s`;
+    piece.style.setProperty('--drift', `${(Math.random() * 16 - 8).toFixed(1)}cqw`);
+    piece.style.setProperty('--spin', `${Math.round(360 + Math.random() * 720)}deg`);
+    layer.append(piece);
+  }
+  setTimeout(() => { layer.innerHTML = ''; }, PartyMs);
 }
 
 // ---------------------------------------------------------------- Rooms, lamps and lighting
@@ -627,6 +803,7 @@ function skeleton(model, layout) {
           <h2>🗺️ Office Floor</h2>
           <p>Busy agents sit at their desks; the rest take it easy around the office. Rest your mouse somewhere and someone will come say hi. Click to greet, double-click for a terminal.</p>
         </div>
+        <button class="button party-button" id="party-button" title="Throw a dance party">🎉 Party!</button>
       </header>
       <p class="floor-hint">← Swipe to look around the office →</p>
       <div class="floor-scroll">
@@ -668,6 +845,7 @@ function skeleton(model, layout) {
           ${at(3.5, 95, 3.4, furniture.plant('round'))}
           ${at(93, 89, 5.4, furniture.armchair('#9ad0c2'))}
           ${at(76, 95, 3, furniture.plant('cactus'))}
+          ${at(8, 47.6, 2.6, furniture.catBowl())}
           ${at(96.5, 60, 2.8, furniture.floorLamp('#d9f99d'))}
           ${at(33, 34, 4.2, furniture.armchair('#c4b5fd'))}
           ${at(47, 34, 4.2, furniture.armchair('#c4b5fd'))}
@@ -682,6 +860,8 @@ function skeleton(model, layout) {
 
         <span class="floor-clock"></span>
         <div class="floor-tokens"></div>
+        <div class="confetti" aria-hidden="true"></div>
+        <div class="party-banner" role="status" aria-live="polite"></div>
       </div>
       </div>
     </section>`;

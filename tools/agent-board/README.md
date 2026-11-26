@@ -78,6 +78,8 @@ This repository's own cast (Sam, Ari, Bruno, Ada, Fifi, Tess, Rex, Dot) lives in
 | 👥 Team | Profiles from `.claude/agents/*.md`: role, model, skills, stats |
 | 📊 Insights | Token usage per agent, timeline, file heatmap with blame by agent, build/test check history |
 
+Also on the floor: **Biscuit the office cat** naps in sunny spots, eats at her bowl, rubs against idle agents and investigates your cursor (click to pet her). A **dance party** with confetti starts whenever a ticket is delivered or the build turns green again after failing; the 🎉 button throws one any time.
+
 Extras: replay any session with the slider (▶ to play it back), follow the latest session
 automatically, and desktop notifications when the lead is waiting for you (clicking one opens
 the talk panel). Light, dark or system theme (🌓 button).

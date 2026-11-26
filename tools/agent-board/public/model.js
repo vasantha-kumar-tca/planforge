@@ -252,6 +252,7 @@ function buildChecks(events) {
   const stopChecks = events.filter((e) => e.kind === 'stop-check');
   return {
     turnsChecked: stopChecks.length,
+    runs: stopChecks.map((e) => ({ ts: e.ts, blocked: e.blocked })),
     blocked: stopChecks.filter((e) => e.blocked).length,
     failures: events.filter((e) => e.kind === 'check-failed'),
   };

@@ -124,6 +124,14 @@ export const furniture = {
       <rect x="6.5" y="5" width="3" height="1" fill="#64748b"/><rect x="6.5" y="11.5" width="3" height="1" fill="#64748b"/>
     </svg>`,
 
+  catBowl: () => `
+    <svg viewBox="0 0 20 10" aria-hidden="true">
+      <ellipse cx="10" cy="9" rx="9" ry="1" fill="rgba(0,0,0,0.12)"/>
+      <path d="M2 4 L18 4 L16 9 L4 9 Z" fill="#7dd3fc" stroke="#3d2b3f" stroke-width="0.8" stroke-linejoin="round"/>
+      <ellipse cx="10" cy="4" rx="8" ry="1.6" fill="#c08457"/><circle cx="7" cy="3.6" r="1" fill="#a16207"/><circle cx="12" cy="3.4" r="1" fill="#a16207"/>
+      <text x="10" y="8" font-size="3" text-anchor="middle" fill="#fff" font-weight="800">CAT</text>
+    </svg>`,
+
   clock: () => `
     <svg viewBox="0 0 14 14" aria-hidden="true">
       <circle cx="7" cy="7" r="6.4" fill="#fff" stroke="#f9a8d4" stroke-width="1.2"/>

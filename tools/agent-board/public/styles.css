@@ -40,7 +40,7 @@
   --duration: 220ms;
 
   --nav-width: 208px;
-  --talk-width: 480px;
+  --talk-width: clamp(340px, 30vw, 520px);
   --appbar-height: 60px;
   --bottom-nav-height: 64px;
 
@@ -390,16 +390,20 @@ main:focus { outline: none; }
 @keyframes fade-in { from { opacity: 0; } }
 
 /* ---------------------------------------------------------------- Tablet: icon rail + talk drawer */
-@media (max-width: 1199px) {
+/* ---------------------------------------------------------------- Laptop: icon rail keeps room for the main view */
+@media (max-width: 1439px) {
   :root { --nav-width: 76px; }
-  .app, body.talk-hidden .app {
-    grid-template-columns: var(--nav-width) minmax(0, 1fr);
-    grid-template-areas: "appbar appbar" "nav main";
-  }
   .nav { padding: var(--space-2); align-items: stretch; }
   .nav button { flex-direction: column; gap: 2px; padding: 8px 4px; text-align: center; font-size: 10.5px; }
   .nav button.active::before { left: -8px; }
   .nav-icon { font-size: 20px; width: auto; }
+}
+
+@media (max-width: 1199px) {
+  .app, body.talk-hidden .app {
+    grid-template-columns: var(--nav-width) minmax(0, 1fr);
+    grid-template-areas: "appbar appbar" "nav main";
+  }
   .talk-resizer, body.talk-hidden .talk-resizer { display: none; }
   .talk, body.talk-hidden .talk {
     display: flex; position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 92vw); z-index: 50;
