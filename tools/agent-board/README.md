@@ -79,7 +79,13 @@ This repository's own cast (Sam, Ari, Bruno, Ada, Fifi, Tess, Rex, Dot) lives in
 | 📊 Insights | Token usage per agent, timeline, file heatmap with blame by agent, build/test check history |
 
 Extras: replay any session with the slider (▶ to play it back), follow the latest session
-automatically, and desktop notifications when the lead is waiting for you. Built-in Claude Code
+automatically, and desktop notifications when the lead is waiting for you (clicking one opens
+the talk panel). Light, dark or system theme (🌓 button).
+
+**Works on any screen:** desktop has a navigation rail and a resizable talk panel (drag the
+divider or use the arrow keys); tablet uses an icon rail and a slide-over talk drawer; phone
+uses a bottom tab bar, a ⋯ menu for session and replay controls, a full-screen talk sheet from
+the lead's floating button, and a swipeable office floor. Built-in Claude Code
 helpers (for example Explore or web-fetch) show up as visiting characters.
 
 **Talk panel (right):** a real Claude Code terminal running `claude --agent <main agent>`.

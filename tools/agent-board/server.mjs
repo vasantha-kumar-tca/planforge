@@ -37,7 +37,14 @@ const vendorFiles = {
   '/vendor/xterm.css': 'node_modules/@xterm/xterm/css/xterm.css',
   '/vendor/addon-fit.js': 'node_modules/@xterm/addon-fit/lib/addon-fit.js',
 };
-const contentTypes = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+// Whole vendor folders served read-only (the rounded Nunito font and its subsets).
+const vendorDirs = {
+  '/vendor/nunito/': 'node_modules/@fontsource-variable/nunito/',
+};
+const contentTypes = {
+  '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2', '.woff': 'font/woff',
+};
 
 const server = http.createServer(handleHttp);
 const sockets = new WebSocketServer({ noServer: true });
@@ -74,6 +81,12 @@ function handleHttp(request, response) {
   }
   if (vendorFiles[url.pathname]) {
     return sendFile(response, path.join(boardDir, vendorFiles[url.pathname]));
+  }
+  const vendorPrefix = Object.keys(vendorDirs).find((prefix) => url.pathname.startsWith(prefix));
+  if (vendorPrefix) {
+    const base = path.join(boardDir, vendorDirs[vendorPrefix]);
+    const file = path.normalize(path.join(base, url.pathname.slice(vendorPrefix.length)));
+    return file.startsWith(base) ? sendFile(response, file) : send(response, 404, 'text/plain', 'Not found');
   }
   const filePath = path.normalize(path.join(publicDir, url.pathname));
   if (!filePath.startsWith(publicDir + path.sep)) {

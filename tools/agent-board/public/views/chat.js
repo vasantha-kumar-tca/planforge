@@ -1,24 +1,48 @@
 // #team group chat: you, the main agent's briefs, the agents' reports and their chatter.
-import { avatar, escapeHtml, richText, shorten, timeOfDay } from '../util.js';
+import { avatar, dayKey, dayLabel, escapeHtml, richText, shorten, timeOfDay } from '../util.js';
 
-const ciBot = { name: 'ci-bot', persona: { nickname: 'CI Bot', avatar: '🚦', color: '#475569', title: 'Build & test checks' } };
-const you = { name: 'you', persona: { nickname: 'You (the boss)', avatar: '👑', color: '#7c3aed', title: 'Boss' } };
+const GroupWindowMs = 5 * 60_000;
+const ciBot = { name: 'ci-bot', persona: { nickname: 'CI Bot', avatar: '🚦', emojiAvatar: true, color: '#475569', title: 'Build & test checks' } };
+const you = {
+  name: 'you',
+  persona: {
+    nickname: 'You (the boss)', avatar: '👑', color: '#7c3aed', title: 'Boss',
+    look: { skin: '#f1c27d', hair: '#1c1917', hairStyle: 'short', accessory: 'none', pants: '#312e81' },
+  },
+};
 
 export function renderChat(model, ui) {
   const messages = model.chat.filter((m) => ui.showChatter || !m.chatter);
   return `
     <section class="view chat">
       <header class="view-head">
-        <h2># team</h2>
-        <label class="toggle"><input type="checkbox" data-action="toggle-chatter" ${ui.showChatter ? 'checked' : ''}> Show what agents mutter while working</label>
+        <div><h2># team</h2><p>Briefs, reports and everything the team says.</p></div>
+        <label class="switch"><input type="checkbox" data-action="toggle-chatter" ${ui.showChatter ? 'checked' : ''}><span class="switch-track" aria-hidden="true"></span><span>Show muttering while working</span></label>
       </header>
-      <div class="messages" data-scroll="chat">
-        ${messages.map((m) => message(m, model)).join('') || `<p class="empty">No messages yet. Say hi to ${escapeHtml(model.leadName)} in the panel on the right →</p>`}
+      <div class="messages" data-scroll="chat" role="log" aria-live="polite">
+        ${thread(messages, model) || `<p class="empty">No messages yet. Say hi to ${escapeHtml(model.leadName)} in the talk panel.</p>`}
       </div>
     </section>`;
 }
 
-function message(m, model) {
+/** Adds day dividers and groups consecutive plain messages from the same sender, Slack style. */
+function thread(messages, model) {
+  let html = '';
+  let previous = null;
+  for (const m of messages) {
+    if (!previous || dayKey(previous.ts) !== dayKey(m.ts)) {
+      html += `<div class="day-divider">${dayLabel(dayKey(m.ts))}</div>`;
+      previous = null;
+    }
+    const grouped = Boolean(previous) && previous.from === m.from && !m.kind && !previous.kind
+      && previous.chatter === m.chatter && m.ts - previous.ts < GroupWindowMs;
+    html += message(m, model, grouped);
+    previous = m;
+  }
+  return html;
+}
+
+function message(m, model, grouped) {
   const sender = m.from === 'you' ? you : m.from === 'ci-bot' ? ciBot : model.memberByName[m.from] ?? ciBot;
   const target = m.to ? model.memberByName[m.to] : null;
   const head = `
@@ -43,7 +67,7 @@ function message(m, model) {
   }
 
   return `
-    <div class="msg ${m.chatter ? 'chatter' : ''} ${m.from === 'you' ? 'mine' : ''}">
+    <div class="msg ${m.chatter ? 'chatter' : ''} ${m.from === 'you' ? 'mine' : ''} ${grouped ? 'grouped' : ''}">
       ${avatar(sender)}
       <div class="msg-main">${head}${body}</div>
     </div>`;

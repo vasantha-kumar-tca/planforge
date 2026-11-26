@@ -2,6 +2,7 @@
 import { characterHeadSvg } from './character.js';
 import { deriveModel } from './model.js';
 import { personaFor } from './persona-generator.js';
+import { initShell, openDrawer, updateFab } from './shell.js';
 import { TalkPanel } from './talk.js';
 import { timeOfDay } from './util.js';
 import { renderBoard } from './views/board.js';
@@ -35,6 +36,7 @@ const state = {
   events: [],
   cutoff: null,
   replayTimer: null,
+  loaded: false,
 };
 const ui = { view: localStorage.getItem('board:view') ?? 'floor', showChatter: true, terminalAgent: null, standupDay: null, ticketKey: null };
 
@@ -49,6 +51,7 @@ const talk = new TalkPanel({
   status: $('talk-status'), form: $('talk-form'), input: $('talk-input'), send: $('talk-send'),
 }, send);
 
+initShell();
 connect();
 wireControls();
 selectView(ui.view);
@@ -84,6 +87,7 @@ function onMessage(message) {
     case 'snapshot':
       state.sessionId = message.sessionId;
       state.events = message.events;
+      state.loaded = true;
       $('session-select').value = message.sessionId ?? '';
       queueRender();
       break;
@@ -99,6 +103,7 @@ function onMessage(message) {
       break;
     case 'term-status':
       talk.setRunning(message.running, message.exitCode);
+      updateFab({ running: message.running });
       break;
     default:
       break;
@@ -111,7 +116,9 @@ function showTalkAvatar() {
   $('talk-avatar').style.setProperty('--c', persona.color);
   $('talk-name').textContent = persona.nickname;
   $('talk-role').textContent = state.roster.mainAgent === 'main' ? 'main session' : state.roster.mainAgent;
+  $('talk-fab').setAttribute('aria-label', `Talk to ${persona.nickname}`);
   talk.setLead(persona.nickname);
+  updateFab({ avatarHtml: characterHeadSvg(persona), color: persona.color });
 }
 
 function leadPersona() {
@@ -119,9 +126,13 @@ function leadPersona() {
   return main?.persona ?? personaFor(state.roster.mainAgent);
 }
 
+/** Connected: a quiet green dot. Disconnected: a visible "reconnecting…" pill. */
 function setConnection(text, className) {
-  $('connection').textContent = text;
-  $('connection').className = `pill ${className}`;
+  const connected = className === 'online';
+  $('connection').textContent = connected ? '' : text;
+  $('connection').className = `pill conn ${className}`;
+  $('connection').title = connected ? 'Connected to the board server' : 'Connection lost, reconnecting';
+  $('connection').setAttribute('aria-label', connected ? 'Connected' : text);
 }
 
 function updateSessions(sessions) {
@@ -148,6 +159,11 @@ function render() {
   model = deriveModel(state.events, { roster: state.roster, cutoff: state.cutoff, repoRoot: state.repoRoot });
 
   const root = $('view');
+  if (!state.loaded) {
+    root.dataset.mounted = 'loading';
+    root.innerHTML = loadingView();
+    return;
+  }
   if (statefulViews[ui.view]) {
     statefulViews[ui.view](root, model, ui);
     renderModal();
@@ -172,6 +188,15 @@ function render() {
   updateReplayUi();
 }
 
+function loadingView() {
+  return `
+    <section class="view loading-view" aria-busy="true">
+      <div class="loading-title"><span class="spinner" aria-hidden="true"></span> Reading the team's transcripts…</div>
+      <div class="skeleton tall"></div>
+      <div class="skeleton-row"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+    </section>`;
+}
+
 function renderModal() {
   const ticket = ui.ticketKey && model.tickets.find((t) => t.key === ui.ticketKey);
   $('modal-root').innerHTML = ticket ? renderTicket(ticket, model) : '';
@@ -185,14 +210,23 @@ function detailKey(details, index) {
 function selectView(view) {
   ui.view = view in views ? view : 'floor';
   localStorage.setItem('board:view', ui.view);
-  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.view === ui.view));
+  document.querySelectorAll('.nav button').forEach((b) => {
+    const active = b.dataset.view === ui.view;
+    b.classList.toggle('active', active);
+    if (active) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  $('view').scrollTop = 0;
+  $('view').classList.add('view-enter');
+  clearTimeout(selectView.enterTimer);
+  selectView.enterTimer = setTimeout(() => $('view').classList.remove('view-enter'), 700);
   queueRender();
 }
 
 // ---------------------------------------------------------------- Controls
 
 function wireControls() {
-  document.querySelector('.tabs').addEventListener('click', (event) => {
+  document.querySelector('.nav').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-view]');
     if (button) selectView(button.dataset.view);
   });
@@ -210,6 +244,12 @@ function wireControls() {
     };
     actions[target.dataset.action]?.();
     queueRender();
+  });
+
+  // Double-clicking a character on the office floor opens that agent's terminal.
+  window.addEventListener('board:open-terminal', (event) => {
+    ui.terminalAgent = event.detail;
+    selectView('terminals');
   });
 
   document.addEventListener('change', (event) => {
@@ -244,11 +284,12 @@ function wireControls() {
   $('replay-play').addEventListener('click', toggleReplay);
   $('replay-label').addEventListener('click', () => { stopReplay(); state.cutoff = null; queueRender(); });
 
-  $('talk-toggle').addEventListener('click', () => document.body.classList.toggle('talk-hidden'));
   $('notify-button').addEventListener('click', async () => {
     if ('Notification' in window) {
       const permission = await Notification.requestPermission();
-      $('notify-button').textContent = permission === 'granted' ? '🔔 On' : '🔕 Blocked';
+      $('notify-button').textContent = permission === 'granted' ? '🔔' : '🔕';
+      $('notify-button').title = permission === 'granted' ? 'Notifications on' : 'Notifications blocked by the browser';
+      $('notify-button').setAttribute('aria-pressed', String(permission === 'granted'));
     }
   });
 
@@ -324,6 +365,10 @@ function watchForAttention(fresh) {
 
 function notify(title, body) {
   if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-    new Notification(title, { body });
+    const notification = new Notification(title, { body });
+    notification.addEventListener('click', () => {
+      window.focus();
+      openDrawer();
+    });
   }
 }
