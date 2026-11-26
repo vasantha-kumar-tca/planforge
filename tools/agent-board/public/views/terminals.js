@@ -17,7 +17,7 @@ export function renderTerminals(model, ui) {
   const lines = selected ? model.terminalLines(selected) : [];
   return `
     <section class="view terminals">
-      <header class="view-head"><h2>🖥️ Agent Terminals</h2><p class="muted">Read-only. You talk to the team through the scrum-master.</p></header>
+      <header class="view-head"><h2>🖥️ Agent Terminals</h2><p class="muted">Read-only. You talk to the team through ${escapeHtml(model.leadName)}.</p></header>
       <div class="term-tabs">${tabs}</div>
       <div class="agent-term" data-scroll="terminal">
         <div class="term-title">${member ? avatar(member, 'sm') : ''} ${escapeHtml(selected ?? '')} — ${lines.length} entries</div>

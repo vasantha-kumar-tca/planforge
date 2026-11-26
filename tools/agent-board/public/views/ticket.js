@@ -20,7 +20,7 @@ export function renderTicket(ticket, model) {
           <button class="icon-button" data-action="close-modal" aria-label="Close">✕</button>
         </header>
         <div class="modal-body">
-          <details open><summary>📨 Brief from the scrum-master</summary><div class="prose">${richText(ticket.brief || '(no brief captured)')}</div></details>
+          <details open><summary>📨 Brief from ${escapeHtml(model.leadName)}</summary><div class="prose">${richText(ticket.brief || '(no brief captured)')}</div></details>
           <details ${ticket.report ? 'open' : ''}><summary>📬 Report back</summary><div class="prose">${ticket.report ? richText(ticket.report) : '<span class="muted">Not reported yet.</span>'}</div></details>
           <details ${ticket.edits.length ? 'open' : ''}><summary>🧾 Changes (${ticket.edits.length} edits in ${ticket.files.size} files)</summary>
             ${ticket.edits.map(diffBlock).join('') || '<p class="muted">No file changes.</p>'}

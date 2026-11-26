@@ -1,29 +1,34 @@
-// ReqMapper agent board: a local web page to watch the Claude Code agent team and talk to the
-// scrum-master. Read-only towards the project; it never changes code, settings or transcripts.
+// Agent board: a local web page to watch a repository's Claude Code agent team and talk to its
+// main agent. Works with any repository (see README). Read-only towards the project; it never
+// changes code, settings or transcripts.
 //
-//   node server.mjs [--port 4747] [--no-open]
+//   node server.mjs [--project <path>] [--port 4747] [--no-open]
 import { exec } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { loadBoardConfig } from './lib/board-config.mjs';
+import { resolveProjectRoot } from './lib/project.mjs';
 import { loadRoster } from './lib/roster.mjs';
 import { createAccessKey, isAllowedHost, isAllowedOrigin, isValidKey } from './lib/security.mjs';
 import { ClaudeTerminal } from './lib/terminal.mjs';
 import { SessionTail, listSessions, projectTranscriptDir } from './lib/transcripts.mjs';
 
 const boardDir = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(boardDir, '..', '..');
 const publicDir = path.join(boardDir, 'public');
-const transcriptDir = projectTranscriptDir(repoRoot);
 const PollIntervalMs = 1000;
 const SessionListIntervalMs = 4000;
 
 const options = parseArgs(process.argv.slice(2));
+const repoRoot = resolveProjectRoot({ explicit: options.project, startDirs: [process.cwd(), boardDir] });
+const transcriptDir = projectTranscriptDir(repoRoot);
+const config = loadBoardConfig(repoRoot);
+const title = config.title ?? path.basename(repoRoot);
 const accessKey = createAccessKey();
-const roster = loadRoster(repoRoot);
-const terminal = new ClaudeTerminal({ cwd: repoRoot, agent: roster.mainAgent === 'main' ? 'scrum-master' : roster.mainAgent });
+const roster = loadRoster(repoRoot, config);
+const terminal = new ClaudeTerminal({ cwd: repoRoot, agent: roster.mainAgent === 'main' ? null : roster.mainAgent });
 const tails = new Map(); // sessionId -> SessionTail
 const clients = new Set(); // { socket, sessionId, follow }
 
@@ -61,7 +66,10 @@ function handleHttp(request, response) {
     if (!isValidKey(url.searchParams.get('k'), accessKey)) {
       return send(response, 401, 'text/plain', 'Open the board with the link printed by the launcher.');
     }
-    const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8').replace('__BOARD_KEY__', accessKey);
+    const html = fs
+      .readFileSync(path.join(publicDir, 'index.html'), 'utf8')
+      .replace('__BOARD_KEY__', accessKey)
+      .replace('__BOARD_TITLE__', escapeHtml(title));
     return send(response, 200, 'text/html', html);
   }
   if (vendorFiles[url.pathname]) {
@@ -122,7 +130,7 @@ function onConnection(socket) {
     handleClientMessage(client, message);
   });
 
-  sendTo(client, { type: 'hello', roster, repoRoot, repoName: path.basename(repoRoot), sessions: listSessions(transcriptDir) });
+  sendTo(client, { type: 'hello', roster, repoRoot, repoName: title, sessions: listSessions(transcriptDir) });
   sendTo(client, { type: 'term-status', running: terminal.isRunning, exitCode: null });
   if (terminal.scrollback) {
     sendTo(client, { type: 'term-data', data: terminal.scrollback });
@@ -226,7 +234,7 @@ function listen(port, attemptsLeft = 10) {
   });
   server.listen(port, '127.0.0.1', () => {
     const url = `http://127.0.0.1:${server.address().port}/?k=${accessKey}`;
-    console.log(`\n  🏢 ReqMapper agent board is running.\n\n  Open: ${url}\n\n  Watching: ${transcriptDir}\n  Close this window to stop the board.\n`);
+    console.log(`\n  🏢 ${title} agent board is running.\n\n  Open: ${url}\n\n  Project:  ${repoRoot}\n  Watching: ${transcriptDir}\n  Close this window to stop the board.\n`);
     if (options.open) {
       openBrowser(url);
     }
@@ -239,11 +247,19 @@ function openBrowser(url) {
 }
 
 function parseArgs(args) {
-  const portIndex = args.indexOf('--port');
+  const valueOf = (flag) => {
+    const index = args.indexOf(flag);
+    return index >= 0 ? args[index + 1] : undefined;
+  };
   return {
-    port: portIndex >= 0 ? Number(args[portIndex + 1]) || 4747 : 4747,
+    project: valueOf('--project') || undefined,
+    port: Number(valueOf('--port')) || 4747,
     open: !args.includes('--no-open'),
   };
+}
+
+function escapeHtml(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
 process.on('SIGINT', () => {

@@ -1,4 +1,4 @@
-// Jira-style board: one ticket per delegation from the scrum-master.
+// Jira-style board: one ticket per delegation from the main agent.
 import { avatar, duration, escapeHtml, shorten } from '../util.js';
 
 const columns = [
@@ -22,7 +22,7 @@ export function renderBoard(model) {
     <section class="view board">
       <header class="view-head">
         <h2>🗂️ Sprint Board</h2>
-        <p class="muted">Each delegation from the scrum-master is a ticket. Click one for the brief, the report and the diff.</p>
+        <p class="muted">Each delegation from ${escapeHtml(model.leadName)} is a ticket. Click one for the brief, the report and the diff.</p>
       </header>
       <div class="columns">${lanes.join('')}</div>
     </section>`;
