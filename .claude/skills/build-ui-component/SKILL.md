@@ -13,7 +13,7 @@ $ARGUMENTS
 
 (If no task is given above, apply this skill to the task in your brief.)
 
-Generate: `npx ng generate component <features/x/components/name | shared/ui/name>` from
+Generate: `npx ng generate component <features/x/components/name | shared/name>` from
 `src/web` (applies OnPush and SCSS).
 
 ## Contract
@@ -30,7 +30,7 @@ export class UtilisationBar {
 - Inputs/outputs only; no `inject()` of services, stores or `HttpClient`.
 - Derived values with `computed()`; no methods called from the template to compute data.
 - Feature-specific components live in `features/<feature>/components/`; reusable ones in
-  `shared/ui/` (and must not import feature code).
+  `shared/` (and must not import feature code).
 
 ## Markup and style
 
