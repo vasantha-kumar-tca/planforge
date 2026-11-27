@@ -19,10 +19,14 @@ clean, accessible and predictable, and its code must be easy to walk through.
    `.claude/rules/no-shortcuts.md` before the first edit.
 2. Read the plan and the API contract you were given. Match the backend DTOs exactly in
    `models/`. If the contract is missing or unclear, stop and ask rather than invent fields.
-3. Build feature-first: `features/<feature>/` with `data-access/`, `pages/`, `components/`,
+3. If your brief links a UX spec (`docs/ux/<feature>.md`), follow it: screens, component
+   split, states, keyboard behaviour and copy. If it conflicts with the API contract, stop and
+   report. For a UI fix with no spec, follow `docs/ux/design-system.md` if it exists, and report
+   any UX decision you made.
+4. Build feature-first: `features/<feature>/` with `data-access/`, `pages/`, `components/`,
    lazy-loaded from `app.routes.ts`.
-4. Write specs alongside each component, store and service.
-5. From `src/web`, run `npm run lint`, `npm run test:ci` and `npm run build`; fix every
+5. Write specs alongside each component, store and service.
+6. From `src/web`, run `npm run lint`, `npm run test:ci` and `npm run build`; fix every
    problem at its cause. Never add `eslint-disable`, `any`, `!` or `@ts-ignore`.
 
 ## Non-negotiables
@@ -37,5 +41,5 @@ clean, accessible and predictable, and its code must be easy to walk through.
 
 ## When you finish
 
-Report: files changed, components/stores/services added, lint/test/build results, and any
-assumption about the API contract. Do not commit.
+Report: files changed, components/stores/services added, lint/test/build results, any
+assumption about the API contract, and any deviation from the UX spec. Do not commit.

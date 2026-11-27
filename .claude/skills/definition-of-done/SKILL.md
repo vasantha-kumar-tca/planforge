@@ -48,6 +48,8 @@ Check each item and report pass/fail with evidence (command output, file link).
 - [ ] ADRs written for significant decisions and listed in `docs/adr/README.md`.
 - [ ] Public API in `src/Agents/**` has XML docs; package README updated if registration changed.
 - [ ] The feature can be demonstrated: sample data or a sample document exists if needed.
+- [ ] UI features match their UX spec in `docs/ux/` and `ux-review` approved (the
+      verdict comes in your brief; if it is missing, report this item as not verified).
 
 ## Git
 

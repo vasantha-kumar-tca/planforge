@@ -18,6 +18,7 @@ See it working
 
 Quality
 - Review: APPROVE / CHANGES REQUIRED (n must-fix open)
+- UX review: APPROVE / CHANGES REQUIRED (UI work)
 - Checks: backend build+tests, frontend lint+tests+build — pass/fail/not run
 - Skipped review findings and why
 
