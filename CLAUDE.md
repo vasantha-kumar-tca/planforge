@@ -22,7 +22,7 @@ cleverness, and every shortcut has to be justified in writing.
 | `src/App/ReqMapper.Api` | ASP.NET Core minimal API endpoints; the composition root |
 | `src/web/` | Angular frontend |
 | `tests/` | One test project per source project, plus `ReqMapper.ArchitectureTests` |
-| `docs/` | Architecture, ADRs, codebase tour, product blueprint |
+| `docs/` | Architecture, ADRs, UX specs (`docs/ux/`), codebase tour, product blueprint |
 | `tools/agent-board/` | Developer tool to watch the Claude agent team (`agent-board.cmd`). **Not part of the application**: never reference it from app code, and do not change it during feature work unless asked. Claude's access is blocked by deny rules in `.claude/settings.json`; to work on the board, remove those three rules temporarily or run Claude from `tools/agent-board/` in a separate session. |
 
 Dependency direction and the reasons for it: [docs/architecture.md](docs/architecture.md).
@@ -67,8 +67,9 @@ The main session runs as the **`scrum-master`** agent (`"agent": "scrum-master"`
 `.claude/settings.json`). It talks to the user, refines requests into backlog items, and
 **delegates every piece of work**. It has no file-editing tools, so it cannot write code, tests
 or docs itself. All delivery follows the scrum-master's `feature-workflow` skill:
-backlog item → plan (gate 1: user approval) → build → test → review at feature completion →
-docs → sprint review (gate 2) → commit when the user says so.
+backlog item → plan + UX spec for UI work (gate 1: user approval) → build → test → review (+ UX
+review for UI work) at feature completion → docs → sprint review (gate 2) → commit when the user
+says so.
 
 **Every skill belongs to exactly one agent.** It is preloaded into that agent (`skills:` in the
 agent file). Specialist skills also declare `context: fork` + `agent: <owner>`, so even if
@@ -78,6 +79,7 @@ another agent invokes one, it runs inside its owner.
 |---|---|---|
 | `scrum-master` (Opus) | user contact, backlog, orchestration, gates | refine-backlog-item, feature-workflow, sprint-review |
 | `solution-architect` (Opus) | design, plans, ADRs, dependency choices; no production code | design-feature-plan, write-adr, evaluate-dependency |
+| `ux-designer` (Opus) | UX specs in `docs/ux/` before UI is built; read-only UX review of built screens; no source code | design-user-flow, create-wireframe, define-design-system, ux-review |
 | `backend-dev` (Sonnet) | Domain, Application, Infrastructure, Api | add-domain-model, add-persistence, add-use-case, add-api-endpoint |
 | `ai-agent-engineer` (Opus) | `src/Agents/**`, prompts, tools, workflow, LLM provider | add-maf-agent, add-agent-tool, write-agent-prompt, configure-llm-provider, add-workflow-checkpoint, author-maf-skill |
 | `frontend-dev` (Sonnet) | `src/web/**` | add-angular-feature, build-ui-component, add-signal-store, consume-agent-stream |

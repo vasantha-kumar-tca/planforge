@@ -52,10 +52,11 @@ Numbered call sequence (or a Mermaid sequence diagram) for the main scenario and
 Behaviours to cover per test project, including edge cases.
 
 ## 6. Work breakdown (ordered; each small enough to review alone)
+0. [ux-designer · design-user-flow/create-wireframe] docs/ux/<feature>.md  before Gate 1 (UI work only)
 1. [backend-dev · add-domain-model] ...
 2. [backend-dev · add-persistence] ...
 3. [ai-agent-engineer · add-agent-tool] ...
-4. [frontend-dev · add-angular-feature] ...  (parallel with 3: depends only on contract §3)
+4. [frontend-dev · add-angular-feature] ...  (parallel with 3: depends on contract §3 and the UX spec)
 5. [test-engineer · write-backend-tests] ...
 
 ## 7. Risks and open questions
@@ -68,6 +69,8 @@ Behaviours to cover per test project, including edge cases.
 
 - Every acceptance criterion maps to at least one work item and one test.
 - Every step names exactly one owner agent and the skill it should use.
+- A feature with UI has a `ux-designer` step, and §3 lists the fields the screens need; gaps
+  found by ux-designer go back into §3.
 - No new project, package or cross-layer reference without an ADR.
 - No speculative abstractions: each interface has a reason (a port, a test seam, or more than
   one implementation now).

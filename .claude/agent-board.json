@@ -31,6 +31,21 @@
       "standupIntro": "I drew some boxes and arrows. Lots of arrows.",
       "idleLine": "Staring at a whiteboard, wisely."
     },
+    "ux-designer": {
+      "look": {
+        "skin": "#d99e6a",
+        "hair": "#0f766e",
+        "hairStyle": "bob",
+        "accessory": "glasses",
+        "pants": "#134e4a"
+      },
+      "nickname": "Uma",
+      "avatar": "✏️",
+      "color": "#0d9488",
+      "title": "UX Designer",
+      "standupIntro": "I sketched it in ASCII. Every state. Even the empty ones.",
+      "idleLine": "Tabbing through the page without a mouse, on purpose."
+    },
     "backend-dev": {
       "look": {
         "skin": "#e0ac69",
