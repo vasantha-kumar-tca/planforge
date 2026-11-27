@@ -23,7 +23,7 @@ cleverness, and every shortcut has to be justified in writing.
 | `src/web/` | Angular frontend |
 | `tests/` | One test project per source project, plus `ReqMapper.ArchitectureTests` |
 | `docs/` | Architecture, ADRs, codebase tour, product blueprint |
-| `tools/agent-board/` | Developer tool to watch the Claude agent team (`agent-board.cmd`). **Not part of the application**: never reference it from app code, and do not change it during feature work unless asked. |
+| `tools/agent-board/` | Developer tool to watch the Claude agent team (`agent-board.cmd`). **Not part of the application**: never reference it from app code, and do not change it during feature work unless asked. Claude's access is blocked by deny rules in `.claude/settings.json`; to work on the board, remove those three rules temporarily or run Claude from `tools/agent-board/` in a separate session. |
 
 Dependency direction and the reasons for it: [docs/architecture.md](docs/architecture.md).
 `ReqMapper.ArchitectureTests` fails the build if a layer references something it must not.
