@@ -10,14 +10,17 @@
 //   click = greeting with hearts, double-click = their terminal.
 //
 // - Biscuit the office cat naps in sunny spots, eats, grooms, rubs against people, and is
-//   curious about the cursor. Click her for a purr.
+//   curious about the cursor. She also hops onto a desk nobody is using, and hops off when its
+//   agent comes back. Click her for a purr.
+// - Names are hidden until you hover or focus a character (tokens are buttons).
 // - Dance party: when a ticket is delivered or the build turns green again after failing,
 //   everyone dances under falling confetti. The 🎉 button throws one any time.
 //
 // Movement follows a small walking map (rooms, doorways, hallway) instead of straight lines, so
 // nobody walks through walls. The DOM is kept between updates so walking animates.
 import { CatName, catPersona, catSvg } from '../cat.js';
-import { characterSvg } from '../character.js';
+import { characterSvg, skinToneOf, sleeveOf } from '../character.js';
+import { dragLines } from '../drag-lines.js';
 import { furniture } from '../furniture.js';
 import { hashOf } from '../persona-generator.js';
 import { escapeHtml, shorten, timeOfDay, toolIcon } from '../util.js';
@@ -35,6 +38,9 @@ const PartyMs = 9000;
 const ConfettiPieces = 70;
 const confettiColors = ['#ff6f91', '#ffc75f', '#845ec2', '#00c9a7', '#4d8bf5', '#f9f871', '#ff9671'];
 
+// Weighted so the empty-desk spot (a free desk is picked when she chooses it) comes up now and then.
+const catDeskSpot = { onDesk: true, weight: 3, doing: 'loaf', emote: '😸', text: 'Claimed an empty desk.', stay: [30, 80] };
+
 // Biscuit's favourite places: sunny window spots, rugs, the beanbag, under desks, her bowl.
 const catSpots = [
   { at: [64, 12], doing: 'nap', emote: '💤', text: 'Sunbathing by the window.', stay: [45, 120] },
@@ -46,7 +52,19 @@ const catSpots = [
   { at: [50, 94], doing: 'sit', emote: '🐾', text: 'Watching the office.', stay: [20, 40] },
   { at: [8, 45.5], doing: 'eat', emote: '🐟', text: 'Snack time!', stay: [12, 20] },
   { at: [45, 44.5], doing: 'groom', emote: '✨', text: 'Stretching in the hallway.', stay: [12, 25] },
+  catDeskSpot,
 ];
+const CatHopMs = 420; // hopping up onto, or down from, a desk (also the CSS hop animation: --cat-hop-ms)
+const CatRetryDeskMs = 4000; // how long she sulks before choosing again after losing a desk race
+const CatAfterEvictionMs = 1500; // how long she waits on the floor after being shooed off a desk
+// Her token is anchored below her feet (her body, shadow and name label hang above the anchor), so these
+// offsets from a desk's seat are larger than the desk is deep: the first puts her paws on the desk top,
+// the second on the floor just below its front edge.
+const CatDeskTopPct = 3.4;
+const CatDeskFrontPct = 7.2;
+const CatDeskLayerBoost = 5; // draws her above the desk (+11) and its typing arms (+12) while she is on it
+const CatRoomEdgeMarginPct = 1; // she never stands closer than this to a room's bottom wall
+const CatDeskTaken = 2; // an agent whose desk or destination is this close to a desk is using it
 const catGreetings = ['Mrrp! 💕', 'Purrrr…', '*slow blink*', 'Meow?', '*headbutt*', 'Prrrt!'];
 
 // ---------------------------------------------------------------- Floor plan (percent of the floor)
@@ -104,18 +122,36 @@ const hangouts = [
 ];
 const greetings = ['Hi boss! 👋', 'Need anything?', 'Hehe, hello!', "I'm on it! ✨", 'You found me!', 'Coffee? ☕', '*happy wiggle*', 'Ready for a ticket!'];
 const chatLines = ['Did you see the build?', 'Lunch later?', 'Nice hoodie!', 'Tabs or spaces? 😏', 'Teach me that trick!'];
+const DragThresholdPx = 6;
+const DropSquashMs = 450; // how long the "just dropped" squash animation class stays (also the CSS animation: --drop-squash-ms)
+const JustDraggedMs = 140; // swallow the click that follows a drag
+const DragEmoteIntervalMs = 750;
+const DragEscalateMs = 1800;
+const PoutBeforeActingMs = 1500; // sulk this long, then walk back (or go quiet)
+const PoutEndsMs = 3000;
+const RepeatDragWindowMs = 20_000; // drags closer together than this count as harassment
+const AtPostGraceMs = 30_000;
+const GreetingMs = 2400;
 
 const actors = new Map(); // name -> { pos, mode, walkId, hangout, nextDecisionAt, curiousAt }
 const reserved = new Map(); // hangout id -> agent name
 const cursor = { x: 0, y: 0, movedAt: 0, inside: false, visitedAt: 0 };
+let activeDrag = null;
 let floorEl = null;
 let tickTimer = null;
 let currentLayout = null;
+let floorSize = null; // { width, height } of the floor in px, measured once per resize
+let lookFrame = 0; // pending requestAnimationFrame for the eyes-follow-cursor update
+let lookPoint = null;
+const measurements = new WeakMap(); // token -> sizes measured once, so moving never forces layout
+const floorResizeObserver = new ResizeObserver(onFloorResized);
 
 export function updateFloor(root, model) {
   const layout = buildLayout(model);
   currentLayout = layout;
   if (root.dataset.mounted !== 'floor' || root.dataset.layout !== layout.signature) {
+    cancelDrag();
+    for (const token of root.querySelectorAll('.token')) clearDropAftermath(token);
     root.innerHTML = skeleton(model, layout);
     root.dataset.mounted = 'floor';
     root.dataset.layout = layout.signature;
@@ -144,6 +180,12 @@ function buildLayout(model) {
   const visible = model.members.filter((m) => !m.guest || model.agents[m.name]?.last);
   const seats = { ...(model.seats ?? {}) };
   if (!seats[model.mainAgent]) seats[model.mainAgent] = 'main';
+  // A 'whiteboard' seat can arrive from the model, but the whiteboard is furniture, not a desk:
+  // nothing is drawn there for the agent to sit and type at. Drop the seat so the loop below
+  // hands that agent a numbered desk in the open office instead.
+  for (const [name, seat] of Object.entries(seats)) {
+    if (seat === 'whiteboard') delete seats[name];
+  }
 
   const taken = new Set(Object.values(seats));
   let next = 1;
@@ -158,6 +200,11 @@ function buildLayout(model) {
   const deskSpots = openOfficeDeskSpots(deskCount);
   const spotOf = (seat) => fixedSpots[seat] ?? deskSpots[Number(seat.slice(5)) - 1] ?? fixedSpots.main;
   const reviewer = visible.find((m) => seats[m.name] === 'review') ?? null;
+  const deskSeats = [
+    { seat: 'main', spot: fixedSpots.main },
+    ...deskSpots.map((spot, i) => ({ seat: `desk-${i + 1}`, spot })),
+    ...(reviewer ? [{ seat: 'review', spot: fixedSpots.review }] : []),
+  ];
   const owners = Object.fromEntries(Object.entries(seats).map(([name, seat]) => [seat, name]));
 
   return {
@@ -165,6 +212,7 @@ function buildLayout(model) {
     seats,
     spotFor: (name) => spotOf(seats[name] ?? 'main'),
     deskSpots,
+    deskSeats,
     reviewer,
     owners,
     signature: `${deskCount}|${reviewer?.name ?? ''}|${visible.map((m) => `${m.name}=${seats[m.name]}`).join(',')}`,
@@ -203,6 +251,7 @@ function placeFor(member, model, layout, visitors) {
     if (state.status === 'idle') return { roam: true, mood: 'idle', icon: '💤', text: member.persona.idleLine };
     return deskPlace(own, state);
   }
+  if (state.status === 'working' || state.status === 'thinking') return deskPlace(own, state); // working means at your own desk
   const justBriefed = model.tickets.find((t) => t.assignee === name && model.now - t.createdAt < BriefingWindowMs && (!t.startedAt || model.now - t.startedAt < 6000));
   if (justBriefed && visitors.length) {
     return { spot: visitors.shift(), pose: 'stand', mood: 'briefing', icon: '📨', text: `Got it: ${justBriefed.title}` };
@@ -210,9 +259,6 @@ function placeFor(member, model, layout, visitors) {
   const justReported = model.tickets.find((t) => t.assignee === name && t.report && model.now - (t.endedAt ?? 0) < ReportingWindowMs);
   if (justReported && visitors.length) {
     return { spot: visitors.shift(), pose: 'stand', mood: 'reporting', icon: '📬', text: `Done: ${justReported.title}` };
-  }
-  if (state.status === 'working' || state.status === 'thinking') {
-    return deskPlace(own, state);
   }
   return { roam: true, mood: 'idle', icon: '💤', text: member.persona.idleLine };
 }
@@ -225,10 +271,12 @@ function deskPlace(spot, state) {
 function applyPlacement(token, placement) {
   const name = token.dataset.agent;
   setMood(token, placement.mood);
-  if (!token.dataset.greeting && (placement.mood !== 'idle' || !token.dataset.activityText)) {
+  const actor = actors.get(name) ?? createActor(token, placement);
+  const modeKey = placement.roam ? 'roam' : `${placement.spot.join(',')}|${placement.pose}`;
+  if (actor.mode !== modeKey) clearDropAftermath(token); // a new duty overrides any sulking left over from a drag
+  if (!token.dataset.greeting && !token.classList.contains('dragging') && !token.classList.contains('pouting') && (placement.mood !== 'idle' || !token.dataset.activityText)) {
     setBubble(token, placement.icon, placement.text);
   }
-  const actor = actors.get(name) ?? createActor(token, placement);
 
   if (placement.roam) {
     if (actor.mode !== 'roam') {
@@ -237,10 +285,11 @@ function applyPlacement(token, placement) {
     }
     return;
   }
-  const key = `${placement.spot.join(',')}|${placement.pose}`;
-  if (actor.mode === key) return;
-  actor.mode = key;
+  actor.post = placement;
+  if (actor.mode === modeKey) return;
+  actor.mode = modeKey;
   release(name);
+  if (actor.dragging) return; // dropped agents walk back to their post (see returnToPost)
   delete token.dataset.activityText;
   walkTo(token, placement.spot, placement.pose);
 }
@@ -273,10 +322,11 @@ function tick() {
   if (!floorEl?.isConnected) return;
   const now = Date.now();
   maybeVisitCursor(now);
+  evictCatFromClaimedDesk();
   for (const [name, actor] of actors) {
-    if ((actor.mode !== 'roam' && actor.mode !== 'cat') || actor.walking || now < actor.nextDecisionAt) continue;
+    if ((actor.mode !== 'roam' && actor.mode !== 'cat') || actor.walking || actor.dragging || now < actor.nextDecisionAt) continue;
     const token = tokenOf(name);
-    if (!token || token.dataset.greeting) continue;
+    if (!token || token.dataset.greeting || token.classList.contains('pouting')) continue;
     if (actor.mode === 'cat') chooseCatActivity(token, actor, now);
     else chooseActivity(token, actor, now);
   }
@@ -339,7 +389,7 @@ function pickHangout(name, initial) {
 }
 
 function idleFriendOf(name) {
-  const candidates = [...actors.entries()].filter(([other, a]) => other !== name && a.mode === 'roam' && !a.walking);
+  const candidates = [...actors.entries()].filter(([other, a]) => other !== name && a.mode === 'roam' && !a.walking && !a.dragging);
   if (!candidates.length) return null;
   const [friendName, friendActor] = candidates[Math.floor(Math.random() * candidates.length)];
   const token = tokenOf(friendName);
@@ -369,6 +419,7 @@ function walkTo(token, target, pose = 'stand', onArrive = null) {
   const totalMs = route.reduce((sum, point, i) => sum + segmentMs(i === 0 ? actor.pos : route[i - 1], point, speed), 0);
 
   actor.walking = true;
+  actor.target = target;
   setPose(token, 'stand');
   token.classList.add('walking');
   let from = actor.pos;
@@ -466,7 +517,7 @@ function createToken(member) {
   token.style.setProperty('--c', member.persona.color);
   token.style.setProperty('--face', '1');
   token.style.setProperty('--sway-delay', `${(hashOf(member.name) % 1000) / -500}s`);
-  token.title = `${member.persona.nickname} (${member.name}). Click to say hi, double-click for their terminal.`;
+  token.title = `${member.persona.nickname} (${member.name}). Click to say hi, drag to move, double-click for their terminal.`;
   token.innerHTML = `
     <span class="token-bubble"><span class="token-icon"></span> <span class="token-text"></span></span>
     <span class="token-emote" aria-hidden="true"></span>
@@ -475,39 +526,223 @@ function createToken(member) {
     <span class="token-name">${escapeHtml(member.persona.nickname)}</span>`;
   token.addEventListener('click', (event) => {
     event.stopPropagation();
+    if (token.dataset.justDragged) return;
     greet(token);
   });
   token.addEventListener('dblclick', (event) => {
     event.stopPropagation();
     window.dispatchEvent(new CustomEvent('board:open-terminal', { detail: member.name }));
   });
-  token.addEventListener('pointerenter', () => token.classList.add('happy'));
+  token.addEventListener('pointerenter', () => {
+    if (!token.classList.contains('dragging') && !token.classList.contains('pouting')) token.classList.add('happy');
+    setPeek(token, true);
+  });
   token.addEventListener('pointerleave', () => {
     if (!token.dataset.greeting) token.classList.remove('happy');
+    setPeek(token, token.matches(':focus-visible')); // keyboard focus keeps the full bubble open
   });
+  token.addEventListener('focus', () => setPeek(token, true));
+  token.addEventListener('blur', () => setPeek(token, token.matches(':hover')));
+  enableDrag(token);
   return token;
 }
 
+/**
+ * Moves a token to (x, y), kept inside the floor, and returns the position actually used.
+ * Measurements are cached (see `measure`), and all reads happen before the style writes, so
+ * moving a token never forces a layout.
+ */
 function place(token, [x, y], ms) {
+  const sizes = measure(token);
+  const [keptX, keptY] = sizes ? keepInsideFloor(sizes, x, y) : [x, y];
+  const fit = sizes ? overlayFit(sizes, keptX, keptY) : null;
   token.style.transitionDuration = `${ms}ms`;
-  token.style.left = `${x}%`;
-  token.style.top = `${y}%`;
-  token.style.zIndex = String(10 + Math.round(y));
+  token.style.left = `${keptX}%`;
+  token.style.top = `${keptY}%`;
+  token.style.zIndex = String(10 + Math.round(y) + (token.dataset.onDesk ? CatDeskLayerBoost : 0));
+  if (fit) applyOverlayFit(token, fit);
+  return [keptX, keptY];
+}
+
+/**
+ * The sizes needed to keep a token and its overlays inside the floor. Reading them forces layout,
+ * so they are measured once per token and floor size; `forgetMeasurements` / `onFloorResized`
+ * invalidate them. Returns null while the floor is not laid out (for example when hidden).
+ */
+function measure(token) {
+  floorSize ??= floorEl ? { width: floorEl.clientWidth, height: floorEl.clientHeight } : null;
+  if (!floorSize?.width || !floorSize.height) return null;
+  const cached = measurements.get(token);
+  if (cached) return cached;
+  const bubble = token.querySelector('.token-bubble');
+  const emoteEl = token.querySelector('.token-emote');
+  if (!token.offsetHeight || !bubble || !emoteEl) return null;
+  const sizes = {
+    floorWidth: floorSize.width,
+    floorHeight: floorSize.height,
+    tokenWidth: token.offsetWidth,
+    tokenHeight: token.offsetHeight,
+    bubbleWidth: bubble.offsetWidth,
+    bubbleHeight: bubble.offsetHeight,
+    emoteFontPx: parseFloat(getComputedStyle(emoteEl).fontSize),
+  };
+  measurements.set(token, sizes);
+  return sizes;
+}
+
+function forgetMeasurements(token) {
+  measurements.delete(token);
+}
+
+/**
+ * Where the speech bubble and emote must go so they stay fully inside the floor: below the
+ * character when the top wall is too close, and nudged sideways (`bubbleShift`) at the left and
+ * right walls. Pure arithmetic on cached sizes.
+ */
+function overlayFit(sizes, x, y) {
+  const margin = 4;
+  const centerPx = (x / 100) * sizes.floorWidth;
+  const topPx = (y / 100) * sizes.floorHeight - sizes.tokenHeight * 0.92;
+  const roomAbove = topPx;
+  const roomBelow = sizes.floorHeight - (topPx + sizes.tokenHeight);
+
+  const bubbleNeed = sizes.bubbleHeight + 10 + margin; // bubble, its arrow and gap
+  const halfBubble = sizes.bubbleWidth / 2;
+  const overLeft = margin - (centerPx - halfBubble);
+  const overRight = centerPx + halfBubble - (sizes.floorWidth - margin);
+  const emoteNeed = sizes.emoteFontPx * 1.5 + 10 + margin; // glyph plus its rise animation
+  const emoteTop = topPx + sizes.tokenHeight * 0.12;
+  return {
+    bubbleBelow: roomAbove < bubbleNeed && roomBelow > roomAbove,
+    bubbleShift: Math.round(overLeft > 0 ? overLeft : overRight > 0 ? -overRight : 0),
+    emoteBelow: emoteTop < emoteNeed && roomBelow > roomAbove,
+  };
+}
+
+function applyOverlayFit(token, fit) {
+  token.classList.toggle('bubble-below', fit.bubbleBelow);
+  token.classList.toggle('emote-below', fit.emoteBelow);
+  token.querySelector('.token-bubble').style.setProperty('--bubble-shift', `${fit.bubbleShift}px`);
+}
+
+/** Re-fits the overlays at the token's current position, e.g. after its bubble text changed. */
+function fitOverlays(token) {
+  const sizes = measure(token);
+  const x = parseFloat(token.style.left);
+  const y = parseFloat(token.style.top);
+  if (!sizes || Number.isNaN(x) || Number.isNaN(y)) return;
+  applyOverlayFit(token, overlayFit(sizes, x, y));
+}
+
+/**
+ * Keeps the whole character (head to name label) inside the floor. The token is anchored at its
+ * feet (translate -50% / -92%), so its height in pixels decides how close to the top wall it may
+ * stand; this depends on the floor size, which is why percentages alone clip heads on small boards.
+ */
+function keepInsideFloor(sizes, x, y) {
+  const edgePx = 14; // wall inset plus room for hop, drag-lift and sitting offsets
+  const halfWidthPct = ((sizes.tokenWidth / 2 + edgePx) / sizes.floorWidth) * 100;
+  const topPct = ((sizes.tokenHeight * 0.92 + edgePx) / sizes.floorHeight) * 100;
+  const bottomPct = 100 - ((sizes.tokenHeight * 0.08 + edgePx) / sizes.floorHeight) * 100;
+  return [
+    Math.min(100 - halfWidthPct, Math.max(halfWidthPct, x)),
+    Math.min(bottomPct, Math.max(topPct, y)),
+  ];
+}
+
+/** After the floor changes size, put everyone who is standing still back inside it. */
+function onFloorResized() {
+  floorSize = null;
+  const standing = [];
+  for (const [name, actor] of actors) {
+    const token = tokenOf(name);
+    if (!token) continue;
+    forgetMeasurements(token);
+    if (!actor.walking && !actor.dragging) standing.push({ token, actor });
+  }
+  standing.forEach(({ token }) => measure(token)); // all reads first ...
+  standing.forEach(({ token, actor }) => place(token, actor.pos, 0)); // ... then all writes
+  alignDeskRigs(standing.map(({ token }) => token).filter((token) => token.classList.contains('typing')));
 }
 
 function setPose(token, pose) {
   token.classList.toggle('pose-sit', pose === 'sit');
   token.classList.toggle('pose-stand', pose !== 'sit');
+  syncTyping(token);
+}
+
+/**
+ * An agent types only while it is seated at its own desk and busy (working or thinking). Walking,
+ * being dragged, or going idle changes the pose or mood, which calls this again and stops typing.
+ * The `typing` class goes on the token (compact status pill, hidden SVG hands) and on its desk
+ * (forearms, hands, lit keys) so both stay in step.
+ */
+function isTyping(token) {
+  const busy = token.classList.contains('mood-working') || token.classList.contains('mood-thinking');
+  return busy && token.classList.contains('pose-sit') && !token.classList.contains('walking') && !token.classList.contains('dragging');
+}
+
+function syncTyping(token) {
+  const typing = isTyping(token);
+  const changed = token.classList.contains('typing') !== typing;
+  token.classList.toggle('typing', typing);
+  deskOf(token)?.classList.toggle('typing', typing);
+  if (!changed) return;
+  if (typing) {
+    alignDeskRigs([token]);
+    token.classList.toggle('peek', token.matches(':hover, :focus-visible')); // already pointed at: keep the full bubble
+  }
+  forgetMeasurements(token); // the bubble switches between the status pill and the full bubble
+  fitOverlays(token);
+}
+
+function deskOf(token) {
+  const seat = currentLayout?.seats[token.dataset.agent];
+  return seat ? floorEl?.querySelector(`.desk-set[data-seat="${seat}"]`) ?? null : null;
+}
+
+/**
+ * Tells each desk where its seated agent really is (the one thing CSS cannot know, because the
+ * character is kept inside the floor and sized in px), so the typing arms start at the sleeves.
+ * All reads happen before the writes.
+ */
+function alignDeskRigs(tokens) {
+  const seats = tokens.flatMap((token) => {
+    const desk = deskOf(token);
+    const box = token.getBoundingClientRect();
+    if (!desk || !box.width) return [];
+    const origin = desk.getBoundingClientRect();
+    return [{ desk, x: box.left + box.width / 2 - origin.left, top: box.top - origin.top }];
+  });
+  for (const { desk, x, top } of seats) {
+    desk.style.setProperty('--seat-x', `${x}px`);
+    desk.style.setProperty('--seat-top', `${top}px`);
+  }
+}
+
+/** Opens the full speech bubble in place of the status pill while the pointer or keyboard focus is on a typing agent. */
+function setPeek(token, peeking) {
+  if (token.classList.contains('peek') === peeking || (peeking && !token.classList.contains('typing'))) return;
+  token.classList.toggle('peek', peeking);
+  forgetMeasurements(token);
+  fitOverlays(token);
 }
 
 function setMood(token, mood) {
   for (const cls of [...token.classList]) if (cls.startsWith('mood-')) token.classList.remove(cls);
   token.classList.add(`mood-${mood}`);
+  syncTyping(token);
 }
 
 function setBubble(token, icon, text) {
-  token.querySelector('.token-icon').textContent = icon ?? '';
-  token.querySelector('.token-text').textContent = shorten(text ?? '', 70);
+  const iconEl = token.querySelector('.token-icon');
+  const textEl = token.querySelector('.token-text');
+  const shown = shorten(text ?? '', 70);
+  if (iconEl.textContent === (icon ?? '') && textEl.textContent === shown) return; // unchanged: no re-measure
+  iconEl.textContent = icon ?? '';
+  textEl.textContent = shown;
+  forgetMeasurements(token); // the bubble's size depends on its text
+  fitOverlays(token);
 }
 
 function faceTowards(token, targetX, fromX) {
@@ -524,6 +759,13 @@ function tokenOf(name) {
 function wireFloor(floor) {
   floorEl = floor;
   if (!tickTimer) tickTimer = setInterval(tick, TickMs);
+  floorResizeObserver.disconnect(); // one observer for the lifetime of the page, re-pointed at each new floor
+  floorResizeObserver.observe(floor);
+  cancelAnimationFrame(lookFrame);
+  lookFrame = 0;
+  floorSize = null;
+  floor.style.setProperty('--cat-hop-ms', `${CatHopMs}ms`); // one source for these timings: the CSS animations read them
+  floor.style.setProperty('--drop-squash-ms', `${DropSquashMs}ms`);
   floor.closest('.floor-view')?.querySelector('#party-button')?.addEventListener('click', () => throwParty('🎉 Party time! Great work, team!'));
   floor.addEventListener('pointermove', (event) => {
     const rect = floor.getBoundingClientRect();
@@ -531,10 +773,12 @@ function wireFloor(floor) {
     cursor.y = ((event.clientY - rect.top) / rect.height) * 100;
     cursor.movedAt = Date.now();
     cursor.inside = true;
-    lookAtCursor(floor, event.clientX, event.clientY);
+    scheduleLook(floor, event.clientX, event.clientY);
   });
   floor.addEventListener('pointerleave', () => {
     cursor.inside = false;
+    cancelAnimationFrame(lookFrame);
+    lookFrame = 0;
     for (const token of floor.querySelectorAll('.token')) {
       token.style.setProperty('--look-x', '0px');
       token.style.setProperty('--look-y', '0px');
@@ -542,26 +786,38 @@ function wireFloor(floor) {
   });
 }
 
+/** Eyes follow the cursor at most once per frame, however many pointer events arrive. */
+function scheduleLook(floor, clientX, clientY) {
+  lookPoint = { clientX, clientY };
+  if (lookFrame) return;
+  lookFrame = requestAnimationFrame(() => {
+    lookFrame = 0;
+    if (floor.isConnected && lookPoint && !activeDrag) lookAtCursor(floor, lookPoint.clientX, lookPoint.clientY);
+  });
+}
+
 function lookAtCursor(floor, clientX, clientY) {
-  for (const token of floor.querySelectorAll('.token')) {
-    const body = token.querySelector('.token-body').getBoundingClientRect();
+  const tokens = [...floor.querySelectorAll('.token')];
+  const bodies = tokens.map((token) => token.querySelector('.token-body').getBoundingClientRect()); // reads first
+  tokens.forEach((token, i) => {
+    const body = bodies[i];
     const dx = clientX - (body.left + body.width / 2);
     const dy = clientY - (body.top + body.height * 0.4);
     const length = Math.max(1, Math.hypot(dx, dy));
     const reach = Math.min(1, length / 60);
     token.style.setProperty('--look-x', `${((dx / length) * 1.2 * reach).toFixed(2)}px`);
     token.style.setProperty('--look-y', `${((dy / length) * 0.9 * reach).toFixed(2)}px`);
-  }
+  });
 }
 
 /** When the cursor rests on the floor, the nearest idle agent strolls over to say hi. */
 function maybeVisitCursor(now) {
-  if (!cursor.inside || now - cursor.movedAt < CursorRestMs || now - cursor.visitedAt < CuriosityCooldownMs) return;
+  if (activeDrag || !cursor.inside || now - cursor.movedAt < CursorRestMs || now - cursor.visitedAt < CuriosityCooldownMs) return;
   const point = [cursor.x, cursor.y];
   if (!roomOf(point)) return;
   let nearest = null;
   for (const [name, actor] of actors) {
-    if (actor.mode !== 'roam' || actor.walking) continue;
+    if (actor.mode !== 'roam' || actor.walking || actor.dragging) continue;
     const d = Math.hypot(actor.pos[0] - point[0], actor.pos[1] - point[1]);
     if (!nearest || d < nearest.d) nearest = { name, actor, d };
   }
@@ -592,7 +848,7 @@ function greet(token) {
     delete token.dataset.greeting;
     token.classList.remove('happy', 'hop', 'greeting');
     if (token.dataset.activityText && token.classList.contains('mood-idle')) setBubble(token, '', token.dataset.activityText);
-  }, 2400));
+  }, GreetingMs));
 }
 
 function spawnHearts(token) {
@@ -616,6 +872,229 @@ function emote(token, symbol) {
   el.classList.add('pop');
 }
 
+// ---------------------------------------------------------------- Drag idle characters (with cute fight-back)
+
+function pick(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+function pointerToFloor(event) {
+  const rect = floorEl.getBoundingClientRect();
+  return [((event.clientX - rect.left) / rect.width) * 100, ((event.clientY - rect.top) / rect.height) * 100];
+}
+
+/** Stops the timers a drop starts and clears the sulking look. Safe to call at any time. */
+function clearDropAftermath(token) {
+  clearTimeout(Number(token.dataset.poutTimer));
+  clearTimeout(Number(token.dataset.fightTimer));
+  clearTimeout(Number(token.dataset.dropTimer));
+  token.classList.remove('pouting', 'dropped');
+}
+
+function cancelDrag() {
+  if (!activeDrag) return;
+  const { token, actor, pointerId, emoteTimer, escalateTimer, frame } = activeDrag;
+  clearInterval(emoteTimer);
+  clearTimeout(escalateTimer);
+  cancelAnimationFrame(frame);
+  actor.dragging = false;
+  token.classList.remove('dragging', 'pouting');
+  syncTyping(token);
+  if (token.hasPointerCapture(pointerId)) token.releasePointerCapture(pointerId);
+  activeDrag = null;
+}
+
+/** Agents with a duty (working, briefing, waiting) are not roaming: they belong at their post. */
+function isAtPost(actor) {
+  return actor.mode !== 'roam' && actor.mode !== 'cat';
+}
+
+/** After being dragged away, a working agent walks straight back to their own desk and sits down. */
+function returnToPost(token, actor) {
+  if (!token.isConnected || actor.dragging || !isAtPost(actor) || !actor.post) {
+    token.classList.remove('pouting'); // nothing to walk back to: never leave the token sulking
+    return;
+  }
+  const { spot, pose, icon, text } = actor.post;
+  setBubble(token, '', pick(dragLines.person.fightBack));
+  emote(token, '😤');
+  walkTo(token, spot, pose, () => {
+    token.classList.remove('pouting');
+    setBubble(token, icon, text);
+  });
+}
+
+/** Where the dragged token is drawn: the pointer, pulled back a little and squirming. */
+function draggedPosition(drag) {
+  const [targetX, targetY] = drag.lastTarget;
+  const dx = targetX - drag.startPos[0];
+  const dy = targetY - drag.startPos[1];
+  const dist = Math.hypot(dx, dy);
+  const pull = dist > 0.5 ? Math.min(1.8, dist * 0.14) : 0; // cute elastic resistance
+  const squirmX = Math.sin(Date.now() / 65) * 0.55;
+  const squirmY = Math.cos(Date.now() / 80) * 0.35;
+  return [
+    targetX - (dist > 0.5 ? (dx / dist) * pull : 0) + squirmX,
+    targetY - (dist > 0.5 ? (dy / dist) * pull : 0) + squirmY,
+  ];
+}
+
+/** Draws the dragged token at most once per frame, however many pointer events arrive. */
+function scheduleDragFrame(drag) {
+  if (drag.frame) return;
+  drag.frame = requestAnimationFrame(() => {
+    drag.frame = 0;
+    if (activeDrag !== drag) return;
+    faceTowards(drag.token, drag.lastTarget[0], drag.facingFrom);
+    drag.facingFrom = drag.lastTarget[0];
+    place(drag.token, draggedPosition(drag), 0);
+  });
+}
+
+function startDrag(token, pending, event) {
+  const { name, actor } = pending;
+  const lines = name === CatName ? dragLines.cat : dragLines.person;
+  clearDropAftermath(token);
+  ++actor.walkId;
+  actor.walking = false;
+  actor.dragging = true;
+  release(name);
+  token.classList.remove('walking', 'happy', 'hop', 'greeting', 'napping', 'loafing', 'grooming', 'hopping');
+  delete token.dataset.greeting;
+  delete token.dataset.onDesk; // picked up: no longer on the desk
+  actor.deskSeat = null;
+  setPose(token, 'stand');
+  token.classList.add('dragging');
+  token.setPointerCapture(event.pointerId);
+
+  const startPos = [...actor.pos];
+  setBubble(token, '', pick(lines.protests));
+  emote(token, name === CatName ? '😾' : '💢');
+
+  const emoteTimer = setInterval(() => {
+    if (activeDrag?.token === token) emote(token, pick(lines.dragEmotes));
+  }, DragEmoteIntervalMs);
+  const escalateTimer = setTimeout(() => {
+    if (activeDrag?.token === token) setBubble(token, '', pick(lines.escalations));
+  }, DragEscalateMs);
+
+  activeDrag = { name, actor, token, pointerId: event.pointerId, startPos, lastTarget: startPos, facingFrom: startPos[0], frame: 0, emoteTimer, escalateTimer };
+}
+
+/** After the drop: at-post agents sulk and walk back; idle ones may fight back, or give up. */
+function reactToDrop(token, drag, dropPos) {
+  const { name, actor, startPos } = drag;
+  const isCat = name === CatName;
+  const lines = isCat ? dragLines.cat : dragLines.person;
+  const now = Date.now();
+  actor.dragCount = now - (actor.lastDragAt ?? 0) < RepeatDragWindowMs ? (actor.dragCount ?? 0) + 1 : 1;
+  actor.lastDragAt = now;
+
+  if (isAtPost(actor)) {
+    actor.nextDecisionAt = now + AtPostGraceMs;
+    setBubble(token, '', pick(lines.dropPouts));
+    emote(token, '😤');
+    token.dataset.fightTimer = String(setTimeout(() => returnToPost(token, actor), PoutBeforeActingMs));
+    return;
+  }
+
+  const moved = Math.hypot(dropPos[0] - startPos[0], dropPos[1] - startPos[1]);
+  const fightChance = actor.dragCount === 1 ? 0.65 : actor.dragCount === 2 ? 0.35 : 0;
+  const surrendered = actor.dragCount >= 3;
+
+  if (moved > 5 && Math.random() < fightChance) {
+    fightBack(token, actor, startPos, isCat, lines, now);
+    return;
+  }
+  const line = surrendered ? pick(lines.surrender) : pick(lines.dropPouts);
+  setBubble(token, '', line);
+  emote(token, surrendered ? '🏳️' : (isCat ? '😾' : '😤'));
+  actor.nextDecisionAt = now + 30_000 + Math.random() * 25_000;
+  token.dataset.poutTimer = String(setTimeout(() => {
+    token.classList.remove('pouting'); // always, even if the token has gone or is being dragged again
+    if (!token.isConnected || actor.dragging) return;
+    if (isCat) {
+      token.classList.toggle('loafing', surrendered || Math.random() < 0.5);
+      token.dataset.activityText = surrendered ? 'Grumpily staying put.' : 'Fine, this spot is okay.';
+      setBubble(token, '🐾', token.dataset.activityText);
+    } else {
+      setActivity(token, '😒', surrendered ? 'Staying right here… for now.' : 'Hmph. Fine.');
+    }
+  }, PoutEndsMs));
+}
+
+/** The dropped idle agent grumbles, then walks back to where they were picked up. */
+function fightBack(token, actor, startPos, isCat, lines, now) {
+  setBubble(token, '', pick(lines.dropPouts));
+  emote(token, isCat ? '😾' : '💢');
+  actor.nextDecisionAt = now + 20_000;
+  token.dataset.fightTimer = String(setTimeout(() => {
+    if (!token.isConnected || actor.dragging || isAtPost(actor)) {
+      token.classList.remove('pouting'); // bailing out must not leave the token sulking forever
+      return;
+    }
+    setBubble(token, '', pick(lines.fightBack));
+    emote(token, isCat ? '😼' : '😤');
+    const travelMs = walkTo(token, startPos, 'stand', () => {
+      token.classList.remove('pouting');
+      if (isCat) {
+        settleCat(token, { doing: 'sit', emote: '😼', text: '*smug purr* Back in my spot.' });
+      } else {
+        setActivity(token, '😌', 'Back where I belong.');
+        emote(token, '😌');
+      }
+    });
+    actor.nextDecisionAt = Date.now() + travelMs + 20_000 + Math.random() * 20_000;
+  }, PoutBeforeActingMs));
+}
+
+function enableDrag(token) {
+  let pending = null;
+
+  token.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || !floorEl) return;
+    const name = token.dataset.agent;
+    const actor = actors.get(name);
+    if (!actor) return;
+    pending = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, name, actor };
+  });
+
+  token.addEventListener('pointermove', (event) => {
+    if (!pending || event.pointerId !== pending.pointerId) return;
+    if (!activeDrag) {
+      if (Math.hypot(event.clientX - pending.startX, event.clientY - pending.startY) < DragThresholdPx) return;
+      startDrag(token, pending, event);
+    }
+    if (activeDrag.token !== token) return;
+    event.preventDefault();
+    activeDrag.lastTarget = pointerToFloor(event);
+    scheduleDragFrame(activeDrag);
+  });
+
+  const finish = (event) => {
+    if (!pending || event.pointerId !== pending.pointerId) return;
+    const drag = activeDrag?.token === token ? activeDrag : null;
+    pending = null;
+    if (!drag) return;
+
+    const pointerPos = pointerToFloor(event);
+    cancelDrag();
+
+    token.dataset.justDragged = '1';
+    setTimeout(() => delete token.dataset.justDragged, JustDraggedMs);
+
+    const dropPos = place(token, pointerPos, 0); // the position actually used, kept inside the floor
+    drag.actor.pos = dropPos;
+    drag.actor.target = dropPos;
+    token.classList.add('dropped', 'pouting');
+    token.dataset.dropTimer = String(setTimeout(() => token.classList.remove('dropped'), DropSquashMs));
+    reactToDrop(token, drag, dropPos);
+  };
+
+  token.addEventListener('pointerup', finish);
+  token.addEventListener('pointercancel', finish);
+}
+
 // ---------------------------------------------------------------- Biscuit the office cat
 
 function ensureCat(tokens) {
@@ -625,7 +1104,7 @@ function ensureCat(tokens) {
   token.dataset.agent = CatName;
   token.style.setProperty('--c', catPersona.color);
   token.style.setProperty('--face', '1');
-  token.title = 'Biscuit, the office cat. Click to pet her.';
+  token.title = 'Biscuit, the office cat. Click to pet her, or drag to move her.';
   token.innerHTML = `
     <span class="token-bubble"><span class="token-icon"></span> <span class="token-text"></span></span>
     <span class="token-emote" aria-hidden="true"></span>
@@ -634,23 +1113,31 @@ function ensureCat(tokens) {
     <span class="token-name">${catPersona.nickname} 🐾</span>`;
   token.addEventListener('click', (event) => {
     event.stopPropagation();
+    if (token.dataset.justDragged) return;
     greet(token);
     spawnHearts(token);
   });
-  token.addEventListener('pointerenter', () => token.classList.add('happy'));
+  token.addEventListener('pointerenter', () => {
+    if (!token.classList.contains('dragging') && !token.classList.contains('pouting')) token.classList.add('happy');
+  });
   token.addEventListener('pointerleave', () => {
     if (!token.dataset.greeting) token.classList.remove('happy');
   });
+  enableDrag(token);
   tokens.append(token);
 
-  const spot = catSpots[Math.floor(Math.random() * catSpots.length)];
+  const spot = pick(catSpots.filter((candidate) => !candidate.onDesk));
   actors.set(CatName, { pos: spot.at, mode: 'cat', walkId: 0, speed: CatSpeed, nextDecisionAt: Date.now() + 20_000 + Math.random() * 40_000 });
   place(token, spot.at, 0);
   settleCat(token, spot);
 }
 
 function chooseCatActivity(token, actor, now) {
-  token.classList.remove('napping');
+  if (actor.deskSeat) {
+    hopOffDesk(token, actor, () => chooseCatActivity(token, actor, Date.now()));
+    return;
+  }
+  token.classList.remove('napping', 'loafing');
   const cursorResting = cursor.inside && now - cursor.movedAt > CursorRestMs && roomOf([cursor.x, cursor.y]);
   if (cursorResting && Math.random() < 0.4) {
     const spot = clampToRoom([cursor.x + 3, cursor.y + 3], cursor.x, cursor.y);
@@ -672,14 +1159,98 @@ function chooseCatActivity(token, actor, now) {
     actor.nextDecisionAt = now + 20_000 + Math.random() * 15_000;
     return;
   }
-  const spot = catSpots[Math.floor(Math.random() * catSpots.length)];
-  const travelMs = walkTo(token, spot.at, 'stand', () => settleCat(token, spot));
+  const spot = pickCatSpot();
+  const arrive = spot.desk ? () => hopOntoDesk(token, actor, spot) : () => settleCat(token, spot);
+  const travelMs = walkTo(token, spot.desk ? deskFrontSpot(spot.desk.spot) : spot.at, 'stand', arrive);
   const [minStay, maxStay] = spot.stay;
-  actor.nextDecisionAt = now + travelMs + (minStay + Math.random() * (maxStay - minStay)) * 1000;
+  actor.nextDecisionAt = now + travelMs + (spot.desk ? CatHopMs : 0) + (minStay + Math.random() * (maxStay - minStay)) * 1000;
+}
+
+/** A random favourite spot; the empty-desk spot only counts while some desk is free, and names that desk. */
+function pickCatSpot() {
+  const freeDesks = currentLayout ? currentLayout.deskSeats.filter(({ seat }) => !isDeskInUse(seat)) : [];
+  const candidates = catSpots.filter((spot) => !spot.onDesk || freeDesks.length);
+  const total = candidates.reduce((sum, spot) => sum + (spot.weight ?? 1), 0);
+  let roll = Math.random() * total;
+  const chosen = candidates.find((spot) => (roll -= spot.weight ?? 1) < 0) ?? candidates[0];
+  return chosen.onDesk ? { ...chosen, desk: pick(freeDesks), doing: Math.random() < 0.5 ? 'loaf' : 'sit' } : chosen;
+}
+
+/**
+ * A desk is in use when its agent has a duty there (working agents hold their post even while they
+ * are on their way or being dragged) or is, or is heading, right at it (idling at their own desk).
+ * Desks with no agent, or whose agent is elsewhere, are free for Biscuit.
+ */
+function isDeskInUse(seat) {
+  const desk = currentLayout?.deskSeats.find((candidate) => candidate.seat === seat);
+  const actor = currentLayout?.owners[seat] ? actors.get(currentLayout.owners[seat]) : null;
+  if (!desk || !actor) return false;
+  const [x, y] = actor.mode === 'roam' ? actor.target ?? actor.pos : actor.post?.spot ?? actor.pos;
+  return Math.hypot(x - desk.spot[0], y - desk.spot[1]) < CatDeskTaken;
+}
+
+/** The floor just in front of a desk, kept inside the desk's room (the bottom row of a four-column layout is close to the wall). */
+function deskFrontSpot([x, y]) {
+  const room = rooms[roomOf([x, y])] ?? rooms.open;
+  return [x, Math.min(y + CatDeskFrontPct, room.y[1] - CatRoomEdgeMarginPct)];
+}
+
+/** Hops up onto the desk, unless its agent came back while she was walking over. */
+function hopOntoDesk(token, actor, spot) {
+  const { seat, spot: deskSpot } = spot.desk;
+  if (isDeskInUse(seat)) {
+    settleCat(token, { doing: 'sit', emote: '😼', text: 'Someone beat me to that desk.' });
+    actor.nextDecisionAt = Date.now() + CatRetryDeskMs;
+    return;
+  }
+  actor.deskSeat = seat;
+  token.dataset.onDesk = seat;
+  actor.pos = [deskSpot[0], deskSpot[1] + CatDeskTopPct];
+  hopTo(token, actor, actor.pos, () => settleCat(token, spot));
+}
+
+/** Hops down to the floor in front of her desk, then carries on with `then`. */
+function hopOffDesk(token, actor, then) {
+  const desk = currentLayout?.deskSeats.find(({ seat }) => seat === actor.deskSeat);
+  actor.deskSeat = null;
+  token.classList.remove('napping', 'loafing', 'grooming');
+  const ground = desk ? deskFrontSpot(desk.spot) : actor.pos;
+  actor.pos = ground;
+  hopTo(token, actor, ground, () => {
+    delete token.dataset.onDesk;
+    place(token, ground, 0); // back to the normal depth order
+    then?.();
+  });
+}
+
+/** A short arc to a spot, animated by the .hopping class; walkId guards against a drag in between. */
+function hopTo(token, actor, spot, onLanded) {
+  const walkId = ++actor.walkId;
+  actor.walking = true;
+  faceTowards(token, spot[0]);
+  token.classList.add('hopping');
+  place(token, spot, CatHopMs);
+  setTimeout(() => {
+    if (actor.walkId !== walkId) return;
+    actor.walking = false;
+    token.classList.remove('hopping');
+    onLanded();
+  }, CatHopMs);
+}
+
+/** When the desk's agent heads back to it, Biscuit hops off and moves on soon after. */
+function evictCatFromClaimedDesk() {
+  const actor = actors.get(CatName);
+  if (!actor?.deskSeat || actor.walking || actor.dragging || !isDeskInUse(actor.deskSeat)) return;
+  const token = tokenOf(CatName);
+  if (!token) return;
+  emote(token, '🙀');
+  hopOffDesk(token, actor, () => { actor.nextDecisionAt = Date.now() + CatAfterEvictionMs; });
 }
 
 function settleCat(token, spot) {
   token.classList.toggle('napping', spot.doing === 'nap');
+  token.classList.toggle('loafing', spot.doing === 'loaf');
   token.classList.toggle('grooming', spot.doing === 'groom');
   token.dataset.activityText = spot.text;
   setBubble(token, spot.emote, spot.text);
@@ -784,6 +1355,11 @@ function updateRoomState(root, model, layout) {
     const busy = status === 'working' || status === 'thinking';
     deskEl.classList.toggle('on', busy);
     deskEl.classList.toggle('lamp-on', busy || night);
+    const member = owner ? model.memberByName[owner] : null;
+    if (member) {
+      deskEl.style.setProperty('--skin', skinToneOf(member.persona));
+      deskEl.style.setProperty('--sleeve', sleeveOf(member.persona));
+    }
   }
   root.querySelector('.floor-clock').textContent = `${night ? '🌙' : '☀️'} ${timeOfDay(model.now)}`;
 }
@@ -867,13 +1443,14 @@ function skeleton(model, layout) {
     </section>`;
 }
 
-/** A desk with a monitor and a lamp, and an office chair behind it, centred on an agent's spot. */
+/** A desk with a monitor, a keyboard and a lamp, and an office chair behind it, centred on an agent's spot. */
 function deskSet(x, y, seat) {
   const extras = ['☕', '🪴', '🧸', '🍪', '📒', '🎧'];
   const extra = extras[hashOf(seat) % extras.length];
   return `
-    <div class="desk-set" data-seat="${seat}" style="left:${x}%;top:${y}%;--z-back:${9 + Math.round(y)};--z-front:${11 + Math.round(y)}">
+    <div class="desk-set" data-seat="${seat}" style="left:${x}%;top:${y}%;--z-back:${9 + Math.round(y)};--z-front:${11 + Math.round(y)};--z-rig:${12 + Math.round(y)}">
       <span class="chair" aria-hidden="true"></span>
-      <span class="desk-top"><span class="monitor"></span><span class="desk-extra">${extra}</span><span class="desk-lamp">${furniture.deskLamp()}</span></span>
+      <span class="desk-top"><span class="monitor"><span class="ide" aria-hidden="true"><span class="ide-tree"></span><span class="ide-gutter"></span><span class="ide-code"><i></i><i></i><i></i><i></i><i></i><i></i><span class="ide-cursor"></span></span></span></span><span class="keyboard" aria-hidden="true"></span><span class="desk-extra">${extra}</span><span class="desk-lamp">${furniture.deskLamp()}</span></span>
+      <span class="desk-rig" aria-hidden="true"><span class="forearm forearm-l"><span class="hand"></span></span><span class="forearm forearm-r"><span class="hand"></span></span></span>
     </div>`;
 }

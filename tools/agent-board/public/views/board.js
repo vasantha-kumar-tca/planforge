@@ -32,7 +32,7 @@ function card(ticket, model) {
   const member = model.memberByName[ticket.assignee];
   const elapsed = (ticket.endedAt ?? (ticket.startedAt ? model.now : null)) - (ticket.startedAt ?? ticket.createdAt);
   return `
-    <article class="card" data-action="open-ticket" data-ticket="${ticket.key}" style="--c:${member?.persona.color ?? '#64748b'}">
+    <article class="card" data-key="${ticket.key}" data-action="open-ticket" data-ticket="${ticket.key}" style="--c:${member?.persona.color ?? '#64748b'}">
       <div class="card-top"><span class="key">${ticket.key}</span>${member ? avatar(member, 'sm') : ''}</div>
       <p class="card-title">${escapeHtml(shorten(ticket.title, 90))}</p>
       <div class="card-meta muted small">

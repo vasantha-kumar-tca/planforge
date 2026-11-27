@@ -194,7 +194,11 @@ body {
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  user-select: none; /* the board is an app, not a document: no accidental selection while clicking or dragging */
 }
+/* Text people may want to copy: the chat conversation, the transcript view, the terminal, form fields. */
+/* The ticket modal is read too: briefs, reports and diffs. */
+.chat, .agent-term, .talk-terminal, .xterm, input, textarea, .modal-body, .prose, .diff, code { user-select: text; }
 h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.01em; line-height: 1.25; }
 button, select, textarea, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -512,10 +516,11 @@ main:focus { outline: none; }
 @keyframes wave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } }
 
 /* ---------------------------------------------------------------- Sprint board */
-/* Columns fill the width when they fit and scroll sideways (with snapping) when they do not. */
+/* Columns share the width and wrap onto a second row when they cannot all fit, so Done is never
+   hidden off to the right. Only phones scroll sideways (see the media query below). */
 .columns {
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: var(--space-3); align-items: start;
-  overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: var(--space-3);
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: var(--space-3); align-items: start;
+  padding-bottom: var(--space-3);
 }
 .column {
   background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-lg);
@@ -539,7 +544,9 @@ main:focus { outline: none; }
 .card-meta { display: flex; gap: var(--space-3); flex-wrap: wrap; }
 .column .empty { padding: var(--space-6) var(--space-2); font-size: var(--text-sm); background: transparent; }
 .column { scroll-snap-align: start; }
-@media (max-width: 767px) { .columns { grid-auto-columns: minmax(240px, 82vw); scroll-snap-type: x mandatory; } }
+@media (max-width: 767px) {
+  .columns { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(240px, 82vw); overflow-x: auto; scroll-snap-type: x mandatory; }
+}
 
 /* ---------------------------------------------------------------- Modal (ticket detail) */
 .modal-backdrop {

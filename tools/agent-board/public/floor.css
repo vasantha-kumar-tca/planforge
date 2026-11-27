@@ -169,6 +169,20 @@
 @keyframes blink { 50% { opacity: 0.2; } }
 
 /* ---------------------------------------------------------------- Desks and chairs */
+/* Seat geometry: the one place that sizes the character, the desk, the keyboard and the typing arms.
+   Lengths are relative to the seat (the spot where an agent's feet are anchored), so the arms in
+   .desk-rig can be drawn from the sleeves to the keys with plain arithmetic. floor.js adds only what
+   it must measure: --seat-x and --seat-top (where the seated character really is) on the desk. */
+.floor {
+  --body-w: clamp(30px, 4.8cqw, 64px);
+  --body-h: calc(var(--body-w) * 80 / 52); /* the character SVG is 52 x 80 units */
+  --sit-drop: 0.13;                        /* a seated body sinks by this fraction of its height */
+  --desk-w: 11.5cqw; --desk-h: 2.8cqw;
+  --desk-y: -1.3cqw;                       /* the desk's far edge */
+  --kb-w: 3.3cqw; --kb-h: 0.9cqw;
+  --kb-y: calc(var(--desk-y) + 0.2cqw);    /* the keyboard's far edge: on the desk's back edge, on the agent's side, right in front of their body */
+  --hand-gap: 0.9cqw;                      /* each hand's distance from the keyboard centre */
+}
 .desks-layer { position: absolute; inset: 0; pointer-events: none; }
 .desk-set { position: absolute; width: 0; height: 0; }
 .chair {
@@ -180,28 +194,150 @@
 }
 .desk-set[data-seat="main"] .chair { background: linear-gradient(180deg, #ffc49e, #f48b5b); }
 .desk-set[data-seat="review"] .chair { background: linear-gradient(180deg, #8de8c2, #34c08a); }
+/* The desk surface. The agent sits behind it, facing us. The keyboard lies on the back edge, right in front of
+   the agent, so the forearms are short; the monitor stands at the left, turned toward the agent; the lamp is at
+   the back right and the mug at the front right, so nothing covers the keyboard or the hands. */
 .desk-top {
-  position: absolute; left: 0; top: 0; z-index: var(--z-front, 22);
-  transform: translate(-50%, -28%);
-  display: flex; align-items: flex-end; justify-content: space-between;
-  width: 9cqw; height: 2.8cqw; padding: 0 0.8cqw 0.3cqw;
+  position: absolute; left: 0; top: var(--desk-y); z-index: var(--z-front, 22);
+  transform: translateX(-50%); width: var(--desk-w); height: var(--desk-h);
   background: linear-gradient(180deg, #f1d3a8, #dcb27c);
-  border-radius: 0.7cqw; font-size: 1.2cqw;
+  border-radius: 0.7cqw;
   box-shadow: 0 0.5cqw 0 #b98a52, 0 1cqw 1.4cqw rgba(80, 50, 20, 0.18);
 }
+/* Monitor: dark and dim when its agent is away, an IDE-like screen while the agent works. */
 .monitor {
-  width: 2.6cqw; height: 2.2cqw; border-radius: 0.35cqw; transform: translateY(-55%);
-  background: linear-gradient(160deg, #eef2f7, #d5dce6); border: 0.22cqw solid #a7b1c2;
+  --ide-bg: #1b1f2e; --ide-side: #262b3e; --ide-dim: #4a5170;
+  --ide-keyword: #c792ea; --ide-string: #a5e075; --ide-func: #82aaff; --ide-number: #f9a56b; --ide-text: #cdd6f4;
+  position: absolute; left: 0.6cqw; top: -0.9cqw; width: 3.2cqw; height: 2.2cqw; border-radius: 0.35cqw;
+  transform: perspective(14cqw) rotateY(24deg); /* its right edge turns away: the screen faces the agent, who sits to its right */
+  background: linear-gradient(160deg, #3b4256, #272c3b); border: 0.2cqw solid #a7b1c2;
+  box-shadow: inset 0 0.15cqw 0.3cqw rgba(255, 255, 255, 0.12), 0 0.25cqw 0.4cqw rgba(60, 40, 20, 0.22);
 }
-.desk-set.on .monitor {
-  background: linear-gradient(135deg, #b5f1ff, #d9c9ff); border-color: #8a77e0;
-  box-shadow: 0 0 1.2cqw rgba(181, 241, 255, 0.95);
-  animation: screen-glow 2.6s ease-in-out infinite;
+.monitor::after { /* the stand */
+  content: ''; position: absolute; left: 50%; top: 100%; width: 1cqw; height: 0.3cqw; transform: translateX(-50%);
+  background: #a7b1c2; border-radius: 0 0 0.25cqw 0.25cqw;
 }
-@keyframes screen-glow { 50% { box-shadow: 0 0 1.8cqw rgba(217, 201, 255, 1); } }
-.desk-extra { line-height: 1; transform: translateY(-20%); }
-.desk-lamp { position: absolute; right: -0.6cqw; bottom: 70%; width: 1.9cqw; }
+.monitor::before { /* soft light spilling from the screen onto the desk */
+  content: ''; position: absolute; left: -15%; right: -15%; top: 70%; height: 90%; z-index: -1;
+  background: radial-gradient(ellipse at 50% 20%, rgba(130, 170, 255, 0.75), rgba(130, 170, 255, 0) 70%);
+  opacity: 0; pointer-events: none;
+}
+.ide { position: absolute; inset: 0.14cqw; display: flex; gap: 0.12cqw; overflow: hidden; border-radius: 0.15cqw; background: var(--ide-bg); opacity: 0; }
+.ide-tree {
+  flex: 0 0 22%; background: var(--ide-side);
+  background-image:
+    linear-gradient(var(--ide-func), var(--ide-func)), linear-gradient(var(--ide-dim), var(--ide-dim)),
+    linear-gradient(var(--ide-dim), var(--ide-dim)), linear-gradient(var(--ide-string), var(--ide-string));
+  background-repeat: no-repeat; background-size: 80% 0.1cqw, 55% 0.1cqw, 65% 0.1cqw, 50% 0.1cqw;
+  background-position: 10% 14%, 30% 34%, 30% 54%, 10% 74%;
+}
+.ide-gutter {
+  flex: 0 0 8%; opacity: 0.7;
+  background: repeating-linear-gradient(180deg, var(--ide-dim) 0 0.09cqw, transparent 0.09cqw 0.3cqw);
+  background-size: 60% 100%; background-repeat: no-repeat; background-position: 70% 6%;
+}
+.ide-code { position: relative; flex: 1; display: flex; flex-direction: column; gap: 0.17cqw; padding-top: 0.13cqw; }
+.ide-code i {
+  display: block; height: 0.13cqw; border-radius: 0.1cqw; width: var(--w); margin-left: var(--indent, 0);
+  background: var(--ide-text); transform-origin: left center;
+}
+.ide-code i:nth-child(1) { --w: 55%; background: var(--ide-keyword); }
+.ide-code i:nth-child(2) { --w: 70%; --indent: 12%; background: var(--ide-func); }
+.ide-code i:nth-child(3) { --w: 45%; --indent: 12%; background: var(--ide-string); }
+.ide-code i:nth-child(4) { --w: 60%; --indent: 24%; background: var(--ide-number); }
+.ide-code i:nth-child(5) { --w: 35%; --indent: 12%; background: var(--ide-func); }
+.ide-code i:nth-child(6) { --w: 20%; background: var(--ide-keyword); }
+.ide-cursor { position: absolute; left: 24%; bottom: 0.12cqw; width: 0.09cqw; height: 0.2cqw; background: var(--ide-text); opacity: 0.9; }
+
+.desk-set.on .monitor { border-color: #7f8bd6; box-shadow: 0 0 1.1cqw rgba(130, 170, 255, 0.6), inset 0 0 0.3cqw rgba(0, 0, 0, 0.5); }
+.desk-set.on .monitor::before { opacity: 0.55; animation: screen-glow 3s ease-in-out infinite; }
+.desk-set.on .ide { opacity: 1; }
+.desk-set.on .ide-code i { animation: ide-line 6s steps(8, end) infinite; }
+.desk-set.on .ide-code i:nth-child(2) { animation-delay: 0.5s; }
+.desk-set.on .ide-code i:nth-child(3) { animation-delay: 1s; }
+.desk-set.on .ide-code i:nth-child(4) { animation-delay: 1.5s; }
+.desk-set.on .ide-code i:nth-child(5) { animation-delay: 2s; }
+.desk-set.on .ide-code i:nth-child(6) { animation-delay: 2.5s; }
+.desk-set.on .ide-cursor { animation: ide-blink 1s steps(1, end) infinite; }
+@keyframes screen-glow { 50% { opacity: 0.8; } }
+@keyframes ide-line { 0% { transform: scaleX(0); } 30%, 88% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+@keyframes ide-blink { 50% { opacity: 0; } }
+
+/* Keyboard: a 3D-shaded slab on the desk's back edge, centred on the seated agent (it is drawn after the
+   monitor and has its own z-index). While the
+   agent types, two keys glow lightly in turn; the 0.75s beat matches one step of the monitor's code bars
+   (6s / 8 steps) and the hands' tapping. */
+.keyboard {
+  --kb-gap: #b5bccb;
+  position: absolute; z-index: 1; left: 50%; top: calc(var(--kb-y) - var(--desk-y)); width: var(--kb-w); height: var(--kb-h); transform: translateX(-50%);
+  border-radius: 0.2cqw;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 0.17cqw, var(--kb-gap) 0.17cqw 0.22cqw) center / calc(100% - 0.2cqw) calc(100% - 0.2cqw) no-repeat,
+    repeating-linear-gradient(90deg, #fbfcfe 0 0.19cqw, transparent 0.19cqw 0.25cqw) center / calc(100% - 0.2cqw) calc(100% - 0.2cqw) no-repeat,
+    linear-gradient(180deg, #c8cedb, #a9b2c4);
+  box-shadow: inset 0 0.08cqw 0 rgba(255, 255, 255, 0.7), 0 0.16cqw 0 #8a93a7, 0 0.3cqw 0.4cqw rgba(60, 40, 20, 0.28);
+}
+.keyboard::before, .keyboard::after { /* the keys being pressed */
+  content: ''; position: absolute; width: 0.19cqw; height: 0.17cqw; border-radius: 0.04cqw; opacity: 0;
+  background: #9cc0ff; box-shadow: 0 0 0.3cqw 0.05cqw rgba(138, 180, 255, 0.8);
+}
+.desk-set.typing .keyboard::before { left: 14%; top: 58%; animation: key-lit-left 0.75s steps(1, end) infinite; }
+.desk-set.typing .keyboard::after { left: 64%; top: 72%; animation: key-lit-right 0.75s steps(1, end) infinite; }
+@keyframes key-lit-left {
+  0% { left: 14%; top: 58%; opacity: 1; } 25% { left: 26%; top: 72%; opacity: 1; }
+  50% { left: 36%; top: 58%; opacity: 1; } 75% { left: 20%; top: 72%; opacity: 1; }
+}
+@keyframes key-lit-right {
+  0% { left: 64%; top: 72%; opacity: 1; } 25% { left: 76%; top: 58%; opacity: 1; }
+  50% { left: 58%; top: 58%; opacity: 1; } 75% { left: 84%; top: 72%; opacity: 1; }
+}
+
+.desk-extra { position: absolute; left: calc(50% + 2.4cqw); top: 1.3cqw; font-size: 1.2cqw; line-height: 1; } /* front right, clear of the keys */
+.desk-lamp { position: absolute; right: 0.4cqw; bottom: 62%; width: 1.9cqw; }
 .desk-lamp svg { display: block; width: 100%; height: auto; }
+
+/* Typing arms. Each forearm runs from the end of the character's sleeve (the wrist) to the keys, in
+   a layer above the desk. Its length and angle come from the same custom properties that place the
+   keyboard and the body, so they always meet: change a size above and the arms follow. */
+.desk-rig {
+  --ink: #3d2b3f;
+  --outline: calc(var(--body-w) * 0.011);
+  --sleeve-w: calc(var(--body-w) * 6.6 / 52);
+  --hand-d: calc(var(--body-w) * 5.6 / 52);
+  --wrist-y: calc(var(--seat-top, 0px) + var(--body-h) * (var(--sit-drop) + 58 / 80)); /* where the SVG sleeve ends */
+  --hand-y: calc(var(--kb-y) + var(--kb-h) * 0.35);
+  position: absolute; left: 0; top: 0; z-index: var(--z-rig, 23); pointer-events: none;
+  opacity: 0; transition: opacity 200ms ease;
+}
+.desk-set.typing .desk-rig { opacity: 1; }
+.forearm {
+  --side: -1; /* -1: left arm, 1: right arm */
+  --wrist-x: calc(var(--seat-x, 0px) + var(--side) * var(--body-w) * 16.6 / 52);
+  --run: calc(var(--side) * var(--hand-gap) - var(--wrist-x));
+  --drop: calc(var(--hand-y) - var(--wrist-y));
+  position: absolute; left: calc(var(--wrist-x) - var(--sleeve-w) / 2); top: var(--wrist-y);
+  width: var(--sleeve-w); height: hypot(var(--run), var(--drop)); border-radius: calc(var(--sleeve-w) / 2);
+  transform-origin: 50% 0; transform: rotate(atan2(calc(var(--run) * -1), var(--drop)));
+  background:
+    linear-gradient(90deg, rgba(30, 15, 51, 0.1), rgba(255, 255, 255, 0.32) 28%, rgba(255, 255, 255, 0) 60%, rgba(30, 15, 51, 0.34)),
+    var(--sleeve, #8b9bb4);
+  box-shadow: 0 0 0 var(--outline) var(--ink);
+}
+.forearm-r { --side: 1; }
+.hand {
+  position: absolute; left: 50%; bottom: 0; width: var(--hand-d); height: var(--hand-d);
+  margin: 0 0 calc(var(--hand-d) / -2) calc(var(--hand-d) / -2); border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 60%), var(--skin, #e8b887);
+  box-shadow: 0 0 0 var(--outline) var(--ink);
+}
+.desk-set.typing .forearm-l .hand { animation: key-press 0.75s ease-in-out infinite; }
+.desk-set.typing .forearm-r .hand { animation: key-press 0.75s ease-in-out -0.375s infinite; }
+@keyframes key-press { /* a small dab along the forearm; the two hands alternate */
+  0%, 100% { transform: translateY(0); }
+  20% { transform: translateY(0.14cqw); }
+  45% { transform: translateY(0); }
+  70% { transform: translateY(0.09cqw); }
+}
 
 /* ---------------------------------------------------------------- Lamps and daylight (gentle) */
 .floor.night .lamp-bulb, .desk-set.lamp-on .lamp-bulb { fill: #fff6d6; filter: drop-shadow(0 0 1.5px #ffd98a); }
@@ -224,34 +360,72 @@
   transition-property: left, top; transition-timing-function: linear;
 }
 .token:hover, .token:focus-visible { z-index: 200 !important; }
-.token-body { width: clamp(30px, 4.8cqw, 64px); aspect-ratio: 52 / 80; display: block; position: relative; z-index: 1; transition: transform 400ms ease; }
+.token.mood-idle { cursor: grab; touch-action: none; }
+.token.dragging { cursor: grabbing; z-index: 250 !important; transition: none !important; user-select: none; }
+.token.dragging .token-body { transform: translateY(-22%) scale(1.06); }
+.token.dragging .token-shadow { transform: scale(0.55); opacity: 0.45; }
+.token.dropped .token-body { animation: drop-plop var(--drop-squash-ms, 450ms) cubic-bezier(0.3, 1.5, 0.5, 1); } /* duration set by floor.js (DropSquashMs) */
+.token.pouting .char .figure { animation: pout-huff 0.52s ease-in-out 2; }
+.token-body { width: var(--body-w); aspect-ratio: 52 / 80; display: block; position: relative; z-index: 1; transition: transform 400ms ease; }
 .token-body .char {
   width: 100%; height: 100%; display: block; overflow: visible;
   transform: scaleX(var(--face, 1)); transition: transform 220ms ease;
-  filter: drop-shadow(0 1.5px 1.5px rgba(60, 30, 90, 0.22));
+  filter: drop-shadow(1px 2px 1.5px rgba(60, 30, 90, 0.26));
 }
-.token-shadow { width: clamp(16px, 2.8cqw, 36px); height: 0.7cqw; min-height: 3px; margin-top: -0.7cqw; border-radius: 50%; background: rgba(60, 30, 90, 0.2); transition: transform 400ms ease; }
+/* Contact shadow: dark and tight under the shoes, fading softly outward. */
+.token-shadow {
+  width: clamp(20px, 3.6cqw, 46px); height: 0.95cqw; min-height: 4px; margin-top: -0.8cqw; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(40, 18, 70, 0.5) 0%, rgba(40, 18, 70, 0.26) 45%, rgba(40, 18, 70, 0) 72%);
+  transition: transform 400ms ease;
+}
 .token-name {
   margin-top: 0.15cqw; font-size: clamp(7.5px, 0.95cqw, 11px); font-weight: 800; white-space: nowrap;
   color: #4a3a5c; background: rgba(255, 255, 255, 0.92); padding: 0 0.6cqw; border-radius: 999px;
   border: 1.5px solid color-mix(in srgb, var(--c) 50%, transparent); box-shadow: 0 1px 3px rgba(60, 30, 90, 0.15);
-  opacity: 0.9;
+  /* Names stay out of the picture until someone points at the character with the mouse or the keyboard.
+     Invisible, not removed: the label keeps its space (so nothing shifts) and stays in the accessibility tree. */
+  opacity: 0; transition: opacity 150ms ease; pointer-events: none;
 }
+.token:hover .token-name, .token:focus-visible .token-name { opacity: 1; }
+/* A seated agent's feet are hidden behind its desk, so the label would land on the desk top: while it shows,
+   it drops below the desk's front edge instead (the hovered or focused token is already lifted above the desk). */
+.token.pose-sit .token-name { transform: translateY(2.2cqw); }
 .token-bubble {
   position: absolute; bottom: 100%; margin-bottom: 0.3cqw; max-width: clamp(110px, 17cqw, 220px); width: max-content;
   background: #fff; color: #4a3a5c; font-size: clamp(8px, 0.98cqw, 11.5px); font-weight: 700; padding: 0.35cqw 0.8cqw; border-radius: 1cqw;
   box-shadow: 0 4px 14px rgba(80, 50, 120, 0.16); border: 1px solid #f1e8ff; text-align: left; line-height: 1.3;
   opacity: 0; transition: opacity 300ms ease; pointer-events: none;
+  transform: translateX(var(--bubble-shift, 0px)); /* set by fitOverlays() to stay inside the side walls */
 }
 .token-bubble::after {
-  content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; background: #fff;
+  content: ""; position: absolute; left: clamp(10px, calc(50% - var(--bubble-shift, 0px)), calc(100% - 10px)); bottom: -5px; width: 8px; height: 8px; background: #fff;
   border-right: 1px solid #f1e8ff; border-bottom: 1px solid #f1e8ff; transform: translateX(-50%) rotate(45deg);
 }
+.token-icon:empty { display: none; }
+/* While an agent types at its desk the bubble is a compact one-line status pill, about as wide as the desk
+   at most, with the task truncated; hovering or focusing the agent ("peek", see setPeek() in floor.js)
+   opens the full bubble. Greetings and drag reactions always use the full bubble. */
+.token.typing:not(.peek):not(.greeting) .token-bubble {
+  display: flex; align-items: center; gap: 0.3cqw; max-width: var(--desk-w); padding: 0.15cqw 0.7cqw;
+  border-radius: 999px; font-size: clamp(7px, 0.8cqw, 9.5px); line-height: 1.25; white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(80, 50, 120, 0.14);
+}
+.token.typing:not(.peek):not(.greeting) .token-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.token.typing:not(.peek):not(.greeting) .token-bubble::after { display: none; }
+/* Near the top wall the bubble and emote flip below the character (see fitOverlays() in floor.js). */
+.token.bubble-below .token-bubble { bottom: auto; top: 100%; margin-bottom: 0; margin-top: 0.3cqw; }
+.token.bubble-below .token-bubble::after { bottom: auto; top: -5px; border-width: 1px 0 0 1px; border-style: solid; border-color: #f1e8ff; }
+.token.emote-below .token-emote { bottom: auto; top: 100%; animation-name: emote-pop-below; }
 /* Bubbles appear for work, waiting and greetings, and on hover for everything else. */
 .token.mood-working .token-bubble, .token.mood-thinking .token-bubble, .token.mood-waiting .token-bubble,
 .token.mood-briefing .token-bubble, .token.mood-reporting .token-bubble, .token.greeting .token-bubble,
+.token.dragging .token-bubble, .token.pouting .token-bubble,
 .token:hover .token-bubble, .token:focus-visible .token-bubble { opacity: 1; }
-.token.walking .token-bubble { opacity: 0; }
+.token.walking:not(.dragging):not(.pouting) .token-bubble { opacity: 0; }
+.token.dragging .token-bubble { background: #fff0f3; color: #be123c; border-color: #fecdd3; }
+.token.dragging .token-bubble::after { background: #fff0f3; border-color: #fecdd3; }
+.token.pouting .token-bubble { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+.token.pouting .token-bubble::after { background: #fff7ed; border-color: #fed7aa; }
 .token.mood-briefing .token-bubble, .token.mood-reporting .token-bubble { background: #fff7d6; border-color: #fde68a; }
 .token.mood-briefing .token-bubble::after, .token.mood-reporting .token-bubble::after { background: #fff7d6; border-color: #fde68a; }
 .token.mood-waiting .token-bubble { background: #ffeede; color: #b4501f; border-color: #fdc9a3; }
@@ -282,13 +456,21 @@
 .token.walking .char .leg-r { animation: leg-swing 0.38s ease-in-out infinite alternate-reverse; }
 .token.walking .char .arm-l { animation: arm-swing 0.38s ease-in-out infinite alternate-reverse; }
 .token.walking .char .arm-r { animation: arm-swing 0.38s ease-in-out infinite alternate; }
-.token.pose-sit .token-body { transform: translateY(13%); }
+.token.pose-sit .token-body { transform: translateY(calc(var(--sit-drop) * 100%)); }
 .token.pose-sit .char .legs { transform: translateY(-9%) scaleY(0.55); transform-origin: 50% 0%; transform-box: fill-box; }
 .token.pose-sit .token-shadow { transform: scale(0.7); }
-.token.pose-sit.mood-working .char .arm, .token.pose-sit.mood-thinking .char .arm-r { animation: typing 0.45s ease-in-out infinite alternate; }
-.token.pose-sit.mood-working .char .arm-r { animation-direction: alternate-reverse; }
+/* Typing pose (class set by syncTyping() in floor.js): the SVG sleeves hang at the sides and the forearms
+   and hands are drawn above the desk (.desk-rig), so the SVG hands are hidden to avoid a second pair. */
+.token.typing .char .arm circle { display: none; }
 .token.mood-waiting:not(.walking) .char .arm-r { animation: wave-arm 0.7s ease-in-out infinite alternate; }
 .token.hop .token-body { animation: hop 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) 2; }
+.token.dragging .char .figure { animation: struggle-wiggle 0.16s ease-in-out infinite alternate; }
+.token.dragging .char .arm-l { animation: flail-arm 0.18s ease-in-out infinite alternate; }
+.token.dragging .char .arm-r { animation: flail-arm 0.18s ease-in-out infinite alternate-reverse; }
+.token.dragging .char .leg-l { animation: kick-leg 0.16s ease-in-out infinite alternate; }
+.token.dragging .char .leg-r { animation: kick-leg 0.16s ease-in-out infinite alternate-reverse; }
+.token.dragging .char .mouth-smile { display: none; }
+.token.dragging .char .mouth-open { display: inline; }
 
 @keyframes blink-eyes { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
 @keyframes breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.012, 0.992); } }
@@ -296,9 +478,22 @@
 @keyframes leg-swing { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
 @keyframes head-tilt { 0%, 70%, 100% { transform: rotate(0); } 80% { transform: rotate(-4deg); } 90% { transform: rotate(3deg); } }
 @keyframes arm-swing { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
-@keyframes typing { from { transform: rotate(-6deg) translateY(0); } to { transform: rotate(8deg) translateY(-8%); } }
 @keyframes wave-arm { from { transform: rotate(150deg); } to { transform: rotate(205deg); } }
 @keyframes hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-20%) rotate(-4deg); } }
+@keyframes struggle-wiggle { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+@keyframes flail-arm { from { transform: rotate(125deg); } to { transform: rotate(215deg); } }
+@keyframes kick-leg { from { transform: rotate(-28deg); } to { transform: rotate(28deg); } }
+@keyframes drop-plop {
+  0% { transform: translateY(-14%) scale(0.95, 1.06); }
+  45% { transform: translateY(3%) scale(1.12, 0.88); }
+  75% { transform: translateY(-4%) scale(0.97, 1.03); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes pout-huff {
+  0%, 100% { transform: scale(1, 1) rotate(0deg); }
+  35% { transform: scale(1.06, 0.94) rotate(-3deg); }
+  70% { transform: scale(1.04, 0.96) rotate(3deg); }
+}
 @keyframes emote-pop {
   0% { opacity: 0; transform: translateY(6px) scale(0.4); }
   12% { opacity: 1; transform: translateY(0) scale(1.15); }
@@ -306,16 +501,21 @@
   80% { opacity: 1; }
   100% { opacity: 0; transform: translateY(-10px); }
 }
+@keyframes emote-pop-below {
+  0% { opacity: 0; transform: translateY(-6px) scale(0.4); }
+  12% { opacity: 1; transform: translateY(0) scale(1.15); }
+  22% { transform: scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(10px); }
+}
 @keyframes heart-float {
   0% { opacity: 0; transform: translate(-50%, 0) scale(0.4); }
   20% { opacity: 1; transform: translate(calc(-50% + var(--dx) * 0.3), -14px) scale(1.1); }
   100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), -64px) scale(0.9); }
 }
 
-@container (max-width: 560px) {
-  .token-name { display: none; }
-}
 @media (prefers-reduced-motion: reduce) {
   .token { transition: none !important; }
   .char *, .item *, .sunbeam { animation: none !important; }
+  .desk-set .monitor::before, .ide-code i, .ide-cursor, .desk-set .hand, .keyboard::before, .keyboard::after { animation: none !important; }
 }

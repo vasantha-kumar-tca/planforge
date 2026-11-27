@@ -6,15 +6,16 @@
 // A persona "look" sets: skin, hair, hairStyle, accessory, pants, and optionally outfit and eyes.
 // Without an outfit, one is chosen to suit the accessory (clipboard → cardigan, and so on).
 
+import { hashOf, nearestSkin } from './persona-generator.js';
+
 const ink = '#3d2b3f';
 const outline = `stroke="${ink}" stroke-width="1.15" stroke-linejoin="round" stroke-linecap="round"`;
-const defaultLook = { skin: '#f6d0b1', hair: '#5b4031', hairStyle: 'short', accessory: 'none', pants: '#4a4e69' };
+const defaultLook = { skin: '#e8b887', hair: '#5b4031', hairStyle: 'short', accessory: 'none', pants: '#4a4e69' };
 const outfitForAccessory = {
   clipboard: 'cardigan', glasses: 'turtleneck', beanie: 'hoodie', headset: 'jacket',
   bow: 'overalls', magnifier: 'labcoat', cap: 'polo', antenna: 'stripes', none: 'hoodie',
 };
 const irisColors = ['#6b3f2a', '#2f6db5', '#3f8a5d', '#7c4dbe', '#8a5a2b'];
-let instance = 0;
 
 /** Full-body character (for the office floor). */
 export function characterSvg(persona) {
@@ -26,27 +27,54 @@ export function characterHeadSvg(persona) {
   return svg(persona, '9 4 42 42', 'char char-head');
 }
 
-function svg(persona, viewBox, className) {
-  const id = `c${(instance += 1)}`;
+/** The skin tone a persona is drawn with, so the hands on the desk keyboard match the character. */
+export function skinToneOf(persona) {
+  return nearestSkin(persona.look?.skin ?? defaultLook.skin);
+}
+
+/** The sleeve a persona is drawn with (a CSS colour or gradient), so the arms on the desk keyboard match the character. */
+export function sleeveOf(persona) {
   const look = { ...defaultLook, ...(persona.look ?? {}) };
-  const outfit = look.outfit ?? outfitForAccessory[look.accessory] ?? 'hoodie';
   const color = persona.color ?? '#8b9bb4';
-  const iris = look.eyes ?? irisColors[hash(persona.nickname ?? color) % irisColors.length];
+  return sleeveFill(outfitOf(look), `linear-gradient(135deg, ${tint(color, 30)}, ${color} 50%, ${tint(color, -30)})`);
+}
+
+function outfitOf(look) {
+  return look.outfit ?? outfitForAccessory[look.accessory] ?? 'hoodie';
+}
+
+/** White coats and cream overalls have fixed sleeves; every other outfit uses the persona's cloth. */
+function sleeveFill(outfit, cloth) {
+  return outfit === 'labcoat' ? '#fbfbff' : outfit === 'overalls' ? '#fff7ed' : cloth;
+}
+
+function svg(persona, viewBox, className) {
+  const look = { ...defaultLook, ...(persona.look ?? {}) };
+  look.skin = nearestSkin(look.skin); // overrides from agent-board.json stay in the natural range
+  const outfit = outfitOf(look);
+  const color = persona.color ?? '#8b9bb4';
+  const iris = look.eyes ?? irisColors[hashOf(persona.nickname ?? color) % irisColors.length];
+  // Same look => same ids, and identical <defs> make duplicate ids on a page harmless. Stable ids stop live patching from rewriting avatar attributes.
+  const id = `c${hashOf(JSON.stringify([look, color, iris])).toString(36)}`;
   const c = { id, look, color, iris, light: tint(color, 22), dark: tint(color, -22), skinDark: tint(look.skin, -12), hairDark: tint(look.hair, -25) };
 
   return `
     <svg class="${className}" viewBox="${viewBox}" aria-hidden="true">
       <defs>
-        <radialGradient id="${id}-skin" cx="40%" cy="32%" r="75%"><stop offset="0" stop-color="${tint(look.skin, 10)}"/><stop offset="0.7" stop-color="${look.skin}"/><stop offset="1" stop-color="${c.skinDark}"/></radialGradient>
-        <linearGradient id="${id}-cloth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.light}"/><stop offset="1" stop-color="${color}"/></linearGradient>
-        <linearGradient id="${id}-hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tint(look.hair, 18)}"/><stop offset="1" stop-color="${look.hair}"/></linearGradient>
+        <radialGradient id="${id}-skin" cx="36%" cy="28%" r="80%"><stop offset="0" stop-color="${tint(look.skin, 16)}"/><stop offset="0.5" stop-color="${look.skin}"/><stop offset="1" stop-color="${tint(look.skin, -20)}"/></radialGradient>
+        <linearGradient id="${id}-cloth" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${tint(color, 30)}"/><stop offset="0.5" stop-color="${color}"/><stop offset="1" stop-color="${tint(color, -30)}"/></linearGradient>
+        <linearGradient id="${id}-hair" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${tint(look.hair, 24)}"/><stop offset="0.45" stop-color="${look.hair}"/><stop offset="1" stop-color="${tint(look.hair, -32)}"/></linearGradient>
         <linearGradient id="${id}-iris" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#241a2e"/><stop offset="0.55" stop-color="${tint(iris, -30)}"/><stop offset="1" stop-color="${tint(iris, 25)}"/></linearGradient>
+        <linearGradient id="${id}-vol" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.26"/><stop offset="0.45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#1e0f33" stop-opacity="0.3"/></linearGradient>
+        <linearGradient id="${id}-cyl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1e0f33" stop-opacity="0.1"/><stop offset="0.28" stop-color="#fff" stop-opacity="0.32"/><stop offset="0.6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#1e0f33" stop-opacity="0.34"/></linearGradient>
+        <radialGradient id="${id}-headshade" cx="36%" cy="30%" r="78%"><stop offset="0.55" stop-color="#3a1030" stop-opacity="0"/><stop offset="1" stop-color="#3a1030" stop-opacity="0.24"/></radialGradient>
+        <clipPath id="${id}-headclip"><ellipse cx="30" cy="27.5" rx="16.8" ry="15.6"/></clipPath>
       </defs>
       <g class="figure">
         ${hairBehind(c)}
         <g class="legs">
-          <g class="leg leg-l"><rect x="21.6" y="60" width="7" height="10.5" rx="3.2" fill="${look.pants}" ${outline}/>${shoe(25, c)}</g>
-          <g class="leg leg-r"><rect x="31.4" y="60" width="7" height="10.5" rx="3.2" fill="${look.pants}" ${outline}/>${shoe(35, c)}</g>
+          <g class="leg leg-l"><rect x="21.6" y="60" width="7" height="10.5" rx="3.2" fill="${look.pants}" ${outline}/><rect x="21.6" y="60" width="7" height="10.5" rx="3.2" fill="url(#${id}-cyl)"/>${shoe(25, c)}</g>
+          <g class="leg leg-r"><rect x="31.4" y="60" width="7" height="10.5" rx="3.2" fill="${look.pants}" ${outline}/><rect x="31.4" y="60" width="7" height="10.5" rx="3.2" fill="url(#${id}-cyl)"/>${shoe(35, c)}</g>
         </g>
         <g class="arm arm-l">${arm('l', c, outfit)}</g>
         ${torso(c, outfit)}
@@ -56,8 +84,11 @@ function svg(persona, viewBox, className) {
           <circle cx="13.6" cy="30" r="3.2" fill="url(#${id}-skin)" ${outline}/>
           <circle cx="46.4" cy="30" r="3.2" fill="url(#${id}-skin)" ${outline}/>
           <ellipse cx="30" cy="27.5" rx="16.8" ry="15.6" fill="url(#${id}-skin)" ${outline}/>
+          <ellipse cx="30" cy="27.5" rx="16.8" ry="15.6" fill="url(#${id}-headshade)"/>
           ${face(c)}
+          ${hairShadow(c)}
           ${hairFront(c)}
+          <path d="M44.6 21 Q47.6 28 44.2 36.4" stroke="#cfe3ff" stroke-opacity="0.55" stroke-width="1.1" fill="none" stroke-linecap="round"/>
           ${headAccessory(c)}
         </g>
       </g>
@@ -68,20 +99,34 @@ function svg(persona, viewBox, className) {
 
 function shoe(cx, c) {
   return `<path d="M${cx - 5.2} 72.4 Q${cx - 5.2} 68.6 ${cx} 68.6 Q${cx + 5.2} 68.6 ${cx + 5.2} 72.4 Z" fill="${tint(c.look.pants, -35)}" ${outline}/>
+    <path d="M${cx - 5.2} 72.4 Q${cx - 5.2} 68.6 ${cx} 68.6 Q${cx + 5.2} 68.6 ${cx + 5.2} 72.4 Z" fill="url(#${c.id}-vol)"/>
     <path d="M${cx - 3.6} 70 Q${cx - 1} 69.2 ${cx + 1} 69.6" stroke="rgba(255,255,255,0.45)" stroke-width="0.8" fill="none" stroke-linecap="round"/>`;
 }
 
 function arm(side, c, outfit) {
   const left = side === 'l';
   const x = left ? 15.6 : 44.4;
-  const sleeve = outfit === 'labcoat' ? '#fbfbff' : outfit === 'overalls' ? '#fff7ed' : `url(#${c.id}-cloth)`;
+  const sleeve = sleeveFill(outfit, `url(#${c.id}-cloth)`);
   const rotate = left ? 14 : -14;
   return `<rect x="${x - 3.3}" y="45.5" width="6.6" height="12.5" rx="3.3" fill="${sleeve}" ${outline} transform="rotate(${rotate} ${x} 46)"/>
-    <circle cx="${left ? 13.4 : 46.6}" cy="58" r="2.8" fill="url(#${c.id}-skin)" ${outline}/>`;
+    <rect x="${x - 3.3}" y="45.5" width="6.6" height="12.5" rx="3.3" fill="url(#${c.id}-cyl)" transform="rotate(${rotate} ${x} 46)"/>
+    <circle cx="${left ? 13.4 : 46.6}" cy="58" r="2.8" fill="url(#${c.id}-skin)" ${outline}/>
+    <circle cx="${left ? 13.4 : 46.6}" cy="58" r="2.8" fill="url(#${c.id}-vol)"/>`;
 }
 
+/** The outfit plus volume: a light-to-dark sweep over the body and a soft shadow under the chin. */
 function torso(c, outfit) {
-  const body = 'M18.4 50 Q18.4 43.6 24.6 43.6 L35.4 43.6 Q41.6 43.6 41.6 50 L42.4 60.6 Q42.4 63 40 63 L20 63 Q17.6 63 17.6 60.6 Z';
+  return `${outfitBase(c, outfit)}
+    <path d="${bodyPath}" fill="url(#${c.id}-vol)"/>
+    <path d="M20 50 Q18.8 56 19.4 60.4" stroke="#fff" stroke-opacity="0.3" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <path d="M40.6 48 Q41.6 54 40.8 60" stroke="#cfe3ff" stroke-opacity="0.4" stroke-width="1" fill="none" stroke-linecap="round"/>
+    <ellipse cx="30" cy="44.8" rx="7.4" ry="2.4" fill="#2a0f2e" opacity="0.2"/>`;
+}
+
+const bodyPath = 'M18.4 50 Q18.4 43.6 24.6 43.6 L35.4 43.6 Q41.6 43.6 41.6 50 L42.4 60.6 Q42.4 63 40 63 L20 63 Q17.6 63 17.6 60.6 Z';
+
+function outfitBase(c, outfit) {
+  const body = bodyPath;
   const cloth = `<path d="${body}" fill="url(#${c.id}-cloth)" ${outline}/>`;
   const neck = `<rect x="27" y="40.5" width="6" height="4.6" rx="1.5" fill="${c.skinDark}"/>`;
   const shade = `<path d="M18 58 Q30 61.5 42 58 L42.4 60.6 Q42.4 63 40 63 L20 63 Q17.6 63 17.6 60.6 Z" fill="rgba(0,0,0,0.08)"/>`;
@@ -168,25 +213,31 @@ function hairBehind(c) {
   }
 }
 
-function hairFront(c) {
-  const h = `url(#${c.id}-hair)`;
-  const shine = `<path d="M18.6 15.6 Q22 11.6 27 11" stroke="rgba(255,255,255,0.45)" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
+/** The fringe casts a soft shadow onto the forehead (the same shape, shifted down, clipped to the head). */
+function hairShadow(c) {
+  const front = hairFront(c, { fill: 'fill="#2a0f2e" fill-opacity="0.2"', stroke: 'stroke="none"', highlight: false });
+  return `<g clip-path="url(#${c.id}-headclip)"><g transform="translate(0.6 2.2)">${front}</g></g>`;
+}
+
+/** The fringe. `fill` and `stroke` are attribute text, so the shadow can draw the same shape flat and unoutlined. */
+function hairFront(c, { fill = `fill="url(#${c.id}-hair)"`, stroke = outline, highlight = true } = {}) {
+  const shine = !highlight ? '' : `<path d="M18.6 15.6 Q22 11.6 27 11" stroke="rgba(255,255,255,0.45)" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
   switch (c.look.hairStyle) {
     case 'spiky':
-      return `<path d="M13 25 L13.6 14 L18 16.6 L20 9 L24.6 14 L28.6 6.4 L32 13.6 L37 8.4 L38.4 15.4 L43 13 L47 25 Q43 18.4 37 18 Q33 21.6 26 19.4 Q19.6 21.4 13 25 Z" fill="${h}" ${outline}/>${shine}`;
+      return `<path d="M13 25 L13.6 14 L18 16.6 L20 9 L24.6 14 L28.6 6.4 L32 13.6 L37 8.4 L38.4 15.4 L43 13 L47 25 Q43 18.4 37 18 Q33 21.6 26 19.4 Q19.6 21.4 13 25 Z" ${fill} ${stroke}/>${shine}`;
     case 'bob':
-      return `<path d="M13.6 26 Q13.4 10.4 30 10 Q46.6 10.4 46.4 26 Q43 18 37 17.6 Q32 22 24 18.8 Q18.4 20.6 13.6 26 Z" fill="${h}" ${outline}/>${shine}`;
+      return `<path d="M13.6 26 Q13.4 10.4 30 10 Q46.6 10.4 46.4 26 Q43 18 37 17.6 Q32 22 24 18.8 Q18.4 20.6 13.6 26 Z" ${fill} ${stroke}/>${shine}`;
     case 'long':
-      return `<path d="M13.4 27 Q13 10.4 30 10 Q47 10.4 46.6 27 Q44.6 19 36 16.6 Q30 22.4 21 18.4 Q16 21.4 13.4 27 Z" fill="${h}" ${outline}/>${shine}`;
+      return `<path d="M13.4 27 Q13 10.4 30 10 Q47 10.4 46.6 27 Q44.6 19 36 16.6 Q30 22.4 21 18.4 Q16 21.4 13.4 27 Z" ${fill} ${stroke}/>${shine}`;
     case 'curly':
       return [[17, 15.6], [22.6, 11.4], [30, 9.8], [37.4, 11.4], [43, 15.6], [14.4, 21], [45.6, 21]]
-        .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5.4" fill="${h}" ${outline}/>`).join('')
-        + `<path d="M15 19 Q30 13 45 19 Q30 17 15 19 Z" fill="${h}"/>`;
+        .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5.4" ${fill} ${stroke}/>`).join('')
+        + `<path d="M15 19 Q30 13 45 19 Q30 17 15 19 Z" ${fill}/>`;
     case 'bun':
     case 'ponytail':
     case 'short':
     default:
-      return `<path d="M13.2 26 Q12.6 10 30 9.6 Q47.4 10 46.8 26 Q44.4 18.4 37.6 17.2 Q33.4 21.4 26.4 19 Q21 21.6 17 19.6 Q14.6 22 13.2 26 Z" fill="${h}" ${outline}/>${shine}`;
+      return `<path d="M13.2 26 Q12.6 10 30 9.6 Q47.4 10 46.8 26 Q44.4 18.4 37.6 17.2 Q33.4 21.4 26.4 19 Q21 21.6 17 19.6 Q14.6 22 13.2 26 Z" ${fill} ${stroke}/>${shine}`;
   }
 }
 
@@ -246,10 +297,4 @@ function tint(hex, percent) {
   const g = adjust((n >> 8) & 255);
   const b = adjust(n & 255);
   return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
-}
-
-function hash(text) {
-  let h = 0;
-  for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return h;
 }

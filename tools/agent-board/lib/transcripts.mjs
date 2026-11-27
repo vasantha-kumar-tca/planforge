@@ -163,11 +163,17 @@ export class SessionTail {
         events.push(this.#event(ts, run, 'result', { toolUseId: block.tool_use_id, text, isError: Boolean(block.is_error) }));
       }
     }
+    const isPeerReport = run.isMain && entry.origin?.kind === 'peer';
+    if (isPeerReport && typeof entry.origin.handbackReportText === 'string' && typeof entry.origin.from === 'string') {
+      // A subagent's final report, delivered to the main session. `from` is the subagent's id, which is its run id.
+      events.push(this.#event(ts, run, 'report', { fromRun: `agent-${entry.origin.from}`, text: truncate(entry.origin.handbackReportText.trim()) }));
+    }
     const text = cleanHumanText(textOf(content));
     if (!text) {
       return events;
     }
-    if (text.includes(VerificationFailedMarker)) {
+    // A peer's report may quote the marker; only the hook's own message is a real build alarm.
+    if (!isPeerReport && text.includes(VerificationFailedMarker)) {
       events.push(this.#event(ts, run, 'check-failed', { text: truncate(text) }));
     } else if (!run.isMain && !entry.isMeta) {
       events.push(this.#event(ts, run, 'brief', { text: truncate(text) }));
@@ -217,6 +223,7 @@ export class SessionTail {
       toolUseId: block.id,
       name: block.name,
       summary: summarizeTool(block.name, input),
+      label: friendlyToolLabel(block.name, input),
       file: input.file_path ?? input.notebook_path ?? null,
       edit: editDetails(block.name, input),
     });
@@ -245,6 +252,40 @@ function summarizeTool(name, input) {
     AskUserQuestion: input.questions?.map((q) => q.question).join(' / '),
   }[name];
   return truncate(String(pick ?? JSON.stringify(input)), 400);
+}
+
+const MaxLabelLength = 60;
+// Drive letters (C:\, C:/), /Users/... and /home/... up to the next space or quote.
+const AbsolutePath = /(?:[A-Za-z]:[\\/]|\/(?:Users|home)\/)[^\s'"`]*/g;
+
+/**
+ * A short, human sentence for status bubbles. Unlike `summary` (raw input, shown in the terminal
+ * view) it never contains absolute paths or full commands.
+ */
+function friendlyToolLabel(name, input) {
+  const file = (value) => lastSegment(value) ?? 'a file';
+  // Free text (a description, a search pattern) may mention paths; keep only their last segment.
+  const withoutPaths = (value) => String(value).replace(AbsolutePath, (path) => lastSegment(path) ?? '');
+  const label = {
+    Bash: () => withoutPaths(input.description || 'Running a command'),
+    PowerShell: () => withoutPaths(input.description || 'Running a command'),
+    Read: () => `Reading ${file(input.file_path)}`,
+    Edit: () => `Editing ${file(input.file_path)}`,
+    MultiEdit: () => `Editing ${file(input.file_path)}`,
+    Write: () => `Writing ${file(input.file_path)}`,
+    NotebookEdit: () => `Editing ${file(input.notebook_path)}`,
+    Grep: () => `Searching for ${withoutPaths(input.pattern ?? 'text')}`,
+    Glob: () => `Searching for ${withoutPaths(input.pattern ?? 'files')}`,
+    Skill: () => `Using ${input.skill ?? 'a skill'}`,
+    Agent: () => `Briefing ${input.subagent_type ?? 'a helper'}`,
+    Task: () => `Briefing ${input.subagent_type ?? 'a helper'}`,
+    AskUserQuestion: () => 'Asking a question',
+  }[name];
+  return truncate(String(label ? label() : name), MaxLabelLength);
+}
+
+function lastSegment(value) {
+  return String(value ?? '').split(/[\\/]/).filter(Boolean).at(-1);
 }
 
 function editDetails(name, input) {
