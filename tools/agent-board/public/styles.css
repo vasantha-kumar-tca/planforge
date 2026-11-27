@@ -323,6 +323,24 @@ body.talk-hidden .talk, body.talk-hidden .talk-resizer { display: none; }
 .replay { display: inline-flex; align-items: center; gap: var(--space-2); }
 .appbar-actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 .menu-button { display: none; }
+.account-popover {
+  position: absolute; top: calc(100% + 8px); right: var(--space-4); z-index: 65;
+  width: min(320px, calc(100vw - 24px)); background: var(--surface-1);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-3);
+  padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3);
+  animation: pop-in 180ms var(--ease-out);
+}
+.account-popover-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.account-popover-actions { display: flex; align-items: center; gap: var(--space-1); }
+.account-popover-actions .icon-button { width: 30px; height: 30px; font-size: 14px; }
+.account-popover-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+.account-loading { display: flex; align-items: center; gap: var(--space-2); color: var(--text-2); font-size: var(--text-sm); }
+.account-error { margin: 0; color: var(--danger); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.account-details { margin: 0; width: 100%; display: flex; flex-direction: column; gap: var(--space-2); }
+.account-details > div { display: flex; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+.account-details > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.account-details dt { color: var(--text-3); font-weight: 600; flex: none; }
+.account-details dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 
 .nav {
   grid-area: nav; display: flex; flex-direction: column; gap: 2px; padding: var(--space-3);
@@ -372,15 +390,30 @@ main:focus { outline: none; }
 .talk-who { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; line-height: 1.2; }
 .talk-actions { margin-left: auto; display: flex; gap: var(--space-2); align-items: center; }
 .talk-close { display: none; }
-.talk-terminal { flex: 1; min-height: 0; background: var(--term-bg); padding: var(--space-2) var(--space-3); }
-.talk-terminal .xterm { height: 100%; }
-.talk-form { display: flex; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--border); background: var(--surface-1); }
-.talk-form textarea {
-  flex: 1; resize: none; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 12px;
-  background: var(--surface-2); min-height: 44px; line-height: 1.4;
+.talk-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.talk-terminal-frame { flex: 1; min-height: 0; min-width: 0; display: flex; background: var(--term-bg); padding: var(--space-2) var(--space-3); overflow: hidden; }
+.talk-terminal { flex: 1; min-height: 0; min-width: 0; padding: 0; overflow: hidden; }
+.talk-terminal .xterm { height: 100%; width: 100%; }
+.talk-sessions {
+  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; gap: var(--space-3);
+  padding: var(--space-4); background: var(--surface-1); overflow: hidden;
 }
-.talk-form textarea:focus { border-color: var(--violet); outline: none; box-shadow: 0 0 0 3px var(--violet-soft); }
-.talk-form .button { align-self: stretch; padding-inline: 18px; }
+.talk-sessions-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.talk-sessions-head h3 { margin: 0; font-size: var(--text-md); }
+.talk-sessions-head p { margin: 4px 0 0; }
+.talk-sessions-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-2); padding-right: 2px; }
+.talk-session-item {
+  width: 100%; text-align: left; display: flex; flex-direction: column; gap: 4px; padding: var(--space-3);
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); box-shadow: var(--shadow-1);
+  transition: border-color var(--duration-fast), background var(--duration-fast), transform var(--duration-fast), box-shadow var(--duration-fast);
+}
+.talk-session-item:hover { border-color: var(--accent); background: var(--surface-1); transform: translateY(-1px); box-shadow: var(--shadow-2); }
+.talk-session-item:active { transform: translateY(0); }
+.talk-session-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.talk-session-title { font-size: var(--text-sm); line-height: 1.35; overflow-wrap: anywhere; }
+.talk-session-preview { font-size: var(--text-xs); color: var(--text-2); line-height: 1.4; overflow-wrap: anywhere; }
+.talk-session-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: 2px; }
+.pill.latest { background: var(--violet-soft); color: var(--violet); }
 
 .talk-fab {
   position: fixed; right: var(--space-5); bottom: var(--space-5); z-index: 40; display: none;
@@ -423,6 +456,13 @@ main:focus { outline: none; }
   input[type="range"] { width: 110px; }
 }
 
+body.talk-expanded .talk {
+  display: flex; position: fixed; inset: clamp(16px, 3vh, 36px) clamp(16px, 4vw, 56px); z-index: 55;
+  width: auto; max-width: none; border-radius: var(--radius-xl); border: 1px solid var(--border);
+  box-shadow: var(--shadow-3); overflow: hidden; transform: none; visibility: visible;
+  animation: pop-in 220ms var(--ease-out);
+}
+
 /* ---------------------------------------------------------------- Phone: bottom tabs + sheet */
 @media (max-width: 767px) {
   :root { --appbar-height: 56px; }
@@ -452,6 +492,7 @@ main:focus { outline: none; }
   .nav button.active::before { left: 25%; right: 25%; top: 0; bottom: auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; }
   main { padding: var(--space-4) var(--space-3) var(--space-8); }
   .talk, body.talk-hidden .talk { width: 100vw; border-radius: 0; }
+  .talk-expand { display: none; }
   .talk-head { flex-wrap: wrap; }
   .talk-fab { bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + var(--space-3)); right: var(--space-3); width: 54px; height: 54px; }
   .talk-fab .avatar { width: 46px; height: 46px; }

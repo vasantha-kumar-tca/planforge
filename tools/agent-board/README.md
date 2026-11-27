@@ -91,8 +91,8 @@ the lead's floating button, and a swipeable office floor. Built-in Claude Code
 helpers (for example Explore or web-fetch) show up as visiting characters.
 
 **Talk panel (right):** a real Claude Code terminal running `claude --agent <main agent>`.
-↩ Resume continues your last conversation; ＋ New starts a fresh one. Type in the message box
-(Enter sends) or directly in the terminal for menus and permission prompts.
+Pick any previous session from the list to resume it (`claude --resume <id>`), or click ＋ New to
+start a fresh one. Type directly in the terminal to chat, use slash commands, and answer prompts.
 
 ## How it works
 

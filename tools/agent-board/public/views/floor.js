@@ -58,14 +58,56 @@ const CatHopMs = 420; // hopping up onto, or down from, a desk (also the CSS hop
 const CatRetryDeskMs = 4000; // how long she sulks before choosing again after losing a desk race
 const CatAfterEvictionMs = 1500; // how long she waits on the floor after being shooed off a desk
 // Her token is anchored below her feet (her body, shadow and name label hang above the anchor), so these
-// offsets from a desk's seat are larger than the desk is deep: the first puts her paws on the desk top,
-// the second on the floor just below its front edge.
-const CatDeskTopPct = 3.4;
-const CatDeskFrontPct = 7.2;
-const CatDeskLayerBoost = 5; // draws her above the desk (+11) and its typing arms (+12) while she is on it
+// offsets from a desk's seat put her paws on the isometric desk top or on the floor in front of it.
+const CatDeskTopPct = 3.2;
+const CatDeskFrontPct = 8.5;
+const CatDeskLayerBoost = 18; // draws her above the desk (+5) and its typing arms (+7) while she is on it
 const CatRoomEdgeMarginPct = 1; // she never stands closer than this to a room's bottom wall
 const CatDeskTaken = 2; // an agent whose desk or destination is this close to a desk is using it
 const catGreetings = ['Mrrp! 💕', 'Purrrr…', '*slow blink*', 'Meow?', '*headbutt*', 'Prrrt!'];
+
+// ---------------------------------------------------------------- Isometric 2:1 projection
+// All simulation coordinates (rooms, nodes, hangouts, desks, actors) stay in logical floor-space
+// (u: 0..100 west->east, v: 0..100 north->south). Rendering and pointer hit-testing project to/from
+// a 2:1 isometric diamond inside the 1600×1060 stage.
+const ISO = {
+  vw: 1600,
+  vh: 1060,
+  ox: 730, // North (0, 0) X
+  oy: 190, // North (0, 0) Y (headroom above for 115px extruded back walls)
+  ux: 760, // +100u X delta (exact 2:1 slope: 380 / 760 = 0.5)
+  uy: 380, // +100u Y delta
+  vx: -620, // +100v X delta (exact 2:1 slope: 310 / 620 = 0.5)
+  vy: 310, // +100v Y delta
+};
+const ISO_DET = ISO.ux * ISO.vy - ISO.vx * ISO.uy;
+
+/** Logical floor (u, v) in 0..100 -> stage SVG pixel coordinates [x, y] in 1600×1060. */
+function isoPx(u, v) {
+  const nu = u / 100;
+  const nv = v / 100;
+  return [ISO.ox + nu * ISO.ux + nv * ISO.vx, ISO.oy + nu * ISO.uy + nv * ISO.vy];
+}
+
+/** Logical floor (u, v) in 0..100 -> CSS percentage [leftPct, topPct] inside .floor. */
+function isoProject(u, v) {
+  const [px, py] = isoPx(u, v);
+  return [(px / ISO.vw) * 100, (py / ISO.vh) * 100];
+}
+
+/** CSS percentage [sxPct, syPct] inside .floor -> logical floor [u, v] in 0..100. */
+function isoUnproject(sxPct, syPct) {
+  const dx = (sxPct / 100) * ISO.vw - ISO.ox;
+  const dy = (syPct / 100) * ISO.vh - ISO.oy;
+  const u = ((dx * ISO.vy - dy * ISO.vx) / ISO_DET) * 100;
+  const v = ((ISO.ux * dy - ISO.uy * dx) / ISO_DET) * 100;
+  return [u, v];
+}
+
+/** Depth-sorted z-index for a logical floor point (monotonically increasing down the screen). */
+function isoZ(u, v) {
+  return Math.round(isoProject(u, v)[1] * 10);
+}
 
 // ---------------------------------------------------------------- Floor plan (percent of the floor)
 const rooms = {
@@ -101,24 +143,32 @@ const edges = [
 ];
 const neighbours = buildNeighbours();
 
-// Places idle agents like to be. pose: how they spend the time there.
+// Places idle agents like to be, spread evenly across every room so the team never clumps.
 const hangouts = [
-  { id: 'sofa-1', at: [66.5, 31.5], pose: 'sit', emote: '😌', text: 'Comfy sofa…', stay: [30, 70] },
-  { id: 'sofa-2', at: [71.5, 31.5], pose: 'sit', emote: '📱', text: 'Scrolling cat videos.', stay: [30, 70] },
-  { id: 'sofa-3', at: [76.5, 31.5], pose: 'sit', emote: '💭', text: 'Daydreaming…', stay: [30, 70] },
-  { id: 'beanbag-1', at: [89, 23], pose: 'sit', emote: '🎮', text: 'One more level.', stay: [30, 80] },
-  { id: 'beanbag-2', at: [94, 33], pose: 'sit', emote: '📖', text: 'Good book.', stay: [30, 80] },
-  { id: 'coffee', at: [60, 17], pose: 'stand', emote: '☕', text: 'Coffee time!', stay: [10, 20] },
-  { id: 'window-1', at: [70, 10], pose: 'stand', emote: '✨', text: 'Nice view.', stay: [12, 25] },
-  { id: 'window-2', at: [12, 10], pose: 'stand', emote: '☁️', text: 'Cloud watching.', stay: [12, 25] },
-  { id: 'whiteboard', at: [44, 24], pose: 'stand', emote: '✏️', text: 'Doodling on the whiteboard.', stay: [12, 25] },
+  // Lead office
+  { id: 'lead-window', at: [10, 12], pose: 'stand', emote: '☁️', text: 'Cloud watching.', stay: [12, 25] },
+  { id: 'lead-chair', at: [7, 31], pose: 'sit', emote: '📖', text: 'Reading the roadmap.', stay: [25, 55] },
+  // Meeting / whiteboard room
+  { id: 'whiteboard', at: [42, 16], pose: 'stand', emote: '✏️', text: 'Doodling on the whiteboard.', stay: [12, 25] },
   { id: 'meeting-chair-1', at: [33, 33], pose: 'sit', emote: '🤔', text: 'Thinking quietly.', stay: [20, 45] },
-  { id: 'meeting-chair-2', at: [47, 33], pose: 'sit', emote: '📝', text: 'Taking notes.', stay: [20, 45] },
-  { id: 'bookshelf', at: [66, 56], pose: 'stand', emote: '📚', text: 'Browsing books.', stay: [12, 22] },
-  { id: 'water', at: [66, 92], pose: 'stand', emote: '💧', text: 'Hydrating.', stay: [8, 14] },
-  { id: 'plant', at: [6, 60], pose: 'stand', emote: '🪴', text: 'Watering the plant.', stay: [8, 14] },
-  { id: 'hall-stretch', at: [31, 44.5], pose: 'stand', emote: '🙆', text: 'Stretch break!', stay: [6, 12] },
-  { id: 'review-armchair', at: [93, 88], pose: 'sit', emote: '🍵', text: 'Tea in the quiet corner.', stay: [25, 50] },
+  { id: 'meeting-chair-2', at: [48, 33], pose: 'sit', emote: '📝', text: 'Taking notes.', stay: [20, 45] },
+  // Lounge (well-spaced across the room)
+  { id: 'coffee', at: [60, 17], pose: 'stand', emote: '☕', text: 'Coffee time!', stay: [10, 20] },
+  { id: 'sofa-left', at: [68, 32], pose: 'sit', emote: '😌', text: 'Comfy sofa…', stay: [30, 65] },
+  { id: 'window-lounge', at: [77, 11], pose: 'stand', emote: '✨', text: 'Nice view.', stay: [12, 25] },
+  { id: 'beanbag-1', at: [90, 23], pose: 'sit', emote: '🎮', text: 'One more level.', stay: [30, 70] },
+  { id: 'beanbag-2', at: [94, 35], pose: 'sit', emote: '📖', text: 'Good book.', stay: [30, 70] },
+  // Hallway
+  { id: 'hall-west', at: [15, 44.5], pose: 'stand', emote: '🙆', text: 'Stretch break!', stay: [8, 14] },
+  { id: 'hall-east', at: [76, 44.5], pose: 'stand', emote: '🎵', text: 'Humming a tune.', stay: [8, 14] },
+  // Open office
+  { id: 'plant', at: [6, 58], pose: 'stand', emote: '🪴', text: 'Watering the plant.', stay: [10, 18] },
+  { id: 'bookshelf', at: [65, 57], pose: 'stand', emote: '📚', text: 'Browsing books.', stay: [12, 22] },
+  { id: 'open-center', at: [26, 76], pose: 'stand', emote: '💡', text: 'Pondering an idea.', stay: [10, 20] },
+  { id: 'water', at: [65, 92], pose: 'stand', emote: '💧', text: 'Hydrating.', stay: [10, 16] },
+  // Review & CI corner
+  { id: 'review-ci', at: [84, 57], pose: 'stand', emote: '🔍', text: 'Checking the build lights.', stay: [12, 22] },
+  { id: 'review-armchair', at: [92, 88], pose: 'sit', emote: '🍵', text: 'Tea in the quiet corner.', stay: [25, 50] },
 ];
 const greetings = ['Hi boss! 👋', 'Need anything?', 'Hehe, hello!', "I'm on it! ✨", 'You found me!', 'Coffee? ☕', '*happy wiggle*', 'Ready for a ticket!'];
 const chatLines = ['Did you see the build?', 'Lunch later?', 'Nice hoodie!', 'Tabs or spaces? 😏', 'Teach me that trick!'];
@@ -219,17 +269,17 @@ function buildLayout(model) {
   };
 }
 
-/** Up to six desks in a 3×2 grid; more desks switch to four columns and add rows. */
+/** Up to six desks in a well-spaced 3×2 isometric grid; more desks switch to four columns. */
 function openOfficeDeskSpots(count) {
   if (count <= MinimumDesks) {
-    return [[12, 67], [31, 67], [50, 67], [12, 89], [31, 89], [50, 89]];
+    return [[12, 63], [35, 63], [57, 63], [14, 88], [37, 88], [59, 88]];
   }
   const columns = 4;
   const rows = Math.ceil(count / columns);
-  const xs = [10, 26, 42, 58];
+  const xs = [10, 27, 44, 60];
   return Array.from({ length: count }, (_, i) => {
     const row = Math.floor(i / columns);
-    const y = rows === 1 ? 70 : 62 + (row * 30) / (rows - 1);
+    const y = rows === 1 ? 70 : 61 + (row * 31) / (rows - 1);
     return [xs[i % columns], Math.round(y)];
   });
 }
@@ -347,8 +397,8 @@ function chooseActivity(token, actor, now) {
     const [fx, fy] = friend.actor.pos;
     const spot = clampToRoom([fx + (fx > 50 ? -5 : 5), fy + 1], fx, fy);
     walkTo(token, spot, 'stand', () => {
-      faceTowards(token, fx);
-      faceTowards(friend.token, spot[0]);
+      faceTowards(token, [fx, fy], spot);
+      faceTowards(friend.token, spot, [fx, fy]);
       const line = chatLines[Math.floor(Math.random() * chatLines.length)];
       setActivity(token, '💬', line);
       emote(token, '💬');
@@ -378,14 +428,40 @@ function chooseActivity(token, actor, now) {
   actor.nextDecisionAt = now + travelMs + (minStay + Math.random() * (maxStay - minStay)) * StayStretch * 1000;
 }
 
+/** Picks a free hangout that keeps the team evenly spread across rooms and away from crowds. */
 function pickHangout(name, initial) {
   const current = [...reserved.entries()].find(([, who]) => who === name)?.[0];
   const free = hangouts.filter((h) => !reserved.has(h.id) && h.id !== current);
   if (!free.length) return null;
-  // Each agent has favourite spots (stable per name), but still varies.
-  const weighted = free.flatMap((h) => Array(1 + (hashOf(`${name}:${h.id}`) % 3)).fill(h));
-  const pool = initial ? weighted.filter((h) => h.pose === 'sit').concat(weighted) : weighted;
-  return pool[Math.floor(Math.random() * pool.length)];
+
+  // Count how many people are already in each room so under-populated rooms are chosen first.
+  const roomCounts = {};
+  const occupied = [];
+  for (const [id] of reserved) {
+    const h = hangouts.find((item) => item.id === id);
+    if (!h) continue;
+    const r = roomOf(h.at) ?? 'hall';
+    roomCounts[r] = (roomCounts[r] ?? 0) + 1;
+    occupied.push(h.at);
+  }
+  for (const [other, actor] of actors) {
+    if (other === name || other === CatName || !actor.pos) continue;
+    occupied.push(actor.pos);
+  }
+
+  const minRoomCount = Math.min(...free.map((h) => roomCounts[roomOf(h.at) ?? 'hall'] ?? 0));
+  const leastCrowded = free.filter((h) => (roomCounts[roomOf(h.at) ?? 'hall'] ?? 0) <= minRoomCount);
+
+  // Score each candidate by its distance to the nearest person, keeping everyone well spaced.
+  const scored = leastCrowded.map((h) => {
+    const nearest = occupied.length
+      ? Math.min(...occupied.map(([ox, oy]) => Math.hypot(h.at[0] - ox, h.at[1] - oy)))
+      : 100;
+    const jitter = initial ? (hashOf(`${name}:${h.id}`) % 9) : Math.random() * 14;
+    return { h, score: nearest + jitter };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  return scored[0].h;
 }
 
 function idleFriendOf(name) {
@@ -434,7 +510,7 @@ function walkTo(token, target, pose = 'stand', onArrive = null) {
     }
     const point = route[index];
     const ms = segmentMs(from, point, speed);
-    faceTowards(token, point[0], from[0]);
+    faceTowards(token, point, from);
     place(token, point, ms);
     actor.pos = point;
     from = point;
@@ -548,20 +624,24 @@ function createToken(member) {
 }
 
 /**
- * Moves a token to (x, y), kept inside the floor, and returns the position actually used.
+ * Moves a token to logical floor position (u, v), projected into isometric screen coordinates,
+ * kept inside the floor, and returns the logical position actually used.
  * Measurements are cached (see `measure`), and all reads happen before the style writes, so
  * moving a token never forces a layout.
  */
-function place(token, [x, y], ms) {
+function place(token, [u, v], ms) {
   const sizes = measure(token);
-  const [keptX, keptY] = sizes ? keepInsideFloor(sizes, x, y) : [x, y];
-  const fit = sizes ? overlayFit(sizes, keptX, keptY) : null;
+  const clampedU = Math.min(98.5, Math.max(1.5, u));
+  const clampedV = Math.min(98.5, Math.max(2.5, v));
+  const [rawSx, rawSy] = isoProject(clampedU, clampedV);
+  const [keptSx, keptSy] = sizes ? keepInsideFloor(sizes, rawSx, rawSy) : [rawSx, rawSy];
+  const fit = sizes ? overlayFit(sizes, keptSx, keptSy) : null;
   token.style.transitionDuration = `${ms}ms`;
-  token.style.left = `${keptX}%`;
-  token.style.top = `${keptY}%`;
-  token.style.zIndex = String(10 + Math.round(y) + (token.dataset.onDesk ? CatDeskLayerBoost : 0));
+  token.style.left = `${keptSx}%`;
+  token.style.top = `${keptSy}%`;
+  token.style.zIndex = String(Math.round(keptSy * 10) + (token.dataset.onDesk ? CatDeskLayerBoost : 0));
   if (fit) applyOverlayFit(token, fit);
-  return [keptX, keptY];
+  return [clampedU, clampedV];
 }
 
 /**
@@ -745,9 +825,10 @@ function setBubble(token, icon, text) {
   fitOverlays(token);
 }
 
-function faceTowards(token, targetX, fromX) {
-  const origin = fromX ?? Number(token.style.left.replace('%', ''));
-  if (Math.abs(targetX - origin) > 0.4) token.style.setProperty('--face', targetX < origin ? '-1' : '1');
+function faceTowards(token, target, from) {
+  const targetSx = Array.isArray(target) ? isoProject(target[0], target[1])[0] : target;
+  const originSx = Array.isArray(from) ? isoProject(from[0], from[1])[0] : (from ?? Number(token.style.left.replace('%', '')));
+  if (Math.abs(targetSx - originSx) > 0.35) token.style.setProperty('--face', targetSx < originSx ? '-1' : '1');
 }
 
 function tokenOf(name) {
@@ -769,8 +850,11 @@ function wireFloor(floor) {
   floor.closest('.floor-view')?.querySelector('#party-button')?.addEventListener('click', () => throwParty('🎉 Party time! Great work, team!'));
   floor.addEventListener('pointermove', (event) => {
     const rect = floor.getBoundingClientRect();
-    cursor.x = ((event.clientX - rect.left) / rect.width) * 100;
-    cursor.y = ((event.clientY - rect.top) / rect.height) * 100;
+    const sx = ((event.clientX - rect.left) / rect.width) * 100;
+    const sy = ((event.clientY - rect.top) / rect.height) * 100;
+    const [u, v] = isoUnproject(sx, sy);
+    cursor.x = u;
+    cursor.y = v;
     cursor.movedAt = Date.now();
     cursor.inside = true;
     scheduleLook(floor, event.clientX, event.clientY);
@@ -880,7 +964,9 @@ function pick(list) {
 
 function pointerToFloor(event) {
   const rect = floorEl.getBoundingClientRect();
-  return [((event.clientX - rect.left) / rect.width) * 100, ((event.clientY - rect.top) / rect.height) * 100];
+  const sx = ((event.clientX - rect.left) / rect.width) * 100;
+  const sy = ((event.clientY - rect.top) / rect.height) * 100;
+  return isoUnproject(sx, sy);
 }
 
 /** Stops the timers a drop starts and clears the sulking look. Safe to call at any time. */
@@ -945,8 +1031,8 @@ function scheduleDragFrame(drag) {
   drag.frame = requestAnimationFrame(() => {
     drag.frame = 0;
     if (activeDrag !== drag) return;
-    faceTowards(drag.token, drag.lastTarget[0], drag.facingFrom);
-    drag.facingFrom = drag.lastTarget[0];
+    faceTowards(drag.token, drag.lastTarget, drag.facingFrom);
+    drag.facingFrom = drag.lastTarget;
     place(drag.token, draggedPosition(drag), 0);
   });
 }
@@ -978,7 +1064,7 @@ function startDrag(token, pending, event) {
     if (activeDrag?.token === token) setBubble(token, '', pick(lines.escalations));
   }, DragEscalateMs);
 
-  activeDrag = { name, actor, token, pointerId: event.pointerId, startPos, lastTarget: startPos, facingFrom: startPos[0], frame: 0, emoteTimer, escalateTimer };
+  activeDrag = { name, actor, token, pointerId: event.pointerId, startPos, lastTarget: startPos, facingFrom: startPos, frame: 0, emoteTimer, escalateTimer };
 }
 
 /** After the drop: at-post agents sulk and walk back; idle ones may fight back, or give up. */
@@ -1227,7 +1313,7 @@ function hopOffDesk(token, actor, then) {
 function hopTo(token, actor, spot, onLanded) {
   const walkId = ++actor.walkId;
   actor.walking = true;
-  faceTowards(token, spot[0]);
+  faceTowards(token, spot);
   token.classList.add('hopping');
   place(token, spot, CatHopMs);
   setTimeout(() => {
@@ -1369,8 +1455,22 @@ function skeleton(model, layout) {
   const leadName = lead?.persona.nickname ?? 'the lead';
   const leadRoom = lead ? `${escapeHtml(leadName)}'s office` : 'Lead office';
   const reviewRoom = layout.reviewer ? 'Review & CI corner' : 'CI corner';
-  const at = (x, y, w, html, cls = '') => `<div class="item ${cls}" style="left:${x}%;top:${y}%;--w:${w}">${html}</div>`;
-  const openDesks = layout.deskSpots.map(([x, y], i) => deskSet(x, y, `desk-${i + 1}`)).join('');
+
+  const at = (u, v, w, html, cls = '') => {
+    const [sx, sy] = isoProject(u, v);
+    const z = cls.includes('pendant') ? 950 : cls.includes('wall-item') ? 45 : isoZ(u, v);
+    return `<div class="item ${cls}" style="left:${sx.toFixed(2)}%;top:${sy.toFixed(2)}%;--w:${w};z-index:${z}">${html}</div>`;
+  };
+  const wallSign = (u, v, dz, wall, text) => {
+    const [px, py] = isoPx(u, v);
+    const sx = (px / ISO.vw) * 100;
+    const sy = ((py - dz) / ISO.vh) * 100;
+    return `<span class="wall-sign wall-sign-${wall}" style="left:${sx.toFixed(2)}%;top:${sy.toFixed(2)}%">${text}</span>`;
+  };
+  const [wbX, wbY] = isoProject(39.5, 0.5);
+  const [ciX, ciY] = isoProject(94, 56);
+  const ciZ = isoZ(94, 56);
+  const openDesks = layout.deskSpots.map(([u, v], i) => deskSet(u, v, `desk-${i + 1}`)).join('');
 
   return `
     <section class="view floor-view">
@@ -1383,49 +1483,55 @@ function skeleton(model, layout) {
       </header>
       <p class="floor-hint">← Swipe to look around the office →</p>
       <div class="floor-scroll">
-      <div class="floor">
-        <div class="room room-lead" style="left:1%;top:2%;width:25%;height:38%"><span class="room-label">${leadRoom}</span></div>
-        <div class="room room-meeting" style="left:27%;top:2%;width:25%;height:38%"><span class="room-label">Whiteboard room</span><div class="whiteboard"></div></div>
-        <div class="room room-lounge" style="left:53%;top:2%;width:46%;height:38%"><span class="room-label">Lounge</span></div>
-        <div class="hall" style="left:1%;top:40%;width:98%;height:9%"><span class="runner"></span></div>
-        <div class="room room-open" style="left:1%;top:49%;width:71%;height:49%"><span class="room-label">Open office</span></div>
-        <div class="room room-review" style="left:73%;top:49%;width:26%;height:49%"><span class="room-label">${reviewRoom}</span>
-          <div class="ci-rack"><span class="ci-light"></span><span class="ci-light"></span><span class="ci-light"></span></div><span class="ci-label"></span></div>
+      <div class="floor iso-floor">
+        ${isoStageSvg()}
 
-        ${[[20, 40], [40, 40], [66, 40], [20, 49], [55, 49], [86, 49]].map(([x, y]) => `<span class="doorway" style="left:${x}%;top:${y}%"></span>`).join('')}
-        ${[[4, 2, 18], [29, 2, 21], [57, 2, 13], [77, 2, 18]].map(([x, y, w]) => `<span class="window" style="left:${x}%;top:${y}%;width:${w}%"></span><span class="sunbeam" style="left:${x}%;width:${w}%"></span>`).join('')}
+        <!-- Room name boards mounted flush on the 3D walls -->
+        ${wallSign(0.8, 19, 64, 'nw', leadRoom)}
+        ${wallSign(39.5, 0.8, 97, 'ne', 'Whiteboard room')}
+        ${wallSign(73.5, 0.8, 66, 'ne', 'Lounge')}
+        ${wallSign(0.8, 74, 66, 'nw', 'Open office')}
+        ${wallSign(79.5, 49.6, 16, 'ne', reviewRoom)}
+
+        <div class="whiteboard" style="left:${wbX.toFixed(2)}%;top:${(wbY - 5.2).toFixed(2)}%"></div>
+
+        <div class="ci-corner" style="left:${ciX.toFixed(2)}%;top:${ciY.toFixed(2)}%;z-index:${ciZ}">
+          <div class="ci-rack">
+            <span class="ci-rack-top" aria-hidden="true"></span>
+            <span class="ci-rack-side" aria-hidden="true"></span>
+            <span class="ci-rack-front"><span class="ci-light"></span><span class="ci-light"></span><span class="ci-light"></span></span>
+          </div>
+          <span class="ci-label"></span>
+        </div>
 
         <div class="decor">
-          <span class="rug rug-lead" style="left:4%;top:22%;width:18%;height:14%"></span>
-          <span class="rug rug-lounge" style="left:61%;top:24%;width:24%;height:14%"></span>
-          <span class="rug rug-review" style="left:79%;top:76%;width:18%;height:16%"></span>
-          ${at(5.5, 20, 3.2, furniture.cabinet())}
-          ${at(3.6, 36, 3.4, furniture.plant('tall'))}
-          ${at(23, 9, 3.6, furniture.frame('#fecdd3'))}
-          ${at(6, 30, 4, furniture.armchair('#f9c79a'))}
-          ${at(29.5, 36, 3, furniture.plant('round'))}
-          ${at(50, 9, 3.2, furniture.clock())}
-          ${at(60, 14, 7.4, furniture.coffeeBar())}
-          ${at(71.5, 34.5, 13.5, furniture.sofa('#f4a6b8'))}
-          ${at(72.5, 25, 6.2, furniture.roundTable())}
-          ${at(84, 14, 7, furniture.tvConsole())}
-          ${at(89, 25, 5.2, furniture.beanbag('#c4b5fd'))}
-          ${at(94, 35, 5.2, furniture.beanbag('#a7f3d0'))}
-          ${at(55.5, 36, 3.8, furniture.plant('monstera'))}
-          ${at(97, 18, 3, furniture.floorLamp('#ffe8b0'))}
-          ${at(55.5, 22, 3, furniture.floorLamp('#fbcfe8'))}
-          ${at(23.5, 30, 2.6, furniture.floorLamp('#ffe8b0'))}
-          ${at(68.5, 58, 6, furniture.bookshelf())}
-          ${at(68.5, 92, 2.8, furniture.waterCooler())}
-          ${at(3.5, 58, 3.6, furniture.plant('monstera'))}
-          ${at(3.5, 95, 3.4, furniture.plant('round'))}
-          ${at(93, 89, 5.4, furniture.armchair('#9ad0c2'))}
-          ${at(76, 95, 3, furniture.plant('cactus'))}
-          ${at(8, 47.6, 2.6, furniture.catBowl())}
-          ${at(96.5, 60, 2.8, furniture.floorLamp('#d9f99d'))}
-          ${at(33, 34, 4.2, furniture.armchair('#c4b5fd'))}
-          ${at(47, 34, 4.2, furniture.armchair('#c4b5fd'))}
-          ${[[21.5, 57], [40.5, 57], [21.5, 80], [40.5, 80]].map(([x, y]) => at(x, y, 2.2, furniture.pendant(), 'pendant')).join('')}
+          ${at(5.5, 20, 3.6, furniture.cabinet())}
+          ${at(4, 35, 3.8, furniture.plant('tall'))}
+          ${at(20, 1, 3.8, furniture.frame('#fecdd3'), 'wall-item')}
+          ${at(6.5, 30, 4.8, furniture.armchair('#f9c79a'))}
+          ${at(29.5, 35, 3.4, furniture.plant('round'))}
+          ${at(49, 1, 3.0, furniture.clock(), 'wall-item')}
+          ${at(60, 13, 8.2, furniture.coffeeBar())}
+          ${at(71.5, 33.5, 13.5, furniture.sofa('#f4a6b8'))}
+          ${at(72.5, 24, 6.2, furniture.roundTable())}
+          ${at(84, 13, 7.6, furniture.tvConsole())}
+          ${at(89, 24, 5.2, furniture.beanbag('#c4b5fd'))}
+          ${at(94, 34, 5.2, furniture.beanbag('#a7f3d0'))}
+          ${at(55.5, 35, 4.0, furniture.plant('monstera'))}
+          ${at(96.5, 17, 3.2, furniture.floorLamp('#ffe8b0'))}
+          ${at(55.5, 21, 3.2, furniture.floorLamp('#fbcfe8'))}
+          ${at(23.5, 29, 3.0, furniture.floorLamp('#ffe8b0'))}
+          ${at(68.5, 57, 6.4, furniture.bookshelf())}
+          ${at(68.5, 92, 3.2, furniture.waterCooler())}
+          ${at(4, 57, 4.0, furniture.plant('monstera'))}
+          ${at(4, 94, 3.6, furniture.plant('round'))}
+          ${at(93, 88, 5.4, furniture.armchair('#9ad0c2'))}
+          ${at(76, 94, 3.2, furniture.plant('cactus'))}
+          ${at(8, 46.8, 2.8, furniture.catBowl())}
+          ${at(96, 62, 3.0, furniture.floorLamp('#d9f99d'))}
+          ${at(33, 33, 4.6, furniture.armchair('#c4b5fd'))}
+          ${at(47, 33, 4.6, furniture.armchair('#c4b5fd'))}
+          ${[[21.5, 57], [40.5, 57], [21.5, 80], [40.5, 80]].map(([u, v]) => at(u, v, 2.4, furniture.pendant(), 'pendant')).join('')}
         </div>
 
         <div class="desks-layer">
@@ -1443,14 +1549,159 @@ function skeleton(model, layout) {
     </section>`;
 }
 
-/** A desk with a monitor, a keyboard and a lamp, and an office chair behind it, centred on an agent's spot. */
-function deskSet(x, y, seat) {
+/** Builds the 3D isometric architectural diorama SVG: plinth, textured floors, rugs, 3D walls, windows & sunbeams. */
+function isoStageSvg() {
+  const pt = (u, v, dz = 0) => {
+    const [x, y] = isoPx(u, v);
+    return `${x.toFixed(1)},${(y - dz).toFixed(1)}`;
+  };
+  const quad = (u1, v1, u2, v2, dz = 0) => `${pt(u1, v1, dz)} ${pt(u2, v1, dz)} ${pt(u2, v2, dz)} ${pt(u1, v2, dz)}`;
+  const wallBox = (u1, v1, u2, v2, h, { top = '#f7efe4', sw = '#e6d6c2', se = '#d1beaa', stroke = '#c2ad96' } = {}) => `
+    <g class="iso-wall">
+      <polygon points="${pt(u1, v2, h)} ${pt(u2, v2, h)} ${pt(u2, v2, 0)} ${pt(u1, v2, 0)}" fill="${sw}" stroke="${stroke}" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="${pt(u2, v1, h)} ${pt(u2, v2, h)} ${pt(u2, v2, 0)} ${pt(u2, v1, 0)}" fill="${se}" stroke="${stroke}" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="${quad(u1, v1, u2, v2, h)}" fill="${top}" stroke="${stroke}" stroke-width="0.9" stroke-linejoin="round"/>
+    </g>`;
+
+  const backWallH = 114;
+  const plinthH = 30;
+  const windows = [[4, 21], [57, 70], [77, 94]]; // meeting room back wall holds the whiteboard
+  const doorways = [[20, 40], [40, 40], [66, 40], [20, 49], [55, 49], [86, 49]];
+
+  return `
+    <svg class="iso-stage" viewBox="0 0 ${ISO.vw} ${ISO.vh}" aria-hidden="true">
+      <defs>
+        <filter id="iso-drop" x="-10%" y="-10%" width="120%" height="130%">
+          <feGaussianBlur stdDeviation="16"/>
+        </filter>
+        <linearGradient id="iso-wall-ne" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f7efe5"/><stop offset="1" stop-color="#e7d9c6"/>
+        </linearGradient>
+        <linearGradient id="iso-wall-nw" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#e9dbc8"/><stop offset="1" stop-color="#d5c1a9"/>
+        </linearGradient>
+        <linearGradient id="iso-sky-day" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#bae6fd"/><stop offset="1" stop-color="#f0f9ff"/>
+        </linearGradient>
+        <linearGradient id="iso-sky-night" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#312e81"/><stop offset="1" stop-color="#6366f1"/>
+        </linearGradient>
+        <linearGradient id="iso-sunbeam" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff8d6" stop-opacity="0.58"/><stop offset="1" stop-color="#fff8d6" stop-opacity="0"/>
+        </linearGradient>
+        <!-- Isometric floor patterns projected with matrix(1, 0.5, -1, 0.5, 0, 0) -->
+        <pattern id="pat-lead" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="matrix(1 0.5 -1 0.5 0 0)">
+          <rect width="24" height="24" fill="#f4c7a8"/>
+          <path d="M0 0 L12 12 L0 24 M12 0 L24 12 L12 24" fill="none" stroke="#eab48e" stroke-width="4.5"/>
+        </pattern>
+        <pattern id="pat-meeting" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="matrix(1 0.5 -1 0.5 0 0)">
+          <rect width="16" height="16" fill="#e8defa"/>
+          <circle cx="8" cy="8" r="1.4" fill="rgba(120,90,200,0.22)"/>
+        </pattern>
+        <pattern id="pat-lounge" width="44" height="16" patternUnits="userSpaceOnUse" patternTransform="matrix(1 0.5 -1 0.5 0 0)">
+          <rect width="44" height="16" fill="#f1d9b4"/>
+          <line x1="0" y1="15.5" x2="44" y2="15.5" stroke="#e4c596" stroke-width="1"/>
+          <line x1="22" y1="0" x2="22" y2="16" stroke="rgba(150,100,50,0.12)" stroke-width="1"/>
+        </pattern>
+        <pattern id="pat-open" width="18" height="44" patternUnits="userSpaceOnUse" patternTransform="matrix(1 0.5 -1 0.5 0 0)">
+          <rect width="18" height="44" fill="#f3e3c8"/>
+          <line x1="17.5" y1="0" x2="17.5" y2="44" stroke="#e5cda7" stroke-width="1"/>
+          <line x1="0" y1="22" x2="18" y2="22" stroke="rgba(150,100,50,0.08)" stroke-width="1"/>
+        </pattern>
+        <pattern id="pat-review" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="matrix(1 0.5 -1 0.5 0 0)">
+          <rect width="14" height="14" fill="#cfe9d9"/>
+          <circle cx="7" cy="7" r="1.2" fill="rgba(40,110,80,0.2)"/>
+        </pattern>
+        <pattern id="pat-hall" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="matrix(1 0.5 -1 0.5 0 0)">
+          <rect width="22" height="22" fill="#ece4d8"/>
+          <path d="M22 0 L0 0 0 22" fill="none" stroke="rgba(90,70,50,0.08)" stroke-width="1"/>
+        </pattern>
+        <pattern id="pat-rug-lounge" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="matrix(1 0.5 -1 0.5 0 0)">
+          <rect width="14" height="14" fill="#ffd6e0"/>
+          <rect width="7" height="14" fill="#ffe9d2"/>
+        </pattern>
+      </defs>
+
+      <!-- Floating diorama shadow -->
+      <polygon points="${quad(0, 0, 100, 100, -48)}" fill="rgba(68, 42, 102, 0.24)" filter="url(#iso-drop)"/>
+
+      <!-- 3D Floor slab plinth (SW and SE cutaway edges) -->
+      <polygon points="${pt(0, 100, 0)} ${pt(100, 100, 0)} ${pt(100, 100, -plinthH)} ${pt(0, 100, -plinthH)}" fill="#d8c6b1" stroke="#b9a48c" stroke-width="1"/>
+      <polygon points="${pt(100, 0, 0)} ${pt(100, 100, 0)} ${pt(100, 100, -plinthH)} ${pt(100, 0, -plinthH)}" fill="#bfa991" stroke="#a69078" stroke-width="1"/>
+
+      <!-- Floor base -->
+      <polygon points="${quad(0, 0, 100, 100)}" fill="#e9dfd1"/>
+
+      <!-- Textured isometric rooms -->
+      <polygon class="iso-room" points="${quad(1, 1, 26, 40)}" fill="url(#pat-lead)"/>
+      <polygon class="iso-room" points="${quad(27, 1, 52, 40)}" fill="url(#pat-meeting)"/>
+      <polygon class="iso-room" points="${quad(53, 1, 99, 40)}" fill="url(#pat-lounge)"/>
+      <polygon class="iso-room" points="${quad(1, 40, 99, 49)}" fill="url(#pat-hall)"/>
+      <polygon class="iso-room" points="${quad(1, 49, 72, 99)}" fill="url(#pat-open)"/>
+      <polygon class="iso-room" points="${quad(73, 49, 99, 99)}" fill="url(#pat-review)"/>
+
+      <!-- Hallway runner & room rugs -->
+      <polygon points="${quad(3, 42.4, 97, 46.6)}" fill="#c58484" stroke="#e9b7b7" stroke-width="3" opacity="0.88"/>
+      <polygon points="${quad(5, 22, 22, 36)}" fill="#fff1e0" stroke="#f7caa4" stroke-width="4" opacity="0.85"/>
+      <polygon points="${quad(61, 24, 85, 37)}" fill="url(#pat-rug-lounge)" stroke="#ffb8cb" stroke-width="3.5" opacity="0.92"/>
+      <polygon points="${quad(79, 75, 97, 92)}" fill="#e7f7ee" stroke="#b3dec4" stroke-width="4" opacity="0.88"/>
+
+      <!-- Back 3D exterior walls (NW along u=0 and NE along v=0) -->
+      ${wallBox(-1.8, -1.8, 0.8, 100, backWallH, { top: '#f6eee3', sw: '#d9c6af', se: 'url(#iso-wall-nw)', stroke: '#c4b099' })}
+      ${wallBox(0.8, -1.8, 100, 0.8, backWallH, { top: '#faf3ea', sw: 'url(#iso-wall-ne)', se: '#ccb8a1', stroke: '#c4b099' })}
+      <!-- Baseboard trim along back walls -->
+      <polyline points="${pt(0.8, 100, 0)} ${pt(0.8, 0.8, 0)} ${pt(100, 0.8, 0)}" fill="none" stroke="#c8b49d" stroke-width="4" stroke-linejoin="round"/>
+
+      <!-- 3D Recessed Windows & Sunbeams on the NE back wall -->
+      ${windows.map(([u1, u2]) => `
+        <g class="iso-window">
+          <polygon points="${pt(u1, 0.8, 92)} ${pt(u2, 0.8, 92)} ${pt(u2, 0.8, 28)} ${pt(u1, 0.8, 28)}" fill="#ffffff" stroke="#d5c3ad" stroke-width="2"/>
+          <polygon class="iso-window-glass" points="${pt(u1 + 0.7, 0.8, 88)} ${pt(u2 - 0.7, 0.8, 88)} ${pt(u2 - 0.7, 0.8, 32)} ${pt(u1 + 0.7, 0.8, 32)}" fill="url(#iso-sky-day)"/>
+          <line x1="${isoPx((u1 + u2) / 2, 0.8)[0]}" y1="${isoPx((u1 + u2) / 2, 0.8)[1] - 88}" x2="${isoPx((u1 + u2) / 2, 0.8)[0]}" y2="${isoPx((u1 + u2) / 2, 0.8)[1] - 32}" stroke="#fff" stroke-width="3"/>
+          <polygon points="${pt(u1 - 0.3, 0.8, 28)} ${pt(u2 + 0.3, 0.8, 28)} ${pt(u2 + 0.3, 2.2, 28)} ${pt(u1 - 0.3, 2.2, 28)}" fill="#faf3ea" stroke="#d5c3ad" stroke-width="1"/>
+          <polygon class="sunbeam" points="${pt(u1 + 0.7, 1, 28)} ${pt(u2 - 0.7, 1, 28)} ${pt(u2 - 2, 28, 0)} ${pt(u1 - 1, 28, 0)}" fill="url(#iso-sunbeam)"/>
+        </g>`).join('')}
+
+      <!-- Cutaway 3D interior partition walls (sleek half-height so agents stay visible) -->
+      ${wallBox(25.8, 0.8, 27.2, 40, 50, { top: '#f6eee3', sw: '#d9c6af', se: '#e3d3bf' })}
+      ${wallBox(51.8, 0.8, 53.2, 40, 50, { top: '#f6eee3', sw: '#d9c6af', se: '#e3d3bf' })}
+
+      <!-- Hallway north knee-wall (v=40) with doorway gaps at u=20, 40, 66 -->
+      ${wallBox(0.8, 39.4, 16.5, 40.6, 28)}
+      ${wallBox(23.5, 39.4, 36.5, 40.6, 28)}
+      ${wallBox(43.5, 39.4, 62.5, 40.6, 28)}
+      ${wallBox(69.5, 39.4, 99.5, 40.6, 28)}
+
+      <!-- Hallway south knee-wall (v=49) with doorway gaps at u=20, 55, 86 -->
+      ${wallBox(0.8, 48.4, 16.5, 49.6, 28)}
+      ${wallBox(23.5, 48.4, 51.5, 49.6, 28)}
+      ${wallBox(58.5, 48.4, 82.5, 49.6, 28)}
+      ${wallBox(89.5, 48.4, 99.5, 49.6, 28)}
+
+      <!-- Open office / Review & CI divider -->
+      ${wallBox(71.8, 49.6, 73.2, 99, 34, { top: '#f6eee3', sw: '#d9c6af', se: '#e3d3bf' })}
+
+      <!-- Doorway floor thresholds -->
+      ${doorways.map(([u, v]) => `<polygon points="${quad(u - 3.3, v - 0.8, u + 3.3, v + 0.8)}" fill="#dfcfb9" stroke="#cbb89f" stroke-width="0.8"/>`).join('')}
+    </svg>`;
+}
+
+/** A 3D isometric desk with monitor, keyboard, lamp, and swivel chair, centred on an agent's spot. */
+function deskSet(u, v, seat) {
   const extras = ['☕', '🪴', '🧸', '🍪', '📒', '🎧'];
   const extra = extras[hashOf(seat) % extras.length];
+  const [sx, sy] = isoProject(u, v);
+  const z = isoZ(u, v);
   return `
-    <div class="desk-set" data-seat="${seat}" style="left:${x}%;top:${y}%;--z-back:${9 + Math.round(y)};--z-front:${11 + Math.round(y)};--z-rig:${12 + Math.round(y)}">
-      <span class="chair" aria-hidden="true"></span>
-      <span class="desk-top"><span class="monitor"><span class="ide" aria-hidden="true"><span class="ide-tree"></span><span class="ide-gutter"></span><span class="ide-code"><i></i><i></i><i></i><i></i><i></i><i></i><span class="ide-cursor"></span></span></span></span><span class="keyboard" aria-hidden="true"></span><span class="desk-extra">${extra}</span><span class="desk-lamp">${furniture.deskLamp()}</span></span>
+    <div class="desk-set" data-seat="${seat}" style="left:${sx.toFixed(2)}%;top:${sy.toFixed(2)}%;--z-back:${z - 5};--z-front:${z + 5};--z-rig:${z + 7};--z-monitor:${z + 8}">
+      <span class="chair" aria-hidden="true">${furniture.officeChair(seat)}</span>
+      <span class="desk-top">
+        ${furniture.deskBase()}
+        <span class="keyboard" aria-hidden="true"></span>
+        <span class="desk-extra">${extra}</span>
+        <span class="desk-lamp">${furniture.deskLamp()}</span>
+      </span>
       <span class="desk-rig" aria-hidden="true"><span class="forearm forearm-l"><span class="hand"></span></span><span class="forearm forearm-r"><span class="hand"></span></span></span>
+      <span class="desk-monitor" aria-hidden="true"><span class="monitor"><span class="ide"><span class="ide-tree"></span><span class="ide-gutter"></span><span class="ide-code"><i></i><i></i><i></i><i></i><i></i><i></i><span class="ide-cursor"></span></span></span></span></span>
     </div>`;
 }

@@ -25,9 +25,9 @@ $ARGUMENTS
    1 to 4; `create-wireframe` fills section 5 and the checklist.
 4. Take the user role from the backlog item. If it is not there, list it under section 7 as an
    open question; never invent personas.
-5. If the flow passes a workflow checkpoint (Checkpoint 1: tech blueprint review; Checkpoint 2:
-   allocation board and What-If chat), show what the user reviews, can change, and approves,
-   and what happens after approval or rejection.
+5. If the flow passes a workflow checkpoint, show what the user reviews and can change, and
+   what happens next. Checkpoint 1: tech blueprint review, approved or rejected. Checkpoint 2:
+   plan version 1 on the allocation board; every applied change creates a new version.
 6. Every failure in the contract's ProblemDetails cases gets a recovery path: what the user
    sees and what they can do next. No dead ends.
 

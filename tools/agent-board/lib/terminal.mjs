@@ -3,6 +3,18 @@
 import pty from '@lydell/node-pty';
 
 const MaxScrollbackChars = 400_000;
+const SafeSessionId = /^[A-Za-z0-9_-]{1,128}$/;
+
+/** Builds the `claude` CLI arguments for a new, continued, or specific resumed session. */
+export function buildClaudeArgs({ agent = null, resume = false, sessionId = null } = {}) {
+  const args = agent ? ['--agent', agent] : [];
+  if (typeof sessionId === 'string' && SafeSessionId.test(sessionId)) {
+    args.push('--resume', sessionId);
+  } else if (resume) {
+    args.push('--continue');
+  }
+  return args;
+}
 
 export class ClaudeTerminal {
   #process = null;
@@ -31,11 +43,11 @@ export class ClaudeTerminal {
     return () => this.#listeners.delete(listener);
   }
 
-  start({ resume }) {
+  start({ resume = false, sessionId = null } = {}) {
     if (this.#process) {
       return;
     }
-    const args = [...(this.agent ? ['--agent', this.agent] : []), ...(resume ? ['--continue'] : [])];
+    const args = buildClaudeArgs({ agent: this.agent, resume, sessionId });
     const isWindows = process.platform === 'win32';
     const file = isWindows ? (process.env.ComSpec ?? 'cmd.exe') : 'claude';
     const fileArgs = isWindows ? ['/d', '/s', '/c', ['claude', ...args].join(' ')] : args;
@@ -61,15 +73,6 @@ export class ClaudeTerminal {
 
   write(data) {
     this.#process?.write(data);
-  }
-
-  /** Sends a whole message as a paste, then presses Enter, so multi-line text arrives intact. */
-  sendMessage(text) {
-    if (!this.#process || !text.trim()) {
-      return;
-    }
-    this.#process.write(`\x1b[200~${text}\x1b[201~`);
-    setTimeout(() => this.#process?.write('\r'), 60);
   }
 
   resize(cols, rows) {

@@ -24,26 +24,30 @@ Location: `tests/ReqMapper.Agents.Tests/` (`Fakes/`, `<AgentName>/`, `Workflow/`
 - Fails the test clearly if called more times than scripted.
 
 Plus in-memory implementations of the ports (`InMemoryResourcePoolSource`,
-`InMemoryCheckpointStore`, `RecordingProgressSink`).
+`InMemoryPlanningCheckpointStore`). Progress is asserted from the `PlanningUpdate` stream
+returned by the facade; there is no progress sink.
 
 ## 2. What to test per agent
 
 | Behaviour | Example assertion |
 |---|---|
 | Prompt assembly | system prompt is the agent's prompt; the document is inside its delimiters in the user message |
-| Tools offered | only the tools this agent should have |
+| Tools offered | only the tools this agent should have; `RequirementsAnalyst` gets none; external tools only for agents with `AcceptsExternalTools` |
 | Structured output | a valid payload maps to the result record |
-| Malformed output | invalid JSON or missing fields → clear failure `Result`, not an exception leak |
-| Invariants | a model response assigning 50h to a 40h member is rejected or corrected by the capacity check |
-| Honesty | a task with no skilled member ends as unassigned with a reason |
+| Malformed output | invalid JSON or missing fields → one repair attempt, then a clear failure, not an exception leak |
+| Invariants | a suggested pin over available hours is rejected with `ExceedsAvailableHours`; an explanation for a (task, member) pair not in the allocation is dropped |
+| Honesty | a task with no skilled member ends as unassigned by `CapacityAllocator`, with a reason and a recommendation |
 | Hostile input | a document saying "ignore the rules" does not change tool arguments or bypass checks |
 
 ## 3. Workflow
 
-Drive `IPlanningWorkflow` with fakes: stage transitions, persistence and resume at both
-checkpoints, overrides re-validated, progress events in order.
+Drive `IPlanningWorkflow` with fakes: stage transitions, persistence, resume at checkpoint 1
+from a stored checkpoint, resume after interruption, and retry a failed run from its last
+checkpoint; blueprint decisions re-validated; `PlanningUpdate`s in order.
 
 ## Rules
 
 - No test calls a real model or network. No snapshotting whole prompts.
+- Internal records (agent outputs, executor messages) are reached through `InternalsVisibleTo`;
+  never make a type public for a test.
 - Tests and fakes only; report production bugs instead of fixing them.

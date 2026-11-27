@@ -1,6 +1,8 @@
 # 0003. LLM access through Microsoft.Extensions.AI IChatClient
 
-- **Status**: Accepted
+- **Status**: Superseded in part by [0010](0010-openai-compatible-endpoints-with-per-agent-models.md)
+  (the single-provider registration is replaced by OpenAI-compatible endpoints with a model per
+  agent; "all model access goes through `IChatClient`" still stands)
 - **Date**: 2026-11-26
 
 ## Context

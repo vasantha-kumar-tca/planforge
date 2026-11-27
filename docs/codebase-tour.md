@@ -19,6 +19,7 @@ Read in this order. Each entry is one place worth opening, with why.
 
 ## 3. The reusable agents library
 
+- [Agentic architecture plan](plans/agentic-architecture.md): where to start for the agent workflow.
 - [ReqMapper.Agents README](../src/Agents/ReqMapper.Agents/README.md): how any host registers it.
 - [ServiceCollectionExtensions.cs](../src/Agents/ReqMapper.Agents/ServiceCollectionExtensions.cs):
   `AddReqMapperAgents()`.
@@ -41,3 +42,9 @@ Read in this order. Each entry is one place worth opening, with why.
 ## 6. Decisions
 
 - [ADR index](adr/README.md): why things are the way they are.
+- Dependency evaluations: why each third-party package was chosen, and where it may be used:
+  - [document text extraction](dependencies/document-text-extraction.md)
+  - [OpenAI-compatible chat client](dependencies/openai-compatible-client.md)
+  - [Agent Framework workflows](dependencies/agent-framework-workflows.md)
+  - [MCP client](dependencies/mcp-client.md)
+  - [vector search](dependencies/vector-search.md) (next release)

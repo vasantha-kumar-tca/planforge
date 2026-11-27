@@ -21,23 +21,56 @@ export function initShell() {
 
 function wireTalkPanel() {
   $('talk-toggle').addEventListener('click', () => {
+    if (document.body.classList.contains('talk-expanded')) setTalkExpanded(false);
     const hidden = document.body.classList.toggle('talk-hidden');
     $('talk-toggle').setAttribute('aria-pressed', String(!hidden));
   });
   $('talk-toggle').setAttribute('aria-pressed', 'true');
+  $('talk-expand').addEventListener('click', () => {
+    setTalkExpanded(!document.body.classList.contains('talk-expanded'));
+  });
   $('talk-fab').addEventListener('click', openDrawer);
   $('talk-close').addEventListener('click', closeDrawer);
   $('scrim').addEventListener('click', () => {
+    if (document.body.classList.contains('talk-expanded')) {
+      setTalkExpanded(false);
+      return;
+    }
     closeDrawer();
     closeMenu();
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && document.body.classList.contains('talk-open')) closeDrawer();
+    if (event.key !== 'Escape') return;
+    const inTerminal = Boolean(document.activeElement?.closest('.xterm'));
+    if (document.body.classList.contains('talk-expanded') && !inTerminal) {
+      setTalkExpanded(false);
+    } else if (document.body.classList.contains('talk-open') && !inTerminal) {
+      closeDrawer();
+    }
   });
   DrawerQuery.addEventListener('change', () => {
+    setTalkExpanded(false);
     closeDrawer();
     closeMenu();
   });
+}
+
+function setTalkExpanded(expanded) {
+  document.body.classList.toggle('talk-expanded', expanded);
+  const button = $('talk-expand');
+  button.textContent = expanded ? '⤡' : '⤢';
+  button.title = expanded ? 'Restore terminal panel' : 'Expand terminal';
+  button.setAttribute('aria-label', expanded ? 'Restore terminal panel' : 'Expand terminal');
+  button.setAttribute('aria-pressed', String(expanded));
+  syncScrim();
+  setTimeout(() => $('talk-terminal')?.querySelector('.xterm-helper-textarea')?.focus({ preventScroll: true }), 50);
+}
+
+function syncScrim() {
+  const active = document.body.classList.contains('talk-open')
+    || document.body.classList.contains('talk-expanded')
+    || document.body.classList.contains('controls-open');
+  $('scrim').hidden = !active;
 }
 
 export function openDrawer() {
@@ -46,14 +79,15 @@ export function openDrawer() {
     return;
   }
   document.body.classList.add('talk-open');
-  $('scrim').hidden = false;
-  setTimeout(() => $('talk-input').focus({ preventScroll: true }), 320);
+  syncScrim();
+  setTimeout(() => $('talk-terminal')?.querySelector('.xterm-helper-textarea')?.focus({ preventScroll: true }), 320);
 }
 
 function closeDrawer() {
+  if (document.body.classList.contains('talk-expanded')) setTalkExpanded(false);
   if (!document.body.classList.contains('talk-open')) return;
   document.body.classList.remove('talk-open');
-  $('scrim').hidden = !document.body.classList.contains('controls-open');
+  syncScrim();
   $('talk-fab').focus({ preventScroll: true });
 }
 
@@ -133,11 +167,12 @@ function wireMenu() {
   $('menu-button').addEventListener('click', () => {
     const open = document.body.classList.toggle('controls-open');
     $('menu-button').setAttribute('aria-expanded', String(open));
-    $('scrim').hidden = !open && !document.body.classList.contains('talk-open');
+    syncScrim();
   });
 }
 
 function closeMenu() {
   document.body.classList.remove('controls-open');
   $('menu-button').setAttribute('aria-expanded', 'false');
+  syncScrim();
 }

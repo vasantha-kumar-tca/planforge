@@ -1,7 +1,12 @@
 # NNNN. Title in a few words
 
-- **Status**: Proposed | Accepted | Superseded by [NNNN](NNNN-title.md)
+- **Status**: Proposed | Accepted | Superseded by [NNNN](NNNN-title.md) | Superseded in part by
+  [NNNN](NNNN-title.md) (say which part is replaced and which still stands)
 - **Date**: YYYY-MM-DD
+- **Extends** (optional): [ADR NNNN](NNNN-title.md) (not superseded). Delete this line if the
+  ADR builds on no earlier decision.
+- **Supersedes** or **Supersedes in part** (optional): [ADR NNNN](NNNN-title.md), naming the
+  part replaced. Set the older ADR's status to match, and link both ways.
 
 ## Context
 

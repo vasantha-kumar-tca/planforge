@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { loadBoardConfig } from './lib/board-config.mjs';
+import { getClaudeAccount } from './lib/claude-account.mjs';
 import { resolveProjectRoot } from './lib/project.mjs';
 import { loadRoster } from './lib/roster.mjs';
 import { createAccessKey, isAllowedHost, isAllowedOrigin, isValidKey } from './lib/security.mjs';
@@ -156,15 +157,18 @@ function handleClientMessage(client, message) {
     case 'subscribe':
       return subscribe(client, message.sessionId ?? null, message.follow !== false);
     case 'term-start':
-      return terminal.start({ resume: Boolean(message.resume) });
+      return terminal.start({
+        resume: Boolean(message.resume),
+        sessionId: typeof message.sessionId === 'string' ? message.sessionId : null,
+      });
     case 'term-stop':
       return terminal.stop();
     case 'term-input':
       return typeof message.data === 'string' && terminal.write(message.data);
     case 'term-resize':
       return terminal.resize(message.cols, message.rows);
-    case 'chat':
-      return typeof message.text === 'string' && terminal.sendMessage(message.text);
+    case 'claude-account':
+      return getClaudeAccount().then((account) => sendTo(client, { type: 'claude-account', account }));
     default:
       return undefined;
   }

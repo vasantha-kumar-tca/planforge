@@ -85,7 +85,7 @@
 .party-button { margin-left: auto; align-self: center; }
 .party-button:hover { transform: rotate(-3deg) scale(1.05); }
 
-.confetti { position: absolute; inset: 0; pointer-events: none; z-index: 150; overflow: hidden; }
+.confetti { position: absolute; inset: 0; pointer-events: none; z-index: 1150; overflow: hidden; }
 .confetti-piece {
   position: absolute; top: -3%; width: 0.7cqw; min-width: 4px; height: 1.1cqw; min-height: 6px; border-radius: 2px;
   animation-name: confetti-fall; animation-timing-function: linear; animation-fill-mode: forwards;
@@ -98,7 +98,7 @@
 }
 
 .party-banner {
-  position: absolute; left: 50%; top: 3.5%; z-index: 160; pointer-events: none;
+  position: absolute; left: 50%; top: 3.5%; z-index: 1160; pointer-events: none;
   transform: translate(-50%, -160%); opacity: 0; white-space: nowrap;
   padding: 0.6cqw 2cqw; border-radius: 999px;
   background: linear-gradient(90deg, #ff6f91, #ff9671, #ffc75f, #845ec2);

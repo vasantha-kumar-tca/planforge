@@ -1,12 +1,16 @@
-// "Talk to the main agent" panel: a real Claude Code terminal (xterm.js) plus a friendly
-// message box that pastes your text into it.
+// "Talk to the main agent" panel: a real Claude Code terminal (xterm.js) with direct keyboard
+// interaction and a picker to resume any previous session.
+import { dayKey, dayLabel, escapeHtml, shorten, timeOfDay } from './util.js';
+
 export class TalkPanel {
   #terminal;
   #fit;
   #send;
   #elements;
-  #leadName = 'the main agent';
   #running = false;
+  #hasOutput = false;
+  #pickerOpen = true;
+  #sessions = [];
 
   constructor(elements, send) {
     this.#elements = elements;
@@ -22,64 +26,106 @@ export class TalkPanel {
     this.#terminal.loadAddon(this.#fit);
     this.#terminal.open(elements.terminal);
     this.#terminal.onData((data) => this.#send({ type: 'term-input', data }));
-    new ResizeObserver(() => this.#resize()).observe(elements.terminal);
+    elements.terminal.addEventListener('click', () => this.focus());
+    new ResizeObserver(() => requestAnimationFrame(() => this.resize())).observe(elements.terminal);
+    document.fonts?.ready.then(() => this.resize());
 
-    elements.start.addEventListener('click', () => this.#start(false));
-    elements.resume.addEventListener('click', () => this.#start(true));
+    elements.start.addEventListener('click', () => this.#start({}));
     elements.stop.addEventListener('click', () => this.#send({ type: 'term-stop' }));
-    elements.form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const text = elements.input.value.trim();
-      if (!text) return;
-      this.#send({ type: 'chat', text });
-      elements.input.value = '';
-      this.#terminal.focus();
+    elements.sessionsToggle.addEventListener('click', () => this.#setPickerOpen(!this.#pickerOpen));
+    elements.sessionsClose.addEventListener('click', () => this.#setPickerOpen(false));
+    elements.sessionsList.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-session-id]');
+      if (!button) return;
+      this.#start({ sessionId: button.dataset.sessionId });
     });
-    elements.input.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && !event.shiftKey) {
-        event.preventDefault();
-        elements.form.requestSubmit();
-      }
-    });
+
+    this.#syncUi();
   }
 
   write(data) {
+    if (data) this.#hasOutput = true;
     this.#terminal.write(data);
+    this.#syncUi();
   }
 
-  /** The name used in the message box prompt, e.g. "Sam". */
-  setLead(name) {
-    this.#leadName = name;
-    this.#updatePlaceholder();
+  focus() {
+    if (this.#running) this.#terminal.focus();
+  }
+
+  setSessions(sessions) {
+    this.#sessions = Array.isArray(sessions) ? sessions : [];
+    this.#renderSessions();
   }
 
   setRunning(running, exitCode) {
+    const wasRunning = this.#running;
     this.#running = running;
-    const { status, start, resume, stop, input, send } = this.#elements;
+    const { status } = this.#elements;
     status.textContent = running ? 'Online' : exitCode != null ? `Stopped (exit ${exitCode})` : 'Offline';
     status.className = `pill ${running ? 'online' : ''}`;
-    start.hidden = running;
-    resume.hidden = running;
-    stop.hidden = !running;
-    input.disabled = !running;
-    send.disabled = !running;
-    this.#updatePlaceholder();
+    if (running) {
+      this.#pickerOpen = false;
+    } else if (!wasRunning && !this.#hasOutput) {
+      this.#pickerOpen = true;
+    }
+    this.#syncUi();
   }
 
-  #updatePlaceholder() {
-    this.#elements.input.placeholder = this.#running
-      ? `Message ${this.#leadName}… (Enter to send, Shift+Enter for a new line)`
-      : `Start or resume ${this.#leadName} to chat`;
+  #setPickerOpen(open) {
+    this.#pickerOpen = open;
+    this.#syncUi();
   }
 
-  #start(resume) {
+  #syncUi() {
+    const { start, stop, sessionsToggle, sessionsPanel, sessionsClose } = this.#elements;
+    const showPicker = !this.#running && this.#pickerOpen;
+    start.hidden = this.#running;
+    stop.hidden = !this.#running;
+    sessionsToggle.hidden = this.#running || showPicker;
+    sessionsPanel.hidden = !showPicker;
+    sessionsClose.hidden = !this.#hasOutput;
+  }
+
+  #renderSessions() {
+    const { sessionsList } = this.#elements;
+    if (!this.#sessions.length) {
+      sessionsList.innerHTML = '<p class="empty">No previous sessions yet. Click <strong>＋ New</strong> to start one.</p>';
+      return;
+    }
+    sessionsList.innerHTML = this.#sessions
+      .map((s, index) => {
+        const heading = s.title || s.preview || s.id.slice(0, 8);
+        const subline = s.title && s.preview ? `<span class="talk-session-preview">${escapeHtml(shorten(s.preview, 90))}</span>` : '';
+        const when = `${dayLabel(dayKey(s.updatedAt))} · ${timeOfDay(s.updatedAt)}`;
+        const latest = index === 0 ? '<span class="pill latest">Latest</span>' : '';
+        return `
+          <button type="button" class="talk-session-item" data-session-id="${escapeHtml(s.id)}">
+            <span class="talk-session-top">
+              <strong class="talk-session-title">${escapeHtml(shorten(heading, 72))}</strong>
+              ${latest}
+            </span>
+            ${subline}
+            <span class="talk-session-meta">
+              <span class="key">${escapeHtml(s.id.slice(0, 8))}</span>
+              <span class="muted small">${escapeHtml(when)}</span>
+            </span>
+          </button>`;
+      })
+      .join('');
+  }
+
+  #start({ sessionId = null } = {}) {
     this.#terminal.reset();
-    this.#resize();
-    this.#send({ type: 'term-start', resume });
+    this.#hasOutput = false;
+    this.#pickerOpen = false;
+    this.#syncUi();
+    this.resize();
+    this.#send(sessionId ? { type: 'term-start', sessionId } : { type: 'term-start', resume: false });
     setTimeout(() => this.#terminal.focus(), 300);
   }
 
-  #resize() {
+  resize() {
     try {
       this.#fit.fit();
       this.#send({ type: 'term-resize', cols: this.#terminal.cols, rows: this.#terminal.rows });

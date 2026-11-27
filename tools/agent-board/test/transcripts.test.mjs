@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { SessionTail } from '../lib/transcripts.mjs';
+import { SessionTail, listSessions } from '../lib/transcripts.mjs';
 
 const SessionId = 'session-1';
 const timestamp = '2026-01-01T10:00:00.000Z';
@@ -87,5 +87,37 @@ describe('hand-back reports', () => {
 
     assert.equal(pollEvents(quoted).filter((e) => e.kind === 'check-failed').length, 0);
     assert.equal(pollEvents(real).filter((e) => e.kind === 'check-failed').length, 1);
+  });
+});
+
+describe('listSessions', () => {
+  it('reads custom titles and first human prompt previews', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-sessions-'));
+    try {
+      fs.writeFileSync(
+        path.join(dir, 'sess-with-preview.jsonl'),
+        [
+          line({ type: 'user', isMeta: true, message: { content: 'meta setup' } }),
+          line({ type: 'user', origin: { kind: 'human' }, message: { content: 'Build the sprint board view' } }),
+        ].join(''),
+      );
+      fs.writeFileSync(
+        path.join(dir, 'sess-with-title.jsonl'),
+        [
+          line({ type: 'custom-title', customTitle: 'Sprint 4 Planning' }),
+          line({ type: 'user', origin: { kind: 'human' }, message: { content: 'Let us plan sprint 4' } }),
+        ].join(''),
+      );
+
+      const sessions = listSessions(dir);
+      const byId = Object.fromEntries(sessions.map((s) => [s.id, s]));
+
+      assert.equal(byId['sess-with-preview'].title, null);
+      assert.equal(byId['sess-with-preview'].preview, 'Build the sprint board view');
+      assert.equal(byId['sess-with-title'].title, 'Sprint 4 Planning');
+      assert.equal(byId['sess-with-title'].preview, 'Let us plan sprint 4');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

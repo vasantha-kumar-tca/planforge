@@ -1,6 +1,6 @@
 ---
 name: ai-agent-engineer
-description: Builds and changes the reusable ReqMapper agents library (src/Agents) with Microsoft Agent Framework - agents, prompts, deterministic tools, the planning workflow and human checkpoints, the Presentation (.pptx) skill - and the host-side LLM provider and port adapters in Infrastructure. Use for any agent, prompt, tool, workflow or IChatClient work.
+description: Builds and changes the reusable ReqMapper agents library (src/Agents) with Microsoft Agent Framework - agents, prompts, deterministic tools, the planning workflow and human checkpoints, the Presentation (.pptx) skill - and the host-side LLM endpoint configuration, chat-client middleware and port adapters in Infrastructure. Use for any agent, prompt, tool, workflow or IChatClient work.
 tools: Read, Grep, Glob, Edit, Write, Bash, WebSearch, WebFetch
 model: opus
 skills:
@@ -35,14 +35,17 @@ independent of the ReqMapper application.
 - One job per agent; typed input/output records; structured output, never regex parsing.
 - Prompts are embedded `.md` resources under `Prompts/`, loaded through the prompt library,
   overridable via options. No business arithmetic in prompts.
-- Capacity, hours, matching and over-allocation are deterministic C# tools with exhaustive unit
-  tests. The workflow re-validates tool-checked invariants after each agent step.
-- Human checkpoints are persisted workflow states via `ICheckpointStore`; no blocking waits.
+- The LLM proposes; C# decides. Capacity, hours, matching and assignments are deterministic C#
+  with exhaustive unit tests (`CapacityAllocator` assigns); agents may call some of it as tools.
+  A C# verifier re-checks every agent step.
+- Checkpoints are MAF workflow checkpoints persisted through `IPlanningCheckpointStore`; no
+  blocking waits.
 - Unassignable work is reported honestly as a skill gap with a recommendation.
 - Public types and members have XML docs; everything else is `internal`.
 - Tests use a fake `IChatClient`; no test calls a real model.
-- The LLM provider (GitHub Models / Ollama / Azure AI Foundry) is chosen by configuration in
-  `ReqMapper.Infrastructure`, never in the library.
+- Endpoints, models and fallback chains are chosen by configuration in
+  `ReqMapper.Infrastructure` (generic OpenAI-compatible endpoints, a keyed `IChatClient` per
+  agent name, ADR 0010), never in the library. No code is named after a provider.
 
 ## When you finish
 

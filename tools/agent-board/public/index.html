@@ -43,11 +43,22 @@
 
       <div class="appbar-actions">
         <span id="connection" class="pill" role="status">connecting…</span>
+        <button id="account-button" class="icon-button" title="Check signed-in Claude account" aria-label="Check signed-in Claude account" aria-expanded="false" aria-controls="account-popover">👤</button>
         <button id="notify-button" class="icon-button" title="Desktop notifications" aria-label="Enable notifications">🔔</button>
         <button id="theme-button" class="icon-button" title="Theme: system" aria-label="Change theme">🌓</button>
         <button id="talk-toggle" class="icon-button talk-toggle" title="Show or hide the talk panel" aria-label="Toggle talk panel">💬</button>
         <button id="menu-button" class="icon-button menu-button" aria-expanded="false" aria-controls="appbar-controls" aria-label="Session and replay controls">⋯</button>
       </div>
+      <section id="account-popover" class="account-popover" role="dialog" aria-label="Claude account" hidden>
+        <header class="account-popover-head">
+          <strong>Claude account</strong>
+          <div class="account-popover-actions">
+            <button id="account-refresh" class="icon-button" title="Refresh account status" aria-label="Refresh account status">↻</button>
+            <button id="account-close" class="icon-button" title="Close" aria-label="Close">✕</button>
+          </div>
+        </header>
+        <div id="account-body" class="account-popover-body"></div>
+      </section>
     </header>
 
     <nav class="nav" aria-label="Views">
@@ -74,17 +85,28 @@
           <span id="talk-status" class="pill">Offline</span>
         </div>
         <div class="talk-actions">
-          <button id="talk-resume" class="button primary" title="Continue your last conversation">↩ Resume</button>
-          <button id="talk-start" class="button" title="Start a fresh conversation">＋ New</button>
+          <button id="talk-sessions-toggle" class="button" title="Choose a previous session to resume" hidden>📋 Sessions</button>
+          <button id="talk-start" class="button primary" title="Start a fresh conversation">＋ New</button>
           <button id="talk-stop" class="button danger" hidden>■ Stop</button>
+          <button id="talk-expand" class="icon-button talk-expand" title="Expand terminal" aria-label="Expand terminal" aria-pressed="false">⤢</button>
           <button id="talk-close" class="icon-button talk-close" aria-label="Close talk panel">✕</button>
         </div>
       </header>
-      <div id="talk-terminal" class="talk-terminal"></div>
-      <form id="talk-form" class="talk-form">
-        <textarea id="talk-input" rows="2" disabled placeholder="Start or resume to chat"></textarea>
-        <button id="talk-send" class="button primary" type="submit" disabled>Send</button>
-      </form>
+      <div class="talk-body">
+        <div class="talk-terminal-frame">
+          <div id="talk-terminal" class="talk-terminal"></div>
+        </div>
+        <section id="talk-sessions" class="talk-sessions" aria-label="Previous sessions">
+          <div class="talk-sessions-head">
+            <div>
+              <h3>Previous sessions</h3>
+              <p class="muted small">Pick a session to resume, or start a new one. Interact directly in the terminal.</p>
+            </div>
+            <button id="talk-sessions-close" class="icon-button" title="Back to terminal output" aria-label="Back to terminal output" hidden>✕</button>
+          </div>
+          <div id="talk-sessions-list" class="talk-sessions-list"></div>
+        </section>
+      </div>
     </aside>
   </div>
 

@@ -5,7 +5,7 @@ import { personaFor } from './persona-generator.js';
 import { patchHtml } from './morph.js';
 import { initShell, openDrawer, updateFab } from './shell.js';
 import { TalkPanel } from './talk.js';
-import { timeOfDay } from './util.js';
+import { escapeHtml, shorten, timeOfDay } from './util.js';
 import { renderBoard } from './views/board.js';
 import { renderChat } from './views/chat.js';
 import { updateFloor } from './views/floor.js';
@@ -48,8 +48,10 @@ let waitingTimer = null;
 let model = null;
 
 const talk = new TalkPanel({
-  terminal: $('talk-terminal'), start: $('talk-start'), resume: $('talk-resume'), stop: $('talk-stop'),
-  status: $('talk-status'), form: $('talk-form'), input: $('talk-input'), send: $('talk-send'),
+  terminal: $('talk-terminal'), start: $('talk-start'), stop: $('talk-stop'),
+  status: $('talk-status'), sessionsToggle: $('talk-sessions-toggle'),
+  sessionsPanel: $('talk-sessions'), sessionsClose: $('talk-sessions-close'),
+  sessionsList: $('talk-sessions-list'),
 }, send);
 
 initShell();
@@ -61,7 +63,10 @@ selectView(ui.view);
 
 function connect() {
   socket = new WebSocket(`ws://${location.host}/ws?k=${accessKey}`);
-  socket.addEventListener('open', () => setConnection('live', 'online'));
+  socket.addEventListener('open', () => {
+    setConnection('live', 'online');
+    talk.resize();
+  });
   socket.addEventListener('close', () => {
     setConnection('reconnecting…', '');
     setTimeout(connect, 2000);
@@ -106,6 +111,9 @@ function onMessage(message) {
       talk.setRunning(message.running, message.exitCode);
       updateFab({ running: message.running });
       break;
+    case 'claude-account':
+      renderAccountInfo(message.account);
+      break;
     default:
       break;
   }
@@ -118,7 +126,6 @@ function showTalkAvatar() {
   $('talk-name').textContent = persona.nickname;
   $('talk-role').textContent = state.roster.mainAgent === 'main' ? 'main session' : state.roster.mainAgent;
   $('talk-fab').setAttribute('aria-label', `Talk to ${persona.nickname}`);
-  talk.setLead(persona.nickname);
   updateFab({ avatarHtml: characterHeadSvg(persona), color: persona.color });
 }
 
@@ -138,9 +145,13 @@ function setConnection(text, className) {
 
 function updateSessions(sessions) {
   state.sessions = sessions;
+  talk.setSessions(sessions);
   const select = $('session-select');
   select.innerHTML = sessions.length
-    ? sessions.map((s) => `<option value="${s.id}">${s.title ? s.title.replace(/</g, '&lt;') : s.id.slice(0, 8)} · ${timeOfDay(s.updatedAt)}</option>`).join('')
+    ? sessions.map((s) => {
+      const label = shorten(s.title || s.preview || s.id.slice(0, 8), 44);
+      return `<option value="${escapeHtml(s.id)}">${escapeHtml(label)} · ${timeOfDay(s.updatedAt)}</option>`;
+    }).join('')
     : '<option value="">No sessions yet</option>';
   select.value = state.sessionId ?? '';
 }
@@ -285,11 +296,28 @@ function wireControls() {
   });
 
   document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !$('account-popover').hidden) {
+      closeAccountPopover();
+      return;
+    }
     if (event.key === 'Escape' && ui.ticketKey) {
       ui.ticketKey = null;
       queueRender();
     }
   });
+
+  document.addEventListener('click', (event) => {
+    if (!$('account-popover').hidden && !event.target.closest('#account-popover') && !event.target.closest('#account-button')) {
+      closeAccountPopover();
+    }
+  });
+
+  $('account-button').addEventListener('click', () => {
+    if ($('account-popover').hidden) openAccountPopover();
+    else closeAccountPopover();
+  });
+  $('account-refresh').addEventListener('click', requestAccountInfo);
+  $('account-close').addEventListener('click', closeAccountPopover);
 
   $('session-select').addEventListener('change', (event) => {
     state.follow = false;
@@ -396,4 +424,56 @@ function notify(title, body) {
       openDrawer();
     });
   }
+}
+
+// ---------------------------------------------------------------- Claude account
+
+function openAccountPopover() {
+  $('account-popover').hidden = false;
+  $('account-button').setAttribute('aria-expanded', 'true');
+  requestAccountInfo();
+}
+
+function closeAccountPopover() {
+  $('account-popover').hidden = true;
+  $('account-button').setAttribute('aria-expanded', 'false');
+}
+
+function requestAccountInfo() {
+  $('account-body').innerHTML = '<div class="account-loading"><span class="spinner" aria-hidden="true"></span> Checking Claude account…</div>';
+  send({ type: 'claude-account' });
+}
+
+function renderAccountInfo(account) {
+  const body = $('account-body');
+  if (!account) {
+    body.innerHTML = '<p class="muted small">Could not load account status.</p>';
+    return;
+  }
+  if (account.error) {
+    body.innerHTML = `
+      <span class="pill replaying">Unavailable</span>
+      <p class="account-error">${escapeHtml(account.error)}</p>`;
+    return;
+  }
+  if (!account.loggedIn) {
+    body.innerHTML = `
+      <span class="pill">Not signed in</span>
+      <p class="muted small">Start a session in the Talk panel or run <code>claude auth login</code> to sign in.</p>`;
+    return;
+  }
+  const rows = [
+    ['Account', account.email],
+    ['Name', account.displayName],
+    ['Plan', account.subscriptionType],
+    ['Organization', account.orgName],
+    ['Auth method', account.authMethod],
+    ['Provider', account.apiProvider],
+  ].filter(([, value]) => Boolean(value));
+
+  const details = rows.length
+    ? `<dl class="account-details">${rows.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>`
+    : '<p class="muted small">Signed in with Claude Code CLI.</p>';
+
+  body.innerHTML = `<span class="pill online">Signed in</span>${details}`;
 }

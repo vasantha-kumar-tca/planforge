@@ -52,8 +52,9 @@ SDK: .NET SDK 11 builds the `net10.0` target (pinned in `global.json`). Node 24,
 2. **Fix the cause, never the symptom.** Do not suppress warnings, add `#pragma`,
    `eslint-disable`, `!` null-forgiving, `any`, or skip tests to get green. If a rule is wrong,
    change it in `.editorconfig` / `eslint.config.js` with an ADR, and say so.
-3. **The LLM decides; C# verifies.** Anything that must be correct (hours, capacity, matching
-   constraints) is deterministic C# code with unit tests, exposed to agents as tools.
+3. **The LLM proposes; C# decides and verifies.** Anything that must be correct (hours,
+   capacity, matching, assignments) is deterministic C# code with unit tests; agents may call
+   some of it as tools.
 4. **The agents library stays independent.** Nothing in `src/Agents/` may reference `src/App/`,
    EF Core or ASP.NET Core.
 5. **Every change ships with tests** (not test-first, but never "tests later").

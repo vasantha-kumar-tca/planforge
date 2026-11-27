@@ -3,8 +3,97 @@
 Microsoft Agent Framework agents that turn a functional requirements document into a
 technology blueprint, technical tasks, resource assignments and a skill-gap review.
 
+## Status
+
+Today the package ships only the registration entry point, `AddReqMapperAgents()`, which does
+not register anything yet. The agents, tools, workflow and the types and ports named below are
+**planned**. They are described here so hosts can see the contract they will need to provide.
+The full design is in the [agentic architecture plan](../../../docs/plans/agentic-architecture.md).
+
+## Register
+
 ```csharp
-services.AddChatClient(/* any IChatClient: GitHub Models, Ollama, Azure AI Foundry */);
+services.AddChatClient(defaultClient);                          // unkeyed default, required
+services.AddKeyedChatClient(AgentNames.ResourceMatcher, client); // optional, per agent (planned)
 services.AddReqMapperAgents();
-// and register your implementations of the ports in ReqMapper.Agents.Abstractions
 ```
+
+## Chat clients: what the host provides
+
+- The library never chooses an endpoint or a model. It talks to models only through
+  `Microsoft.Extensions.AI.IChatClient`.
+- The host registers one **unkeyed default** `IChatClient`.
+- The host may also register a **keyed** `IChatClient` under an agent's name (constants in
+  `AgentNames`, planned). Each agent resolves its keyed client and falls back to the unkeyed
+  default.
+- The library publishes `AgentDescriptor(Name, RequiresToolCalling, AcceptsExternalTools)` for each
+  agent (planned). The host checks at startup that an agent that calls tools gets a client that
+  supports tool calling. An agent granted external tools also needs a tool-calling endpoint in its
+  chain, even if it does not require tool calling ([ADR 0015](../../../docs/adr/0015-external-mcp-tools-through-a-host-port.md)).
+  Only agents that accept external tools are offered host tools, such as MCP tools.
+- Every agent requests structured output the same way and validates each response against its
+  output record. Adapting that request to what an endpoint supports is the host's job.
+
+ReqMapper's own host builds these clients from OpenAI-compatible endpoint configuration; see
+[ADR 0010](../../../docs/adr/0010-openai-compatible-endpoints-with-per-agent-models.md).
+
+## Facades: what the library offers (planned)
+
+The host calls these; the Application layer never sees Agent Framework types.
+
+- `IPlanningWorkflow`: starts a planning run, resumes it after a blueprint decision or an
+  interruption, and streams progress.
+- `IReplanningService`: recomputes the allocation after a What-If change and streams the
+  explanations and review.
+- `ISkillAliasSuggester`: proposes skill alias groups for the user to confirm.
+- `IWhatIfParser`: turns a What-If sentence into a structured change set that C# then checks.
+
+## Options
+
+The library options, `ReqMapperAgentsOptions`, bind to the `ReqMapperAgents` configuration
+section and are validated at startup. The keys and their meaning are in
+[plan §3.4](../../../docs/plans/agentic-architecture.md#34-configuration-host-v1).
+
+## Ports: what the host implements (planned)
+
+Ports are interfaces in `ReqMapper.Agents.Abstractions`. The host implements them with its own
+data and registers them; the library has its own contract records, so no host type crosses the
+boundary.
+
+| Port | Provides | Decision |
+|---|---|---|
+| `IResourcePoolSource` | The resource pool: members, skills, capacity | [ADR 0002](../../../docs/adr/0002-reusable-agents-library.md) |
+| `IPlanningCheckpointStore` | Saves workflow checkpoints after every superstep and loads the latest one to resume | [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
+| `IRequirementsDocumentSource` | Paged reads of a project's requirements chunks (`CountChunksAsync`, `ReadChunksAsync`) | [ADR 0011](../../../docs/adr/0011-large-document-ingestion-pipeline.md), [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
+| `IExternalToolSource` | Optional. Allow-listed external tools (e.g. MCP) as `ExternalTool(SourceName, AIFunction, AllowedUrlHosts)`. The Null Object default, `NoExternalToolSource`, offers none | [ADR 0015](../../../docs/adr/0015-external-mcp-tools-through-a-host-port.md) |
+| `ISkillAliasSource` | Skill alias groups the user has confirmed, used by skill matching | [ADR 0013](../../../docs/adr/0013-confirmed-skill-aliases-for-matching.md) |
+| `ISkillNameNormaliser` | `string ToKey(string skillName)`: turns a skill name the LLM produced into the host's skill key | [ADR 0013](../../../docs/adr/0013-confirmed-skill-aliases-for-matching.md) |
+
+The library wraps every external tool in a guard before any agent sees it (timeouts, call caps,
+URL host checks).
+
+### Skill keys
+
+Skill names reach the library as **keys** made by the host. Names in the pool and alias groups
+(`IResourcePoolSource`, `ISkillAliasSource`) already carry them. For names the LLM produces
+(blueprint choices, task skills), the library calls `ISkillNameNormaliser.ToKey`. Inside the
+library a key is an opaque string compared ordinally: the library never trims, lower-cases or
+otherwise normalises a skill name itself, so the host's rule is the only one. In ReqMapper the
+adapter delegates to the Domain's `SkillName` value object.
+
+### Port lifetimes and scopes (planned)
+
+A host may register its port adapters as scoped. ReqMapper does: its adapters use an
+owner-filtered `DbContext` and the current user, so one DI scope serves exactly one user
+([ADR 0012](../../../docs/adr/0012-single-user-v1-with-ownership-seam.md)). The library
+therefore:
+
+- never captures a port in a singleton (no port in the constructor of a singleton service and
+  no port stored in a static or cached field);
+- resolves ports from the DI scope of the current operation: agents and the workflow run inside
+  a scope the host creates (an HTTP request or a background job), one user per scope;
+- never resolves a port from the root service provider and never shares one scope between
+  runs of different users.
+
+A stateless port such as `ISkillNameNormaliser` may be registered as a singleton by the host;
+the library still treats it like any other port and does not depend on its lifetime.

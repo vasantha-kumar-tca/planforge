@@ -10,7 +10,10 @@ import os from 'node:os';
 import path from 'node:path';
 
 const MaxTextLength = 6000;
+const MaxPreviewLength = 100;
+const PreviewReadBytes = 24_576;
 const VerificationFailedMarker = 'Automatic verification failed';
+const sessionMetaCache = new Map(); // sessionId -> { key, title, preview }
 
 export function projectTranscriptDir(repoRoot) {
   const slug = path.resolve(repoRoot).replace(/[^A-Za-z0-9]/g, '-');
@@ -27,10 +30,25 @@ export function listSessions(transcriptDir) {
     .filter((file) => file.endsWith('.jsonl'))
     .map((file) => {
       const id = file.slice(0, -'.jsonl'.length);
-      const stat = fs.statSync(path.join(transcriptDir, file));
-      return { id, title: readTitle(transcriptDir, id), updatedAt: stat.mtimeMs, sizeBytes: stat.size };
+      const filePath = path.join(transcriptDir, file);
+      const stat = fs.statSync(filePath);
+      const meta = readSessionMeta(transcriptDir, id, filePath, stat);
+      return { id, title: meta.title, preview: meta.preview, updatedAt: stat.mtimeMs, sizeBytes: stat.size };
     })
     .sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+function readSessionMeta(transcriptDir, sessionId, filePath, stat) {
+  const cacheKey = `${filePath}:${stat.mtimeMs}:${stat.size}`;
+  const cached = sessionMetaCache.get(sessionId);
+  if (cached?.key === cacheKey) {
+    return cached;
+  }
+  const fileTitle = readTitle(transcriptDir, sessionId);
+  const { title: inlineTitle, preview } = readTranscriptSnippet(filePath);
+  const meta = { key: cacheKey, title: fileTitle ?? inlineTitle ?? null, preview };
+  sessionMetaCache.set(sessionId, meta);
+  return meta;
 }
 
 function readTitle(transcriptDir, sessionId) {
@@ -40,6 +58,40 @@ function readTitle(transcriptDir, sessionId) {
   } catch {
     return null;
   }
+}
+
+/** Reads the start of a session transcript to find a custom title or the first human prompt. */
+function readTranscriptSnippet(filePath) {
+  let title = null;
+  let preview = null;
+  let handle;
+  try {
+    handle = fs.openSync(filePath, 'r');
+    const buffer = Buffer.alloc(PreviewReadBytes);
+    const bytesRead = fs.readSync(handle, buffer, 0, buffer.length, 0);
+    const lines = buffer.toString('utf8', 0, bytesRead).split('\n');
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const entry = parseJsonLine(line);
+      if (!entry) continue;
+      if (entry.type === 'custom-title' && typeof entry.customTitle === 'string' && entry.customTitle.trim()) {
+        title = entry.customTitle.trim();
+      }
+      if (!preview && entry.type === 'user' && !entry.isMeta && entry.origin?.kind !== 'peer') {
+        const text = cleanHumanText(textOf(entry.message?.content));
+        if (text && !text.includes(VerificationFailedMarker)) {
+          const flat = text.replace(/\s+/g, ' ').trim();
+          preview = flat.length > MaxPreviewLength ? `${flat.slice(0, MaxPreviewLength - 1)}…` : flat;
+        }
+      }
+      if (title && preview) break;
+    }
+  } catch {
+    // Unreadable or partial transcript; leave fields null.
+  } finally {
+    if (handle !== undefined) fs.closeSync(handle);
+  }
+  return { title, preview };
 }
 
 /**

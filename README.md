@@ -37,8 +37,9 @@ npm start                                        # http://localhost:4200
 ## Tech stack
 
 ASP.NET Core minimal APIs (.NET 10) · Clean Architecture · Microsoft Agent Framework ·
-Microsoft.Extensions.AI (GitHub Models, Ollama or Azure AI Foundry) · EF Core + SQLite ·
-Angular 22 (signals, standalone, zoneless) · xUnit v3 · Vitest.
+Microsoft.Extensions.AI with any OpenAI-compatible endpoint, model chosen per agent
+([ADR 0010](docs/adr/0010-openai-compatible-endpoints-with-per-agent-models.md)) ·
+EF Core + SQLite · Angular 22 (signals, standalone, zoneless) · xUnit v3 · Vitest.
 
 ## Working with Claude Code
 
