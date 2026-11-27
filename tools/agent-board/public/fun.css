@@ -1,0 +1,126 @@
+/* =============================================================================
+   Fun layer for the office floor: Biscuit the office cat and the dance party.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- Biscuit */
+.token.cat { transform: translate(-50%, -86%); }
+.token.cat .token-body { width: clamp(26px, 4.4cqw, 58px); aspect-ratio: 64 / 46; }
+/* One drawing, four poses: sitting by default, four-legged walk while moving, loaf when settled, lying down when napping. */
+.cat-art .cat-pose { display: none; }
+.token.cat:not(.walking):not(.dragging):not(.napping):not(.loafing) .cat-art .pose-sit,
+.token.cat.walking .cat-art .pose-walk,
+.token.cat.dragging .cat-art .pose-walk,
+.token.cat.loafing:not(.walking):not(.dragging) .cat-art .pose-loaf,
+.token.cat.napping:not(.walking):not(.dragging) .cat-art .pose-lie { display: inline; }
+.token.cat .token-shadow { width: clamp(16px, 2.4cqw, 32px); }
+.token.cat.walking .token-shadow { width: clamp(20px, 3.2cqw, 42px); }
+.token.cat.dragging .cat-art .figure { animation: struggle-wiggle 0.14s ease-in-out infinite alternate; }
+.token.cat.dragging .cat-art .cat-leg { animation: cat-kick 0.2s ease-in-out infinite alternate; }
+.token.cat.dragging .cat-art .leg-lh { animation-delay: 0s; }
+.token.cat.dragging .cat-art .leg-lf { animation-delay: -0.1s; }
+.token.cat.dragging .cat-art .leg-rh { animation-delay: -0.05s; }
+.token.cat.dragging .cat-art .leg-rf { animation-delay: -0.15s; }
+.token.cat.dragging .cat-art .walk-tail { animation: cat-tail-thrash 0.18s ease-in-out infinite alternate; }
+.token.cat .token-name { font-size: clamp(7px, 0.85cqw, 10px); }
+.cat-art .tail { transform-box: fill-box; transform-origin: 0% 100%; animation: tail-swish 2.6s ease-in-out infinite; }
+.token.cat.walking .cat-art .figure { animation: none; }
+.cat-art .walk-tail { transform-box: fill-box; transform-origin: 100% 100%; }
+.cat-art .walk-torso { transform-box: fill-box; transform-origin: 50% 50%; }
+.cat-art .walk-head { transform-box: fill-box; transform-origin: 35% 80%; }
+.cat-art .cat-leg { transform-box: fill-box; transform-origin: 45% 8%; }
+/* Four-beat lateral sequence walk: Left Hind -> Left Fore -> Right Hind -> Right Fore (0.68s cycle). */
+.token.cat.walking .cat-art .cat-leg { animation: cat-step 0.68s cubic-bezier(0.37, 0, 0.63, 1) infinite; }
+.token.cat.walking .cat-art .leg-lh { animation-delay: 0s; }
+.token.cat.walking .cat-art .leg-lf { animation-delay: -0.51s; }
+.token.cat.walking .cat-art .leg-rh { animation-delay: -0.34s; }
+.token.cat.walking .cat-art .leg-rf { animation-delay: -0.17s; }
+.token.cat.walking .cat-art .walk-torso { animation: cat-walk-body 0.34s ease-in-out infinite; }
+.token.cat.walking .cat-art .walk-head { animation: cat-walk-head 0.34s ease-in-out infinite; }
+.token.cat.walking .cat-art .walk-tail { animation: cat-walk-tail 0.68s ease-in-out infinite; }
+.token.cat.napping:not(.walking) .cat-art .figure { animation: cat-sleep 3.6s ease-in-out infinite; }
+.token.cat.napping .cat-art .tail { animation-duration: 7s; }
+.token.cat.napping:not(.walking)::after {
+  content: "z z z"; position: absolute; top: 4%; right: -14%; pointer-events: none;
+  font-size: clamp(8px, 1cqw, 12px); font-weight: 900; color: #8b6cff; letter-spacing: 0.1em;
+  animation: zzz 2.6s ease-in-out infinite;
+}
+.token.cat.grooming:not(.walking) .cat-art .pose-sit { transform-box: fill-box; transform-origin: 50% 100%; animation: groom 1.4s ease-in-out infinite alternate; }
+
+/* Hopping up onto (or down from) a desk: a short arc over the move; floor.js hopTo() adds the class. */
+.token.cat.hopping .token-body { animation: cat-hop var(--cat-hop-ms, 420ms) ease-out; } /* duration set by floor.js (CatHopMs) */
+@keyframes cat-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-55%); } }
+
+@keyframes tail-swish { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-14deg); } }
+@keyframes cat-step {
+  0%, 100% { transform: rotate(-22deg) translateY(0); }
+  30% { transform: rotate(0deg) translateY(0.4px); }
+  60% { transform: rotate(24deg) translateY(0); }
+  82% { transform: rotate(-4deg) translateY(-2.8px); }
+}
+@keyframes cat-walk-body {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-1.2px) rotate(1deg); }
+}
+@keyframes cat-walk-head {
+  0%, 100% { transform: translateY(0.3px) rotate(1deg); }
+  50% { transform: translateY(-0.5px) rotate(-1.5deg); }
+}
+@keyframes cat-walk-tail {
+  0%, 100% { transform: rotate(-9deg); }
+  50% { transform: rotate(8deg); }
+}
+@keyframes cat-kick {
+  from { transform: rotate(-30deg) translateY(-1px); }
+  to { transform: rotate(30deg) translateY(-1px); }
+}
+@keyframes cat-tail-thrash {
+  from { transform: rotate(-18deg); }
+  to { transform: rotate(16deg); }
+}
+@keyframes cat-sleep { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, 0.97); } }
+@keyframes zzz { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, -10px); } }
+@keyframes groom { from { transform: rotate(0deg); } to { transform: rotate(-5deg); } }
+
+/* ---------------------------------------------------------------- Dance party */
+.party-button { margin-left: auto; align-self: center; }
+.party-button:hover { transform: rotate(-3deg) scale(1.05); }
+
+.confetti { position: absolute; inset: 0; pointer-events: none; z-index: 150; overflow: hidden; }
+.confetti-piece {
+  position: absolute; top: -3%; width: 0.7cqw; min-width: 4px; height: 1.1cqw; min-height: 6px; border-radius: 2px;
+  animation-name: confetti-fall; animation-timing-function: linear; animation-fill-mode: forwards;
+}
+.confetti-piece:nth-child(3n) { border-radius: 50%; height: 0.7cqw; }
+@keyframes confetti-fall {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate(var(--drift), 70cqw) rotate(var(--spin)); opacity: 0; }
+}
+
+.party-banner {
+  position: absolute; left: 50%; top: 3.5%; z-index: 160; pointer-events: none;
+  transform: translate(-50%, -160%); opacity: 0; white-space: nowrap;
+  padding: 0.6cqw 2cqw; border-radius: 999px;
+  background: linear-gradient(90deg, #ff6f91, #ff9671, #ffc75f, #845ec2);
+  color: #fff; font-weight: 900; font-size: clamp(11px, 1.7cqw, 21px); letter-spacing: 0.01em;
+  box-shadow: 0 10px 30px rgba(132, 94, 194, 0.35);
+  transition: transform 600ms cubic-bezier(0.3, 1.6, 0.5, 1), opacity 300ms ease;
+}
+.floor.party .party-banner { opacity: 1; transform: translate(-50%, 0); }
+
+.token.dancing .token-body { animation: dance-bounce 0.46s ease-in-out infinite alternate; }
+.token.dancing .char .figure { animation: dance-sway 0.92s ease-in-out infinite alternate; }
+.token.dancing .char .arm-l { animation: dance-arm 0.46s ease-in-out infinite alternate; }
+.token.dancing .char .arm-r { animation: dance-arm 0.46s ease-in-out infinite alternate-reverse; }
+.token.dancing .token-bubble { opacity: 0; }
+.token.cat.dancing .token-body { animation: dance-bounce 0.34s ease-in-out infinite alternate; }
+.token.cat.dancing::after { content: none; }
+
+@keyframes dance-bounce { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-14%) rotate(5deg); } }
+@keyframes dance-sway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+@keyframes dance-arm { from { transform: rotate(150deg); } to { transform: rotate(205deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti { display: none; }
+  .token.dancing .token-body, .token.dancing .char *, .token.cat.walking .cat-art *, .token.cat.hopping .token-body, .token.dragging .char * { animation: none !important; }
+}

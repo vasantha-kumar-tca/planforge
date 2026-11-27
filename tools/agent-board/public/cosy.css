@@ -54,7 +54,7 @@ select { border-radius: var(--radius-full); font-weight: 700; }
   :root:not([data-theme="light"]) .nav-icon { background: color-mix(in srgb, var(--blob) 16%, transparent); }
 }
 :root[data-theme="dark"] .nav-icon { background: color-mix(in srgb, var(--blob) 16%, transparent); }
-@media (max-width: 1199px) { .nav-icon { width: 36px; height: 36px; font-size: 19px; } }
+@media (max-width: 1439px) { .nav-icon { width: 36px; height: 36px; font-size: 19px; } }
 @media (max-width: 767px) {
   .nav-icon { width: 30px; height: 30px; font-size: 17px; }
   .nav button.active { box-shadow: none; background: transparent; }

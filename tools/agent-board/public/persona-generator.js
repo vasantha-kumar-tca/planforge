@@ -4,7 +4,25 @@
 
 const nicknames = ['Alex', 'Bea', 'Cleo', 'Dev', 'Eli', 'Faye', 'Gus', 'Hana', 'Ivo', 'Juno', 'Kai', 'Lia', 'Milo', 'Nia', 'Oli', 'Pia', 'Remy', 'Sol', 'Tara', 'Uma', 'Vic', 'Wren', 'Yuki', 'Zoe'];
 const colors = ['#f97316', '#8b5cf6', '#0891b2', '#db2777', '#16a34a', '#ca8a04', '#dc2626', '#2563eb', '#9333ea', '#0d9488', '#ea580c', '#4f46e5'];
-const skins = ['#ffe0bd', '#ffdbac', '#f1c27d', '#e0ac69', '#c68642', '#a1665e', '#8d5524'];
+// Natural mid-range skin tones (light-medium to medium-brown); no very pale or very dark extremes.
+export const skins = ['#f1c27d', '#e8b887', '#e0ac69', '#d19a66', '#c68642', '#b57b4e'];
+
+/** The allowed skin tone closest to any colour, so custom personas stay inside the palette too. */
+export function nearestSkin(hex) {
+  const channels = (value) => [1, 3, 5].map((i) => Number.parseInt(value.slice(i, i + 2), 16));
+  const full = expandHex(hex);
+  if (!full) return skins[0]; // not a hex colour (e.g. a CSS name from agent-board.json): use the default tone
+  const target = channels(full);
+  const distance = (tone) => channels(tone).reduce((sum, c, i) => sum + (c - target[i]) ** 2, 0);
+  return skins.reduce((best, tone) => (distance(tone) < distance(best) ? tone : best));
+}
+/** `#rgb` or `#rrggbb` as `#rrggbb` (lower case), or null for anything else. */
+function expandHex(value) {
+  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(value ?? '').trim());
+  if (!match) return null;
+  const digits = match[1].length === 3 ? [...match[1]].map((d) => d + d).join('') : match[1];
+  return `#${digits.toLowerCase()}`;
+}
 const hairColors = ['#1c1917', '#4a3222', '#7c2d12', '#c2410c', '#a8a29e', '#facc15', '#111827', '#f472b6', '#422006'];
 const hairStyles = ['short', 'spiky', 'bob', 'long', 'bun', 'ponytail', 'curly'];
 const accessories = ['none', 'glasses', 'headset', 'beanie', 'cap', 'bow', 'antenna', 'clipboard', 'magnifier'];

@@ -67,7 +67,7 @@ function message(m, model, grouped) {
   }
 
   return `
-    <div class="msg ${m.chatter ? 'chatter' : ''} ${m.from === 'you' ? 'mine' : ''} ${grouped ? 'grouped' : ''}">
+    <div data-key="${m.id}" class="msg ${m.chatter ? 'chatter' : ''} ${m.from === 'you' ? 'mine' : ''} ${grouped ? 'grouped' : ''}">
       ${avatar(sender)}
       <div class="msg-main">${head}${body}</div>
     </div>`;

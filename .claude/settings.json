@@ -37,7 +37,10 @@
       "Read(**/*.pem)",
       "Read(**/*.key)",
       "Bash(git push --force:*)",
-      "Bash(git push -f:*)"
+      "Bash(git push -f:*)",
+      "Read(./tools/agent-board/**)",
+      "Edit(./tools/agent-board/**)",
+      "Write(./tools/agent-board/**)"
     ]
   },
   "hooks": {

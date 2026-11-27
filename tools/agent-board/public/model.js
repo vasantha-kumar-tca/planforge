@@ -4,7 +4,20 @@ import { personaFor } from './persona-generator.js';
 import { dayKey } from './util.js';
 
 const ActiveWindowMs = 25_000;
-const AttentionPattern = /CHANGES REQUIRED|\bblocked\b|failing on purpose|cannot proceed|stop and report/i;
+// A background subagent answers its delegation at once with this receipt; the real work happens later.
+const AsyncLaunchReceipt = /^Async agent launched/;
+// Only the reviewer's own verdict line raises a flag, so a report that merely mentions an earlier
+// "CHANGES REQUIRED" (or the word "blocked" in prose) stays a normal delivery. Tolerates markdown
+// bold or heading markers around the word "Verdict".
+const AttentionPattern = /^[\s#>*_-]*Verdict:?[\s*_]*CHANGES REQUIRED\b/m;
+// run-end can arrive moments before the hand-back report; wait this long before treating a ticket
+// without a delivered report as finished. Replay and live rendering both read time from the model.
+export const ReportGraceMs = 4000;
+
+/** True for the instant answer a background delegation gets, which is not the subagent's report. */
+function isLaunchReceipt(event) {
+  return AsyncLaunchReceipt.test(event.text ?? '');
+}
 
 export function deriveModel(allEvents, context) {
   const { roster, cutoff, repoRoot } = context;
@@ -13,7 +26,7 @@ export function deriveModel(allEvents, context) {
   const mainAgent = roster.mainAgent;
 
   const members = membersFor(roster, events);
-  const tickets = buildTickets(events, repoRoot);
+  const tickets = buildTickets(events, repoRoot, now);
   const agents = buildAgentStates(members, events, tickets, mainAgent, now);
 
   return {
@@ -58,9 +71,10 @@ function membersFor(roster, events) {
 
 // ---------------------------------------------------------------- Tickets (Jira board)
 
-function buildTickets(events, repoRoot) {
+function buildTickets(events, repoRoot, now) {
   const byToolUse = new Map();
   const byRun = new Map();
+  const closingSayByRun = new Map(); // a run's last words, kept only while no tool call follows them
   let counter = 0;
 
   const ensure = (toolUseId, seed) => {
@@ -68,7 +82,7 @@ function buildTickets(events, repoRoot) {
     counter += 1;
     const ticket = {
       key: `RM-${counter}`, toolUseId, title: seed.title ?? 'Task', assignee: seed.assignee, brief: seed.brief ?? '',
-      createdAt: seed.ts, startedAt: null, endedAt: null, report: null, runId: null,
+      createdAt: seed.ts, startedAt: null, endedAt: null, report: null, reportDelivered: false, runId: null,
       edits: [], files: new Set(), tokens: 0, lastActivity: seed.ts, toolCount: 0,
     };
     if (toolUseId) byToolUse.set(toolUseId, ticket);
@@ -85,10 +99,23 @@ function buildTickets(events, repoRoot) {
       byRun.set(e.run, t);
     } else if (e.kind === 'run-end') {
       const t = byRun.get(e.run);
-      if (t) t.endedAt = e.ts;
-    } else if (e.kind === 'result' && byToolUse.has(e.toolUseId) && e.run === 'main') {
+      if (t) {
+        t.endedAt = e.ts;
+        t.report ??= closingSayByRun.get(e.run) ?? null; // fallback until the hand-back report arrives (see the 'report' event)
+      }
+    } else if (e.kind === 'report' && byRun.has(e.fromRun)) {
+      const t = byRun.get(e.fromRun);
+      if (!t.reportDelivered) {
+        t.report = e.text;
+        t.reportDelivered = true;
+      }
+      t.endedAt ??= e.ts;
+    } else if (e.kind === 'result' && byToolUse.has(e.toolUseId) && e.run === 'main' && !isLaunchReceipt(e)) {
       const t = byToolUse.get(e.toolUseId);
-      t.report = e.text;
+      if (!t.reportDelivered) {
+        t.report = e.text;
+        t.reportDelivered = true;
+      }
       t.endedAt ??= e.ts;
     } else if (byRun.has(e.run)) {
       const t = byRun.get(e.run);
@@ -96,6 +123,8 @@ function buildTickets(events, repoRoot) {
       if (e.kind === 'brief' && !t.brief) t.brief = e.text;
       if (e.kind === 'usage') t.tokens += e.output;
       if (e.kind === 'tool') t.toolCount += 1;
+      if (e.kind === 'say') closingSayByRun.set(e.run, e.text);
+      if (e.kind === 'tool') closingSayByRun.delete(e.run);
       if (e.kind === 'tool' && e.edit) {
         const file = relativePath(e.file, repoRoot);
         t.files.add(file);
@@ -106,13 +135,14 @@ function buildTickets(events, repoRoot) {
 
   const tickets = [...new Set([...byToolUse.values(), ...byRun.values()])];
   for (const t of tickets) {
-    t.status = ticketStatus(t);
+    t.status = ticketStatus(t, now);
   }
   return tickets;
 }
 
-function ticketStatus(t) {
-  if (t.report || t.endedAt) {
+function ticketStatus(t, now) {
+  const finished = t.reportDelivered || (t.endedAt && now - t.endedAt >= ReportGraceMs);
+  if (finished) {
     return t.report && AttentionPattern.test(t.report) ? 'attention' : 'done';
   }
   if (t.startedAt) {
@@ -160,7 +190,7 @@ function bubbleFor(status, last, member) {
   if (status === 'waiting') return { icon: '🙋', text: 'Waiting for you in the chat.' };
   if (status === 'thinking') return { icon: '💭', text: 'Thinking…' };
   if (last.kind === 'say') return { icon: '💬', text: last.text };
-  if (last.kind === 'tool') return { icon: null, tool: last.name, text: last.summary };
+  if (last.kind === 'tool') return { icon: null, tool: last.name, text: last.label ?? last.name };
   if (last.kind === 'delegate') return { icon: '📨', text: `Briefing ${last.assignee}: ${last.title}` };
   if (last.kind === 'thought') return { icon: '💭', text: 'Thinking hard…' };
   if (last.kind === 'result') return { icon: '👀', text: 'Reading the results…' };
@@ -172,20 +202,28 @@ function bubbleFor(status, last, member) {
 function buildChat(events, tickets, mainAgent) {
   const ticketByToolUse = new Map(tickets.filter((t) => t.toolUseId).map((t) => [t.toolUseId, t]));
   const messages = [];
+  const reported = new Set(); // one report per ticket: a foreground run's result and a hand-back never both show
+  const pushReport = (ticket, e) => {
+    if (reported.has(ticket.key)) return;
+    reported.add(ticket.key);
+    messages.push({ id: `report-${ticket.key}`, ts: e.ts, from: ticket.assignee, to: mainAgent, ticket, kind: 'report', text: e.text });
+  };
   for (const e of events) {
     if (e.kind === 'human') {
-      messages.push({ ts: e.ts, from: 'you', text: e.text });
+      messages.push({ id: e.id, ts: e.ts, from: 'you', text: e.text });
     } else if (e.kind === 'say') {
-      messages.push({ ts: e.ts, from: e.agent, text: e.text, chatter: e.agent !== mainAgent, ticket: ticketForRun(tickets, e.run) });
+      messages.push({ id: e.id, ts: e.ts, from: e.agent, text: e.text, chatter: e.agent !== mainAgent, ticket: ticketForRun(tickets, e.run) });
     } else if (e.kind === 'delegate') {
-      messages.push({ ts: e.ts, from: mainAgent, to: e.assignee, ticket: ticketByToolUse.get(e.toolUseId), kind: 'delegate', text: e.brief });
-    } else if (e.kind === 'result' && e.run === 'main' && ticketByToolUse.has(e.toolUseId)) {
-      const ticket = ticketByToolUse.get(e.toolUseId);
-      messages.push({ ts: e.ts, from: ticket.assignee, to: mainAgent, ticket, kind: 'report', text: e.text });
+      messages.push({ id: e.id, ts: e.ts, from: mainAgent, to: e.assignee, ticket: ticketByToolUse.get(e.toolUseId), kind: 'delegate', text: e.brief });
+    } else if (e.kind === 'result' && e.run === 'main' && ticketByToolUse.has(e.toolUseId) && !isLaunchReceipt(e)) {
+      pushReport(ticketByToolUse.get(e.toolUseId), e);
+    } else if (e.kind === 'report') {
+      const ticket = ticketForRun(tickets, e.fromRun);
+      if (ticket) pushReport(ticket, e);
     } else if (e.kind === 'tool' && e.name === 'AskUserQuestion') {
-      messages.push({ ts: e.ts, from: e.agent, kind: 'question', text: e.summary });
+      messages.push({ id: e.id, ts: e.ts, from: e.agent, kind: 'question', text: e.summary });
     } else if (e.kind === 'check-failed') {
-      messages.push({ ts: e.ts, from: 'ci-bot', kind: 'check', text: e.text });
+      messages.push({ id: e.id, ts: e.ts, from: 'ci-bot', kind: 'check', text: e.text });
     }
   }
   return messages;
@@ -252,6 +290,7 @@ function buildChecks(events) {
   const stopChecks = events.filter((e) => e.kind === 'stop-check');
   return {
     turnsChecked: stopChecks.length,
+    runs: stopChecks.map((e) => ({ ts: e.ts, blocked: e.blocked })),
     blocked: stopChecks.filter((e) => e.blocked).length,
     failures: events.filter((e) => e.kind === 'check-failed'),
   };

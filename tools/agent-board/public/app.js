@@ -2,6 +2,7 @@
 import { characterHeadSvg } from './character.js';
 import { deriveModel } from './model.js';
 import { personaFor } from './persona-generator.js';
+import { patchHtml } from './morph.js';
 import { initShell, openDrawer, updateFab } from './shell.js';
 import { TalkPanel } from './talk.js';
 import { timeOfDay } from './util.js';
@@ -170,20 +171,7 @@ function render() {
     updateReplayUi();
     return;
   }
-  root.dataset.mounted = '';
-  const scrollState = [...root.querySelectorAll('[data-scroll]')].map((el) => ({
-    key: el.dataset.scroll, top: el.scrollTop, atBottom: el.scrollHeight - el.scrollTop - el.clientHeight < 60,
-  }));
-  const openDetails = new Set([...root.querySelectorAll('details')].map((d, i) => (d.open ? detailKey(d, i) : null)).filter(Boolean));
-
-  root.innerHTML = views[ui.view](model, ui);
-
-  root.querySelectorAll('details').forEach((d, i) => { if (openDetails.has(detailKey(d, i))) d.open = true; });
-  for (const el of root.querySelectorAll('[data-scroll]')) {
-    const previous = scrollState.find((s) => s.key === el.dataset.scroll);
-    el.scrollTop = !previous || previous.atBottom ? el.scrollHeight : previous.top;
-  }
-
+  mountView(root);
   renderModal();
   updateReplayUi();
 }
@@ -197,14 +185,51 @@ function loadingView() {
     </section>`;
 }
 
-function renderModal() {
-  const ticket = ui.ticketKey && model.tickets.find((t) => t.key === ui.ticketKey);
-  $('modal-root').innerHTML = ticket ? renderTicket(ticket, model) : '';
+/**
+ * Switching views replaces the DOM once; live updates of the same view patch it in place so
+ * scroll positions (board columns, chat, terminal), open sections and focus survive.
+ */
+function mountView(root) {
+  const html = views[ui.view](model, ui);
+  const mounted = `${ui.view}|${state.sessionId}`; // another session is a new conversation: start at its latest
+  if (root.dataset.mounted !== mounted) {
+    root.dataset.mounted = mounted;
+    root.innerHTML = html;
+    scrollToLatest(root);
+    return;
+  }
+  const followLatest = new Set([...root.querySelectorAll('[data-scroll]')].filter(isNearBottom).map((el) => el.dataset.scroll));
+  patchHtml(root, html);
+  for (const el of root.querySelectorAll('[data-scroll]')) {
+    if (followLatest.has(el.dataset.scroll)) el.scrollTop = el.scrollHeight;
+  }
 }
 
-/** Identifies a <details> element across re-renders, so expanded sections stay expanded. */
-function detailKey(details, index) {
-  return `${index}|${details.querySelector('summary')?.textContent ?? ''}`;
+function scrollToLatest(root) {
+  for (const el of root.querySelectorAll('[data-scroll]')) el.scrollTop = el.scrollHeight;
+}
+
+function isNearBottom(el) {
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+}
+
+/** The ticket modal is created once per ticket; later updates patch its content in place. */
+function renderModal() {
+  const root = $('modal-root');
+  const ticket = ui.ticketKey && model.tickets.find((t) => t.key === ui.ticketKey);
+  if (!ticket) {
+    root.dataset.ticket = '';
+    root.innerHTML = '';
+    return;
+  }
+  const html = renderTicket(ticket, model);
+  const mounted = `${state.sessionId}|${ticket.key}`;
+  if (root.dataset.ticket === mounted) {
+    patchHtml(root, html);
+    return;
+  }
+  root.dataset.ticket = mounted;
+  root.innerHTML = html;
 }
 
 function selectView(view) {

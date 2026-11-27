@@ -78,6 +78,8 @@ This repository's own cast (Sam, Ari, Bruno, Ada, Fifi, Tess, Rex, Dot) lives in
 | 👥 Team | Profiles from `.claude/agents/*.md`: role, model, skills, stats |
 | 📊 Insights | Token usage per agent, timeline, file heatmap with blame by agent, build/test check history |
 
+Also on the floor: **Biscuit the office cat** naps in sunny spots, eats at her bowl, rubs against idle agents and investigates your cursor (click to pet her). A **dance party** with confetti starts whenever a ticket is delivered or the build turns green again after failing; the 🎉 button throws one any time.
+
 Extras: replay any session with the slider (▶ to play it back), follow the latest session
 automatically, and desktop notifications when the lead is waiting for you (clicking one opens
 the talk panel). Light, dark or system theme (🌓 button).
@@ -105,6 +107,24 @@ helpers (for example Explore or web-fetch) show up as visiting characters.
 - Chatting in the talk panel is the same Claude Code session you would have in the app, with
   the same usage. The board adds nothing on top.
 
+## Manual checks
+
+The patcher in `public/morph.js` works on the live DOM and has no automated browser test (no extra
+packages). Its pure rules are unit tested in `test/morph-rules.test.mjs`. After changing it, run
+`npm start` and check in the browser:
+
+1. **Scroll survives updates:** open the 🗂️ Board with enough tickets to scroll a column, scroll
+   it, and wait for a live update. The column must not jump. In 🗨️ chat, scrolled to the bottom
+   it follows new messages; scrolled up it stays put.
+2. **Section opens when its report arrives:** open an in-progress ticket (modal shows "Not
+   reported yet."). When the agent hands back its report, "Report back" opens by itself with the
+   text. Likewise "Changes" opens when the first edit arrives.
+3. **User choice wins:** collapse "Brief" (or "Report back") yourself, wait for more updates:
+   it stays collapsed. Open a section that was closed: it stays open.
+4. **Switching resets:** close and reopen a ticket, or pick another session: sections follow the
+   content again and the view starts at the latest entry.
+5. **Order changes:** when a ticket moves lane, its card keeps its animation and does not flash.
+
 ## Limits
 
 - **Thinking:** Claude Code stores reasoning blocks without their text, so the board shows what
@@ -129,5 +149,6 @@ helpers (for example Explore or web-fetch) show up as visiting characters.
 | `public/persona-generator.js` | Stable generated personas (shared by server and browser) |
 | `public/character.js` | The cute SVG characters |
 | `public/model.js` | Pure functions: events → tickets, statuses, chat, standups, insights |
+| `public/morph.js`, `public/morph-rules.js` | In-place DOM patching; the pure rules (user-toggled sections, keys) are testable |
 | `public/views/*.js` | One file per view |
 | `public/talk.js` | xterm.js talk panel |
