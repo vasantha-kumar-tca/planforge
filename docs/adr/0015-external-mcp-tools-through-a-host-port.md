@@ -2,7 +2,8 @@
 
 - **Status**: Accepted (gate 1, 2026-11-27)
 - **Date**: 2026-11-27
-- **Extends**: [ADR 0002](0002-reusable-agents-library.md), [ADR 0010](0010-openai-compatible-endpoints-with-per-agent-models.md) (neither superseded)
+- **Extends**: [ADR 0002](0002-reusable-agents-library.md),
+  [ADR 0010](0010-openai-compatible-endpoints-with-per-agent-models.md) (neither superseded)
 
 ## Context
 
@@ -54,9 +55,12 @@ The Requirements Analyst must stay tool-less (NFR-4).
   case-insensitive), or the guard returns an error result without calling the server. So the
   LLM cannot make `microsoft_docs_fetch` request a page outside `learn.microsoft.com`. A
   failure or timeout becomes a short tool error result, so the agent goes on without it;
-  caller cancellation still propagates. Each call is recorded in a per-step ledger
-  and an OpenTelemetry activity (source, tool, duration, argument length; full arguments only
-  at Debug level).
+  caller cancellation still propagates. Each call (tool, outcome, URLs in the result) is
+  recorded in the `ExternalToolCallLedger` that `AgentStepRunner` creates per agent step, and in
+  an OpenTelemetry activity (source, tool, duration, argument length; full arguments only at
+  Debug level). The guard emits no events: after the agent call, `AgentStepRunner` reads the
+  ledger, and if any call failed the agent's executor emits one `PlanningWarningEvent` for the
+  step, which the facade maps to `StepWarning(Stage, ExternalToolsUnavailable, …)`.
 - **Nothing external is trusted for correctness.** MCP results never set a tag, a pool count,
   an estimate sum or an assignment; those stay C#. An agent may cite an `ExternalReference`;
   the verifier keeps it only if that tool was called in the same agent step and the cited URL

@@ -24,9 +24,11 @@ Compatibility: net8.0, net9.0, net10.0, netstandard2.0 builds.
 Footprint: Microsoft.Agents.AI and .Abstractions 1.28.0, Microsoft.Extensions.AI and
   .Abstractions >= 10.11.0, Microsoft.Extensions.VectorData.Abstractions >= 10.10.0,
   OpenTelemetry.Api >= 1.18.0, Logging/DI abstractions >= 10.0.13.
-Allowed in: ReqMapper.Agents and ReqMapper.Agents.Presentation (and their tests); the deck is
-  a MAF Agent Skill. Not in Abstractions, Application or Infrastructure: the facade maps MAF
-  events to library contract records, so Application never sees MAF types.
+Allowed in: Referenced only by Agents and Agents.Presentation (and their tests); other projects
+  receive it transitively and use none of its types. The test checks direct PackageReferences
+  and types used. No PrivateAssets: the packed library carries MAF as a NuGet dependency. (The
+  deck is a MAF Agent Skill; the facade maps MAF events to library contract records, so
+  Application never sees MAF types.)
 Conditions: one Microsoft.Extensions.AI* version across the solution (11.0.1 per ADR 0010
   satisfies >= 10.11.0; central transitive pinning is on). Spike before Day 4: exact names of
   the fan-in edge method, the JSON checkpoint store type taken by CheckpointManager.CreateJson,

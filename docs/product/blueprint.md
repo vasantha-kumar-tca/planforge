@@ -134,6 +134,8 @@ Requirements are numbered so plans, tests and reviews can refer to them.
 - **FR-7 Processing progress.** While a document is processed, the UI shows the current stage
   (uploading, checking, extracting, chunking, ready, failed) and a percentage where it is
   measurable (bytes uploaded, pages or slides extracted).
+  - A failed planning run can be retried from its last saved step (Retry on the run), without
+    analysing again the chunks that were already analysed.
 - **FR-8 Inferred technology with evidence.** The analysis classifies each technology the
   document implies as *Mandated* or *Preferred* without relying on keywords such as "must".
   Each classification cites at least one verbatim passage and its location (page, slide or

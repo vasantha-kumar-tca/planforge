@@ -1,6 +1,8 @@
 # 0011. Large-document ingestion pipeline
 
-- **Status**: Accepted
+- **Status**: Accepted; superseded in part by
+  [0014](0014-deterministic-planning-workflow-with-csharp-allocation.md) (the shape of
+  `IRequirementsDocumentSource`; the rest stands)
 - **Date**: 2026-11-27
 
 ## Context
@@ -56,8 +58,8 @@ We split the work into **ingestion** (deterministic C#, no LLM, in the app) and 
   all ready documents of a project (`IAsyncEnumerable<RequirementsChunk>`; a project can have
   several documents, and each chunk's location names its document). The **Requirements
   Analyst** agent (map) reads one chunk and returns structured evidence: capabilities,
-  technology statements classed as mandated or preferred, and verbatim quotes with their location. It has **no tools**. A C#
-  reducer merges and de-duplicates evidence and **drops any quote not found verbatim** in its
+  technology statements classed as mandated or preferred, and verbatim quotes with their
+  location. It has **no tools**. A C# reducer merges and de-duplicates evidence and **drops any quote not found verbatim** in its
   chunk. The Solution Architect and Task Decomposer read the reduced `RequirementsDigest`, not
   the document. Map calls run with a configured parallelism and emit progress events.
 - **Untrusted input**: anything taken from a document is data, wherever it goes next.

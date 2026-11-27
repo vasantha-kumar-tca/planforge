@@ -8,7 +8,7 @@
 Team members enter skills as free text (`C#`, `ASP.NET Core`, `dotnet`), and the Task Decomposer
 names required skills in its own words (`.NET`). Exact string matching would report false gaps;
 letting the LLM decide matches at runtime would make allocations non-deterministic and
-unverifiable, which breaks golden rule 3 ("the LLM decides; C# verifies") and
+unverifiable, which breaks golden rule 3 ("The LLM proposes; C# decides and verifies") and
 [blueprint](../product/blueprint.md) FR-3 and NFR-5. The user wants to keep free text and confirm
 synonyms once.
 

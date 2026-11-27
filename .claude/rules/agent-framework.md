@@ -54,9 +54,11 @@ ADR 0010 (endpoints and models), ADR 0014 (workflow, C# decides) and ADR 0015 (e
 ## Facades and ports (Abstractions)
 
 - **Facades** (implemented by the library, called by Application): `IPlanningWorkflow`
-  (`StartAsync`, `ResumeWithBlueprintDecisionAsync`, `ResumeAfterInterruptionAsync`),
-  `IReplanningService`, `ISkillAliasSuggester`, `IWhatIfParser`. Application never sees MAF
-  types: the facade maps MAF events to `PlanningUpdate` records.
+  (`StartAsync`, `ResumeWithBlueprintDecisionAsync`, `ResumeAfterInterruptionAsync`,
+  `IAsyncEnumerable<PlanningUpdate> RetryFailedRunAsync(PlanningRunId runId,
+  CancellationToken cancellationToken)`, and `int TopologyVersion { get; }`), `IReplanningService`, `ISkillAliasSuggester`,
+  `IWhatIfParser`. Application never sees MAF types: the facade maps MAF events to
+  `PlanningUpdate` records.
 - **Ports** (implemented by the host as adapters in `ReqMapper.Infrastructure/Agents/`):
   - `IResourcePoolSource`, `ISkillAliasSource`, `ISkillNameNormaliser`.
   - `IRequirementsDocumentSource`, paged: `CountChunksAsync` and
@@ -73,7 +75,7 @@ ADR 0010 (endpoints and models), ADR 0014 (workflow, C# decides) and ADR 0015 (e
 - **Abstractions**: public contract records, `AgentNames`, `AgentDescriptor`,
   `AgentCatalog`, facades, ports, `PlanningUpdate`. No logic. A record is public here only if
   a facade, a port, `PlanningUpdate` or `PlanProposal` exposes it, directly or nested
-  ([plan §3.2](../../docs/plans/agentic-architecture.md#32-message-records-between-executors-abstractions-immutable)).
+  ([plan §3.2](../../docs/plans/agentic-architecture.md#32-records-public-contracts-and-internal-messages)).
 - **Agents**:
   - `Workflow/` (workflow factories, facade, `PortCheckpointStore`, progress event), with
     `Workflow/Executors/` (one class per executor).
@@ -122,7 +124,8 @@ ADR 0010 (endpoints and models), ADR 0014 (workflow, C# decides) and ADR 0015 (e
   and agent IDs are the `AgentNames` constants. A run that cannot resume fails with "start a
   new run".
 - **Retry**: a failed run can be retried from its latest checkpoint (`RetryPlanningRun`, queued
-  to `PlanningJobWorker`). A run that cannot resume fails with "start a new run".
+  to `PlanningJobWorker`). A topology mismatch is never retried; it gets the same "start a new
+  run" answer.
 - **Pruning**: checkpoint pruning (keep the latest plus checkpoint 1) is the host adapter's job
   inside `SaveAsync`. Deleting a run's checkpoints goes through the host's run repository. The
   library port stays `SaveAsync`/`FindAsync`/`FindLatestAsync`.

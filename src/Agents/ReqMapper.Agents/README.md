@@ -42,7 +42,7 @@ ReqMapper's own host builds these clients from OpenAI-compatible endpoint config
 The host calls these; the Application layer never sees Agent Framework types.
 
 - `IPlanningWorkflow`: starts a planning run, resumes it after a blueprint decision or an
-  interruption, and streams progress.
+  interruption, retries a failed run, and streams progress and warnings.
 - `IReplanningService`: recomputes the allocation after a What-If change and streams the
   explanations and review.
 - `ISkillAliasSuggester`: proposes skill alias groups for the user to confirm.

@@ -34,7 +34,8 @@ In the next release, the Solution Architect and Task Decomposer also see **prece
 user's own earlier reference projects, with citations (§7).
 
 Acceptance criteria covered in v1: FR-3, FR-8 to FR-15 (pipeline), FR-18 (external tools),
-FR-21 (explanations and suggestions), NFR-3 (resumable run), NFR-4, NFR-5, NFR-6, NFR-8, NFR-9,
+FR-21 (explanations and suggestions), FR-7's retry of a failed planning run, NFR-3
+(resumable run), NFR-4, NFR-5, NFR-6, NFR-8, NFR-9,
 NFR-10. Next release: the reference project and precedent requirements in the blueprint's
 "Next release" section.
 
@@ -66,7 +67,9 @@ Items marked *(next release)* are not built in v1.
   `IPlanningCheckpointStore` (renamed from `ICheckpointStore`, because MAF has its own
   `ICheckpointStore<TStoreObject>`; shape fixed here), **new** `IExternalToolSource`.
   *(next release)* `IPrecedentSource`.
-- Contract records for every message between executors (§3.2) and `PlanningUpdate` events.
+- Public contract records, only those a facade, a port, `PlanningUpdate` or `PlanProposal`
+  exposes, directly or nested (§3.2), and the `PlanningUpdate` events. Messages that only
+  travel between executors are internal to ReqMapper.Agents.
 - New package reference: `Microsoft.Extensions.AI.Abstractions` (for `AIFunction` in
   `ExternalTool`); allowed by the agent-framework rules.
 
@@ -74,16 +77,27 @@ Items marked *(next release)* are not built in v1.
 - `Workflow/PlanningWorkflowFactory`: builds a fresh workflow per run (MAF state isolation); K
   map workers from the run's recorded parallelism.
 - `Workflow/ReplanWorkflowFactory`: allocator → matcher → risk → reviewer, same executor classes.
-- `Workflow/PlanningWorkflowFacade` (`IPlanningWorkflow`): runs/resumes with a
-  `CheckpointManager` backed by `PortCheckpointStore`; maps MAF events to `PlanningUpdate`.
+- `Workflow/PlanningWorkflowFacade` (`IPlanningWorkflow`): starts, resumes and retries runs with
+  a `CheckpointManager` backed by `PortCheckpointStore`; maps MAF events to `PlanningUpdate`.
 - `Workflow/PortCheckpointStore`: MAF's JSON checkpoint store contract, backed by our
   `IPlanningCheckpointStore` port.
 - `Workflow/PlanningProgressEvent`: custom `WorkflowEvent` (stage, agent, done, total).
-- `Workflow/Executors/*`: one class per executor in §4.1.
+- `Workflow/PlanningWarningEvent`: custom `WorkflowEvent` (stage, `WarningCode`, message); the
+  facade maps it to `StepWarning`. A separate type rather than optional fields on
+  `PlanningProgressEvent`, so progress stays a plain counter and the mapping is one to one.
+- `Workflow/PlanningJsonContext`: internal source-generated `JsonSerializerContext` for every
+  record that travels in a checkpoint (public and internal).
+- `Workflow/Executors/*`: one class per executor in §4.1, including `RunFailure` (yields the
+  failure, waits on the retry `RequestPort`, re-sends the failed step's input on retry).
 - `Agents/<AgentName>/`: agent factory (stable `ChatClientAgentOptions.Id` = `AgentNames` constant),
-  input/output records, prompt file under `Prompts/<AgentName>.md`.
+  internal input/output records, prompt file under `Prompts/<AgentName>.md`.
 - `Agents/AgentStepRunner`: runs one agent call: keyed client, structured output, schema
-  validation, one repair attempt, progress and activity.
+  validation, one repair attempt, progress and activity. It creates one
+  `ExternalToolCallLedger` per agent step and hands it to the step's `ExternalToolGuard`s; after
+  the call it reads the ledger and returns the output with the step's external call records.
+  If any call failed, the agent's executor emits one `PlanningWarningEvent` for the step through
+  its workflow context. The call records travel on to the citation verifier in the output
+  message.
 - `Analysis/QuoteVerifier`, `Analysis/EvidenceReducer`: verified quotes, merge and de-dup.
 - `Blueprint/OriginTagPolicy`: sets Pool-Aligned/Recommended and Potential Gap from pool counts.
 - `Matching/SkillMatcher` (ADR 0013), `Matching/AvailableHoursCalculator` (FR-12 formula).
@@ -92,7 +106,10 @@ Items marked *(next release)* are not built in v1.
 - `Tasks/TaskGraphValidator`: unknown dependencies and cycles.
 - `Risk/PlanRiskAnalyzer`: FR-13 findings (unassignable, overload, bus factor, bottleneck).
 - `Tools/*`: the in-process `AIFunction`s in §5 (thin wrappers over the classes above).
-- `ExternalTools/ExternalToolGuard`, `ExternalTools/ExternalToolCallLedger`.
+- `ExternalTools/ExternalToolGuard`: wraps one external tool and records every call in the
+  step's ledger; it emits no events.
+- `ExternalTools/ExternalToolCallLedger`: the calls of one agent step as internal
+  `ExternalToolCallRecord(SourceName, ToolName, Outcome, ResultUrls)` items.
 - `ReqMapperAgentsOptions`: `MapParallelism`, `MapBatchSizePerWorker`, `MaxRepairAttempts`,
   `ExternalTools` (call timeout, max calls per step, max argument and result characters).
 - *(next release)* `Knowledge/PrecedentQueryBuilder`, `Knowledge/PrecedentHoursSummary`,
@@ -100,7 +117,9 @@ Items marked *(next release)* are not built in v1.
 
 **ReqMapper.Domain**
 - `PlanningRun` (owner, project, status `Running | AwaitingBlueprintReview | Completed |
-  Failed | Cancelled`, map parallelism, latest checkpoint ID, failure reason).
+  Failed | Cancelled`, map parallelism, workflow topology version, latest checkpoint ID,
+  checkpoint-1 checkpoint ID, failure reason). Only a `Failed` run may go back to `Running`
+  through a retry.
 - `WorkflowCheckpoint` (owner, run, checkpoint ID, parent ID, payload, created at).
 - `PlanVersion` gains accepted suggestions and rejected suggestions (display only).
 - *(next release)* `ReferenceProject`, `KnowledgeItem`.
@@ -108,16 +127,22 @@ Items marked *(next release)* are not built in v1.
 **ReqMapper.Application**
 - `Planning/StartPlanningRun`, `Planning/DecideBlueprint`, `Planning/ResumeInterruptedRuns`,
   `Planning/ApplyAllocationSuggestion` (a pin change set → new version, reuses FR-14/15).
-- Ports: `IPlanningRunRepository`, `IPlanningJobQueue`.
+- `Planning/RetryPlanningRun`: checks that the run is `Failed`, has a latest checkpoint and
+  was started by the current workflow topology (`IPlanningWorkflow.TopologyVersion`), and that
+  no other run of the project is active; sets it `Running` and queues a retry job.
+- Ports: `IPlanningRunRepository` (runs, and deleting a run's checkpoints), `IPlanningJobQueue`
+  (start, resume-with-decision, resume-after-interruption and retry jobs).
 - *(next release)* `KnowledgeBase/MarkPlanVersionAsReference`, `UnmarkReferenceProject`,
   `IndexReferenceProject`; port `IKnowledgeIndex`.
 
 **ReqMapper.Infrastructure**
-- `Agents/EfPlanningCheckpointStore` (`IPlanningCheckpointStore`), paged
+- `Agents/EfPlanningCheckpointStore` (`IPlanningCheckpointStore`; `SaveAsync` also prunes the
+  run's older checkpoints, keeping the latest and the checkpoint-1 one), paged
   `Agents/EfRequirementsDocumentSource`. Adapters for the library's ports live in
   `Infrastructure/Agents/` (ADR 0002).
 - `PlanningJobWorker` (`BackgroundService`, `Channel` queue, owner scope via `JobCurrentUser`,
-  same pattern as ingestion); publishes `PlanningUpdate`s to the SSE progress publisher.
+  same pattern as ingestion); calls the facade method that matches the job (a retry job calls
+  `RetryFailedRunAsync`) and publishes `PlanningUpdate`s to the SSE progress publisher.
 - `Agents/ExternalTools/McpServerCatalog` (hosted service: connect, list, filter by allow-list,
   cache), `Agents/ExternalTools/McpExternalToolSource` (`IExternalToolSource`),
   `Agents/ExternalTools/ExternalToolsOptions` + validator. The only place that references
@@ -126,12 +151,14 @@ Items marked *(next release)* are not built in v1.
   from `Llm:Embeddings` (a LiteLLM endpoint with `Embeddings: true`).
 
 **ReqMapper.Api**
-- `Endpoints/Planning/`: start run, run status, SSE events, blueprint decision, apply suggestion.
+- `Endpoints/Planning/`: start run, run status, SSE events, blueprint decision, retry a failed
+  run, apply suggestion.
 - `Endpoints/Integrations/`: external tool server status (read-only).
 - *(next release)* `Endpoints/KnowledgeBase/`: mark/unmark reference, list references.
 
 **src/web** (after the UX spec)
-- Live run progress (stages, chunk counter, warnings such as "external tools unavailable").
+- Live run progress (stages, chunk counter, warnings such as "external tools unavailable"),
+  and a Retry action on a failed run (hidden when the run cannot be retried).
 - Blueprint and risk views: external reference chips (source + link).
 - Allocation board: explanations, *Suggestions* with Apply, *Rejected suggestions* (collapsed);
   after a What-If change, numbers first, then explanations and review stream in.
@@ -153,6 +180,8 @@ public interface IPlanningWorkflow
     IAsyncEnumerable<PlanningUpdate> StartAsync(StartPlanning request, CancellationToken cancellationToken);
     IAsyncEnumerable<PlanningUpdate> ResumeWithBlueprintDecisionAsync(PlanningRunId runId, BlueprintDecision decision, CancellationToken cancellationToken);
     IAsyncEnumerable<PlanningUpdate> ResumeAfterInterruptionAsync(PlanningRunId runId, CancellationToken cancellationToken);
+    IAsyncEnumerable<PlanningUpdate> RetryFailedRunAsync(PlanningRunId runId, CancellationToken cancellationToken);
+    int TopologyVersion { get; }   // bumped whenever executors or edges change; stored with each run
 }
 
 public interface IReplanningService
@@ -199,29 +228,68 @@ public sealed record PrecedentFacts(string? Layer, string? Technology, string? S
 ```
 
 All ports are resolved from the run's DI scope (one user per scope, ADR 0012). `FindAsync`
-returning `null` means "no checkpoint", which is a normal state, not a failure.
+returning `null` means "no checkpoint", which is a normal state, not a failure. The library
+port only saves and finds; pruning is the adapter's job inside `SaveAsync`, and deleting a
+run's checkpoints is an app concern (`IPlanningRunRepository`).
 
-### 3.2 Message records between executors (Abstractions, immutable)
+`RetryFailedRunAsync` is a separate method, not `ResumeAfterInterruptionAsync`, because the two
+mean different things: an interruption resume continues exactly where the run stopped (a
+pending blueprint review stays pending), while a retry is the user's explicit answer to a
+failed run's pending retry offer (§4.5). Keeping them apart means a restart never retries a
+failed step on its own.
 
-| Record | Fields (abridged) |
-|---|---|
-| `StartPlanning` | `PlanningRunId RunId`, `ProjectRef Project`, `int ProjectWeeks` |
-| `ChunkBatchRequest` | `ChunkPosition After`, `bool RetryPass` |
-| `ChunkSlice` | `int Slot`, `IReadOnlyList<RequirementsChunk> Chunks` (may be empty) |
-| `ChunkEvidence` | `int Slot`, `IReadOnlyList<Evidence> Evidence`, `IReadOnlyList<ChunkFailure> Failures` |
-| `Evidence` | `EvidenceId Id`, `EvidenceKind Kind` (Capability, MandatedTech, PreferredTech), `string Statement`, `string Quote`, `SourceLocation Location` |
-| `RequirementsDigest` | `IReadOnlyList<Capability>`, `IReadOnlyList<TechEvidence>` (each with `EvidenceId`s) |
-| `BlueprintProposal` (LLM) | per choice: `Layer`, `Technology`, `ClaimedOrigin`, `Rationale`, `EvidenceIds`, `ExternalReferences` |
-| `TechBlueprint` (verified) | per choice: `Layer`, `Technology`, `SkillKey`, `OriginTag`, `bool PotentialGap`, `int PoolHolderCount`, `Rationale`, verified `Evidence`, `ExternalReferences` |
-| `BlueprintReviewRequest` / `BlueprintDecision` | blueprint / `IReadOnlyList<ChoiceSwap>` (with `MandatedSwapConfirmed`), `bool Approved` |
-| `TaskBreakdown` | `PlanTask(TaskId, Title, Layer, SkillKey, MinimumProficiency, EstimatedHours, DependsOn)` |
-| `AllocationInput` | tasks, `MemberAvailability(MemberId, SkillLevels, WeeklyCapacity, LeaveHours)`, alias groups, pins, `PlanningPolicy` |
-| `AllocationResult` | `Assignment(TaskId, MemberId, Hours)`, `UnassignedTask(TaskId, UnassignedReason)`, `MemberLoad(MemberId, AvailableHours, AssignedHours)` |
-| `AllocationCommentary` (LLM) | `Explanation(TaskId, MemberId?, Text)`, `SuggestedPin(TaskId, MemberId, Hours, Reason)` |
-| `AllocationReview` (verified) | explanations, `AcceptedSuggestion`s, `RejectedSuggestion(SuggestedPin, RejectionReason)` |
-| `RiskFindings` (C#) | `RiskFinding(FindingId, Kind, TaskIds, MemberIds, SkillKey, Metrics)` |
-| `RiskReview` (verified) | per finding: `Recommendation`; advisory items `AdvisoryRisk(Text, ExternalReferences)` |
-| `PlanProposal` | blueprint, tasks, allocation, allocation review, risk findings, risk review, pool snapshot |
+### 3.2 Records: public contracts and internal messages
+
+A record is **public in Abstractions only if a facade, a port, `PlanningUpdate` or
+`PlanProposal` exposes it, directly or nested**. Everything else is `internal` to
+ReqMapper.Agents. All records are immutable.
+
+**Public contracts (Abstractions)**
+
+| Record | Exposed by | Fields (abridged) |
+|---|---|---|
+| `StartPlanning` | `IPlanningWorkflow.StartAsync` | `PlanningRunId RunId`, `ProjectRef Project`, `int ProjectWeeks` |
+| `BlueprintDecision`, `ChoiceSwap` | `ResumeWithBlueprintDecisionAsync` | `IReadOnlyList<ChoiceSwap>` (each with `MandatedSwapConfirmed`), `bool Approved` |
+| `ReplanRequest` | `IReplanningService` | the plan version's `TechBlueprint`, `PlanTask`s, pins `TaskPin(TaskId, MemberId, Hours)`, `int ProjectWeeks` |
+| `TechBlueprint`, `Evidence`, `ExternalReference` | `BlueprintAwaitingReview`, `PlanProposal` | per choice: `Layer`, `Technology`, `SkillKey`, `OriginTag`, `bool PotentialGap`, `int PoolHolderCount`, `Rationale`, verified `Evidence(EvidenceId Id, EvidenceKind Kind, string Statement, string Quote, SourceLocation Location)`, `ExternalReference(SourceName, Title, Uri Url)` |
+| `PlanTask` | `PlanProposal`, `ReplanRequest` | `TaskId`, `Title`, `Layer`, `SkillKey`, `MinimumProficiency`, `EstimatedHours`, `DependsOn` |
+| `AllocationResult` and its parts | `AllocationRecomputed`, `PlanProposal` | `Assignment(TaskId, MemberId, Hours)`, `UnassignedTask(TaskId, UnassignedReason)`, `MemberLoad(MemberId, AvailableHours, AssignedHours)` |
+| `AllocationReview`, `AcceptedSuggestion`, `RejectedSuggestion`, `SuggestedPin` | `PlanProposal` | `Explanation(TaskId, MemberId?, Text)`s, `AcceptedSuggestion(SuggestedPin, hours diff per member)`, `RejectedSuggestion(SuggestedPin, RejectionReason)`, `SuggestedPin(TaskId, MemberId, Hours, Reason)` |
+| `RiskFindings` | `AllocationRecomputed`, `PlanProposal` | `RiskFinding(FindingId, Kind, TaskIds, MemberIds, SkillKey, Metrics)` |
+| `RiskReview` | `PlanProposal` | per finding: `Recommendation`; advisory items `AdvisoryRisk(Text, ExternalReferences)` |
+| `PlanProposal` | `PlanProposed` | blueprint, tasks, allocation, allocation review, risk findings, risk review, pool snapshot (`MemberAvailability(MemberId, SkillLevels, WeeklyCapacity, LeaveHours)`) |
+| `RequirementsChunk`, `ChunkPosition` | `IRequirementsDocumentSource` | chunk ID, document ID, text, `SourceLocation`; position after the last chunk read |
+| `WorkflowCheckpointRecord` | `IPlanningCheckpointStore` | see §3.1 |
+| `ExternalTool` | `IExternalToolSource` | see §3.1 |
+| `AliasSuggestions` | `ISkillAliasSuggester` | proposed groups (canonical name, member names), validated in C# before storing |
+| `ChangeSetProposal` | `IWhatIfParser` | parsed changes (leave, capacity, add, remove, pin, unpin) keyed by `MemberId`, for the preview |
+
+Types nested in these (`Explanation`, `MemberAvailability`, `SourceLocation`, IDs and enums
+such as `EvidenceKind`, `OriginTag`, `UnassignedReason`, `RejectionReason`) are public by the
+same rule.
+
+**Internal messages (ReqMapper.Agents)**
+
+LLM-shaped outputs live in `Agents/<AgentName>/`; executor messages live in `Workflow/`.
+
+| Record | Where | Fields (abridged) |
+|---|---|---|
+| `ChunkAnalysis` (LLM) | `Agents/RequirementsAnalyst/` | capabilities, technology statements (mandated or preferred), quotes with location |
+| `BlueprintProposal` (LLM) | `Agents/SolutionArchitect/` | per choice: `Layer`, `Technology`, `ClaimedOrigin`, `Rationale`, `EvidenceIds`, `ExternalReferences`; plus the step's `ExternalToolCallRecord`s |
+| `TaskBreakdownProposal` (LLM) | `Agents/TaskDecomposer/` | tasks with task key, skill name, proficiency, hours, dependency keys |
+| `AllocationCommentary` (LLM) | `Agents/ResourceMatcher/` | `Explanation`s, `SuggestedPin`s |
+| `RiskReviewProposal` (LLM) | `Agents/GapRiskReviewer/` | recommendations per finding ID, advisory items; plus the step's `ExternalToolCallRecord`s |
+| `ChunkBatchRequest` | `Workflow/` | `ChunkPosition After`, `bool RetryPass`, retry positions (on a user retry: only the failed chunks) |
+| `ChunkSlice` | `Workflow/` | `int Slot`, `IReadOnlyList<RequirementsChunk> Chunks` (may be empty) |
+| `ChunkEvidence` | `Workflow/` | `int Slot`, `IReadOnlyList<Evidence> Evidence`, `IReadOnlyList<ChunkFailure> Failures` |
+| `RequirementsDigest` | `Workflow/` | `IReadOnlyList<Capability>`, `IReadOnlyList<TechEvidence>` (each with `EvidenceId`s) |
+| `BlueprintReviewRequest` | `Workflow/` | the verified `TechBlueprint` sent to the checkpoint-1 `RequestPort` |
+| `AllocationInput` | `Workflow/` | `PlanTask`s, `MemberAvailability`s, alias groups, pins, `PlanningPolicy` |
+| `RetryOffer`, `RetryAccepted` | `Workflow/` | the retry `RequestPort` pair: failed stage and `FailureCode` / no fields |
+
+Internal records serialise into checkpoints through the internal source-generated
+`Workflow/PlanningJsonContext`; tests reach them through `InternalsVisibleTo` for
+`ReqMapper.Agents.Tests`.
 
 Next release adds `PrecedentIds` to `BlueprintProposal`, `PrecedentCitations` to
 `TechBlueprint` and `PlanTask`, and `PrecedentHoursRange?` to `PlanTask`. These are additive.
@@ -236,7 +304,9 @@ run" (§4.5).
 `PlanningUpdate` (abstract record): `StageProgressed(Stage, AgentName?, Done, Total)`,
 `StepWarning(Stage, WarningCode, Message)`, `BlueprintAwaitingReview(TechBlueprint)`,
 `AllocationRecomputed(AllocationResult, RiskFindings)` (replan: C# numbers before the LLM steps),
-`PlanProposed(PlanProposal)`, `RunFailed(Stage, FailureCode, Message)`.
+`PlanProposed(PlanProposal)`, `RunFailed(Stage, FailureCode, Message)`. v1 `WarningCode`:
+`ExternalToolsUnavailable`. `FailureCode` includes `CheckpointNotResumable` ("start a new
+run").
 
 Agents with external tools get **no member display names**: `MemberAvailability` and
 `RiskFinding` carry `MemberId` only; names are resolved by the UI. The What-If Parser still gets
@@ -249,9 +319,10 @@ names (it must resolve "Rahul") and has no external tools.
 | Method and route | Result |
 |---|---|
 | `POST /api/projects/{projectId}/planning-runs` | `202` `{ runId }`; `404` project; `409` a run is already active; `422` no ready documents |
-| `GET /api/projects/{projectId}/planning-runs/{runId}` | `200` `{ runId, status, stage, failure? }`; `404` |
+| `GET /api/projects/{projectId}/planning-runs/{runId}` | `200` `{ runId, status, stage, failure?, canRetry }`; `404` |
 | `GET /api/projects/{projectId}/planning-runs/{runId}/events` | SSE of `PlanningUpdate` DTOs |
 | `POST /api/projects/{projectId}/planning-runs/{runId}/blueprint-decision` | `202`; `409` not awaiting review; `422` Mandated swap without confirmation, unknown choice |
+| `POST /api/projects/{projectId}/planning-runs/{runId}/retry` | `202` `{ runId }` (retry queued, status Running); `404` project or run; `409` run is not `Failed`; `409` another run of the project is active; `409` "This run cannot be resumed; start a new run" (no checkpoint, or made by another workflow topology) |
 | `POST /api/projects/{projectId}/plan-versions/{versionId}/suggestions/{suggestionId}/apply` | `201` new version; `409` suggestion stale (version changed) |
 | `GET /api/integrations/external-tools` | `200` list `{ server, connected, tools[], agents[] }` (no keys, no URLs with secrets) |
 
@@ -318,7 +389,7 @@ flowchart TD
     WK --> C
     C["EvidenceCollector (C#)<br/>appends verified evidence (checkpointed state)<br/>emits: chunks done / total"]
     C -- "switch: more chunks or retry pass" --> B
-    C -- "switch: done, failures remain" --> F["RunFailure (C#)<br/>yields RunFailed: N chunks not analysed"]
+    C -- "switch: done, failures remain" --> F["RunFailure (C#)<br/>yields RunFailed (e.g. N chunks not analysed),<br/>then waits on RequestPort RetryOffer"]
     C -- "switch: done" --> R["EvidenceReducer (C#)<br/>merge, de-dup, EvidenceIds<br/>out RequirementsDigest"]
     R --> SA["SolutionArchitect agent<br/>tools: list_pool_skills, count_skill_holders,<br/>+ Microsoft Learn MCP (via IExternalToolSource)"]
     SA --> BV["BlueprintVerifier (C#)<br/>EvidenceIds exist, OriginTagPolicy, pool counts,<br/>Potential Gap, external citations"]
@@ -348,6 +419,13 @@ flowchart TD
   UI shows the new numbers first; explanations and the review then stream in (gate 1 decision).
 - The fan-in barrier waits for all K workers, so the batcher always sends K slices; an empty
   slice returns empty evidence at once.
+- **Retry edges** (not drawn): every expected failure, including a schema-invalid answer after
+  repair in any agent executor, is a message to `RunFailure` carrying the failed step's input.
+  `RunFailure` keeps it as checkpointed state, yields `RunFailed` and sends a `RetryOffer` to
+  its `RequestPort`. On `RetryAccepted` it re-sends that input along a switch edge to the step
+  that failed: `ChunkBatcher` (a retry pass over the failed chunk positions only), the Solution
+  Architect, Task Decomposer, Resource Matcher or Gap & Risk Reviewer executor, each with a
+  fresh repair budget.
 - On-demand agents outside the workflow: Skill Alias Suggester (`ISkillAliasSuggester`) and
   What-If Parser (`IWhatIfParser`); their outputs are validated in C# before anything is stored.
 
@@ -363,16 +441,20 @@ and pass precedents as a delimited block; `BV` and `TV` then also check preceden
    (status Running, `MapParallelism` from options), enqueues a job, returns `202`.
 2. `PlanningJobWorker` opens an owner scope and calls `IPlanningWorkflow.StartAsync`; each
    `PlanningUpdate` goes to the SSE publisher; MAF checkpoints after each superstep are saved
-   through `IPlanningCheckpointStore` (latest one kept, plus the checkpoint-1 one).
+   through `IPlanningCheckpointStore`. Pruning is a host concern:
+   `EfPlanningCheckpointStore.SaveAsync` keeps the run's latest checkpoint and the checkpoint-1
+   one (the run's recorded checkpoint-1 checkpoint ID) and deletes the rest.
 3. Map loop until all chunks are done → reducer → architect (may call Microsoft Learn) →
    verifier → `RequestInfoEvent` from the port. The facade yields `BlueprintAwaitingReview`; the
-   worker saves the blueprint, sets status AwaitingBlueprintReview and ends the run object.
+   worker saves the blueprint, records the latest checkpoint ID as the checkpoint-1 one, sets
+   status AwaitingBlueprintReview and ends the run object.
 4. User approves (`POST blueprint-decision`) → `DecideBlueprint` validates (Mandated swap needs
    confirmation, FR-10), enqueues a resume job → `ResumeWithBlueprintDecisionAsync` rebuilds the
    same graph, `ResumeStreamingAsync` from the checkpoint, answers the re-emitted
    `RequestInfoEvent` with `SendResponseAsync(request.CreateResponse(decision))`.
 5. Decomposer → allocator → explainer → risk → reviewer → `PlanProposed`; the worker saves plan
-   version 1 and marks the run Completed; its checkpoints are deleted.
+   version 1, marks the run Completed and deletes its checkpoints through the Application port
+   `IPlanningRunRepository` (the library port has no delete).
 
 ### 4.3 The allocation rule (deterministic, ADR 0014)
 
@@ -418,12 +500,14 @@ and pass precedents as a delimited block; `BV` and `TV` then also check preceden
 | Failure | Behaviour |
 |---|---|
 | Transient LLM error | ADR 0010 retry and fallback chain, inside the call |
-| Chain exhausted for one chunk | Recorded as `ChunkFailure`; one retry pass after the main pass; still failing → `RunFailed` "N of M chunks could not be analysed", run resumable from its last checkpoint |
-| Schema-invalid agent output | One repair attempt with the validation errors, then `RunFailed` with the stage |
-| Task cycle | One repair round trip to the Task Decomposer, then `RunFailed` |
-| Microsoft Learn MCP down, slow, rate-limited or error | Guard returns a tool error result; agent continues; `StepWarning` "external tools unavailable" |
-| Process restart while Running | `ResumeInterruptedRuns` (startup) resumes from the latest checkpoint; if the checkpoint cannot be restored (topology changed) the run is marked Failed with "start a new run" |
-| User cancels | Token cancels; run Cancelled; checkpoints kept until the run is deleted |
+| Chain exhausted for one chunk | Recorded as `ChunkFailure`; one retry pass after the main pass; still failing → `RunFailed` "N of M chunks could not be analysed"; run Failed, and the user can Retry it (below) |
+| Schema-invalid agent output | One repair attempt with the validation errors, then `RunFailed` with the stage; Retry possible |
+| Task cycle | One repair round trip to the Task Decomposer, then `RunFailed`; Retry possible |
+| Unexpected exception in an executor | Facade maps `ExecutorFailedEvent` / `WorkflowErrorEvent` to `RunFailed`; the latest checkpoint is the one before the failing superstep; Retry possible |
+| User retries a failed run | `POST .../retry` → `RetryPlanningRun` (Failed, has a checkpoint, same topology version, no other active run) → retry job → `PlanningJobWorker` calls `RetryFailedRunAsync`: restore the latest checkpoint; if a `RetryOffer` is pending, answer it with `RetryAccepted`, otherwise continue (re-runs the superstep that threw). Chunks already in `EvidenceCollector`'s checkpointed state are never analysed again. If the restore still fails, `RunFailed(CheckpointNotResumable)` and the run stays Failed with "start a new run" |
+| Microsoft Learn MCP down, slow, rate-limited or error | Guard returns a tool error result and records the failed call in the step's ledger; agent continues; after the call the agent's executor emits one `PlanningWarningEvent` for the step, mapped to `StepWarning(Stage, ExternalToolsUnavailable, …)` |
+| Process restart while Running | `ResumeInterruptedRuns` (startup) resumes from the latest checkpoint; if the run's topology version differs or the checkpoint cannot be restored, the run is marked Failed with "start a new run" (no retry offered) |
+| User cancels | Token cancels; run Cancelled (not retryable); checkpoints kept until the run is deleted, which deletes them through `IPlanningRunRepository` |
 | *(next release)* Embedding endpoint down | No precedents; `StepWarning`; run continues |
 
 ### 4.6 Workflow state and checkpoint shape
@@ -432,8 +516,10 @@ and pass precedents as a delimited block; `BV` and `TV` then also check preceden
   end of each superstep ([checkpoints](https://learn.microsoft.com/agent-framework/workflows/checkpoints)).
 - Executor state we add (`OnCheckpointingAsync` / `OnCheckpointRestoredAsync`):
   `ChunkBatcher` (next position, retry list), `EvidenceCollector` (verified evidence, failures,
-  done count), `TaskDecomposer` repair counter. Everything else travels as messages.
-- Serialised as JSON with a source-generated `JsonSerializerContext` for our records.
+  done count), `TaskDecomposer` repair counter, `RunFailure` (failed stage and the failed
+  step's input). Everything else travels as messages.
+- Serialised as JSON with the internal source-generated `Workflow/PlanningJsonContext`, which
+  covers the public contracts and the internal messages of §3.2.
 - Host row: `WorkflowCheckpoint(OwnerId, RunId, CheckpointId, ParentCheckpointId, Payload JSON,
   CreatedAt)`, owner-filtered. Checkpoint payloads are trusted data written only by the
   workflow; no endpoint accepts or returns them.
@@ -445,10 +531,10 @@ and pass precedents as a delimited block; `BV` and `TV` then also check preceden
 | Agent | Job | Input → output | Tools | RequiresToolCalling | Accepts external (MCP) | Untrusted input it sees |
 |---|---|---|---|---|---|---|
 | Requirements Analyst | Evidence from one chunk | `RequirementsChunk` → `ChunkAnalysis` | none | no | **never** (NFR-4) | chunk text |
-| Solution Architect | Choose tech per layer | digest + pool skill counts → `BlueprintProposal` | `list_pool_skills`, `count_skill_holders` | yes | yes (Microsoft Learn) | digest quotes, MCP results |
-| Task Decomposer | Tasks with skill, proficiency, estimate, deps | approved blueprint + digest → `TaskBreakdownProposal` | `list_skill_vocabulary`, `validate_task_graph` | yes | no | digest quotes |
-| Resource Matcher | Explain the C# allocation, suggest pins | `AllocationResult` + tasks + member IDs/skills → `AllocationCommentary` | `check_allocation_adjustment` | yes | no | none from documents (task titles only) |
-| Gap & Risk Reviewer | Recommend hire/upskill, narrate risks | `RiskFindings` + blueprint → `RiskReviewProposal` | none in-process | no (yes when MCP is configured, checked at startup) | yes (Microsoft Learn) | task titles, MCP results |
+| Solution Architect | Choose tech per layer | `RequirementsDigest` + pool skill counts → `BlueprintProposal` | `list_pool_skills`, `count_skill_holders` | yes | yes (Microsoft Learn) | digest quotes, MCP results |
+| Task Decomposer | Tasks with skill, proficiency, estimate, deps | approved `TechBlueprint` + `RequirementsDigest` → `TaskBreakdownProposal` | `list_skill_vocabulary`, `validate_task_graph` | yes | no | digest quotes |
+| Resource Matcher | Explain the C# allocation, suggest pins | `AllocationResult` + `PlanTask`s + member IDs/skills → `AllocationCommentary` | `check_allocation_adjustment` | yes | no | none from documents (task titles only) |
+| Gap & Risk Reviewer | Recommend hire/upskill, narrate risks | `RiskFindings` + `TechBlueprint` → `RiskReviewProposal` | none in-process | no (yes when MCP is configured, checked at startup) | yes (Microsoft Learn) | task titles, MCP results |
 | Skill Alias Suggester | Propose alias groups | unconfirmed skill names → `AliasSuggestions` | none | no | no | skill names typed by users |
 | What-If Parser | Sentence → structured changes | message + roster (IDs, names) → `ChangeSetProposal` | none | no | no | chat message |
 | Presentation (optional) | Deck content | `PlanProposal` → deck outline | MAF Agent Skill (separate package) | per skill | no | plan text |
@@ -464,7 +550,7 @@ Next release: the Solution Architect and Task Decomposer also receive precedents
 | `list_skill_vocabulary` | Task Decomposer | none | blueprint skill keys + pool skill keys | keys only, no names | n/a |
 | `validate_task_graph` | Task Decomposer | `[{taskKey, dependsOn[]}]` | `{valid, unknownDependencies[], cycles[[...]]}` | unique keys, known deps, acyclic | malformed input → error result |
 | `check_allocation_adjustment` | Resource Matcher | `taskId`, `memberId`, `hours` | `{accepted, reason?, memberRemainingHours, otherTasksUnassigned[]}` | same checks as `AllocationSuggestionChecker` | unknown IDs → `accepted: false` with reason |
-| `MicrosoftLearn_microsoft_docs_search`, `MicrosoftLearn_microsoft_docs_fetch` (MCP) | Solution Architect (both), Gap & Risk Reviewer (search) | per server schema; length-capped | delimited external data, length-capped | name clash, timeout, call budget, URL arguments on the server's `AllowedUrlHosts` | error result, `StepWarning`; cancellation propagates |
+| `MicrosoftLearn_microsoft_docs_search`, `MicrosoftLearn_microsoft_docs_fetch` (MCP) | Solution Architect (both), Gap & Risk Reviewer (search) | per server schema; length-capped | delimited external data, length-capped | name clash, timeout, call budget, URL arguments on the server's `AllowedUrlHosts` | error result, call recorded as failed in the step's ledger; the executor then emits one `PlanningWarningEvent` (→ `StepWarning`); cancellation propagates |
 
 Retrieval of precedents (next release) is **not** a tool: C# executors query `IPrecedentSource`
 before the agent runs. Every tool catches only expected exceptions at the tool boundary, logs
@@ -491,7 +577,12 @@ them, and returns an error result; the verifier after the agent re-checks everyt
   `learn.microsoft.com`. Verifiers keep an `ExternalReference` only if its tool was called in
   the same agent step and the URL appeared in that call's result. External results never feed
   tags, counts, hours or assignments.
-- **Failures**: tool error result + `StepWarning`; the plan always completes without them.
+- **Failures**: the guard returns a tool error result and records the failed call in the
+  step's `ExternalToolCallLedger`; it emits nothing itself. `AgentStepRunner` reads the ledger
+  after the agent call; if any call failed, the agent's executor emits one
+  `PlanningWarningEvent` for the step, which the facade maps to
+  `StepWarning(Stage, ExternalToolsUnavailable, …)`. The citation verifiers read the same
+  ledger's records. The plan always completes without the tools.
 - **Data that leaves**: the arguments the LLM writes (search phrases that may contain words
   from the digest, blueprint or task titles). Member IDs may appear; member names never do
   (agents with external tools do not receive them). Logged as server, tool and argument length;
@@ -516,7 +607,7 @@ Decomposer (estimates should come from precedents, not web pages).
 Not built in v1. Recorded here so v1 does not block it.
 
 - **Scope**: precedents for the Solution Architect and Task Decomposer only; the Analyst still
-  reads every chunk (ADR 0011 stands, narrowed, not superseded). Precedents never yield
+  reads every chunk (ADR 0011's analysis decision stands; 0016 narrows it). Precedents never yield
   Mandated or Preferred tags.
 - **Indexed, and when**: only on "Use as reference project" for a plan version: project
   summary, blueprint choices, tasks with estimates. No names, assignments or raw chunks.
@@ -571,23 +662,40 @@ FR-20 are not v1 requirement numbers; they stay free for the next release.
   progress events in order; replan yields `AllocationRecomputed` before the explainer and
   reviewer output; Analyst receives no tools even when the source offers some; agents that do
   not accept external tools never call `IExternalToolSource`; no display names in inputs of
-  external-tool agents; a failing external tool gives a `StepWarning` and a completed plan.
+  external-tool agents; a failing external tool gives exactly one `StepWarning` for the step
+  (not one per call) and a completed plan, and the guard itself emits no event.
+- **Agents.Tests (retry, fake `IChatClient`)**: chunk failures after the retry pass, then
+  `RetryFailedRunAsync` in a new facade instance analyses only the failed chunks (the fake
+  client counts calls per chunk) and completes; schema-invalid answer after repair, then retry
+  runs that agent step again with a fresh repair budget; an exception in an executor, then retry
+  re-runs only that superstep; a checkpoint from another topology gives
+  `RunFailed(CheckpointNotResumable)`; `ResumeAfterInterruptionAsync` never answers a pending
+  `RetryOffer`.
 - **Application.Tests**: `StartPlanningRun` (no documents, active run), `DecideBlueprint`
-  (unconfirmed Mandated swap, not awaiting), `ApplyAllocationSuggestion` (stale, creates a new
-  version).
+  (unconfirmed Mandated swap, not awaiting), `RetryPlanningRun` (not Failed, Cancelled, no
+  checkpoint, other topology version, another run active, success queues a retry job and sets
+  Running), `ApplyAllocationSuggestion` (stale, creates a new version).
 - **Infrastructure.Tests**: `EfPlanningCheckpointStore` returns nothing for another owner (two
-  contexts, two owners); `ExternalToolsOptions` validation (unknown agent, agent not accepting
-  external tools, non-HTTP URL, `AllowedUrlHosts` entry with a scheme or path, agent granted
+  contexts, two owners); `SaveAsync` keeps only the latest and the checkpoint-1 checkpoint;
+  `IPlanningRunRepository` deletes a run's checkpoints; `PlanningJobWorker` calls
+  `RetryFailedRunAsync` for a retry job; `ExternalToolsOptions` validation (unknown agent,
+  agent not accepting external tools, non-HTTP URL, `AllowedUrlHosts` entry with a scheme or path, agent granted
   tools without a tool-calling endpoint); `McpExternalToolSource` filters by allow-list and
   passes the server's `AllowedUrlHosts` (with a fake MCP transport or a substituted catalog).
-- **Api.IntegrationTests**: status codes and ProblemDetails for every v1 route in §3.3.
-- **ArchitectureTests**: no `ModelContextProtocol*` in `src/Agents/**` (only
-  `ReqMapper.Infrastructure` references it); `Microsoft.Agents.AI*` only in `ReqMapper.Agents`
-  and `ReqMapper.Agents.Presentation` (the deck is a MAF Agent Skill), never in Abstractions,
-  Application or Infrastructure; Application uses no `Microsoft.Extensions.AI` types (it gets
-  them transitively through Abstractions, so the test checks types used, not references).
+- **Api.IntegrationTests**: status codes and ProblemDetails for every v1 route in §3.3,
+  including each `409` of `POST .../retry`.
+- **ArchitectureTests** (`DependencyRuleTests`): no `ModelContextProtocol*` in `src/Agents/**`
+  (only `ReqMapper.Infrastructure` references it). `Microsoft.Agents.AI*` is referenced only by
+  Agents and Agents.Presentation (and their tests); other projects receive it transitively and
+  use none of its types. The test checks direct `PackageReference`s and types used. No
+  `PrivateAssets`: the packed library carries MAF as a NuGet dependency. Application uses no
+  `Microsoft.Extensions.AI` types (it gets them transitively through Abstractions, so the test
+  checks types used, not references). ReqMapper.Agents' only public types are the
+  `AddReqMapperAgents` extension class, `ReqMapperAgentsOptions` and the facade
+  implementations, so the internal messages of §3.2 cannot leak.
 - **web**: progress view, external reference chips, suggestions apply / rejected list, numbers
-  shown before streamed explanations, tool server status.
+  shown before streamed explanations, tool server status, Retry shown only when `canRetry` and
+  a `409` "start a new run" shown as a message with a Start new run action.
 
 **Next release**: `OriginTagPolicy` (a precedent cannot yield Mandated or Preferred); item
 building has no names; ranking order and minimum similarity; model mismatch excluded; knowledge
@@ -597,23 +705,32 @@ reference (not configured); no `System.Numerics.Tensors` in `src/Agents/**`.
 ## 10. Work breakdown (v1, ordered; one owner each)
 
 0. [ux-designer · design-user-flow / create-wireframe] `docs/ux/planning-run-and-allocation.md`:
-   live run, checkpoint 1, allocation board with explanations and suggestions, streamed refresh
-   after What-If, external reference chips, tool server status. Before the first UI step (8).
+   live run, a Retry action on a failed run (and the "start a new run" case), checkpoint 1,
+   allocation board with explanations and suggestions, streamed refresh after What-If, external
+   reference chips, tool server status. Before the first UI step (8).
 1. [ai-agent-engineer · configure-llm-provider] MAF API spike (fan-in method name, JSON
-   checkpoint store type, `ResumeStreamingAsync`, `RequestPort` in a JSON checkpoint); add
-   `Microsoft.Agents.AI*` to `Directory.Packages.props`. Before Day 4.
-2. [ai-agent-engineer · add-maf-agent] Abstractions contracts and v1 ports of §3.1–3.2 (no MCP
-   yet); `AgentNames`, `AgentDescriptor`, `AgentCatalog`. Day 4.
-3. [backend-dev · add-domain-model] `PlanningRun`, `WorkflowCheckpoint`. Day 4.
-4. [backend-dev · add-persistence] `EfPlanningCheckpointStore`, paged
-   `EfRequirementsDocumentSource` (both in `Infrastructure/Agents/`). Day 4.
+   checkpoint store type, `ResumeStreamingAsync`, `RequestPort` in a JSON checkpoint, a second
+   `RequestPort` for the retry offer); add `Microsoft.Agents.AI*` to `Directory.Packages.props`
+   and the MAF placement checks to `DependencyRuleTests` (direct `PackageReference`s only in
+   Agents and Agents.Presentation and their tests; no MAF types used elsewhere). Before Day 4.
+2. [ai-agent-engineer · add-maf-agent] Abstractions public contracts and v1 ports of §3.1–3.2
+   (no MCP yet); `AgentNames`, `AgentDescriptor`, `AgentCatalog`; the "Application uses no
+   `Microsoft.Extensions.AI` types" check in `DependencyRuleTests`. Day 4.
+3. [backend-dev · add-domain-model] `PlanningRun` (with topology version, checkpoint-1
+   checkpoint ID and the Failed → Running retry transition), `WorkflowCheckpoint`. Day 4.
+4. [backend-dev · add-persistence] `EfPlanningCheckpointStore` (with pruning in `SaveAsync`),
+   checkpoint deletion in `IPlanningRunRepository`, paged `EfRequirementsDocumentSource` (both
+   adapters in `Infrastructure/Agents/`). Day 4.
 5. [ai-agent-engineer · add-workflow-checkpoint] Workflow factory, map fan-out/fan-in,
-   reducer, architect + verifier, `RequestPort` checkpoint 1, facade. Day 4.
+   reducer, architect + verifier, `RequestPort` checkpoint 1, `RunFailure` with the retry
+   `RequestPort` and retry edges, facade (including `RetryFailedRunAsync` and
+   `TopologyVersion`), internal `PlanningJsonContext`. Day 4.
 6. [backend-dev · add-use-case] `StartPlanningRun`, `DecideBlueprint`, `ResumeInterruptedRuns`,
-   `PlanningJobWorker`. Day 4.
-7. [backend-dev · add-api-endpoint] planning-run endpoints and SSE. Day 4.
-8. [frontend-dev · add-angular-feature] run progress + checkpoint 1 (parallel with 5–7, from
-   §3 and the UX spec). Day 4.
+   `RetryPlanningRun`, `PlanningJobWorker` (retry jobs call `RetryFailedRunAsync`). Day 4.
+7. [backend-dev · add-api-endpoint] planning-run endpoints and SSE, including
+   `POST .../planning-runs/{runId}/retry` and `canRetry` on the run status. Day 4.
+8. [frontend-dev · add-angular-feature] run progress, Retry on a failed run, checkpoint 1
+   (parallel with 5–7, from §3 and the UX spec). Day 4.
 9. [ai-agent-engineer · add-agent-tool] `AvailableHoursCalculator`, `CapacityAllocator`,
    `AllocationSuggestionChecker`, `check_allocation_adjustment`; Task Decomposer + tools. Day 5.
 10. [ai-agent-engineer · add-maf-agent] Resource Matcher explainer + `AllocationCommentaryVerifier`. Day 5.
@@ -623,12 +740,14 @@ reference (not configured); no `System.Numerics.Tensors` in `src/Agents/**`.
 13. [ai-agent-engineer · add-workflow-checkpoint] replan workflow for What-If, with
     `AllocationRecomputed` before the streamed explainer and reviewer. Day 7.
 14. [ai-agent-engineer · add-agent-tool] `IExternalToolSource`, `ExternalToolGuard` (with the
-    URL host allow-list), call ledger, descriptor rule, external citation checks in the
-    verifiers. Day 8.
+    URL host allow-list), per-step call ledger in `AgentStepRunner`, `PlanningWarningEvent`
+    emitted by the agent executor, descriptor rule, external citation checks in the verifiers
+    (reading the ledger's records). Day 8.
 15. [backend-dev · add-persistence] `McpServerCatalog`, `McpExternalToolSource`,
     `ExternalToolsOptions` + validator (all in `Infrastructure/Agents/ExternalTools/`), health
     check, Microsoft Learn configuration; add `ModelContextProtocol.Core` to
-    `Directory.Packages.props`. After the Microsoft Learn MCP terms review (ADR 0015). Day 8.
+    `Directory.Packages.props` and the MCP check to `DependencyRuleTests` (no
+    `ModelContextProtocol*` in `src/Agents/**`; only Infrastructure references it). After the Microsoft Learn MCP terms review (ADR 0015). Day 8.
 16. [backend-dev · add-api-endpoint] `GET /api/integrations/external-tools`. Day 8.
 17. [frontend-dev · build-ui-component] explanations, suggestions (apply, rejected list),
     streamed refresh, external reference chips, tool server status. Days 5–8.
@@ -683,7 +802,8 @@ No open questions block v1.
 - [0015 External MCP tools through a host port](../adr/0015-external-mcp-tools-through-a-host-port.md) (Accepted)
 - [0016 Knowledge base of reference projects](../adr/0016-knowledge-base-of-reference-projects.md) (Proposed, next release)
 
-ADR 0011 is **not superseded**: 0016 extends it and narrows where retrieval may be used.
+ADR 0011 is **superseded in part** by 0014 (the shape of `IRequirementsDocumentSource`); the
+rest stands. 0016 extends it and narrows where retrieval may be used.
 
 ## Sources
 

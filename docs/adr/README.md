@@ -15,9 +15,9 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0008 | [Agent board as a workspace-neutral developer tool](0008-workspace-neutral-agent-board.md) | Accepted |
 | 0009 | [A UX designer agent designs screens before they are built](0009-ux-designer-role.md) | Proposed |
 | 0010 | [OpenAI-compatible endpoints, with a model chosen per agent](0010-openai-compatible-endpoints-with-per-agent-models.md) (supersedes 0003 in part) | Accepted |
-| 0011 | [Large-document ingestion pipeline](0011-large-document-ingestion-pipeline.md) | Accepted |
+| 0011 | [Large-document ingestion pipeline](0011-large-document-ingestion-pipeline.md) | Accepted; superseded in part by 0014 (port shape) |
 | 0012 | [Single user in v1, with an ownership seam for many users later](0012-single-user-v1-with-ownership-seam.md) | Accepted |
 | 0013 | [Free-text skills matched through user-confirmed alias groups](0013-confirmed-skill-aliases-for-matching.md) | Accepted |
-| 0014 | [A deterministic planning workflow, where C# assigns and the LLM explains](0014-deterministic-planning-workflow-with-csharp-allocation.md) (extends 0002, 0011) | Accepted |
+| 0014 | [A deterministic planning workflow, where C# assigns and the LLM explains](0014-deterministic-planning-workflow-with-csharp-allocation.md) (supersedes 0011 in part, extends 0002) | Accepted |
 | 0015 | [External MCP tools, supplied by the host through a port](0015-external-mcp-tools-through-a-host-port.md) (extends 0002, 0010) | Accepted |
 | 0016 | [A knowledge base of reference projects, for precedents only](0016-knowledge-base-of-reference-projects.md) (extends 0010, 0011, 0012) | Proposed (deferred past v1) |

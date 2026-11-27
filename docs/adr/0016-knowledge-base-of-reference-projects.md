@@ -3,7 +3,10 @@
 - **Status**: Proposed (deferred past v1 at gate 1, 2026-11-27; to be accepted when the
   knowledge base is scheduled)
 - **Date**: 2026-11-27
-- **Extends**: [ADR 0011](0011-large-document-ingestion-pipeline.md) (not superseded; this ADR narrows where retrieval may be used), [ADR 0010](0010-openai-compatible-endpoints-with-per-agent-models.md), [ADR 0012](0012-single-user-v1-with-ownership-seam.md)
+- **Extends**: [ADR 0011](0011-large-document-ingestion-pipeline.md) (not superseded; this ADR
+  narrows where retrieval may be used),
+  [ADR 0010](0010-openai-compatible-endpoints-with-per-agent-models.md),
+  [ADR 0012](0012-single-user-v1-with-ownership-seam.md)
 
 ## Context
 

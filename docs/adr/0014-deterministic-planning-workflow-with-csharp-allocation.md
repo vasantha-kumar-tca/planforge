@@ -2,10 +2,10 @@
 
 - **Status**: Accepted (gate 1, 2026-11-27)
 - **Date**: 2026-11-27
-- **Extends**: [ADR 0002](0002-reusable-agents-library.md),
-  [ADR 0011](0011-large-document-ingestion-pipeline.md) (neither superseded). It replaces ADR
-  0011's streamed `IRequirementsDocumentSource` shape with a paged one, and renames ADR 0002's
-  example port `ICheckpointStore` to `IPlanningCheckpointStore`.
+- **Supersedes in part**: [ADR 0011](0011-large-document-ingestion-pipeline.md) (port shape):
+  its streamed `IRequirementsDocumentSource` becomes a paged one; the rest of ADR 0011 stands.
+- **Extends**: [ADR 0002](0002-reusable-agents-library.md) (not superseded). It renames ADR
+  0002's example port `ICheckpointStore` to `IPlanningCheckpointStore`.
 
 ## Context
 
@@ -71,7 +71,19 @@ nobody may exceed their available hours (FR-12). An LLM cannot guarantee either.
 - **Repair is bounded.** A schema-invalid response is retried once with the validation errors
   (`ReqMapperAgents:MaxRepairAttempts`, default 1). A task graph with a cycle goes back to the Task
   Decomposer once with the cycle named, then the run fails with a clear message.
-- **Progress.** Executors emit a library `PlanningProgressEvent` (a MAF `WorkflowEvent`); the
+- **A failed run can be retried.** Every expected failure (chunks still failing after the
+  retry pass, an invalid answer after repair, a task cycle after repair) goes to one
+  `RunFailure` executor. It yields the failure and then waits on a
+  `RequestPort<RetryOffer, RetryAccepted>`, the same pause mechanism as checkpoint 1, so the
+  latest checkpoint holds everything a retry needs. The user's Retry calls
+  `IPlanningWorkflow.RetryFailedRunAsync`, which restores the latest checkpoint and answers the
+  offer; `RunFailure` re-sends the failed step's input with a fresh repair budget. For the map
+  step that input is only the failed chunk positions, so analysed chunks are never analysed
+  again. After an unexpected exception the latest checkpoint is the one before the failing
+  superstep, so the same method simply re-runs that superstep. A run whose checkpoint was made
+  by another workflow topology cannot be retried ("start a new run").
+- **Progress and warnings.** Executors emit a library `PlanningProgressEvent` and, when a step
+  had failed external tool calls, one `PlanningWarningEvent` (both MAF `WorkflowEvent`s); the
   facade maps MAF events to library contract records (`PlanningUpdate`), so the Application
   layer never sees MAF types.
 
@@ -90,7 +102,8 @@ nobody may exceed their available hours (FR-12). An LLM cannot guarantee either.
 ## Consequences
 
 - Positive: every number in a plan comes from C# and is unit-tested; the run resumes after a
-  restart or at checkpoint 1; the graph is the documentation of the pipeline.
+  restart or at checkpoint 1, and a failed run can be retried from its latest checkpoint; the
+  graph is the documentation of the pipeline.
 - Negative: the greedy allocator is not optimal and can leave a task unassigned that a smarter
   packing would fit (the matcher can suggest a pin). Every What-If change costs two more LLM
   calls (explainer and reviewer), though the numbers never wait for them. A checkpoint can be
@@ -104,5 +117,6 @@ nobody may exceed their available hours (FR-12). An LLM cannot guarantee either.
     instance, the request is re-emitted and can be answered).
 - Enforcement: unit tests for `CapacityAllocator` (every FR-12 boundary, split rule,
   determinism with shuffled input), `AllocationCommentaryVerifier`, verifiers and the
-  workflow with a fake `IChatClient`; a test that the Resource Matcher's output type has no
+  workflow with a fake `IChatClient` (including a retry that analyses only the failed chunks);
+  a test that the Resource Matcher's output type has no
   field that can set an assignment; review checklist.

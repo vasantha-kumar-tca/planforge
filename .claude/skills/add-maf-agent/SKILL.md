@@ -57,7 +57,8 @@ check current MAF documentation for any API you are not sure of.
   constant (stable IDs keep checkpoints resumable). Run it through `Agents/AgentStepRunner`,
   which requests **structured output** typed as `AllocationCommentary`, validates the schema,
   makes the repair attempt, and emits progress and an OpenTelemetry activity named after the
-  agent.
+  agent. An answer that is still invalid after the repair goes to `RunFailure`, and the run can
+  be retried (see `add-workflow-checkpoint`).
 - C# decides (ADR 0014): a verifier executor after the agent (here
   `AllocationCommentaryVerifier`) re-checks every invariant and drops or rejects what breaks
   them. The agent never changes a number, tag or assignment.

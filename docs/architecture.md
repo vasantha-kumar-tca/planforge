@@ -108,8 +108,9 @@ type from the content, extracts text page by page or slide by slide, and splits 
 with a source location, each step through a port that Infrastructure implements. Progress is
 published over server-sent events. This is deterministic C# with no LLM call. Entities that are
 queried directly carry an `OwnerId` and every query on them is filtered by the current user;
-other entities are reached only through their owner-filtered aggregate. Why: [ADR 0011](adr/0011-large-document-ingestion-pipeline.md),
-[ADR 0012](adr/0012-single-user-v1-with-ownership-seam.md).
+other entities are reached only through their owner-filtered aggregate. Why: [ADR 0011](adr/0011-large-document-ingestion-pipeline.md)
+(superseded in part by [ADR 0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md),
+which makes `IRequirementsDocumentSource` paged), [ADR 0012](adr/0012-single-user-v1-with-ownership-seam.md).
 
 ## Agent workflow
 
@@ -135,7 +136,7 @@ sequenceDiagram
     Api-->>Web: 202 Accepted (run ID)
     Planner->>Wf: StartAsync (owner scope)
     Wf-->>Planner: PlanningUpdate stream
-    Planner-->>Web: Progress events via Api SSE (stages, chunks done / total)
+    Planner-->>Web: Progress events via Api SSE (stages, chunks done / total, step warnings)
     loop Each chunk of each ready document
         Wf->>LLM: Chunk as delimited data, no tools
         LLM-->>Wf: Evidence with quotes
@@ -171,7 +172,16 @@ sequenceDiagram
   accepted suggestion changes the plan only when the user applies it.
 - **External tools through a port.** The host connects to MCP servers (v1: Microsoft Learn,
   HTTP only) and passes `AIFunction`s through `IExternalToolSource`. Only the Solution Architect
-  and the Gap & Risk Reviewer get them; results are untrusted and never set a number.
+  and the Gap & Risk Reviewer get them; results are untrusted and never set a number. A failing
+  server does not stop the run: the step emits one `PlanningWarningEvent`, streamed as
+  `StepWarning` ([plan §3.2](plans/agentic-architecture.md#32-records-public-contracts-and-internal-messages)).
+- **Retry a failed run.** A failed run waits for the user. `POST
+  /api/projects/{projectId}/planning-runs/{runId}/retry` → `RetryPlanningRun` (Application)
+  queues a retry job → `PlanningJobWorker` calls `IPlanningWorkflow.RetryFailedRunAsync`, which
+  restores the latest checkpoint and re-runs only the failed step (for chunks, only the failed
+  ones). A process restart resumes a running run but never retries a failed one. Details:
+  [plan §4.5](plans/agentic-architecture.md#45-failure-and-retry) and
+  [§3.3](plans/agentic-architecture.md#33-endpoints).
 
 The Api never calls agents: it queues planning jobs, and the planning worker starts and resumes
 the workflow. **C# decides anything that must be correct**: hours, capacity, skill matching,
@@ -189,7 +199,7 @@ projects is planned for the next release ([ADR 0016](adr/0016-knowledge-base-of-
 |---|---|---|
 | LLM access | `Microsoft.Extensions.AI.IChatClient` only | [0003](adr/0003-llm-access-through-ichatclient.md) |
 | LLM endpoints | OpenAI-compatible endpoints; endpoint, model, capabilities and fallbacks per agent by configuration | [0010](adr/0010-openai-compatible-endpoints-with-per-agent-models.md) |
-| Document ingestion | Streamed upload, background extraction and chunking, map-reduce analysis with verified quotes | [0011](adr/0011-large-document-ingestion-pipeline.md) |
+| Document ingestion | Streamed upload, background extraction and chunking, map-reduce analysis with verified quotes | [0011](adr/0011-large-document-ingestion-pipeline.md) (superseded in part by [0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md)) |
 | Ownership | Single user in v1; owner on every record, global owner query filter | [0012](adr/0012-single-user-v1-with-ownership-seam.md) |
 | Skill matching | Free-text skills, deterministic matching through user-confirmed alias groups | [0013](adr/0013-confirmed-skill-aliases-for-matching.md) |
 | Planning workflow | Fixed MAF workflow; C# allocator assigns, Resource Matcher explains; checkpoint 2 is app state | [0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
