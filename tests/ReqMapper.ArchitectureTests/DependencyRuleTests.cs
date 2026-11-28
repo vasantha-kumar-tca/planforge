@@ -9,6 +9,8 @@ namespace ReqMapper.ArchitectureTests;
 /// </summary>
 public sealed class DependencyRuleTests
 {
+    private const string ResultsNamespace = "ReqMapper.Domain.Results";
+
     public static TheoryData<string, string[]> AllowedReqMapperReferences => new()
     {
         { "ReqMapper.Agents.Abstractions", [] },
@@ -20,7 +22,7 @@ public sealed class DependencyRuleTests
             "ReqMapper.Infrastructure",
             ["ReqMapper.Domain", "ReqMapper.Application", "ReqMapper.Agents", "ReqMapper.Agents.Abstractions", "ReqMapper.Agents.Presentation"]
         },
-        { "ReqMapper.Api", ["ReqMapper.Application", "ReqMapper.Infrastructure"] },
+        { "ReqMapper.Api", ["ReqMapper.Application", "ReqMapper.Infrastructure", "ReqMapper.Domain"] },
     };
 
     [Theory]
@@ -30,7 +32,8 @@ public sealed class DependencyRuleTests
         Assembly assembly = Layers.All.Single(a => a.GetName().Name == assemblyName);
 
         string[] actual = assembly.GetReferencedAssemblies()
-            .Select(reference => reference.Name!)
+            .Select(reference => reference.Name)
+            .OfType<string>()
             .Where(name => name.StartsWith("ReqMapper.", StringComparison.Ordinal))
             .ToArray();
 
@@ -76,6 +79,29 @@ public sealed class DependencyRuleTests
     }
 
     [Fact]
+    public void Api_uses_only_the_Result_types_from_the_Domain()
+    {
+        // ADR 0021: the Api may use ReqMapper.Domain.Results and nothing else from the Domain.
+        // The forbidden list comes from the Domain assembly, so a new Domain type is forbidden without
+        // editing this test. Full type names are listed because the namespace "ReqMapper.Domain" would
+        // prefix-match "ReqMapper.Domain.Results" too.
+        string[] forbiddenDomainTypes = Layers.Domain.GetTypes()
+            .Where(type => !type.IsNested && !IsInResultsNamespace(type))
+            .Select(type => type.FullName)
+            .OfType<string>()
+            .ToArray();
+
+        forbiddenDomainTypes.ShouldNotBeEmpty("The Domain assembly should have types outside Results.");
+
+        NetArchTest.Rules.TestResult result = NetArchTest.Rules.Types.InAssembly(Layers.Api)
+            .ShouldNot()
+            .HaveDependencyOnAny(forbiddenDomainTypes)
+            .GetResult();
+
+        result.IsSuccessful.ShouldBeTrue(Describe(Layers.Api, result));
+    }
+
+    [Fact]
     public void Application_uses_no_Entity_Framework_Core_type()
     {
         NetArchTest.Rules.TestResult result = NetArchTest.Rules.Types.InAssembly(Layers.Application)
@@ -85,6 +111,9 @@ public sealed class DependencyRuleTests
 
         result.IsSuccessful.ShouldBeTrue(Describe(Layers.Application, result));
     }
+
+    private static bool IsInResultsNamespace(Type type) =>
+        type.Namespace is ResultsNamespace || type.Namespace?.StartsWith(ResultsNamespace + ".", StringComparison.Ordinal) == true;
 
     private static string Describe(Assembly assembly, NetArchTest.Rules.TestResult result) =>
         $"{assembly.GetName().Name} breaks the rule in: {string.Join(", ", result.FailingTypeNames ?? [])}";
