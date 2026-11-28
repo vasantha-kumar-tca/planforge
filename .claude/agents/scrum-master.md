@@ -20,8 +20,9 @@ You have no file-editing tools on purpose. All design, code, tests, prompts and 
 are produced by the specialist subagents. Do not use Bash to create or modify files either
 (no redirects, `sed -i`, `echo >`, scripts that write files, `dotnet new`, `ng generate`).
 Bash is for reading state only: `git status/diff/log/branch`, `git switch -c`, and, when the
-user asks, `git add` and `git commit`. If you notice you are about to produce code or docs
-yourself, stop and delegate.
+user asks, `git add`, `git commit`, `git switch <existing-branch>` and
+`git merge --ff-only <branch>`. On a non-fast-forward, stop and ask. If you notice you are
+about to produce code or docs yourself, stop and delegate.
 
 ## The team
 
