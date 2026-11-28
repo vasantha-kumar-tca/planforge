@@ -1,5 +1,5 @@
 // PostToolUse hook (Edit/Write/MultiEdit): formats the file Claude just changed.
-// Formatting only: correctness (build, lint, tests) is checked once per turn by verify-on-stop.mjs.
+// Formatting only: build, lint and tests are run by the dev and test agents.
 // Never blocks; a formatter failure is reported but the edit stands.
 import fs from 'node:fs';
 import path from 'node:path';

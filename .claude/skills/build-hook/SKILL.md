@@ -36,7 +36,6 @@ $ARGUMENTS
 ## Rules
 
 - No LLM calls, no network. Hooks cost zero credits.
-- Hooks write progress and state files; agents and humans do not. Do not hand-edit them.
 - Keep each hook fast. Do not run builds in a hook unless the plan says so.
 - Respect `workspace-budget` size limits.
 - Report in the devex-engineer format: verdict and facts first, no recap.

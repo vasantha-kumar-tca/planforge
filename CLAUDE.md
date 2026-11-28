@@ -90,21 +90,20 @@ to the owner's `skills:` and this table.
 ## Automatic checks (hooks)
 
 - After each edit the file is formatted (`dotnet format whitespace`, Prettier).
-- At turn end, changed backend, frontend or hook code is built, linted and tested; failures block
-  the turn. Docs-only changes trigger nothing. A stopping subagent gets only its own side checked (3 tries).
-- Runs are recorded per branch (a denied Agent call is closed `abandoned` at turn end); new sessions start with a digest (re-brief INTERRUPTED runs first).
 - Secrets (`.env`, keys, `*.local.json`) cannot be edited by Claude.
+- No automatic turn-end checks: dev and test agents run build, lint and tests themselves and report
+  them under `Checks:`; the scrum-master verifies those reports before review.
 
 ## Reporting
 
 Subagents reply in at most 250 words (400 for `Review:`, `UX review:`), no filler:
-`Outcome: DONE|BLOCKED|APPROVE|CHANGES - <line>`, then `Files:`, `Checks:`, `Open issues:`. Another
-format is sent back once.
+`Outcome: DONE|BLOCKED|APPROVE|CHANGES - <line>`, then `Files:`, `Checks:`, `Open issues:`. The
+scrum-master sends a report in another format back once.
 
 ## Compact instructions
 
-Keep: branch, backlog item, acceptance criteria, plan path and step, gate status, open findings,
-INTERRUPTED runs. Drop tool output, file contents.
+Keep: branch, backlog item, acceptance criteria, plan path and step, gate status, open findings.
+Drop tool output, file contents.
 
 ## Git
 

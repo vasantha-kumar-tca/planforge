@@ -503,7 +503,4 @@ appsettings.*.local.json
 
 # Claude Code local state
 .claude/settings.local.json
-.claude/.state/
 
-# Claude progress record (written by hooks)
-.claude/progress/

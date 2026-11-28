@@ -90,25 +90,18 @@ Read the domain first, then the library facade, then the request path.
 
 ## 8. The Claude workspace
 
-How the Claude agent team is run. Start with the agents and rules, then the hooks that keep the team on track.
+How the Claude agent team is run. Start with the agents and rules, then the few hooks that remain.
 
 - [Agent files](../.claude/agents/): one file per agent, with its model, tools and what it owns.
 - [Skills](../.claude/skills/): the step-by-step recipes each agent preloads.
 - [Rules](../.claude/rules/): the coding and documentation standards, loaded for the files they cover.
 - [settings.json](../.claude/settings.json): which hooks run on which Claude Code events.
-- [guard-protected-files.mjs](../.claude/hooks/guard-protected-files.mjs): blocks edits to secrets, generated output, lock files and the progress record.
+- [guard-protected-files.mjs](../.claude/hooks/guard-protected-files.mjs): blocks edits to secrets, generated output and lock files.
 - [format-file.mjs](../.claude/hooks/format-file.mjs): formats each file Claude just edited, with dotnet format or Prettier.
-- [progress-model.mjs](../.claude/hooks/progress-model.mjs): pure logic for the phase, interrupted runs and the digest; start here for the hooks.
-- [progress-store.mjs](../.claude/hooks/progress-store.mjs): reads and writes the progress record on disk.
-- [review-gate.mjs](../.claude/hooks/review-gate.mjs): decides whether a review may start.
-- [record-agent-run.mjs](../.claude/hooks/record-agent-run.mjs): closes each subagent run in the progress record.
-- [session-digest.mjs](../.claude/hooks/session-digest.mjs): gives a new, resumed or cleared session its short status digest.
-- [verify-subagent.mjs](../.claude/hooks/verify-subagent.mjs) and [subagent-gate.mjs](../.claude/hooks/subagent-gate.mjs): stop a dev agent from finishing while its own checks are red.
-- [checks.mjs](../.claude/hooks/checks.mjs) and [check-runner.mjs](../.claude/hooks/check-runner.mjs): the shared build, lint and test checks.
-- [step-runner.mjs](../.claude/hooks/step-runner.mjs): runs one shell command with a timeout and kills its whole process tree.
 - [lib.mjs](../.claude/hooks/lib.mjs): shared helpers that read hook input and map paths to the repository.
-- [verify-on-stop.mjs](../.claude/hooks/verify-on-stop.mjs): runs the checks when a turn ends.
-- [Hook tests](../.claude/hooks/tests/): run with `node --test ".claude/hooks/tests/*.test.mjs"`.
-- Progress sheet: `.claude/progress/<branch-slug>.md` is a git-ignored sheet of the branch's agent runs, rendered by the hooks beside its JSON record. Read it, never edit it by hand.
-- [ADR 0022](adr/0022-token-budget-workflow-for-the-agent-team.md): why the agent team records its runs and budgets its context.
-- [Credit optimisation plan](plans/credit-optimisation.md): the design and work breakdown behind the hooks.
+- [lib tests](../.claude/hooks/tests/lib.test.mjs): cover the shared hook helpers.
+- [workspace budget tests](../.claude/hooks/tests/workspace-budget.test.mjs): check the size of the agent, skill and rule files.
+- Checks: each dev and test agent runs the build, lint and tests itself and reports them under `Checks:`. There is no turn-end gate; the scrum-master verifies those reports before review.
+- [ADR 0022](adr/0022-token-budget-workflow-for-the-agent-team.md): why the agent team budgets its context and uses the devex-engineer; its hook parts are superseded.
+- [ADR 0025](adr/0025-agents-report-their-own-checks-instead-of-gate-hooks.md): why agents run and report their own checks, with no gate hooks.
+- [Credit optimisation plan](plans/credit-optimisation.md): the historical plan behind ADR 0022, partly superseded by ADR 0025.

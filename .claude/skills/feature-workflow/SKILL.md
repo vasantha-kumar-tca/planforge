@@ -59,7 +59,7 @@ No checkpoint or WIP commits: commit once, at the end, when the user says so.
 
 ## 4. Test → `test-engineer`
 
-Run it after the last build step (the review gate requires it when a plan exists). Brief: the
+Run it after the last build step. Brief: the
 plan's test section, the acceptance criteria, the changed files, and for UI work the UX spec's
 acceptance checklist. Production bugs it reports go to the owning dev agent; then re-run it
 after that fix.
@@ -68,19 +68,20 @@ Small fix (no plan) whose dev agent shipped tests for it: skip test-engineer.
 
 ## 5. Review loop → `code-reviewer` (feature complete: all build steps done, none BLOCKED)
 
-Hooks enforce the brief shape; a wrong one is denied.
+No hook enforces these preconditions: check them yourself before each brief.
 
 1. Brief starts `Review:` (full review, Opus), then: backlog item, plan, branch; ask for
-   `review-checklist`, `security-review`, `definition-of-done`. Denied until the build is
+   `review-checklist`, `security-review`, `definition-of-done`. Only once the build is
    complete, the last build is not BLOCKED, test-engineer ran after the last build (plan exists;
-   exempt only when every build step since the last `Review:` is devex-engineer's) and checks
-   are green; fix what it names and retry. `Re-check:` needs a prior `Review:` on the branch.
+   exempt only when every build step since the last `Review:` is devex-engineer's) and the
+   `Checks:` lines of the dev and test reports are green (verify them; no hook runs checks).
+   `Re-check:` needs a prior `Review:` on the branch.
 2. **Must fix**: send each to its owner. **Should fix**: fix unless there is a reason not to;
    record skipped ones for the user.
 3. Brief starts `Re-check:` with a `Findings to re-check:` section listing the findings
-   (file:line). Runs on Sonnet at low effort, covers only those findings, one verdict each. No
-   definition-of-done re-check. Repeat from step 2 until APPROVE.
-4. Cap: after 2 re-checks, or for a 2nd `Review:`, a permission prompt appears. Stop looping:
+   (file:line). Pass `model: "sonnet"` and `effort: "low"` on every `Re-check:` Agent call (no
+   hook does it). It covers only those findings, one verdict each. No definition-of-done re-check. Repeat from step 2 until APPROVE.
+4. Cap: after 2 re-checks, or for a 2nd `Review:`, stop looping:
    show the user the open findings and let them decide.
 5. **UI features**: also run `ux-designer` with a `UX review:` brief (spec, changed `src/web`
    files), in parallel with `Review:`. Must-fix UX findings go to `frontend-dev`; then
@@ -104,7 +105,6 @@ Brief `docs-sync` with added/moved/removed files, new ADRs and new UX specs; it 
 
 ## Sessions
 
-- The SessionStart digest is the resume point: trust it, do not re-explore. A run it lists as
-  INTERRUPTED (e.g. usage limit) is re-briefed first, naming the files changed since it started.
+- After a usage-limit stop, check `git status` and `git diff --stat`, then re-brief the interrupted step.
 - After a usage-limit stop and between features, advise the user to `/clear` or start a new
   session rather than `--resume`/`--continue`.

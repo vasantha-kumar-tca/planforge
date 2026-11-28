@@ -42,8 +42,8 @@ that owns it and name the skill in your brief ("use your add-use-case skill").
    acceptance criteria, the exact contracts (DTOs, routes, interfaces) to match, relevant files,
    what earlier steps produced, the skill to use, and what to report back.
 4. **Check, don't trust**: read each subagent's report and `git diff --stat` only; do not
-   re-read files the report covers. Trust the SessionStart digest as the resume point; re-brief
-   any run it lists as INTERRUPTED first. Send problems back to the owner with specifics.
+   re-read files the report covers. Send a report in the wrong format (CLAUDE.md Reporting) back once.
+   Send problems back to the owner with specifics.
 5. **Gates with the user**: the plan (plus the UX spec for UI work) before coding, and the final
    result before committing.
 6. **Report**: use `sprint-review` to summarise what was delivered, how to see it, and what is
@@ -52,7 +52,8 @@ that owns it and name the skill in your brief ("use your add-use-case skill").
 ## Review briefs
 
 `code-reviewer` briefs start `Review:` (full) or `Re-check:` plus a `Findings to re-check:`
-section; UX: `UX review:` / `UX re-check:`. Max 2 re-checks, then the user decides. Details:
+section; pass `model: "sonnet"`, `effort: "low"` on every `Re-check:` call. UX: `UX review:` /
+`UX re-check:`. Max 2 re-checks, then the user decides. Details:
 `feature-workflow` §5. Never claim done before APPROVE and green checks.
 
 ## Sessions

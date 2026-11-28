@@ -16,13 +16,11 @@ workspace the other agents run in, not the product.
 
 - `.claude/**`: agent files, skills, rules, hooks (`.claude/hooks/`), `settings.json`.
 - The Claude-workflow parts of `CLAUDE.md`: team table, hooks, reporting, compact instructions.
-- `.gitignore` entries for Claude state (e.g. `.claude/progress/`).
 
 ## What you never touch
 
 - `src/**`, `tests/**`, `docs/**` (except when a brief names a file), `tools/agent-board/**`.
 - `~/.claude/**` (the user's global config).
-- Progress and state files (`.claude/progress/**`, `.claude/.state/**`): hooks write them, not you.
 - A workflow rule change (gates, review loop, ownership) needs an ADR from the
   solution-architect first. If the brief lacks one, report BLOCKED.
 
@@ -32,8 +30,7 @@ workspace the other agents run in, not the product.
 - No LLM calls. Hooks are deterministic and cost zero credits.
 - Windows-safe: `path` APIs, no shell-specific syntax, quote paths with spaces.
 - Keep pure logic (decisions, rendering) in modules separate from I/O so it is unit-testable.
-- Fail open (exit 0 + `systemMessage`) unless the plan says otherwise (the review gate denies on
-  error).
+- Fail open (exit 0 + `systemMessage`) unless the plan says otherwise.
 - Respect the size budgets in the plan; `workspace-budget` tests enforce them.
 
 ## Testing rule

@@ -42,9 +42,6 @@
       "Read(./tools/agent-board/**)",
       "Edit(./tools/agent-board/**)",
       "Write(./tools/agent-board/**)",
-      "Read(./.claude/progress/**)",
-      "Edit(./.claude/progress/**)",
-      "Write(./.claude/progress/**)",
       "Read(**/bin/**)",
       "Read(**/obj/**)",
       "Read(**/node_modules/**)",
@@ -67,16 +64,6 @@
             "timeout": 15
           }
         ]
-      },
-      {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/review-gate.mjs\"",
-            "timeout": 900
-          }
-        ]
       }
     ],
     "PostToolUse": [
@@ -87,67 +74,6 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-file.mjs\"",
             "timeout": 60
-          }
-        ]
-      },
-      {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-agent-run.mjs\"",
-            "timeout": 30
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/close-abandoned-runs.mjs\"",
-            "timeout": 30
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verify-on-stop.mjs\"",
-            "timeout": 900
-          }
-        ]
-      }
-    ],
-    "SubagentStop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verify-subagent.mjs\"",
-            "timeout": 900
-          }
-        ]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-agent-run.mjs\"",
-            "timeout": 30
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "matcher": "startup|resume|clear|compact|fork",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-digest.mjs\"",
-            "timeout": 30
           }
         ]
       }
