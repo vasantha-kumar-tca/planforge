@@ -1,6 +1,6 @@
 ---
 name: add-signal-store
-description: Frontend-dev recipe for a ReqMapper Angular feature store built on signals - private writable state, public read-only signals and computed selectors, intention-revealing methods calling the feature API service, loading and error state, optimistic updates where safe, route-level provision, and Vitest specs.
+description: Frontend-dev recipe for a ReqMapper feature store on signals - private state, read-only signals, computed selectors, API-service methods, loading/error state, Vitest specs.
 context: fork
 agent: frontend-dev
 ---
@@ -10,8 +10,6 @@ agent: frontend-dev
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 Location: `features/<feature>/data-access/<feature>.store.ts`.
 

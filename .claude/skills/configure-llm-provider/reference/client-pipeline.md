@@ -1,0 +1,105 @@
+# Endpoint registry, middleware, fallback client, keyed clients (sections 2-5)
+
+## 2. Endpoint registry (`Ai/LlmEndpointRegistry.cs`)
+
+One `internal sealed` class that turns an endpoint name + model into an `IChatClient`. Every
+endpoint is built the same way, with retries and the attempt timeout from `Llm:Resilience`:
+
+```csharp
+var client = new OpenAIClient(
+    new ApiKeyCredential(endpoint.ApiKey),
+    new OpenAIClientOptions
+    {
+        Endpoint = endpoint.BaseUrl,
+        RetryPolicy = new ClientRetryPolicy(resilience.MaxRetriesPerEndpoint),
+        NetworkTimeout = resilience.AttemptTimeout,
+    });
+IChatClient endpointClient = client.GetChatClient(model).AsIChatClient();
+```
+
+Per endpoint the pipeline is exactly the **SDK client**. From Day 2, when the first structured
+agent call exists, it becomes **SDK client → `StructuredOutputChatClient`** (section 3).
+OpenTelemetry and logging are **not** added here; they wrap the per-agent fallback client once
+(section 5), so one agent call is one logical span with its attempts tagged inside it.
+
+**Retries are decided (ADR 0010), not a choice:**
+
+- HTTP-level transient failures (section 4) are retried by the SDK's `ClientRetryPolicy` on the
+  same endpoint, up to `MaxRetriesPerEndpoint`, with backoff and `Retry-After`. No Polly, no
+  `Microsoft.Extensions.Http.Resilience`, no hand-written HTTP retry loop.
+- Blank content in a successful response is invisible to the SDK, so `FallbackChatClient`
+  retries it on the same endpoint up to `MaxRetriesPerEndpoint` with its own counter, then moves
+  on (section 4).
+- Moving to the next endpoint is only ever done by `FallbackChatClient`.
+
+Confirm the `ClientRetryPolicy` constructor and `NetworkTimeout` against the pinned `OpenAI` /
+`System.ClientModel` versions before writing code, and confirm which status codes the policy
+retries by default; if they differ from the list in section 4, subclass `ClientRetryPolicy`
+(override its retry decision) rather than adding another retry layer.
+
+## 3. Structured output middleware (`Ai/Middleware/StructuredOutputChatClient.cs`)
+
+Build this with its first caller (Day 2), not before: no middleware without a caller. Until
+then `StructuredOutput` is still bound and validated (section 1), because it is part of the
+endpoint shape.
+
+A generic `DelegatingChatClient` constructed with the endpoint's `StructuredOutputSupport`:
+
+- `JsonSchema`: pass the request through unchanged.
+- `JsonObject`: replace a schema `ResponseFormat` with `ChatResponseFormat.Json` and add the
+  schema to the system message.
+- `None`: remove `ResponseFormat` and add the schema to the system message.
+
+It only adapts the request. It does **not** retry, does not judge blank content, and never parses
+or repairs JSON; blank content is handled by `FallbackChatClient` and the library validates every
+response against its output record. Clone `ChatOptions` and the message list instead of mutating
+the caller's objects.
+
+## 4. Fallback client (`Ai/Middleware/FallbackChatClient.cs`)
+
+A generic `IChatClient` (not a `DelegatingChatClient`: it has no single inner client) holding the
+agent's ordered chain (primary, then `Fallbacks`) of per-endpoint clients from the registry, each
+with its endpoint name, model and `ToolCalling` capability.
+
+**Transient failures**, exactly: connection errors, attempt timeouts (the SDK's
+`NetworkTimeout` expired while the caller's token is not cancelled), HTTP 408, 429, 500, 502,
+503 and 504, and blank content. **Not transient**: 401, 403 and every other 4xx (400, 404,
+422 ...), and caller cancellation. Not-transient failures propagate at once: no retry, no
+fallback, so a wrong key or a bad request is fixed, not hidden.
+
+For each entry in order:
+
+1. **Capability skip**: if `ChatOptions.Tools` is non-empty and the entry has
+   `ToolCalling: false`, skip it. If no entry qualifies, throw a clear exception naming the agent.
+2. **Call** the entry. HTTP-level transient failures have already been retried by the SDK
+   (section 2); when one still surfaces, move to the next entry.
+3. **Blank content**: a successful response with no text to a structured request is retried on
+   the same entry up to `MaxRetriesPerEndpoint` (a counter separate from the SDK's), then the
+   next entry is tried.
+4. When the whole chain fails, throw the last error.
+
+- Streaming: fall back only before the first update has been yielded; after that, propagate.
+- Log every attempt, retry, skip and fallback with endpoint name, model, attempt number and
+  reason (never the key or prompt content) and tag the current activity, so a trace shows which
+  endpoint answered.
+
+## 5. Keyed per-agent clients (`Ai/ServiceCollectionExtensions.cs`)
+
+`AddReqMapperLlm(this IServiceCollection services)` (called from the Api composition root):
+
+- registers the options, validator and registry, plus the startup probe, its result cache and
+  the health check (section 7);
+- builds, per chain, a `FallbackChatClient` over the registry's endpoint clients and wraps it
+  with `ChatClientBuilder` adding `UseOpenTelemetry()` and `UseLogging()` (once per agent, never
+  per endpoint);
+- registers the unkeyed default `IChatClient` from the `Llm:Default` chain;
+- for each entry in `Llm:Agents`, registers that pipeline as a keyed `IChatClient` under the agent
+  name (`services.AddKeyedChatClient(AgentNames.X, ...)` or `AddKeyedSingleton<IChatClient>`).
+
+When the LLM is not configured (section 1), it registers only the options, the probe result
+cache (state `NotConfigured`) and the health check: no registry, no probe run, no `IChatClient`.
+
+The agents library resolves the keyed client by agent name and falls back to the unkeyed one;
+Infrastructure never tells the library which model it got. Check whether the pinned MAF
+`ChatClientAgent` already adds function invocation before calling `UseFunctionInvocation()`;
+never add it twice.

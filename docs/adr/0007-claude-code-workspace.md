@@ -1,6 +1,6 @@
 # 0007. Claude Code workspace: rules, subagents, skills and hooks
 
-- **Status**: Accepted
+- **Status**: Superseded in part by [ADR 0022](0022-token-budget-workflow-for-the-agent-team.md)
 - **Date**: 2026-11-26
 
 ## Context

@@ -1,6 +1,6 @@
 ---
 name: create-test-data-builders
-description: Test-engineer recipe for ReqMapper test data - C# builders and object mothers for domain objects, DTOs and agent contracts, realistic multi-skilled team member fixtures, sample requirements documents, and TypeScript factory functions for Angular specs - so tests stay short and read like specifications.
+description: Test-engineer recipe for test data - C# builders and object mothers for domain, DTO and agent contracts, multi-skilled team fixtures, sample documents, TypeScript factories for specs.
 context: fork
 agent: test-engineer
 ---
@@ -10,8 +10,6 @@ agent: test-engineer
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 ## C#: `tests/<Project>/TestData/`
 

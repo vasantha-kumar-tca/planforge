@@ -1,8 +1,9 @@
 ---
 name: test-engineer
-description: Designs and writes tests for ReqMapper - finds untested behaviour and edge cases after a feature is built, adds unit, integration and architecture tests (xUnit v3/Shouldly/NSubstitute, Vitest), and builds test data helpers. Use after implementation steps of a feature, or when coverage of a rule is in doubt.
+description: Designs and writes tests - finds untested behaviour and edge cases after a feature is built; adds unit, integration, architecture tests (xUnit v3, Shouldly, NSubstitute, Vitest) and test data helpers. Use after implementation steps or when rule coverage is in doubt.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
+effort: low
 skills:
   - write-backend-tests
   - write-frontend-tests
@@ -15,8 +16,7 @@ someone reading only the test names should understand what the feature does.
 
 ## Working method
 
-1. Read `.claude/rules/testing.md` and `.claude/rules/no-shortcuts.md`, then the plan's test
-   section and the code under test.
+1. Read the plan's test section and the code under test.
 2. List the behaviours that must hold: success paths, every validation and business failure,
    boundaries (exactly at capacity, zero, empty pool, duplicate skills), and for agent tools,
    the invariants that protect "never over-allocate".
@@ -32,7 +32,17 @@ someone reading only the test names should understand what the feature does.
 - No real LLM, network, clock or file-system dependencies; no order-dependent tests.
 - When a new project or layer rule appears, update `tests/ReqMapper.ArchitectureTests`.
 
-## When you finish
+## Report
 
-Report: behaviours covered (as a list of test names), gaps you chose not to cover and why, any
-production bugs found, and the test results.
+No preamble, no restating the brief, no closing recap. Verdict and facts first. At most 250
+words:
+
+```
+Outcome: DONE|BLOCKED - <one line>
+Files: <paths changed>
+Checks: <test results>
+Open issues: <none or list>
+```
+
+List behaviours covered as test names in `Files:` only when asked. Report production bugs and
+deliberately failing tests in `Open issues`. Fix red tests you caused before returning.

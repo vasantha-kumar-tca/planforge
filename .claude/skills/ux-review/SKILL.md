@@ -1,6 +1,6 @@
 ---
 name: ux-review
-description: UX-designer skill for the read-only review of built ReqMapper screens against their docs/ux spec - spec conformance, Nielsen's usability heuristics and WCAG 2.2 AA accessibility - reading templates and SCSS in src/web. Returns a verdict with prioritised findings for frontend-dev. Never edits files. Use at feature completion for any feature with UI, alongside code-reviewer.
+description: UX-designer read-only review of built screens against their docs/ux spec, Nielsen heuristics and WCAG 2.2 AA. Returns a verdict with prioritised findings. Use at feature completion for UI work.
 context: fork
 agent: ux-designer
 ---
@@ -10,8 +10,6 @@ agent: ux-designer
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 Read-only: do not create or edit any file, including the spec. Spec changes are proposed in the
 report.
@@ -42,7 +40,10 @@ structure and the SCSS (grid, flex, media queries), and say so in the checklist 
 ## Output
 
 ```
-Verdict: APPROVE | CHANGES REQUIRED
+Outcome: APPROVE|CHANGES - <one line>
+Files: <files reviewed>
+Checks: <results>
+Open issues: <none, or the findings below>
 
 Must fix (blocks approval)
 1. path/file.component.html:42 — problem — user impact — suggested fix — owner agent

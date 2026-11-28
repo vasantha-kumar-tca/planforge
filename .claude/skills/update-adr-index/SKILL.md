@@ -1,6 +1,6 @@
 ---
 name: update-adr-index
-description: Docs-sync recipe for keeping docs/adr/README.md in sync with the ADR files - one row per ADR with number, linked title and current status, sorted by number, and cross-checks for superseded ADRs. Mechanical updates only.
+description: Docs-sync recipe for docs/adr/README.md - one row per ADR (number, linked title, status), sorted, superseded cross-checks. Mechanical only.
 context: fork
 agent: docs-sync
 ---
@@ -10,8 +10,6 @@ agent: docs-sync
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 1. List `docs/adr/NNNN-*.md` (exclude `0000-template.md` and `README.md`).
 2. For each file read the H1 title and the `Status` line.

@@ -1,6 +1,6 @@
 ---
 name: write-frontend-tests
-description: Test-engineer skill for ReqMapper Angular tests with Vitest - finding untested behaviour in components, stores, API services and streams, then writing DOM-level component specs, store specs, HttpTestingController service specs and accessibility assertions. Changes specs only.
+description: Test-engineer skill for Angular Vitest tests - find untested behaviour, write DOM-level component, store, HttpTestingController service specs and accessibility assertions. Specs only.
 context: fork
 agent: test-engineer
 ---
@@ -10,8 +10,6 @@ agent: test-engineer
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 Run from `src/web`: `npm run test:ci`. Specs live next to the file under test.
 

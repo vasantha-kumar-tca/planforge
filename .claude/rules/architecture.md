@@ -1,6 +1,20 @@
+---
+paths:
+  - "src/**"
+  - "tests/**"
+  - "docs/architecture.md"
+  - "docs/adr/**"
+  - "docs/plans/**"
+  - "Directory.Packages.props"
+  - "Directory.Build.props"
+  - "global.json"
+  - "compose.yaml"
+  - "*.slnx"
+---
+
 # Architecture rules
 
-Applies to all code. The full picture with diagrams is in `docs/architecture.md`.
+Applies to source, tests, architecture docs and build files. The full picture with diagrams is in `docs/architecture.md`.
 
 ## Layers and allowed dependencies
 

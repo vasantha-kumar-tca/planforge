@@ -48,3 +48,24 @@ Read in this order. Each entry is one place worth opening, with why.
   - [Agent Framework workflows](dependencies/agent-framework-workflows.md)
   - [MCP client](dependencies/mcp-client.md)
   - [vector search](dependencies/vector-search.md) (next release)
+
+## 7. The Claude workspace
+
+How the Claude agent team is run. Start with the agents and rules, then the hooks that keep the team on track.
+
+- [Agent files](../.claude/agents/): one file per agent, with its model, tools and what it owns.
+- [Skills](../.claude/skills/): the step-by-step recipes each agent preloads.
+- [Rules](../.claude/rules/): the coding and documentation standards, loaded for the files they cover.
+- [settings.json](../.claude/settings.json): which hooks run on which Claude Code events.
+- [progress-model.mjs](../.claude/hooks/progress-model.mjs): pure logic for the phase, interrupted runs and the digest; start here for the hooks.
+- [progress-store.mjs](../.claude/hooks/progress-store.mjs): reads and writes the progress record on disk.
+- [review-gate.mjs](../.claude/hooks/review-gate.mjs): decides whether a review may start.
+- [record-agent-run.mjs](../.claude/hooks/record-agent-run.mjs): closes each subagent run in the progress record.
+- [session-digest.mjs](../.claude/hooks/session-digest.mjs): gives a new, resumed or cleared session its short status digest.
+- [verify-subagent.mjs](../.claude/hooks/verify-subagent.mjs) and [subagent-gate.mjs](../.claude/hooks/subagent-gate.mjs): stop a dev agent from finishing while its own checks are red.
+- [checks.mjs](../.claude/hooks/checks.mjs) and [check-runner.mjs](../.claude/hooks/check-runner.mjs): the shared build, lint and test checks.
+- [verify-on-stop.mjs](../.claude/hooks/verify-on-stop.mjs): runs the checks when a turn ends.
+- [Hook tests](../.claude/hooks/tests/): run with `node --test ".claude/hooks/tests/*.test.mjs"`.
+- Progress record: a git-ignored file per branch under `.claude/progress/`, with a rendered sheet beside it. The hooks generate it, so read it but never edit it by hand.
+- [ADR 0022](adr/0022-token-budget-workflow-for-the-agent-team.md): why the agent team records its runs and budgets its context.
+- [Credit optimisation plan](plans/credit-optimisation.md): the design and work breakdown behind the hooks.

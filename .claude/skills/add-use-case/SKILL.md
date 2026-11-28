@@ -1,6 +1,6 @@
 ---
 name: add-use-case
-description: Backend-dev recipe for a ReqMapper application use case in ReqMapper.Application - command or query record, response DTO, validator, handler with one HandleAsync method returning Result, ports it needs, mapping between domain, DTOs and agent contracts, DI registration, and unit tests.
+description: Backend-dev recipe for a ReqMapper.Application use case - request record, response DTO, validator, handler returning Result, ports, mapping, DI registration, unit tests.
 context: fork
 agent: backend-dev
 ---
@@ -10,8 +10,6 @@ agent: backend-dev
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 Location: `src/App/ReqMapper.Application/<Feature>/<UseCase>/`, e.g.
 `ResourcePool/AddTeamMember/`.

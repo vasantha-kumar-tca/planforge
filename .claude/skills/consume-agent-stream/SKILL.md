@@ -1,6 +1,6 @@
 ---
 name: consume-agent-stream
-description: Frontend-dev recipe for showing live agent progress and streamed chat in the ReqMapper Angular app - consuming the API's Server-Sent Events stream for planning progress and What-If chat responses, mapping events to store state, reconnect and completion handling, cleanup on destroy, and testing without a real server.
+description: Frontend-dev recipe for live agent progress and streamed chat in Angular - consuming the API SSE stream, mapping events to store state, reconnect, cleanup, tests without a server.
 context: fork
 agent: frontend-dev
 ---
@@ -10,8 +10,6 @@ agent: frontend-dev
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 The API streams `PlanningProgress` events (run ID, stage, agent name, message, percent) and
 What-If chat chunks as Server-Sent Events. Match the event names and payloads to the backend

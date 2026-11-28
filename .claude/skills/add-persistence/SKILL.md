@@ -1,6 +1,6 @@
 ---
 name: add-persistence
-description: Backend-dev recipe for ReqMapper persistence with EF Core and PostgreSQL (Npgsql) in ReqMapper.Infrastructure - DbContext setup, Fluent API entity configurations for domain types and value objects, repository implementations of Application ports, migrations, seed data, and integration tests against per-class throwaway databases on the local PostgreSQL server.
+description: Backend-dev recipe for EF Core + PostgreSQL in ReqMapper.Infrastructure - DbContext, Fluent API configurations, repositories, migrations, seed data, integration tests on throwaway databases.
 context: fork
 agent: backend-dev
 ---
@@ -10,8 +10,6 @@ agent: backend-dev
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 Location: `src/App/ReqMapper.Infrastructure/Persistence/`. Decision record:
 [ADR 0019](../../../docs/adr/0019-postgresql-on-localhost-for-the-app-database.md).

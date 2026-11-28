@@ -1,6 +1,6 @@
 ---
 name: author-maf-skill
-description: AI-agent-engineer recipe for the ReqMapper Presentation add-on - a Microsoft Agent Framework Agent Skill (SKILL.md plus resources) and the 6-slide corporate .pptx template, the Presentation agent with Executive vs Technical tone, the deterministic .pptx generator, registration via AddReqMapperPresentation, and tests. Note this is a runtime MAF skill inside the product, not a Claude Code skill.
+description: Recipe for the ReqMapper Presentation add-on - MAF Agent Skill, 6-slide .pptx template, deterministic renderer, Presentation agent, tests. A runtime product skill, not a Claude Code skill.
 context: fork
 agent: ai-agent-engineer
 ---
@@ -11,26 +11,19 @@ agent: ai-agent-engineer
 
 $ARGUMENTS
 
-(If no task is given above, apply this skill to the task in your brief.)
-
-Location: `src/Agents/ReqMapper.Agents.Presentation/`. This is part of the product: an Agent
-Skill loaded by Microsoft Agent Framework at runtime. Check the current MAF documentation for
-how Agent Skills are packaged, discovered and loaded in the pinned version before writing code.
+Location: `src/Agents/ReqMapper.Agents.Presentation/`. Product code: an Agent Skill loaded by MAF at
+runtime. Check the MAF docs for how Agent Skills are packaged and loaded in the pinned version.
 
 ## Layout
 
-```
-ReqMapper.Agents.Presentation/
-  Skills/ExecutiveDeck/
-    SKILL.md                 name, description, when to use, slide-by-slide content rules
-    template.pptx            6-slide corporate template (placeholders named, not positioned)
-  Deck/
-    DeckOutline.cs           contract: title, slides[] with typed content per slide kind
-    IDeckRenderer.cs         port-like seam for the .pptx library
-    PptxDeckRenderer.cs      deterministic: fills template placeholders from DeckOutline
-  PresentationAgent.cs       LLM writes the DeckOutline (structured output) from the approved plan
-  ServiceCollectionExtensions.cs
-```
+Under `ReqMapper.Agents.Presentation/`:
+
+- `Skills/ExecutiveDeck/SKILL.md` (name, description, when to use, slide-by-slide content rules) and
+  `template.pptx` (6 slides, placeholders named, not positioned).
+- `Deck/DeckOutline.cs` (contract: title, typed slides), `IDeckRenderer.cs` (seam for the .pptx
+  library), `PptxDeckRenderer.cs` (deterministic: fills placeholders from the outline).
+- `PresentationAgent.cs` (LLM writes the `DeckOutline` as structured output from the approved
+  plan) and `ServiceCollectionExtensions.cs`.
 
 ## The six slides
 

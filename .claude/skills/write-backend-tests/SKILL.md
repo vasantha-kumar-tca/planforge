@@ -1,6 +1,6 @@
 ---
 name: write-backend-tests
-description: Test-engineer skill for ReqMapper .NET tests - finding untested behaviours from the acceptance criteria and code, then writing xUnit v3 unit, integration (WebApplicationFactory, throwaway PostgreSQL databases) and architecture tests with Shouldly and NSubstitute, named as specifications. Changes tests only.
+description: Test-engineer skill for .NET tests - find untested behaviour from acceptance criteria and code, then write xUnit v3 unit, integration and architecture tests (Shouldly, NSubstitute). Tests only.
 context: fork
 agent: test-engineer
 ---
@@ -10,8 +10,6 @@ agent: test-engineer
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 ## 1. Find the gaps
 

@@ -1,6 +1,6 @@
 ---
 name: design-user-flow
-description: UX-designer skill that starts a feature's UX spec in docs/ux/<feature>.md from the standard template (creating docs/ux/ for the first UI feature) - the user role from the backlog item, jobs to be done, the journey and screen map as Mermaid, entry and exit points, the human checkpoints, and error and recovery paths. Use first for any feature with UI, before create-wireframe.
+description: UX-designer skill that starts a feature UX spec in docs/ux/<feature>.md - user role, jobs, journey and screen map (Mermaid), checkpoints, error paths. Use first for any UI feature.
 context: fork
 agent: ux-designer
 ---
@@ -10,8 +10,6 @@ agent: ux-designer
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 ## Steps
 

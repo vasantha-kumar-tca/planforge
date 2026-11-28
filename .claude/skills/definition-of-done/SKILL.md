@@ -1,6 +1,6 @@
 ---
 name: definition-of-done
-description: The ReqMapper definition-of-done checklist. Run it before reporting any feature or significant change as complete, and as part of code review. Each item must pass or be explicitly reported to the user.
+description: The ReqMapper definition-of-done checklist. Run before reporting a feature or significant change complete, and in code review. Each item passes or is reported to the user.
 context: fork
 agent: code-reviewer
 ---
@@ -10,8 +10,6 @@ agent: code-reviewer
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 Check each item and report pass/fail with evidence (command output, file link).
 

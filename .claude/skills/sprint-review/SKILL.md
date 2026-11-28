@@ -1,6 +1,6 @@
 ---
 name: sprint-review
-description: Scrum-master skill to report a finished (or stopped) ReqMapper backlog item to the user - outcome against each acceptance criterion, how to see it working, review verdict, checks, skipped findings, decisions made, and follow-ups - honestly and briefly.
+description: Scrum-master skill to report a finished or stopped backlog item - outcome per acceptance criterion, how to see it, verdict, checks, skipped findings, decisions, follow-ups. Honest and brief.
 ---
 
 # Sprint review

@@ -1,6 +1,6 @@
 ---
 name: evaluate-dependency
-description: Solution-architect skill to evaluate a NuGet or npm package before ReqMapper adopts it - need, licence, maintenance, compatibility with net10.0 or Angular 22, footprint, and whether it may enter the reusable agents library. Required for every new third-party dependency.
+description: Solution-architect skill to evaluate a NuGet or npm package before adoption - need, licence, maintenance, compatibility, footprint, fit for the agents library. Required for every new dependency.
 context: fork
 agent: solution-architect
 ---
@@ -10,8 +10,6 @@ agent: solution-architect
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 ## Questions to answer, with evidence (links)
 

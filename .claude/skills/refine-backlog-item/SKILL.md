@@ -1,6 +1,6 @@
 ---
 name: refine-backlog-item
-description: Scrum-master skill to turn a user request or a roadmap day into a clear ReqMapper backlog item - user story, scope and out-of-scope, acceptance criteria in Given/When/Then, demo moment, and open questions for the user - before any design or build work starts.
+description: Scrum-master skill to turn a request into a backlog item - story, scope, Given/When/Then criteria, demo moment, open questions - before design or build starts.
 ---
 
 # Refine a backlog item

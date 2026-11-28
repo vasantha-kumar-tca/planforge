@@ -1,6 +1,6 @@
 ---
 name: build-ui-component
-description: Frontend-dev recipe for a ReqMapper presentational Angular component - signal inputs and outputs only, OnPush, accessible semantic markup, design tokens, no services or HTTP, empty/loading/error display states, and a DOM-level Vitest spec. Use for tables, cards, utilisation bars, gap alerts, chips and forms.
+description: Frontend-dev recipe for a presentational Angular component - signal inputs/outputs, OnPush, accessible markup, design tokens, display states, DOM-level Vitest spec. No services or HTTP.
 context: fork
 agent: frontend-dev
 ---
@@ -10,8 +10,6 @@ agent: frontend-dev
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 Generate: `npx ng generate component <features/x/components/name | shared/name>` from
 `src/web` (applies OnPush and SCSS).

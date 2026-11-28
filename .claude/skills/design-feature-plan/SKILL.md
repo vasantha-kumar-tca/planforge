@@ -1,6 +1,6 @@
 ---
 name: design-feature-plan
-description: Solution-architect skill that produces the ReqMapper implementation plan for a backlog item - goal, design per project with patterns, data and API contracts, flow, tests, an ordered work breakdown with an owning subagent per step, risks and ADRs. Required before any feature is built.
+description: Solution-architect skill that produces the ReqMapper implementation plan for a backlog item - design per project, contracts, flow, tests, ordered work breakdown with an owner per step, risks, ADRs.
 context: fork
 agent: solution-architect
 ---
@@ -10,8 +10,6 @@ agent: solution-architect
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 ## Steps
 

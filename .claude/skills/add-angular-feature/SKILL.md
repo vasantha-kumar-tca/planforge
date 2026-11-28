@@ -1,6 +1,6 @@
 ---
 name: add-angular-feature
-description: Recipe for adding a ReqMapper Angular feature in src/web - lazy-loaded feature folder, typed API models and api service, signal store, smart page and presentational components, routing, and Vitest specs. Use for the Resource Pool manager, planning wizard steps, allocation dashboard, what-if chat, or any new screen.
+description: Recipe for a ReqMapper Angular feature in src/web - lazy feature folder, typed API models and service, signal store, smart page, presentational components, routing, Vitest specs.
 context: fork
 agent: frontend-dev
 ---
@@ -10,8 +10,6 @@ agent: frontend-dev
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 Example: `resource-pool`. Replace names. Read `.claude/rules/angular.md` first. Run commands
 from `src/web`.

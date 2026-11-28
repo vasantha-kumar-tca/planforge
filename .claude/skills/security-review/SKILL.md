@@ -1,6 +1,6 @@
 ---
 name: security-review
-description: Code-reviewer skill for ReqMapper-specific security review - secrets and configuration, input validation at API boundaries, prompt injection from uploaded requirements documents, validation of LLM output and tool arguments, file upload and .pptx generation safety, and data exposure. Read-only.
+description: Code-reviewer ReqMapper security review - secrets, input validation, prompt injection from uploaded documents, LLM output and tool-argument validation, upload/.pptx safety, data exposure. Read-only.
 context: fork
 agent: code-reviewer
 ---
@@ -10,8 +10,6 @@ agent: code-reviewer
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 Review the changed code for each area. Report findings in the review's must-fix / should-fix
 lists with file, line and an exploit or failure scenario.

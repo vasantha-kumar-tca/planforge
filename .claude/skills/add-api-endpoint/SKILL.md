@@ -1,6 +1,6 @@
 ---
 name: add-api-endpoint
-description: Step-by-step recipe for adding a ReqMapper HTTP endpoint end to end through Clean Architecture - Application use case with request/response DTOs and validation, Infrastructure persistence if needed, a minimal API endpoint in the feature's endpoint group, ProblemDetails error mapping, and unit plus integration tests. Use whenever a backend feature needs a new or changed endpoint.
+description: Recipe for a ReqMapper HTTP endpoint end to end - Application use case and DTOs, Infrastructure persistence if needed, minimal API endpoint, ProblemDetails mapping, unit and integration tests.
 context: fork
 agent: backend-dev
 ---
@@ -10,8 +10,6 @@ agent: backend-dev
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 Example used below: `GET /api/resources/{id}` in feature `ResourcePool`. Replace names.
 

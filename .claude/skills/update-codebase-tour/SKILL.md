@@ -1,6 +1,6 @@
 ---
 name: update-codebase-tour
-description: Docs-sync recipe for keeping ReqMapper's navigation docs current after a feature - add, fix or remove entries in docs/codebase-tour.md, update the CLAUDE.md repository map and src/Agents package READMEs when projects or registrations change, and verify every relative link resolves. Mechanical updates only.
+description: Docs-sync recipe for navigation docs after a feature - docs/codebase-tour.md entries, CLAUDE.md repository map, src/Agents READMEs, relative link check. Mechanical only.
 context: fork
 agent: docs-sync
 ---
@@ -10,8 +10,6 @@ agent: docs-sync
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 You receive a list of added, moved and removed files. Then:
 

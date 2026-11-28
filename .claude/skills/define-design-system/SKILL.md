@@ -1,6 +1,6 @@
 ---
 name: define-design-system
-description: UX-designer skill that maintains docs/ux/design-system.md - the token spec (colour with contrast ratios, spacing, typography, elevation, motion) named after the CSS custom properties in src/web/src/styles.scss, and the shared UI patterns (tables, forms, chips, utilisation bars, gap alerts, streaming progress). It specifies; frontend-dev implements. Use when a feature needs a new token or pattern, or for the first UI feature.
+description: UX-designer skill that maintains docs/ux/design-system.md - tokens named after the CSS custom properties in src/web/src/styles.scss, and shared UI patterns. Specifies only; frontend-dev implements.
 context: fork
 agent: ux-designer
 ---
@@ -10,8 +10,6 @@ agent: ux-designer
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 ## Steps
 

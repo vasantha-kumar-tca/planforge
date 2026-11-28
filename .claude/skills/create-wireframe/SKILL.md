@@ -1,6 +1,6 @@
 ---
 name: create-wireframe
-description: UX-designer skill that specifies each screen of a feature in its docs/ux/<feature>.md spec - ASCII wireframe, layout regions, page (smart) and presentational components with their inputs and outputs, empty/loading/error/populated states, interactions, keyboard and focus order, responsive behaviour, UX copy, and an acceptance checklist frontend-dev and test-engineer can verify. Use after design-user-flow.
+description: UX-designer skill that specifies each screen in docs/ux/<feature>.md - ASCII wireframe, components, states, interactions, keyboard/focus order, UX copy, acceptance checklist. After design-user-flow.
 context: fork
 agent: ux-designer
 ---
@@ -10,8 +10,6 @@ agent: ux-designer
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 ## Steps
 

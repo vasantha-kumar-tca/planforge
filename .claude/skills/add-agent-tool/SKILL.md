@@ -1,6 +1,6 @@
 ---
 name: add-agent-tool
-description: AI-agent-engineer recipe for a deterministic C# tool in the ReqMapper agents library - pure logic class (capacity, hours, skill fit, over-allocation), a thin AIFunction adapter with argument validation and structured results, registration, and exhaustive unit tests. Use whenever an agent needs something that must be correct.
+description: Recipe for a deterministic C# tool in the ReqMapper agents library - pure logic, thin AIFunction adapter, registration, exhaustive tests. Use whenever an agent needs something that must be correct.
 context: fork
 agent: ai-agent-engineer
 ---
@@ -11,27 +11,15 @@ agent: ai-agent-engineer
 
 $ARGUMENTS
 
-(If no task is given above, apply this skill to the task in your brief.)
-
-Tools are how ReqMapper keeps its "zero-hallucination capacity control" promise: the model
-proposes, C# computes and checks (ADR 0014). The logic lives in its area folder
-(`src/Agents/ReqMapper.Agents/Matching/`, `Allocation/`, `Tasks/`, `Risk/` ...); the thin
-`AIFunction` adapter lives in `src/Agents/ReqMapper.Agents/Tools/`. The verifier after the agent
-re-checks the same rules, so a tool is a help for the model, never the only check. External
-(MCP) tools are not built here: they come from the host through `IExternalToolSource`.
+The model proposes, C# computes and checks (ADR 0014). Logic lives in its area folder
+(`src/Agents/ReqMapper.Agents/Matching/`, `Allocation/`, `Tasks/`, `Risk/`); the thin
+`AIFunction` adapter in `.../Tools/`. The verifier re-checks the same rules, so a tool helps the
+model and is never the only check. External (MCP) tools come from the host through
+`IExternalToolSource`, not here.
 
 ## 1. The logic (pure, no MAF types)
 
-```csharp
-internal interface ICapacityCalculator
-{
-    CapacityCheck Check(PoolMember member, IReadOnlyList<TaskAssignment> existing, TaskEstimate candidate);
-}
-
-internal sealed class CapacityCalculator : ICapacityCalculator { ... }
-```
-
-- Inputs and outputs are library contract records. No I/O, no clock (take `TimeProvider` if
+- Pure `internal` interface plus `sealed` class (e.g. `ICapacityCalculator.Check(member, existing, candidate)`). Inputs and outputs are library contract records. No I/O, no clock (take `TimeProvider` if
   dates matter), no randomness, no LLM.
 - Results explain themselves: `CapacityCheck(bool Fits, decimal RemainingHours, string Reason)`.
 - Use `decimal` hours, never `double`, for capacity arithmetic, and never round them.

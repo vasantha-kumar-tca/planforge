@@ -1,6 +1,6 @@
 ---
 name: write-adr
-description: Write an Architecture Decision Record for ReqMapper in docs/adr. Use when a decision adds a project or package, changes dependencies between layers, introduces a pattern others must follow, departs from a rule in .claude/rules, or supersedes an earlier ADR.
+description: Write an ADR in docs/adr when a decision adds a project or package, changes layer dependencies, sets a pattern, departs from a rule in .claude/rules, or supersedes an earlier ADR.
 context: fork
 agent: solution-architect
 ---
@@ -10,8 +10,6 @@ agent: solution-architect
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 1. List `docs/adr/` and take the next number (four digits, e.g. `0008`).
 2. Copy `docs/adr/0000-template.md` to `docs/adr/NNNN-kebab-case-title.md`.

@@ -1,6 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "agent": "scrum-master",
+  "autoCompactWindow": 180000,
   "permissions": {
     "allow": [
       "Bash(dotnet build:*)",
@@ -40,7 +41,19 @@
       "Bash(git push -f:*)",
       "Read(./tools/agent-board/**)",
       "Edit(./tools/agent-board/**)",
-      "Write(./tools/agent-board/**)"
+      "Write(./tools/agent-board/**)",
+      "Read(./.claude/progress/**)",
+      "Edit(./.claude/progress/**)",
+      "Write(./.claude/progress/**)",
+      "Read(**/bin/**)",
+      "Read(**/obj/**)",
+      "Read(**/node_modules/**)",
+      "Read(**/dist/**)",
+      "Read(**/.angular/**)",
+      "Read(**/coverage/**)",
+      "Read(**/package-lock.json)",
+      "Read(**/Migrations/*.Designer.cs)",
+      "Read(**/Migrations/*ModelSnapshot.cs)"
     ]
   },
   "hooks": {
@@ -52,6 +65,16 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-protected-files.mjs\"",
             "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/review-gate.mjs\"",
+            "timeout": 900
           }
         ]
       }
@@ -66,6 +89,16 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-agent-run.mjs\"",
+            "timeout": 30
+          }
+        ]
       }
     ],
     "Stop": [
@@ -75,6 +108,41 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verify-on-stop.mjs\"",
             "timeout": 900
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verify-subagent.mjs\"",
+            "timeout": 900
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-agent-run.mjs\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-digest.mjs\"",
+            "timeout": 30
           }
         ]
       }

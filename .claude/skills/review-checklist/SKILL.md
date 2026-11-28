@@ -1,6 +1,6 @@
 ---
 name: review-checklist
-description: Code-reviewer skill with the ReqMapper review checklist and verdict format - correctness, architecture boundaries, SOLID and design, repository rules, tests, readability and docs - for reviewing a completed feature branch. Read-only.
+description: Code-reviewer checklist and verdict format - correctness, architecture boundaries, SOLID, repository rules, tests, readability, docs - for a completed feature branch. Read-only.
 context: fork
 agent: code-reviewer
 ---
@@ -10,8 +10,6 @@ agent: code-reviewer
 ## Task
 
 $ARGUMENTS
-
-(If no task is given above, apply this skill to the task in your brief.)
 
 ## Gather
 
@@ -43,7 +41,10 @@ frontend checks for the changed side, and include the results.
 ## Output
 
 ```
-Verdict: APPROVE | CHANGES REQUIRED
+Outcome: APPROVE|CHANGES - <one line>
+Files: <files reviewed>
+Checks: <results>
+Open issues: <none, or the findings below>
 
 Must fix (blocks approval)
 1. path/File.cs:42 — problem — why it matters — suggested fix — owner agent

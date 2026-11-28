@@ -23,9 +23,9 @@ cleverness, and every shortcut has to be justified in writing.
 | `src/web/` | Angular frontend |
 | `tests/` | One test project per source project, plus `ReqMapper.ArchitectureTests` |
 | `docs/` | Architecture, ADRs, UX specs (`docs/ux/`), codebase tour, product blueprint |
-| `tools/agent-board/` | Developer tool to watch the Claude agent team (`agent-board.cmd`). **Not part of the application**: never reference it from app code, and do not change it during feature work unless asked. Claude's access is blocked by deny rules in `.claude/settings.json`; to work on the board, remove those three rules temporarily or run Claude from `tools/agent-board/` in a separate session. |
+| `tools/agent-board/` | Developer tool to watch the agent team. **Not part of the application**: never reference it from app code or change it unless asked. Three deny rules in `.claude/settings.json` block Claude; remove them or run Claude from that folder to work on it. |
 
-Dependency direction and the reasons for it: [docs/architecture.md](docs/architecture.md).
+Dependency direction: [docs/architecture.md](docs/architecture.md).
 `ReqMapper.ArchitectureTests` fails the build if a layer references something it must not.
 
 ## Commands
@@ -34,14 +34,14 @@ Run from the repository root unless noted. One-time prerequisite (Docker Desktop
 `docker compose up -d --wait` first; the database tests need that PostgreSQL server running.
 
 ```
-docker compose up -d --wait                 # start PostgreSQL (returns when healthy)
+docker compose up -d --wait                 # start PostgreSQL
 dotnet build ReqMapper.slnx                 # backend build (warnings are errors)
-dotnet test --solution ReqMapper.slnx        # backend tests (Microsoft Testing Platform)
-dotnet run --project src/App/ReqMapper.Api   # API on http://localhost:5080
+dotnet test --solution ReqMapper.slnx        # backend tests
+dotnet run --project src/App/ReqMapper.Api   # API on :5080
 dotnet format ReqMapper.slnx                 # apply .editorconfig style
 
 cd src/web
-npm start                                    # Angular on http://localhost:4200, proxies /api to the API
+npm start                                    # Angular on :4200, proxies /api
 npm run lint | npm run test:ci | npm run build | npm run format
 ```
 
@@ -49,8 +49,7 @@ SDK: .NET SDK 11 builds the `net10.0` target (pinned in `global.json`). Node 24,
 
 ## Golden rules
 
-1. **Follow the rules in `.claude/rules/`.** They load automatically for the files you touch.
-   They are the coding standard for this repository, not suggestions.
+1. **Follow `.claude/rules/`.** They load for the files you touch and are the coding standard.
 2. **Fix the cause, never the symptom.** Do not suppress warnings, add `#pragma`,
    `eslint-disable`, `!` null-forgiving, `any`, or skip tests to get green. If a rule is wrong,
    change it in `.editorconfig` / `eslint.config.js` with an ADR, and say so.
@@ -66,43 +65,48 @@ SDK: .NET SDK 11 builds the `net10.0` target (pinned in `global.json`). Node 24,
 
 ## How work is done here: a scrum team of agents
 
-The main session runs as the **`scrum-master`** agent (`"agent": "scrum-master"` in
-`.claude/settings.json`). It talks to the user, refines requests into backlog items, and
-**delegates every piece of work**. It has no file-editing tools, so it cannot write code, tests
-or docs itself. All delivery follows the scrum-master's `feature-workflow` skill:
-backlog item → plan + UX spec for UI work (gate 1: user approval) → build → test → review (+ UX
-review for UI work) at feature completion → docs → sprint review (gate 2) → commit when the user
-says so.
-
-**Every skill belongs to exactly one agent.** It is preloaded into that agent (`skills:` in the
-agent file). Specialist skills also declare `context: fork` + `agent: <owner>`, so even if
-another agent invokes one, it runs inside its owner.
+The main session runs as `scrum-master` (`"agent"` in `.claude/settings.json`): it delegates all work,
+no file-editing tools. Flow (`feature-workflow`): backlog item → plan + UX spec for UI
+(gate 1: user approval) → build → test → review (+ UX review) → docs → sprint review (gate 2) →
+commit when the user says so. Only the scrum-master starts agents. Each skill has one owner.
 
 | Agent (model) | Owns | Skills |
 |---|---|---|
-| `scrum-master` (Opus) | user contact, backlog, orchestration, gates | refine-backlog-item, feature-workflow, sprint-review |
-| `solution-architect` (Opus) | design, plans, ADRs, dependency choices; no production code | design-feature-plan, write-adr, evaluate-dependency |
-| `ux-designer` (Opus) | UX specs in `docs/ux/` before UI is built; read-only UX review of built screens; no source code | design-user-flow, create-wireframe, define-design-system, ux-review |
+| `scrum-master` (Opus) | user contact, backlog, gates | refine-backlog-item, feature-workflow, sprint-review |
+| `solution-architect` (Opus) | design, plans, ADRs | design-feature-plan, write-adr, evaluate-dependency |
+| `ux-designer` (Sonnet) | UX specs in `docs/ux/`; read-only UX review | design-user-flow, create-wireframe, define-design-system, ux-review |
 | `backend-dev` (Sonnet) | Domain, Application, Infrastructure, Api | add-domain-model, add-persistence, add-use-case, add-api-endpoint |
-| `ai-agent-engineer` (Opus) | `src/Agents/**`, prompts, tools, workflow, LLM provider | add-maf-agent, add-agent-tool, write-agent-prompt, configure-llm-provider, add-workflow-checkpoint, author-maf-skill |
+| `ai-agent-engineer` (Sonnet) | `src/Agents/**`, prompts, tools, workflow, LLM provider | add-maf-agent, add-agent-tool, write-agent-prompt, configure-llm-provider, add-workflow-checkpoint, author-maf-skill |
 | `frontend-dev` (Sonnet) | `src/web/**` | add-angular-feature, build-ui-component, add-signal-store, consume-agent-stream |
-| `test-engineer` (Sonnet) | test gaps and design; changes tests only | write-backend-tests, write-frontend-tests, create-test-data-builders, test-agents-with-fake-llm |
-| `code-reviewer` (Opus) | read-only quality gate | review-checklist, security-review, definition-of-done |
-| `docs-sync` (Haiku) | navigation docs, mechanical only | update-codebase-tour, update-adr-index |
+| `test-engineer` (Sonnet) | tests | write-backend-tests, write-frontend-tests, create-test-data-builders, test-agents-with-fake-llm |
+| `code-reviewer` (Opus; Sonnet for `Re-check:`) | read-only review | review-checklist, security-review, definition-of-done |
+| `docs-sync` (Haiku) | navigation docs | update-codebase-tour, update-adr-index |
+| `devex-engineer` (Sonnet) | `.claude/**`, Claude-workflow parts of CLAUDE.md | build-hook, author-agent-workflow, trim-context |
 
-Specialists do not start other agents (they have no Agent tool); only the scrum-master does.
-Adding a skill: create it under `.claude/skills/`, give it `context: fork` + `agent: <owner>`,
-and add it to that agent's `skills:` list and this table.
+Ask for Opus per call for `design-user-flow` and hard workflow or
+checkpoint design. New skill: `.claude/skills/<name>/` with `context: fork` + `agent: <owner>`; add it
+to the owner's `skills:` and this table.
 
 ## Automatic checks (hooks)
 
-- After each edit, the file is formatted (`dotnet format whitespace` / Prettier).
-- When a turn ends, if backend or frontend source changed since the last green check, the
-  affected side is built, linted and tested. Failures block the turn from ending.
-  Docs-only changes trigger nothing. State lives in `.claude/.state/` (git-ignored).
+- After each edit the file is formatted (`dotnet format whitespace`, Prettier).
+- At turn end, changed backend, frontend or hook code is built, linted and tested; failures block
+  the turn. Docs-only changes trigger nothing. A stopping subagent gets only its own side checked (3 tries).
+- Runs are recorded per branch; new sessions start with a digest (re-brief INTERRUPTED runs first).
 - Secrets (`.env`, keys, `*.local.json`) cannot be edited by Claude.
+
+## Reporting
+
+Subagents reply in at most 250 words (400 for `Review:`, `UX review:`), no filler:
+`Outcome: DONE|BLOCKED|APPROVE|CHANGES - <line>`, then `Files:`, `Checks:`, `Open issues:`. Another
+format is sent back once.
+
+## Compact instructions
+
+Keep: branch, backlog item, acceptance criteria, plan path and step, gate status, open findings,
+INTERRUPTED runs. Drop tool output, file contents.
 
 ## Git
 
-Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`), one branch per
-feature (`feat/<short-name>`). Details: `.claude/rules/git.md`. Commit only when asked.
+Conventional Commits, one branch per feature (`feat/<short-name>`): `.claude/rules/git.md`. Commit only
+when asked.
