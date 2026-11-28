@@ -1,0 +1,101 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.members,
+.skills {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Narrow: each member is a card; name, hours, chips, then the two buttons at equal width.
+.members {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.member {
+  display: grid;
+  grid-template-areas:
+    'name'
+    'hours'
+    'skills'
+    'actions';
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.name {
+  grid-area: name;
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.hours {
+  grid-area: hours;
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.skills {
+  grid-area: skills;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.actions {
+  grid-area: actions;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+// Medium: name, hours and actions on the first line; the chips on a second, full-width line.
+@media (min-width: bp.$breakpoint-medium) {
+  .members {
+    gap: var(--space-3);
+  }
+
+  .member {
+    grid-template-columns: minmax(0, 1fr) 8rem auto;
+    grid-template-areas:
+      'name hours actions'
+      'skills skills skills';
+    align-items: center;
+  }
+
+  .actions {
+    display: flex;
+    gap: var(--space-2);
+  }
+}
+
+// Wide: one grid row per member on a single panel, rows separated by dividers.
+@media (min-width: bp.$breakpoint-wide) {
+  .members {
+    gap: 0;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-raised);
+    overflow: hidden;
+  }
+
+  .member {
+    grid-template-columns: minmax(12rem, 1fr) 8rem 3fr auto;
+    grid-template-areas: 'name hours skills actions';
+    border-radius: 0;
+    box-shadow: none;
+
+    & + & {
+      border-top: var(--size-border) solid var(--color-border);
+    }
+  }
+}

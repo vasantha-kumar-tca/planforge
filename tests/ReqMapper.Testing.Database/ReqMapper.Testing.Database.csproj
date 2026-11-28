@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test support, not a test project: it creates throwaway PostgreSQL databases (ADR 0019).
+       It opts out of the test-project defaults in tests/Directory.Build.props. -->
+  <PropertyGroup>
+    <IsTestProject>false</IsTestProject>
+    <OutputType>Library</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="Xunit" />
+    <Using Remove="Shouldly" />
+    <Using Remove="NSubstitute" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql" />
+  </ItemGroup>
+</Project>

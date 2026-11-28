@@ -1,0 +1,93 @@
+<div class="page">
+  <header class="header">
+    <div class="titles">
+      <h1 #heading class="title" tabindex="-1">Resource pool</h1>
+      @if (isPopulated()) {
+        <p class="count">{{ countLabel() }}</p>
+        <p class="intro">The people, skills and weekly hours that planning assigns work to.</p>
+        @if (store.rules(); as rules) {
+          <p class="intro">
+            Skill chips show proficiency: {{ rules.minimumProficiency }} is the lowest,
+            {{ rules.maximumProficiency }} the highest.
+          </p>
+        }
+      }
+    </div>
+    @if (isPopulated()) {
+      <button
+        #headerAdd
+        rmButton
+        class="add"
+        type="button"
+        variant="primary"
+        (click)="openAddForm()"
+      >
+        Add team member
+      </button>
+    }
+  </header>
+
+  <div class="loading" role="status">
+    @if (isLoading()) {
+      <rm-loading-state label="Loading the resource pool…" />
+    }
+  </div>
+  <rm-status-message [message]="store.statusMessage()" />
+
+  @switch (store.loadStatus()) {
+    @case ('failed') {
+      <rm-error-state
+        heading="Could not load the resource pool"
+        message="The ReqMapper API did not respond. Check that it is running, then try again."
+        (retry)="retryLoad()"
+      />
+    }
+    @case ('loaded') {
+      @if (isPopulated()) {
+        <rm-team-member-list
+          [members]="store.members()"
+          (editRequested)="openEditForm($event)"
+          (deleteRequested)="openDeleteDialog($event)"
+        />
+      } @else {
+        <rm-empty-state
+          heading="No team members yet"
+          message="Add the people you plan with, with their skills and weekly hours."
+        >
+          <button #emptyAdd rmButton type="button" variant="primary" (click)="openAddForm()">
+            Add team member
+          </button>
+        </rm-empty-state>
+      }
+    }
+  }
+
+  @if (formTarget(); as target) {
+    @if (store.rules(); as rules) {
+      <rm-team-member-form
+        [mode]="target.member === null ? 'add' : 'edit'"
+        [member]="target.member"
+        [rules]="rules"
+        [fieldErrors]="store.fieldErrors()"
+        [formError]="store.formError()"
+        [memberGone]="store.isMemberGone()"
+        [saving]="store.isSaving()"
+        (submitted)="saveMember($event)"
+        (cancelled)="cancelForm()"
+        (fieldEdited)="clearFieldError($event)"
+      />
+    }
+  }
+
+  <rm-confirm-dialog
+    confirmLabel="Delete"
+    busyLabel="Deleting…"
+    [open]="isDeleteOpen()"
+    [heading]="deleteHeading()"
+    [message]="deleteMessage()"
+    [busy]="store.isDeleting()"
+    [error]="store.deleteError()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
+</div>

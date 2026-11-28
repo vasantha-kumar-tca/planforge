@@ -1,0 +1,18 @@
+<dialog
+  #dialog
+  class="dialog"
+  [class.small]="size() === 'sm'"
+  [attr.aria-labelledby]="titleId"
+  [attr.aria-describedby]="descriptionId()"
+  (cancel)="onCancel($event)"
+>
+  <header class="header">
+    <h2 class="title" [id]="titleId">{{ heading() }}</h2>
+  </header>
+  <div class="body">
+    <ng-content />
+  </div>
+  <footer class="footer">
+    <ng-content select="[rmDialogFooter]" />
+  </footer>
+</dialog>

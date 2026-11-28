@@ -7,6 +7,11 @@
   narrows where retrieval may be used),
   [ADR 0010](0010-openai-compatible-endpoints-with-per-agent-models.md),
   [ADR 0012](0012-single-user-v1-with-ownership-seam.md)
+- **Note (2026-11-27)**: [ADR 0019](0019-postgresql-on-localhost-for-the-app-database.md)
+  moves the app database from SQLite to PostgreSQL. The vector store below ("the existing SQLite
+  database", sqlite-vec as the later option, "breaks the one-command start") was written for
+  SQLite and must be re-decided before this ADR is accepted: a `bytea`/`real[]` column searched
+  in C# still works, and the pgvector extension becomes an option. Not redesigned yet.
 
 ## Context
 

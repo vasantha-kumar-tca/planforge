@@ -62,6 +62,30 @@ public sealed class DependencyRuleTests
         result.IsSuccessful.ShouldBeTrue(Describe(Layers.Domain, result));
     }
 
+    [Fact]
+    public void Api_uses_no_Entity_Framework_Core_type()
+    {
+        // The Api references Microsoft.EntityFrameworkCore.Design only so that `dotnet ef` can use it as
+        // the startup project. Persistence belongs to Infrastructure.
+        NetArchTest.Rules.TestResult result = NetArchTest.Rules.Types.InAssembly(Layers.Api)
+            .ShouldNot()
+            .HaveDependencyOn("Microsoft.EntityFrameworkCore")
+            .GetResult();
+
+        result.IsSuccessful.ShouldBeTrue(Describe(Layers.Api, result));
+    }
+
+    [Fact]
+    public void Application_uses_no_Entity_Framework_Core_type()
+    {
+        NetArchTest.Rules.TestResult result = NetArchTest.Rules.Types.InAssembly(Layers.Application)
+            .ShouldNot()
+            .HaveDependencyOn("Microsoft.EntityFrameworkCore")
+            .GetResult();
+
+        result.IsSuccessful.ShouldBeTrue(Describe(Layers.Application, result));
+    }
+
     private static string Describe(Assembly assembly, NetArchTest.Rules.TestResult result) =>
         $"{assembly.GetName().Name} breaks the rule in: {string.Join(", ", result.FailingTypeNames ?? [])}";
 }

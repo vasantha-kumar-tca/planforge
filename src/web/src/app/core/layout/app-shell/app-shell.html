@@ -1,0 +1,25 @@
+<a class="skip-link" href="#main-content" (click)="skipToMain($event)">Skip to main content</a>
+
+<header class="app-header">
+  <span class="product-name">ReqMapper</span>
+  <nav aria-label="Main">
+    <ul class="nav-list" role="list">
+      @for (link of links; track link.path) {
+        <li>
+          <a
+            class="nav-link"
+            [routerLink]="link.path"
+            routerLinkActive="nav-link--current"
+            ariaCurrentWhenActive="page"
+          >
+            {{ link.label }}
+          </a>
+        </li>
+      }
+    </ul>
+  </nav>
+</header>
+
+<main id="main-content" class="app-content" tabindex="-1" #main>
+  <router-outlet />
+</main>

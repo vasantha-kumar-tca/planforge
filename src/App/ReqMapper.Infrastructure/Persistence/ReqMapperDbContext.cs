@@ -1,0 +1,67 @@
+using Microsoft.EntityFrameworkCore;
+using ReqMapper.Application.Ownership;
+using ReqMapper.Domain.Ownership;
+using ReqMapper.Domain.ResourcePool;
+using ReqMapper.Infrastructure.Persistence.Configurations;
+
+namespace ReqMapper.Infrastructure.Persistence;
+
+/// <summary>
+/// The database. Every query on an owned entity is limited to the current owner by the
+/// <see cref="OwnerFilterName"/> query filter (ADR 0012), so repositories never filter by owner
+/// themselves and cannot forget to.
+/// </summary>
+public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> options, ICurrentUser currentUser)
+    : DbContext(options)
+{
+    /// <summary>The key of the owner filter in the EF Core model.</summary>
+    public const string OwnerFilterName = "Owner";
+
+    public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
+
+    /// <summary>
+    /// The owner the filter compares with. It is read from this context instance every time a
+    /// query runs. A value captured when the model was built would be shared by all contexts, because
+    /// EF Core builds the model once.
+    /// </summary>
+    public UserId CurrentOwnerId => currentUser.Id;
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        NumberSkillsInEntryOrder();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        NumberSkillsInEntryOrder();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ReqMapperDbContext).Assembly);
+
+        modelBuilder.Entity<TeamMember>().HasQueryFilter(OwnerFilterName, member => member.OwnerId == CurrentOwnerId);
+    }
+
+    // PostgreSQL returns rows in no guaranteed order, and a list has no key of its own, so each
+    // skill stores its place in the list. Numbering by list index after every change keeps the
+    // column equal to the entry order, and an unchanged skill keeps its number (no UPDATE).
+    private void NumberSkillsInEntryOrder()
+    {
+        List<TeamMember> members = [.. ChangeTracker.Entries<TeamMember>()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Unchanged)
+            .Select(entry => entry.Entity)];
+
+        foreach (TeamMember member in members)
+        {
+            for (int position = 0; position < member.Skills.Count; position++)
+            {
+                Entry(member.Skills[position]).Property<int>(TeamMemberConfiguration.PositionColumn).CurrentValue = position;
+            }
+        }
+    }
+}

@@ -1,0 +1,19 @@
+<rm-field-shell [fieldId]="fieldId()" [label]="label()" [hint]="hint()" [errors]="errors()">
+  <select
+    #control
+    class="control"
+    [id]="fieldId()"
+    [attr.aria-invalid]="invalid() ? 'true' : null"
+    [attr.aria-describedby]="describedBy()"
+    (change)="value.set(control.value)"
+  >
+    @if (placeholder(); as placeholderText) {
+      <option value="" [selected]="value() === ''">{{ placeholderText }}</option>
+    }
+    @for (option of options(); track option.value) {
+      <option [value]="option.value" [selected]="option.value === value()">
+        {{ option.label }}
+      </option>
+    }
+  </select>
+</rm-field-shell>

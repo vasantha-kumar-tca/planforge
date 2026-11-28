@@ -1,0 +1,24 @@
+# Local PostgreSQL for development and for the database tests (ADR 0019).
+# Start it with: docker compose up -d --wait
+name: reqmapper
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: reqmapper
+      POSTGRES_PASSWORD: ${REQMAPPER_POSTGRES_PASSWORD:-reqmapper-dev-only}
+      POSTGRES_DB: reqmapper
+    ports:
+      # Loopback only: the server is never reachable from the network.
+      - "127.0.0.1:${REQMAPPER_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # From image 18 the volume is mounted at /var/lib/postgresql, not .../data.
+      - reqmapper-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reqmapper -d reqmapper"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+volumes:
+  reqmapper-postgres-data:

@@ -3,6 +3,13 @@
 Supports [ADR 0016](../adr/0016-knowledge-base-of-reference-projects.md). Evaluated 2026-11-27
 with the `evaluate-dependency` checklist. **Nothing has been added to any project yet.**
 
+> **Note (2026-11-27)**: the app database moves from SQLite to PostgreSQL
+> ([ADR 0019](../adr/0019-postgresql-on-localhost-for-the-app-database.md), user decision).
+> The vector-store row and the sqlite-vec entries below assume SQLite and are not valid as
+> written. Not redesigned here: before the knowledge base is scheduled, re-evaluate a plain
+> column searched in C# against the pgvector extension (`Pgvector.EntityFrameworkCore`, and an
+> image that ships pgvector instead of `postgres:18`).
+
 ## Recommendation
 
 | Concern | Package | Verdict |

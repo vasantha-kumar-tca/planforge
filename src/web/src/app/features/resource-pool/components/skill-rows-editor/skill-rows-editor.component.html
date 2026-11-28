@@ -1,0 +1,54 @@
+<fieldset class="group" [attr.aria-describedby]="describedBy()">
+  <legend class="legend">Skills</legend>
+  <p class="hint" [id]="hintId()">
+    Proficiency: {{ minimumProficiency() }} is the lowest, {{ maximumProficiency() }} the highest.
+  </p>
+  @if (groupErrors().length > 0) {
+    <div class="errors" [id]="errorId()">
+      @for (error of groupErrors(); track $index) {
+        <p class="error"><span class="visually-hidden">Error: </span>{{ error }}</p>
+      }
+    </div>
+  }
+
+  @for (row of rowViews(); track $index) {
+    <fieldset class="row">
+      <legend class="row-legend">{{ row.legend }}</legend>
+      <div class="row-fields">
+        <rm-text-field
+          class="field-name"
+          label="Name"
+          autocomplete="off"
+          [fieldId]="row.nameId"
+          [errors]="row.errors.name"
+          [value]="row.name"
+          (valueChange)="editName($index, $event)"
+        />
+        <rm-select-field
+          class="field-proficiency"
+          label="Proficiency"
+          placeholder="Select"
+          [fieldId]="row.proficiencyId"
+          [errors]="row.errors.proficiency"
+          [options]="options()"
+          [value]="row.proficiency"
+          (valueChange)="editProficiency($index, $event)"
+        />
+        <button
+          rmButton
+          class="remove"
+          type="button"
+          size="compact"
+          [attr.aria-label]="row.removeLabel"
+          (click)="removeRow($index)"
+        >
+          Remove
+        </button>
+      </div>
+    </fieldset>
+  }
+
+  <button #addButton rmButton class="add" type="button" [id]="addButtonId()" (click)="addRow()">
+    Add skill
+  </button>
+</fieldset>

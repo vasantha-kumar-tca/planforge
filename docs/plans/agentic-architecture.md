@@ -613,9 +613,11 @@ Not built in v1. Recorded here so v1 does not block it.
   summary, blueprint choices, tasks with estimates. No names, assignments or raw chunks.
   Background job; unmarking deletes the items.
 - **Embeddings and store**: `IEmbeddingGenerator` from a LiteLLM proxy entry in
-  `Llm:Endpoints` with `Embeddings: true` (key required, no fallback); vectors as BLOBs in SQLite
-  with model ID and dimensions; exact cosine ranking in C# (`TensorPrimitives`). sqlite-vec
-  avoided for now.
+  `Llm:Endpoints` with `Embeddings: true` (key required, no fallback); vectors stored with model
+  ID and dimensions; exact cosine ranking in C# (`TensorPrimitives`). *Note (2026-11-27): this
+  was written for SQLite (BLOB column, sqlite-vec avoided). The app database is now PostgreSQL
+  ([ADR 0019](../adr/0019-postgresql-on-localhost-for-the-app-database.md)), so the vector
+  store must be re-decided before this item starts; pgvector becomes an option.*
 - **Ownership**: `KnowledgeItem` and `KnowledgeItemEmbedding` carry `OwnerId` with the global
   filter; the adapter runs in the owner scope.
 - **Use in prompts**: C# builds the queries; results arrive as a delimited untrusted block with

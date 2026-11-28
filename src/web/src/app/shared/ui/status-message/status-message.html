@@ -1,0 +1,10 @@
+<div class="region" role="status">
+  @if (message(); as text) {
+    <div class="panel">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M5 13l4 4L19 7" fill="none" stroke="currentColor" stroke-width="2.5" />
+      </svg>
+      <p class="text">{{ text }}</p>
+    </div>
+  }
+</div>

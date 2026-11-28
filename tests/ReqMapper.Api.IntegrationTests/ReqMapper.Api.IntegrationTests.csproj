@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\..\src\App\ReqMapper.Api\ReqMapper.Api.csproj" />
+    <ProjectReference Include="..\ReqMapper.Testing.Database\ReqMapper.Testing.Database.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />

@@ -1,0 +1,12 @@
+<label class="label" [for]="fieldId()">{{ label() }}</label>
+@if (hint(); as hintText) {
+  <p class="hint" [id]="hintId()">{{ hintText }}</p>
+}
+@if (errors().length > 0) {
+  <div class="errors" [id]="errorId()">
+    @for (error of errors(); track $index) {
+      <p class="error"><span class="visually-hidden">Error: </span>{{ error }}</p>
+    }
+  </div>
+}
+<ng-content />

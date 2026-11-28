@@ -1,0 +1,28 @@
+<rm-dialog
+  size="sm"
+  [open]="open()"
+  [heading]="heading()"
+  [busy]="busy()"
+  [descriptionId]="messageId"
+  (cancelRequested)="cancel()"
+>
+  <p class="message" [id]="messageId">{{ message() }}</p>
+  @if (error(); as errorText) {
+    <p class="error" role="alert"><span class="visually-hidden">Error: </span>{{ errorText }}</p>
+  }
+  <ng-container rmDialogFooter>
+    <button rmButton type="button" variant="secondary" data-initial-focus (click)="cancel()">
+      Cancel
+    </button>
+    <button
+      rmButton
+      type="button"
+      variant="danger"
+      [busy]="busy()"
+      [busyLabel]="busyLabel()"
+      (click)="confirmed.emit()"
+    >
+      {{ confirmLabel() }}
+    </button>
+  </ng-container>
+</rm-dialog>

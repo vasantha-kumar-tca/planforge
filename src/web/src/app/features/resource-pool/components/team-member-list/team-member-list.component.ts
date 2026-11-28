@@ -1,0 +1,68 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+} from '@angular/core';
+import { Button } from '../../../../shared/ui/button/button';
+import { SkillChip } from '../../../../shared/ui/skill-chip/skill-chip';
+import { type MemberSkill, type TeamMember } from '../../data-access/models/team-member.model';
+import { formatHours } from '../../hours-format';
+
+export type MemberRowAction = 'edit' | 'delete';
+
+interface MemberRow {
+  readonly id: string;
+  readonly name: string;
+  readonly hoursLabel: string;
+  readonly skills: readonly MemberSkill[];
+  readonly editLabel: string;
+  readonly deleteLabel: string;
+}
+
+function toRow(member: TeamMember): MemberRow {
+  return {
+    id: member.id,
+    name: member.name,
+    hoursLabel: `${formatHours(member.weeklyCapacityHours)} h per week`,
+    skills: member.skills,
+    editLabel: `Edit ${member.name}`,
+    deleteLabel: `Delete ${member.name}`,
+  };
+}
+
+/**
+ * The team members, one row each, in the order given. It shows what the API sent and asks for
+ * Edit or Delete by member `id`; it decides nothing. The page can return focus to a row button
+ * with `focusAction`.
+ */
+@Component({
+  selector: 'rm-team-member-list',
+  imports: [Button, SkillChip],
+  templateUrl: './team-member-list.component.html',
+  styleUrl: './team-member-list.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TeamMemberListComponent {
+  readonly members = input.required<readonly TeamMember[]>();
+  readonly editRequested = output<string>();
+  readonly deleteRequested = output<string>();
+
+  protected readonly rows = computed(() => this.members().map(toRow));
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Moves focus to a row's Edit or Delete button, found by member `id` so a rename cannot lose it. */
+  focusAction(memberId: string, action: MemberRowAction): void {
+    const buttons =
+      this.host.nativeElement.querySelectorAll<HTMLButtonElement>('button[data-action]');
+    Array.from(buttons)
+      .find(
+        (button) => button.dataset['memberId'] === memberId && button.dataset['action'] === action,
+      )
+      ?.focus();
+  }
+}

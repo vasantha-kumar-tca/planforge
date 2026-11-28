@@ -32,7 +32,13 @@ module.exports = defineConfig([
       ],
       '@angular-eslint/component-selector': [
         'error',
-        { type: 'element', prefix: 'rm', style: 'kebab-case' },
+        // Attribute selectors are allowed for components that enhance a native element, such as
+        // `button[rmButton]`: see docs/adr/0018-attribute-selectors-for-components-on-native-elements.md
+        // and docs/ux/design-system.md (Button).
+        [
+          { type: 'element', prefix: 'rm', style: 'kebab-case' },
+          { type: 'attribute', prefix: 'rm', style: 'camelCase' },
+        ],
       ],
       '@angular-eslint/prefer-on-push-component-change-detection': 'error',
       '@angular-eslint/prefer-signals': 'error',

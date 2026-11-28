@@ -18,7 +18,7 @@ cleverness, and every shortcut has to be justified in writing.
 | `src/Agents/ReqMapper.Agents.Presentation` | Optional .pptx deck add-on |
 | `src/App/ReqMapper.Domain` | Entities, value objects, domain rules. No framework code. |
 | `src/App/ReqMapper.Application` | Use cases, application DTOs, ports for persistence |
-| `src/App/ReqMapper.Infrastructure` | EF Core + SQLite, LLM provider, adapters for the agents library's ports |
+| `src/App/ReqMapper.Infrastructure` | EF Core + PostgreSQL, LLM provider, adapters for the agents library's ports |
 | `src/App/ReqMapper.Api` | ASP.NET Core minimal API endpoints; the composition root |
 | `src/web/` | Angular frontend |
 | `tests/` | One test project per source project, plus `ReqMapper.ArchitectureTests` |
@@ -30,9 +30,11 @@ Dependency direction and the reasons for it: [docs/architecture.md](docs/archite
 
 ## Commands
 
-Run from the repository root unless noted.
+Run from the repository root unless noted. One-time prerequisite (Docker Desktop required): run
+`docker compose up -d --wait` first; the database tests need that PostgreSQL server running.
 
 ```
+docker compose up -d --wait                 # start PostgreSQL (returns when healthy)
 dotnet build ReqMapper.slnx                 # backend build (warnings are errors)
 dotnet test --solution ReqMapper.slnx        # backend tests (Microsoft Testing Platform)
 dotnet run --project src/App/ReqMapper.Api   # API on http://localhost:5080

@@ -1,4 +1,13 @@
 import { type Routes } from '@angular/router';
 
 /** Feature routes are lazy-loaded: each feature adds one loadChildren or loadComponent entry. */
-export const routes: Routes = [];
+export const routes: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'resource-pool' },
+  {
+    path: 'resource-pool',
+    loadChildren: () =>
+      import('./features/resource-pool/resource-pool.routes').then(
+        (module) => module.RESOURCE_POOL_ROUTES,
+      ),
+  },
+];

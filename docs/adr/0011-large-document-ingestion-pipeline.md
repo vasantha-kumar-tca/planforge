@@ -2,7 +2,9 @@
 
 - **Status**: Accepted; superseded in part by
   [0014](0014-deterministic-planning-workflow-with-csharp-allocation.md) (the shape of
-  `IRequirementsDocumentSource`; the rest stands)
+  `IRequirementsDocumentSource`) and by
+  [0019](0019-postgresql-on-localhost-for-the-app-database.md) (job state lives in PostgreSQL,
+  not SQLite); the rest stands
 - **Date**: 2026-11-27
 
 ## Context

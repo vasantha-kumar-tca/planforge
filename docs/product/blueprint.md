@@ -17,7 +17,7 @@ stated preferences, then available team skills, then technical fit), breaks it i
 | Frontend | Angular: a clean 3-view workspace with live agent progress updates |
 | Backend API | ASP.NET Core Web API (.NET 10) |
 | Agent framework | Microsoft Agent Framework: multi-agent workflows, deterministic C# tools, human-in-the-loop checkpoints, modular Agent Skills |
-| Storage | Local SQLite: resource pool, skill aliases, projects, documents, plan versions. Uploaded files on the local disk. |
+| Storage | PostgreSQL on localhost, started with Docker Compose: resource pool, skill aliases, projects, documents, plan versions, workflow checkpoints. Uploaded files on the local disk. (User decision 2026-11-27, replacing SQLite; [ADR 0019](../adr/0019-postgresql-on-localhost-for-the-app-database.md)) |
 | AI model | Any OpenAI-compatible endpoint (e.g. DeepSeek, Google Gemini, or a LiteLLM proxy in front of them), with endpoint, model and ordered fallbacks chosen **per agent** by configuration; always behind `IChatClient` ([ADR 0010](../adr/0010-openai-compatible-endpoints-with-per-agent-models.md)) |
 | Document ingestion | Streamed upload, background extraction and chunking: PdfPig (PDF), Open XML SDK (`.docx`, `.pptx`) ([ADR 0011](../adr/0011-large-document-ingestion-pipeline.md)) |
 | Planning run | A fixed Agent Framework workflow; a deterministic C# allocator assigns, agents explain ([ADR 0014](../adr/0014-deterministic-planning-workflow-with-csharp-allocation.md)) |
@@ -259,8 +259,11 @@ contain them as rules to follow.
   on the number of package entries to stop zip bombs.
 - **NFR-5 Deterministic checks.** Hours, capacity, matching, pool counts, gaps and plan diffs
   are C# code with unit tests. LLM output that breaks a checked invariant is rejected.
-- **NFR-6 Data location.** The SQLite database (pool, aliases, projects, plans) and uploaded
-  files stay on the local machine, and the API listens on localhost only. Data leaves the
+- **NFR-6 Data location.** The PostgreSQL database (pool, aliases, projects, plans,
+  checkpoints) runs on the local machine and listens on localhost only (`127.0.0.1`); uploaded
+  files stay on the local disk, and the API listens on localhost only. (User decision
+  2026-11-27: PostgreSQL in a local Docker container replaces SQLite,
+  [ADR 0019](../adr/0019-postgresql-on-localhost-for-the-app-database.md).) Data leaves the
   machine only to configured services:
   - **LLM endpoints**, including fallbacks (and, behind a proxy, the providers it forwards to):
     document text, the digest's quotes, and the pool data agents need (member IDs, display

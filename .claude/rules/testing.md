@@ -24,7 +24,14 @@ understand a feature's behaviour from its test names alone.
   `...Builder`/factory helpers in a `TestData/` folder.
 - No real network, no real LLM, no shared mutable state, no `Thread.Sleep`, no dependence on
   test order or the current time (inject `TimeProvider`; use `FakeTimeProvider`).
-- Integration tests use a fresh SQLite in-memory database per test class.
+- Database tests use PostgreSQL through the `tests/ReqMapper.Testing.Database` library. Each
+  database test class gets its own throwaway `reqmapper_test_<random>` database on the local
+  server (`REQMAPPER_TEST_POSTGRES` when set, otherwise the compose server), dropped afterwards.
+  `MigrateAsync` runs once per class, and each test gets a fresh owner.
+- Only `ReqMapper.Infrastructure.Tests` database classes and `ReqMapper.Api.IntegrationTests` need
+  PostgreSQL; unit tests never connect. If the server is down, database tests fail with the
+  "Start PostgreSQL: docker compose up -d --wait" message. They are never skipped, and
+  Testcontainers is not used.
 - Use `TestContext.Current.CancellationToken` for async calls.
 
 ## What must be tested

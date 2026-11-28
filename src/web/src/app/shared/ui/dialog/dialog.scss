@@ -1,0 +1,73 @@
+@use 'breakpoints' as bp;
+
+// Narrow screens: full screen. Header and footer sit outside the scrolling body, so they never
+// cover a focused field.
+.dialog {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+    animation: rm-dialog-in var(--motion-duration-base) var(--motion-easing-standard);
+  }
+
+  &::backdrop {
+    background: var(--color-backdrop);
+  }
+
+  @media (min-width: bp.$breakpoint-medium) {
+    width: min(var(--size-dialog-md), 100vw - 2 * var(--space-4));
+    height: auto;
+    max-height: 90dvh;
+    margin: auto;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-dialog);
+
+    &.small {
+      width: min(var(--size-dialog-sm), 100vw - 2 * var(--space-4));
+    }
+  }
+}
+
+.header,
+.footer {
+  flex: none;
+  padding: var(--space-5);
+}
+
+.header {
+  padding-bottom: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.body {
+  flex: 1 1 auto;
+  padding: var(--space-1) var(--space-5);
+  overflow-y: auto;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+
+@keyframes rm-dialog-in {
+  from {
+    opacity: 0;
+  }
+}

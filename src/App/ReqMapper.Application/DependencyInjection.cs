@@ -1,15 +1,31 @@
 using Microsoft.Extensions.DependencyInjection;
+using ReqMapper.Application.Integrations.GetLlmEndpointStatus;
+using ReqMapper.Application.ResourcePool.AddTeamMember;
+using ReqMapper.Application.ResourcePool.DeleteTeamMember;
+using ReqMapper.Application.ResourcePool.GetTeamMember;
+using ReqMapper.Application.ResourcePool.GetTeamMemberRules;
+using ReqMapper.Application.ResourcePool.ListTeamMembers;
+using ReqMapper.Application.ResourcePool.UpdateTeamMember;
 
 namespace ReqMapper.Application;
 
 /// <summary>
-/// Registers the application layer: use cases and their validators.
+/// Registers the application layer: one handler per use case, each called directly (ADR 0005).
+/// The ports the handlers need are registered by the infrastructure layer.
 /// </summary>
 public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
+
+        services.AddScoped<ListTeamMembersHandler>();
+        services.AddScoped<GetTeamMemberHandler>();
+        services.AddScoped<AddTeamMemberHandler>();
+        services.AddScoped<UpdateTeamMemberHandler>();
+        services.AddScoped<DeleteTeamMemberHandler>();
+        services.AddScoped<GetTeamMemberRulesHandler>();
+        services.AddScoped<GetLlmEndpointStatusHandler>();
 
         return services;
     }

@@ -1,6 +1,6 @@
 ---
 name: backend-dev
-description: Implements backend code in ReqMapper's Domain, Application, Infrastructure and Api projects (C#/.NET 10, EF Core + SQLite, minimal APIs), with unit and integration tests. Use for any backend step of an approved plan, or a backend bug fix. Not for src/Agents (use ai-agent-engineer) or the Angular app.
+description: Implements backend code in ReqMapper's Domain, Application, Infrastructure and Api projects (C#/.NET 10, EF Core + PostgreSQL, minimal APIs), with unit and integration tests. Use for any backend step of an approved plan, or a backend bug fix. Not for src/Agents (use ai-agent-engineer) or the Angular app.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 skills:

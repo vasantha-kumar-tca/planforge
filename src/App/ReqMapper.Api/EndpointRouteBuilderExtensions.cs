@@ -1,3 +1,6 @@
+using ReqMapper.Api.Endpoints.Integrations;
+using ReqMapper.Api.Endpoints.ResourcePool;
+
 namespace ReqMapper.Api;
 
 /// <summary>
@@ -9,6 +12,8 @@ internal static class EndpointRouteBuilderExtensions
     public static IEndpointRouteBuilder MapApiEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapHealthChecks("/health");
+        app.MapResourcePoolEndpoints();
+        app.MapIntegrationsEndpoints();
 
         return app;
     }

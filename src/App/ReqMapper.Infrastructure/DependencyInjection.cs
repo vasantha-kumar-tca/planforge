@@ -1,6 +1,16 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using ReqMapper.Agents;
+using ReqMapper.Application.Ownership;
+using ReqMapper.Application.ResourcePool;
+using ReqMapper.Domain.ResourcePool;
+using ReqMapper.Infrastructure.Ownership;
+using ReqMapper.Infrastructure.Persistence;
+using ReqMapper.Infrastructure.Persistence.Repositories;
+using ReqMapper.Infrastructure.Persistence.Seeding;
+using ReqMapper.Infrastructure.Planning;
 
 namespace ReqMapper.Infrastructure;
 
@@ -15,7 +25,61 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        services.AddReqMapperAgents();
+        services
+            .AddOwnership()
+            .AddPlanningPolicy()
+            .AddPersistence()
+            .AddReqMapperAgents();
+
+        return services;
+    }
+
+    private static IServiceCollection AddOwnership(this IServiceCollection services)
+    {
+        services.AddOptions<OwnershipOptions>()
+            .BindConfiguration(OwnershipOptions.SectionName)
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<OwnershipOptions>, OwnershipOptionsValidator>();
+
+        services.AddSingleton<ICurrentUser, SingleUserCurrentUser>();
+
+        return services;
+    }
+
+    private static IServiceCollection AddPlanningPolicy(this IServiceCollection services)
+    {
+        services.AddOptions<PlanningPolicyOptions>()
+            .BindConfiguration(PlanningPolicyOptions.SectionName)
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<PlanningPolicyOptions>, PlanningPolicyOptionsValidator>();
+
+        services.AddSingleton(provider =>
+        {
+            PlanningPolicyOptions policy = provider.GetRequiredService<IOptions<PlanningPolicyOptions>>().Value;
+            return new WeeklyCapacityPolicy(policy.DefaultWeeklyCapacityHours, policy.MaximumWeeklyCapacityHours);
+        });
+
+        return services;
+    }
+
+    private static IServiceCollection AddPersistence(this IServiceCollection services)
+    {
+        services.AddOptions<PersistenceOptions>()
+            .BindConfiguration(PersistenceOptions.SectionName)
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<PersistenceOptions>, PersistenceOptionsValidator>();
+
+        services.AddDbContext<ReqMapperDbContext>((provider, builder) =>
+        {
+            string connectionString = provider.GetRequiredService<IOptions<PersistenceOptions>>().Value.ConnectionString;
+
+            // No retrying execution strategy: an unreachable database must fail fast (D14).
+            builder.UseNpgsql(connectionString);
+        });
+
+        services.AddScoped<ITeamMemberRepository, TeamMemberRepository>();
+        services.AddScoped<SampleTeamSeeder>();
+        services.AddHostedService<DatabaseInitializer>();
 
         return services;
     }

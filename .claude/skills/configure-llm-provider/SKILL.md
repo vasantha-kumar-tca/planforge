@@ -1,6 +1,6 @@
 ---
 name: configure-llm-provider
-description: AI-agent-engineer recipe for the host-side LLM setup in ReqMapper.Infrastructure - generic OpenAI-compatible endpoints from validated options (ValidateOnStart), keys from user secrets, SDK retries plus a StructuredOutputChatClient per endpoint, a FallbackChatClient per agent registered as a keyed IChatClient, logging/OpenTelemetry, and a startup endpoint check. No provider-named code; endpoint and model choice never leak into the agents library.
+description: AI-agent-engineer recipe for the host-side LLM setup in ReqMapper.Infrastructure - generic OpenAI-compatible endpoints from validated options (ValidateOnStart), opt-in LLM configuration kept in user secrets, SDK retries (plus a StructuredOutputChatClient per endpoint once its first caller exists), a FallbackChatClient per agent registered as a keyed IChatClient, logging/OpenTelemetry, and a background startup endpoint check. No provider-named code; endpoint and model choice never leak into the agents library.
 context: fork
 agent: ai-agent-engineer
 ---
@@ -15,8 +15,9 @@ $ARGUMENTS
 
 Location: `src/App/ReqMapper.Infrastructure/Ai/`. Decision records: ADR 0003 (`IChatClient` is
 the only way to a model), ADR 0010 (OpenAI-compatible endpoints, model per agent) and, for the
-checks that involve external tools, ADR 0015. Read ADR 0010 before you start; this recipe is
-how to build it, not why.
+checks that involve external tools, ADR 0015, and ADR 0017 (LLM configuration is opt-in and
+lives in user secrets). Read ADR 0010 and ADR 0017 before you start; this recipe is how to build
+them, not why.
 
 **One concept: an OpenAI-compatible endpoint.** DeepSeek, Gemini, a LiteLLM proxy or Ollama are
 configuration entries, never classes, enums, `switch` cases or `if` branches. A quirk is a
@@ -33,9 +34,10 @@ public sealed class LlmOptions
 {
     public const string SectionName = "Llm";
     public Dictionary<string, LlmEndpointOptions> Endpoints { get; init; } = [];
-    public required LlmRouteOptions Default { get; init; }
+    public LlmRouteOptions? Default { get; init; }    // null only when not configured (ADR 0017)
     public Dictionary<string, LlmRouteOptions> Agents { get; init; } = [];   // key: AgentNames.*
     public LlmResilienceOptions Resilience { get; init; } = new();
+    public LlmStartupProbeOptions StartupProbe { get; init; } = new();
 }
 
 public sealed class LlmEndpointOptions
@@ -67,7 +69,18 @@ public sealed class LlmResilienceOptions
     public int MaxRetriesPerEndpoint { get; init; } = 2;                       // per endpoint, not per chain
     public TimeSpan AttemptTimeout { get; init; } = TimeSpan.FromSeconds(120); // one attempt, not the whole call
 }
+
+public sealed class LlmStartupProbeOptions
+{
+    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(15);         // the whole probe, all endpoints
+}
 ```
+
+**All or nothing (ADR 0017).** When `Llm:Endpoints`, `Llm:Default` and `Llm:Agents` are all
+empty, the LLM is *not configured*. That is valid: the app starts, logs one warning naming the
+settings to set, registers no `IChatClient`, and the endpoint status reports `NotConfigured`.
+As soon as any of the three has content, every rule below applies in full, with no exceptions.
+So `Default` is optional only in the not-configured case; otherwise it is required.
 
 The property is `Fallbacks` (plural) because the configuration key is `Fallbacks`. A name that
 does not match binds silently to an empty list, so a test binds the ADR's JSON and asserts the
@@ -77,6 +90,9 @@ Bind with `AddOptions<LlmOptions>().BindConfiguration(LlmOptions.SectionName)`, 
 `IValidateOptions<LlmOptions>` validator, and `.ValidateOnStart()`. The validator rejects, with a
 message naming the offending config path:
 
+- a partial configuration: `Llm:Default` missing while `Llm:Endpoints` or `Llm:Agents` has
+  content, or `Llm:Default` / `Llm:Agents` present while `Llm:Endpoints` is empty (their routes
+  name unknown endpoints);
 - a route (default, agent or fallback entry) that references an unknown endpoint;
 - a missing model after falling back to the endpoint's `Model`;
 - a `BaseUrl` that is not an absolute `http`/`https` URI;
@@ -86,7 +102,11 @@ message naming the offending config path:
 - an agent whose `AgentDescriptor` has `RequiresToolCalling: true` but whose chain (primary +
   `Fallbacks`, or `Default` if it has no entry) contains no endpoint with `ToolCalling: true`;
 - `Resilience:MaxRetriesPerEndpoint` outside 0 to 5 (inclusive), or `Resilience:AttemptTimeout`
-  that is zero, negative or longer than 10 minutes.
+  that is zero, negative or longer than 10 minutes;
+- `StartupProbe:Timeout` that is zero, negative or longer than 2 minutes.
+
+The `Resilience` and `StartupProbe` rules apply even when the LLM is not configured, because
+those sections are checked in.
 
 The external-tools validator (`ExternalToolsOptions`, in `Infrastructure/Agents/ExternalTools/`,
 ADR 0015) adds the startup failures that cross both sections. Startup fails when:
@@ -130,11 +150,11 @@ var client = new OpenAIClient(
         RetryPolicy = new ClientRetryPolicy(resilience.MaxRetriesPerEndpoint),
         NetworkTimeout = resilience.AttemptTimeout,
     });
-IChatClient inner = client.GetChatClient(model).AsIChatClient();
-IChatClient endpointClient = new StructuredOutputChatClient(inner, endpoint.StructuredOutput);
+IChatClient endpointClient = client.GetChatClient(model).AsIChatClient();
 ```
 
-Per endpoint the pipeline is exactly **SDK client → `StructuredOutputChatClient`** (section 3).
+Per endpoint the pipeline is exactly the **SDK client**. From Day 2, when the first structured
+agent call exists, it becomes **SDK client → `StructuredOutputChatClient`** (section 3).
 OpenTelemetry and logging are **not** added here; they wrap the per-agent fallback client once
 (section 5), so one agent call is one logical span with its attempts tagged inside it.
 
@@ -154,6 +174,10 @@ retries by default; if they differ from the list in section 4, subclass `ClientR
 (override its retry decision) rather than adding another retry layer.
 
 ## 3. Structured output middleware (`Ai/Middleware/StructuredOutputChatClient.cs`)
+
+Build this with its first caller (Day 2), not before: no middleware without a caller. Until
+then `StructuredOutput` is still bound and validated (section 1), because it is part of the
+endpoint shape.
 
 A generic `DelegatingChatClient` constructed with the endpoint's `StructuredOutputSupport`:
 
@@ -208,6 +232,9 @@ For each entry in order:
 - for each entry in `Llm:Agents`, registers that pipeline as a keyed `IChatClient` under the agent
   name (`services.AddKeyedChatClient(AgentNames.X, ...)` or `AddKeyedSingleton<IChatClient>`).
 
+When the LLM is not configured (section 1), it registers only the options, the probe result
+cache (state `NotConfigured`) and the health check: no registry, no probe run, no `IChatClient`.
+
 The agents library resolves the keyed client by agent name and falls back to the unkeyed one;
 Infrastructure never tells the library which model it got. Check whether the pinned MAF
 `ChatClientAgent` already adds function invocation before calling `UseFunctionInvocation()`;
@@ -215,38 +242,48 @@ never add it twice.
 
 ## 6. Configuration and secrets
 
-`appsettings.json` / `appsettings.Development.json` hold base URLs, models, capabilities and
-routes (the shape in ADR 0010), never keys. The user sets keys; you never write them to a file:
+Checked-in `appsettings*.json` contain no LLM endpoints and no routes (ADR 0017). They hold
+only `Llm:Resilience` and `Llm:StartupProbe`, whose defaults are safe for everyone.
+
+`Llm:Endpoints`, `Llm:Default` and `Llm:Agents` all live in user secrets (or environment
+variables), not only the keys. The template is `docs/setup/llm-user-secrets.example.json`:
+base URLs, models, capabilities and routes, never keys. It is applied with one command; then
+the user sets each key. You never write a key to a file:
 
 ```
 dotnet user-secrets init --project src/App/ReqMapper.Api
+Get-Content docs/setup/llm-user-secrets.example.json -Raw | dotnet user-secrets set --project src/App/ReqMapper.Api
 dotnet user-secrets set "Llm:Endpoints:Gemini:ApiKey" "<key>" --project src/App/ReqMapper.Api
 dotnet user-secrets set "Llm:Endpoints:DeepSeek:ApiKey" "<key>" --project src/App/ReqMapper.Api
-dotnet user-secrets set "Llm:Endpoints:LiteLlm:ApiKey" "<litellm-master-or-virtual-key>" --project src/App/ReqMapper.Api
 ```
 
-Environment variable form: `Llm__Endpoints__Gemini__ApiKey`. Document the setup in the root
+A new endpoint (for example a LiteLLM proxy) is added to the example file first, then its key
+is set the same way. Environment variable form: `Llm__Endpoints__Gemini__ApiKey`. Document the setup in the root
 README "Run it" section (the docs owner edits the README if you are told not to touch docs).
 
 ## 7. Startup endpoint check (`Ai/LlmEndpointProbe.cs`, `Ai/LlmEndpointHealthCheck.cs`)
 
-Model calls cost money and quota, so a health probe never calls a model. The check is split in
-two:
+Model calls cost money and quota, so only the startup probe calls a model, once per start;
+health polling never does. The check is split in two:
 
-- **Probe, once at startup**: an `IHostedService` sends one minimal request (one short message,
-  a small output-token limit, a short timeout) to each configured endpoint, through the
-  registry's endpoint client, and stores the outcome per endpoint name (reachable or not, the
-  failure category such as timeout or HTTP status, and the probe time from `TimeProvider`) in a
-  singleton result cache. Endpoints are probed once each, however many routes use them. A
-  failing endpoint is logged (endpoint name and failure category) when the probe finishes.
+- **Probe, once at startup, in the background**: a `BackgroundService` sends one tiny chat
+  completion (one short user message, `MaxOutputTokens` set to a small named constant) to each
+  configured endpoint, through the registry's endpoint client. Endpoints are probed in parallel,
+  all under `Llm:StartupProbe:Timeout`, and once each, however many routes use them. Any HTTP
+  success counts as reachable; the content is not judged. The outcome per endpoint name
+  (reachable or not, the failure category such as timeout or HTTP status, the probe time from
+  `TimeProvider` and the duration) goes into a singleton result cache. A failing endpoint is
+  logged (endpoint name and failure category). The probe never blocks startup and never throws
+  out of `ExecuteAsync`. When the LLM is not configured, there is nothing to probe: the cache
+  reports `NotConfigured`.
 - **Health check, from the cache**: an `IHealthCheck` registered with `AddHealthChecks()` only
   reads the cache and never calls a model, so health polling costs nothing. Each endpoint is
   reported by name, an unreachable one as unhealthy (ADR 0010). The overall status is
-  `Healthy` if every endpoint is reachable, `Degraded` if the default chain has a reachable
+  `Healthy` if the LLM is not configured or every endpoint is reachable, `Degraded` if the default chain has a reachable
   entry but some endpoint does not, `Unhealthy` if no entry of the default chain is reachable,
   and `Degraded` with "probe not finished" while the startup probe is still running.
 
-Do not fail startup on a network error, because a failing endpoint's fallbacks may still serve:
+Never block or fail startup on a network error, because a failing endpoint's fallbacks may still serve:
 options validation fails startup, reachability is reported. Never include keys, prompts or
 response bodies in the cache or the result. A fresh reachability check means restarting the
 app; do not add a re-probe timer without a decision.
@@ -259,17 +296,19 @@ where the real SDK client is exercised.
 
 - **Options validation**: each rejection rule in section 1 has its own test (including the
   `AgentDescriptor` tool-calling rule), plus a valid multi-endpoint config with per-agent
-  routes and fallbacks. The `ExternalToolsOptions` rules in section 1 each have their own test
+  routes and fallbacks. All three sections empty is valid (not configured); each partial
+  configuration is rejected. The `ExternalToolsOptions` rules in section 1 each have their own test
   too. `Resilience` ranges are tested at their boundaries:
   `MaxRetriesPerEndpoint` -1 and 6 rejected, 0 and 5 accepted; `AttemptTimeout` zero, negative
-  and 10 minutes plus one second rejected, exactly 10 minutes accepted.
+  and 10 minutes plus one second rejected, exactly 10 minutes accepted; `StartupProbe:Timeout`
+  zero and 2 minutes plus one second rejected, exactly 2 minutes accepted.
 - **Options binding**: binding the ADR 0010 JSON example yields the `Fallbacks` lists in order
   (guards against a property name that silently binds to an empty list) and the `Resilience`
   values; an absent `Resilience` section gives the defaults (2 retries, 120 s).
 - **Registry**: base URL, model and `Authorization` header reach the fake handler; the same code
   path serves every endpoint; a 503 then 200 from the fake handler succeeds on the same endpoint
   within `MaxRetriesPerEndpoint`.
-- **Structured output middleware**: `JsonSchema` passes through; `JsonObject` sends JSON mode
+- **Structured output middleware** (with the middleware, Day 2): `JsonSchema` passes through; `JsonObject` sends JSON mode
   with the schema in the system message; `None` drops the format; a blank response is passed
   through unchanged (no retry here); the caller's `ChatOptions` are not mutated.
 - **Fallback client**:
@@ -283,10 +322,12 @@ where the real SDK client is exercised.
     naming the agent; the whole chain failing throws the last error;
   - streaming does not fall back after the first update.
 - **Keyed registration**: an agent with a route gets its own client; an agent without one gets
-  the default; OpenTelemetry and logging wrap the fallback client, not each endpoint client.
+  the default; OpenTelemetry and logging wrap the fallback client, not each endpoint client;
+  not configured registers no `IChatClient`.
 - **Startup probe**: each configured endpoint receives exactly one minimal request, even when
   several routes share it; a reachable endpoint, a timeout and a failing status are each stored
-  in the cache by endpoint name; no key or response body is stored.
+  in the cache by endpoint name; host start completes while a probe is still blocked; no key or
+  response body is stored.
 - **Health check**: reports healthy, degraded and unhealthy from a pre-filled cache, by endpoint
   name; reports "probe not finished" before the probe completes; running the health check
   several times sends no request to the fake handler or fake `IChatClient`.

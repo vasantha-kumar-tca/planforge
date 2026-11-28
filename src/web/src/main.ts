@@ -1,7 +1,7 @@
 import { bootstrapApplication } from '@angular/platform-browser';
-import { App } from './app/app';
 import { appConfig } from './app/app.config';
+import { AppShell } from './app/core/layout/app-shell/app-shell';
 
-bootstrapApplication(App, appConfig).catch((error: unknown) => {
+bootstrapApplication(AppShell, appConfig).catch((error: unknown) => {
   console.error(error);
 });

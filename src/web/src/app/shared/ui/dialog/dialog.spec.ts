@@ -1,0 +1,151 @@
+import { Component, signal } from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { requireElement } from '../testing/dom.testing';
+import { Dialog, type DialogSize } from './dialog';
+
+@Component({
+  imports: [Dialog],
+  template: `
+    <rm-dialog
+      [open]="open()"
+      [busy]="busy()"
+      [size]="size()"
+      heading="Add team member"
+      descriptionId="intro"
+      (cancelRequested)="cancelRequests.set(cancelRequests() + 1)"
+    >
+      <p id="intro">All fields are required.</p>
+      <input id="first-field" aria-label="First field" />
+      <input id="second-field" aria-label="Second field" data-initial-focus />
+      <button rmDialogFooter type="button">Save</button>
+    </rm-dialog>
+  `,
+})
+class Host {
+  readonly open = signal(false);
+  readonly busy = signal(false);
+  readonly size = signal<DialogSize>('md');
+  readonly cancelRequests = signal(0);
+}
+
+describe('Dialog', () => {
+  let fixture: ComponentFixture<Host>;
+  let opener: HTMLButtonElement;
+
+  function nativeDialog(): HTMLDialogElement {
+    return requireElement(fixture.nativeElement as HTMLElement, 'dialog', HTMLDialogElement);
+  }
+
+  async function setOpen(open: boolean): Promise<void> {
+    fixture.componentInstance.open.set(open);
+    await fixture.whenStable();
+  }
+
+  beforeEach(async () => {
+    opener = document.createElement('button');
+    opener.textContent = 'Add team member';
+    document.body.appendChild(opener);
+    fixture = TestBed.createComponent(Host);
+    await fixture.whenStable();
+    opener.focus();
+  });
+
+  afterEach(() => {
+    opener.remove();
+  });
+
+  it('stays closed until the owner opens it', () => {
+    expect(nativeDialog().open).toBe(false);
+  });
+
+  it('opens as a modal when open becomes true, and closes when it becomes false', async () => {
+    await setOpen(true);
+
+    expect(nativeDialog().open).toBe(true);
+
+    await setOpen(false);
+
+    expect(nativeDialog().open).toBe(false);
+  });
+
+  it('is named by its heading and described by the projected intro text', async () => {
+    await setOpen(true);
+
+    const dialog = nativeDialog();
+    const title = dialog.querySelector('h2');
+
+    expect(title?.textContent).toBe('Add team member');
+    expect(dialog.getAttribute('aria-labelledby')).toBe(title?.id);
+    expect(dialog.getAttribute('aria-describedby')).toBe('intro');
+  });
+
+  it('puts the footer buttons after the body content', async () => {
+    await setOpen(true);
+
+    const footer = nativeDialog().querySelector('footer');
+    const body = nativeDialog().querySelector('.body');
+
+    expect(footer?.querySelector('button')?.textContent).toBe('Save');
+    expect(body?.querySelector('#first-field')).not.toBeNull();
+    expect(body?.querySelector('button')).toBeNull();
+  });
+
+  it('moves focus to the element marked data-initial-focus when it opens', async () => {
+    await setOpen(true);
+
+    expect(document.activeElement?.id).toBe('second-field');
+  });
+
+  it('returns focus to the element that had it before the dialog opened', async () => {
+    await setOpen(true);
+
+    await setOpen(false);
+
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('does not fail when the opening element no longer exists on close', async () => {
+    await setOpen(true);
+    opener.remove();
+
+    await setOpen(false);
+
+    expect(nativeDialog().open).toBe(false);
+  });
+
+  describe('Escape (the native cancel event)', () => {
+    function pressEscape(): Event {
+      const event = new Event('cancel', { cancelable: true });
+      nativeDialog().dispatchEvent(event);
+      return event;
+    }
+
+    it('does not close the dialog itself; it asks the owner', async () => {
+      await setOpen(true);
+
+      const event = pressEscape();
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(fixture.componentInstance.cancelRequests()).toBe(1);
+      expect(nativeDialog().open).toBe(true);
+    });
+
+    it('is ignored while the owner reports busy', async () => {
+      await setOpen(true);
+      fixture.componentInstance.busy.set(true);
+      await fixture.whenStable();
+
+      const event = pressEscape();
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(fixture.componentInstance.cancelRequests()).toBe(0);
+    });
+  });
+
+  it('uses the small layout for a confirm-sized dialog', async () => {
+    fixture.componentInstance.size.set('sm');
+    await fixture.whenStable();
+
+    expect(nativeDialog().classList.contains('small')).toBe(true);
+  });
+});

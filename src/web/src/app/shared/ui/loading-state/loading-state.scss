@@ -1,0 +1,30 @@
+@use 'breakpoints' as bp;
+@use 'spinner';
+
+:host {
+  display: block;
+}
+
+.panel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+
+  @media (min-width: bp.$breakpoint-medium) {
+    justify-content: center;
+  }
+}
+
+.spinner {
+  @include spinner.spinner(1.5rem);
+
+  color: var(--color-primary);
+}
+
+.label {
+  margin: 0;
+}

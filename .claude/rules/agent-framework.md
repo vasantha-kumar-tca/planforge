@@ -16,7 +16,7 @@ ADR 0010 (endpoints and models), ADR 0014 (workflow, C# decides) and ADR 0015 (e
 
 ## Independence (enforced by architecture tests)
 
-- Nothing from `src/App/`, no EF Core, no ASP.NET Core, no SQLite, no provider SDK.
+- Nothing from `src/App/`, no EF Core, no ASP.NET Core, no PostgreSQL or Npgsql, no provider SDK.
 - **Abstractions** references only `Microsoft.Extensions.AI.Abstractions` (for `AIFunction`)
   and `Microsoft.Extensions.*.Abstractions`. No MAF types.
 - `Microsoft.Agents.AI*` (Microsoft Agent Framework) is referenced only by **Agents** and

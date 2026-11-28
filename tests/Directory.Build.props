@@ -1,5 +1,8 @@
 <Project>
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <!-- Defaults for test projects (xUnit, Shouldly, NSubstitute). A support library under tests/
+       that is not itself a test project (e.g. ReqMapper.Testing.Database) opts out in its own
+       csproj: IsTestProject=false, OutputType=Library, and <Using Remove=...> for the three below. -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>

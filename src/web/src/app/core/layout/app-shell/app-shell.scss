@@ -1,0 +1,86 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 10;
+  padding: var(--space-2) var(--space-4);
+  border: var(--size-border) solid var(--color-primary);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-weight: var(--font-weight-semibold);
+  transform: translateY(-300%);
+
+  &:focus {
+    transform: none;
+  }
+}
+
+.app-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--size-border) solid var(--color-border);
+  background: var(--color-surface);
+
+  @media (min-width: bp.$breakpoint-medium) {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-6);
+    padding-inline: var(--space-5);
+  }
+}
+
+.product-name {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.nav-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-link {
+  display: inline-block;
+  min-height: var(--size-target-min);
+  padding: var(--space-1) 0;
+  border-bottom: 3px solid transparent;
+  color: var(--color-primary);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.nav-link--current {
+  border-bottom-color: var(--color-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.app-content {
+  max-width: var(--size-content-max);
+  margin: 0 auto;
+  padding: var(--space-4);
+
+  @media (min-width: bp.$breakpoint-medium) {
+    padding: var(--space-5);
+  }
+
+  // Programmatic focus target of the skip link only; not a tab stop, so no ring is needed.
+  &:focus {
+    outline: none;
+  }
+}

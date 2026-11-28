@@ -37,6 +37,10 @@ Conditions: one Microsoft.Extensions.AI* version across the solution (11.0.1 per
   can be resumed (https://learn.microsoft.com/agent-framework/workflows/checkpoints).
 ```
 
+**Version note (2026-11-27, Day 1 plan)**: the `Microsoft.Extensions.AI*` family is pinned at
+10.11.1 rather than 11.0.1 (it still satisfies >= 10.11.0); see
+[day1-foundation-packages.md](day1-foundation-packages.md).
+
 `Microsoft.Agents.AI` 1.28.0 (MIT, 2026-11-06, ~14.3 M downloads) brings `ChatClientAgent`; same
 conditions and boundary. The rule is one family, `Microsoft.Agents.AI*`, allowed in
 `ReqMapper.Agents` and `ReqMapper.Agents.Presentation`; each project references only the

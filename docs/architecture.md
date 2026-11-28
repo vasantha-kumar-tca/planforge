@@ -12,7 +12,7 @@ flowchart LR
         Api["ReqMapper.Api<br/>minimal API endpoints<br/>composition root"]
         Application["ReqMapper.Application<br/>use cases, DTOs, ports"]
         Domain["ReqMapper.Domain<br/>entities, rules"]
-        Infrastructure["ReqMapper.Infrastructure<br/>EF Core + SQLite, ingestion and planning workers,<br/>IChatClient per agent, agent port adapters"]
+        Infrastructure["ReqMapper.Infrastructure<br/>EF Core + PostgreSQL, ingestion and planning workers,<br/>IChatClient per agent, agent port adapters"]
     end
     subgraph Lib["Reusable agents library (src/Agents), NuGet packages"]
         Abstractions["ReqMapper.Agents.Abstractions<br/>contracts + ports"]
@@ -22,6 +22,7 @@ flowchart LR
     Web["src/web<br/>Angular"] -- "HTTP /api" --> Api
     Api --> Application
     Api --> Infrastructure
+    Api -. "Domain.Results only (ADR 0021)" .-> Domain
     Application --> Domain
     Application --> Abstractions
     Infrastructure --> Application
@@ -39,11 +40,15 @@ Arrows point from a project to what it depends on. The rules (enforced by
   the ports it needs (e.g. repositories) and orchestrates use cases.
 - **Infrastructure** implements Application's ports and the agents library's ports
   (adapters), registers the LLM clients from the configured endpoints (one keyed `IChatClient`
-  per agent that has an `Llm:Agents` entry, plus the unkeyed default for all others), runs the
+  per agent that has an `Llm:Agents` entry, plus the unkeyed default for all others, or none
+  when the LLM is not configured), probes each endpoint once at startup, runs the
   document ingestion worker and the planning worker, and calls `AddReqMapperAgents()`. The
   adapters for the agents library's ports live in `ReqMapper.Infrastructure/Agents/` (MCP in
   `Agents/ExternalTools/`).
-- **Api** maps HTTP to use cases. It never touches agents or the database directly.
+- **Api** maps HTTP to use cases. It never touches agents or the database directly. From the
+  Domain it may use only the `ReqMapper.Domain.Results` namespace (`Result`, `Result<T>`,
+  `ResultError`, `ErrorType`), which the use cases return; it gets all data as Application DTOs
+  ([ADR 0021](adr/0021-api-may-use-the-domain-result-types.md)).
 - **Agents library**: Agents and Agents.Presentation use Microsoft Agent Framework and
   `Microsoft.Extensions.*` abstractions; Abstractions references only
   `Microsoft.Extensions.AI.Abstractions` (for `AIFunction`). The library gets its LLM
@@ -98,6 +103,85 @@ tools has none in its chain. Logs and traces name the endpoint and model that se
 Why: [ADR 0003](adr/0003-llm-access-through-ichatclient.md) (IChatClient only), superseded in
 part by [ADR 0010](adr/0010-openai-compatible-endpoints-with-per-agent-models.md) (endpoints,
 models per agent, fallback).
+
+**Configuration is opt-in.** Checked-in `appsettings*.json` hold only `Llm:Resilience` and
+`Llm:StartupProbe`. `Llm:Endpoints`, `Llm:Default` and `Llm:Agents` live in user secrets (or
+environment variables), applied from the
+checked-in example `docs/setup/llm-user-secrets.example.json` (no keys) as the README shows. It is all or nothing:
+
+| Situation | What happens |
+|---|---|
+| All three sections empty (a fresh clone) | The LLM is *not configured*: the app starts, logs one warning, registers no `IChatClient`, and the endpoint status reports `NotConfigured`. |
+| Anything present | Every ADR 0010 rule applies: `Llm:Default` is required, each endpoint needs a base URL, a key and a model, each route names a known endpoint and agent. A broken rule stops startup with the setting named. |
+
+From Day 2, a feature that needs a model treats "not configured" as an expected failure
+(a `Result` mapped to ProblemDetails), never a crash or a fake answer.
+
+**Startup probe.** Once per start, in the background, `LlmEndpointProbe`
+(`ReqMapper.Infrastructure/Ai/`) sends one tiny chat completion to each endpoint within
+`Llm:StartupProbe:Timeout` and caches the outcome. It never blocks or fails startup.
+`GET /api/integrations/llm-endpoints` and the `/health` check only read that cache, so polling
+them sends nothing to a provider. Why: [ADR 0017](adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md)
+(extends 0010). Details: [Day 1 plan](plans/day1-foundation.md).
+
+## Request flow: the Resource Pool
+
+The Day 1 feature shows the path every CRUD request takes. Rules are written once, in the
+Domain; the Api only translates.
+
+```mermaid
+sequenceDiagram
+    participant Web as Angular store
+    participant Api as ResourcePoolEndpoints (Api)
+    participant H as AddTeamMemberHandler (Application)
+    participant D as TeamMemberProfile, TeamMember (Domain)
+    participant R as TeamMemberRepository (Infrastructure, EF Core)
+    Web->>Api: POST /api/resource-pool/members
+    Api->>H: HandleAsync(request)
+    H->>D: TeamMemberProfile.Create(...) returns Result with every rule violation
+    alt valid
+        H->>D: TeamMember.Create(currentUser.Id, profile)
+        H->>R: Add, SaveChangesAsync (owner query filter on every read)
+        Api-->>Web: 201 TeamMemberResponse
+    else invalid
+        H-->>Api: Result failure (ResultError with Target, e.g. Skills[1].Name)
+        Api-->>Web: 400 ValidationProblem, keys camel-cased by ToProblem() (skills[1].name)
+    end
+```
+
+- `Result` and `ResultError` live in `ReqMapper.Domain/Results/`, because domain factories return
+  them and the Domain references nothing; Application returns the same types, and the Api reads
+  them. The Api may use nothing else from the Domain: only this namespace
+  ([ADR 0021](adr/0021-api-may-use-the-domain-result-types.md)).
+- `ResultHttpMapping.ToProblem()` in the Api is the only place a `Result` becomes HTTP: it maps
+  `ErrorType` to a status and `ResultError.Target` to a camelCase `errors` key in every path segment.
+- Every member has an `OwnerId`, set from `ICurrentUser` (a single built-in user in v1). The
+  `"Owner"` query filter in `ReqMapperDbContext` hides other owners' rows, so their IDs give
+  `404`, never `403` ([ADR 0012](adr/0012-single-user-v1-with-ownership-seam.md)).
+- The form's limits (default and maximum weekly hours, proficiency scale) come from
+  `GET /api/resource-pool/member-rules`, read from configuration and Domain constants; the UI
+  hard-codes none of them.
+- At every start, `DatabaseInitializer` applies the EF Core migrations. When that start applied
+  the first migration, it seeds a sample team once (Development only).
+
+## Database
+
+PostgreSQL 18 runs in Docker on the developer's machine ([ADR 0019](adr/0019-postgresql-on-localhost-for-the-app-database.md),
+a user decision that replaced SQLite):
+
+```mermaid
+flowchart LR
+    Compose["compose.yaml<br/>postgres:18, 127.0.0.1:5432, named volume"] --> Server[("PostgreSQL")]
+    Api["ReqMapper.Api<br/>DatabaseInitializer: migrate, then seed once"] -- "database reqmapper" --> Server
+    Tests["Infrastructure.Tests (database classes),<br/>Api.IntegrationTests"] -- "one reqmapper_test_* database<br/>per test class, dropped after" --> Server
+```
+
+- `docker compose up -d --wait` once, then `dotnet run` or `dotnet test`. The server listens on
+  `127.0.0.1` only (NFR-6) with a dev-only user and password; other environments set
+  `Persistence:ConnectionString` through user secrets or an environment variable.
+- If the server is down, the API does not start, and every database test fails at once; both
+  messages say how to start it. Domain, Application, Agents and architecture tests never need
+  it.
 
 ## Document ingestion
 
@@ -199,12 +283,14 @@ projects is planned for the next release ([ADR 0016](adr/0016-knowledge-base-of-
 |---|---|---|
 | LLM access | `Microsoft.Extensions.AI.IChatClient` only | [0003](adr/0003-llm-access-through-ichatclient.md) |
 | LLM endpoints | OpenAI-compatible endpoints; endpoint, model, capabilities and fallbacks per agent by configuration | [0010](adr/0010-openai-compatible-endpoints-with-per-agent-models.md) |
-| Document ingestion | Streamed upload, background extraction and chunking, map-reduce analysis with verified quotes | [0011](adr/0011-large-document-ingestion-pipeline.md) (superseded in part by [0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md)) |
+| LLM configuration | Opt-in, all or nothing; endpoints and routes in user secrets, none checked in; "not configured" is a valid state | [0017](adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md) |
+| Document ingestion | Streamed upload, background extraction and chunking, map-reduce analysis with verified quotes | [0011](adr/0011-large-document-ingestion-pipeline.md) (superseded in part by [0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) and [0019](adr/0019-postgresql-on-localhost-for-the-app-database.md)) |
+| Database | PostgreSQL on localhost via Docker Compose; EF Core migrations at startup; one database per test class on the same local server, no Testcontainers | [0019](adr/0019-postgresql-on-localhost-for-the-app-database.md) |
 | Ownership | Single user in v1; owner on every record, global owner query filter | [0012](adr/0012-single-user-v1-with-ownership-seam.md) |
 | Skill matching | Free-text skills, deterministic matching through user-confirmed alias groups | [0013](adr/0013-confirmed-skill-aliases-for-matching.md) |
 | Planning workflow | Fixed MAF workflow; C# allocator assigns, Resource Matcher explains; checkpoint 2 is app state | [0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
 | External tools | MCP owned by the host, supplied through `IExternalToolSource`; Microsoft Learn, HTTP only, two agents | [0015](adr/0015-external-mcp-tools-through-a-host-port.md) |
 | HTTP API | Minimal APIs, one explicit endpoint group per feature; no mediator library | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md) |
-| Errors | `Result` for expected failures → RFC 7807 ProblemDetails | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md) |
+| Errors | `Result` (in the Domain) for expected failures → RFC 7807 ProblemDetails via `ToProblem()`; the Api may use only the Domain's `Results` namespace | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md), [0021](adr/0021-api-may-use-the-domain-result-types.md) |
 | Testing | xUnit v3 on Microsoft Testing Platform, Shouldly, NSubstitute; Vitest | [0004](adr/0004-testing-stack.md) |
 | Build quality | Warnings as errors, analyzers, central package versions | [0006](adr/0006-strict-build-and-sdk.md) |

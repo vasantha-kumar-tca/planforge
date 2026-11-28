@@ -1,0 +1,7 @@
+// Breakpoints cannot be CSS custom properties (not allowed in media queries), so they are Sass
+// variables. Mobile first: the base styles are the narrow layout (below 600px).
+// Use: @use 'breakpoints' as bp; then @media (min-width: bp.$breakpoint-medium) { ... }
+// Source: docs/ux/design-system.md, "Breakpoints".
+
+$breakpoint-medium: 600px;
+$breakpoint-wide: 1024px;

@@ -36,10 +36,15 @@ Location: `src/App/ReqMapper.Application/<Feature>/<UseCase>/`, e.g.
 Keep handlers short and linear. Extract a private method or a small collaborator when a step
 grows, never a "helper" class.
 
-## Shared building blocks (create once, in `Application/Common/`)
+## Shared building blocks (create once)
 
-- `Result`, `Result<T>`, `Error` (code, message, type: Validation | NotFound | Conflict |
-  Failure). The Api maps `Error.Type` to HTTP status codes.
+- `Result`, `Result<T>`, `ResultError` (code, message, `ErrorType`: Validation | NotFound |
+  Conflict | Failure, optional target) live in `src/App/ReqMapper.Domain/Results/` (namespace
+  `ReqMapper.Domain.Results`), so Domain and Application both use them. Add
+  `using ReqMapper.Domain.Results;` where needed. The Api maps `ResultError.Type` to HTTP status
+  codes. Create results with the factories on the non-generic `Result`: `Result.Success()`,
+  `Result.Success<T>(value)`, `Result.Failure(error)` and `Result.Failure<T>(error)` (each also
+  takes a list of errors). `Result<T>` has no public factories.
 - Mapping lives in static `<Feature>Mappings` extension methods (`ToResponse()`), or, for agents,
   `ToAgentContract()` methods in Infrastructure adapters. No mapping library.
 

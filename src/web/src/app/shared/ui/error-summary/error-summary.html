@@ -1,0 +1,24 @@
+@if (items().length > 0) {
+  <div class="panel" #panel tabindex="-1" [attr.aria-labelledby]="headingId">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2" />
+      <path d="M12 7v6m0 3v1" fill="none" stroke="currentColor" stroke-width="2" />
+    </svg>
+    <div class="content">
+      <h2 class="heading" [id]="headingId">{{ heading() }}</h2>
+      <ul class="items" role="list">
+        @for (item of items(); track $index) {
+          <li>
+            @if (item.targetId; as targetId) {
+              <button type="button" class="item-link" (click)="focusField(targetId)">
+                {{ item.message }}
+              </button>
+            } @else {
+              {{ item.message }}
+            }
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+}

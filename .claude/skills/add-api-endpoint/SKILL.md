@@ -38,7 +38,8 @@ version.
 - Implement the port in `src/App/ReqMapper.Infrastructure/Persistence/Repositories/`.
 - Use `AsNoTracking()` for reads; project to what you need; pass the `CancellationToken`.
 - New entity or column: Fluent API configuration in `Persistence/Configurations/`, then
-  `dotnet ef migrations add <Name> --project src/App/ReqMapper.Infrastructure --startup-project src/App/ReqMapper.Api`.
+  `dotnet tool restore`, then
+  `dotnet ef migrations add <PascalCaseName> --project src/App/ReqMapper.Infrastructure --startup-project src/App/ReqMapper.Api --output-dir Persistence/Migrations`.
 - Register in `Infrastructure/DependencyInjection.cs`.
 
 ## 3. Api: the endpoint
@@ -61,7 +62,7 @@ internal static class ResourcePoolEndpoints
         Guid id, GetResourceHandler handler, CancellationToken cancellationToken)
     {
         Result<ResourceResponse> result = await handler.HandleAsync(new GetResourceQuery(id), cancellationToken);
-        return result.ToHttpResult();   // shared Result -> TypedResults/ProblemDetails mapping
+        return result.ToProblem();   // Http/ResultHttpMapping: ErrorType -> status, ProblemDetails
     }
 }
 ```

@@ -1,0 +1,170 @@
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { type TeamMember } from '../../data-access/models/team-member.model';
+import { TeamMemberListComponent } from './team-member-list.component';
+
+function member(overrides: Partial<TeamMember> & Pick<TeamMember, 'id' | 'name'>): TeamMember {
+  return {
+    weeklyCapacityHours: 40,
+    skills: [{ name: 'C#', proficiency: 5 }],
+    ...overrides,
+  };
+}
+
+const rahul = member({
+  id: 'id-rahul',
+  name: 'Rahul Mehta',
+  weeklyCapacityHours: 40,
+  skills: [
+    { name: 'C#', proficiency: 5 },
+    { name: 'ASP.NET Core', proficiency: 5 },
+    { name: 'Angular', proficiency: 3 },
+  ],
+});
+const mei = member({ id: 'id-mei', name: 'Mei Lin', weeklyCapacityHours: 37.5 });
+
+describe('TeamMemberListComponent', () => {
+  let fixture: ComponentFixture<TeamMemberListComponent>;
+  let editRequests: string[];
+  let deleteRequests: string[];
+
+  function root(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function items(): HTMLElement[] {
+    return Array.from(root().querySelectorAll<HTMLElement>('li.member'));
+  }
+
+  function buttonNamed(name: string): HTMLButtonElement {
+    const found = Array.from(root().querySelectorAll('button')).find(
+      (candidate) => candidate.getAttribute('aria-label') === name,
+    );
+    if (found === undefined) {
+      throw new Error(`No button named "${name}"`);
+    }
+    return found;
+  }
+
+  async function render(members: TeamMember[]): Promise<void> {
+    fixture = TestBed.createComponent(TeamMemberListComponent);
+    editRequests = [];
+    deleteRequests = [];
+    fixture.componentInstance.editRequested.subscribe((id) => editRequests.push(id));
+    fixture.componentInstance.deleteRequested.subscribe((id) => deleteRequests.push(id));
+    fixture.componentRef.setInput('members', members);
+    await fixture.whenStable();
+  }
+
+  it('renders one list item per member, in the order given, each with an h2 name', async () => {
+    await render([rahul, mei]);
+
+    expect(items()).toHaveLength(2);
+    expect(items().map((item) => item.querySelector('h2')?.textContent)).toEqual([
+      'Rahul Mehta',
+      'Mei Lin',
+    ]);
+  });
+
+  it('shows the weekly hours in their shortest form', async () => {
+    await render([member({ id: 'a', name: 'Forty', weeklyCapacityHours: 40.0 }), mei]);
+
+    expect(items().map((item) => item.querySelector('.hours')?.textContent)).toEqual([
+      '40 h per week',
+      '37.5 h per week',
+    ]);
+  });
+
+  it('shows one chip per skill, in entry order, readable with its proficiency', async () => {
+    await render([rahul]);
+
+    const chips = Array.from(items()[0]?.querySelectorAll('rm-skill-chip') ?? []);
+
+    expect(chips.map((chip) => chip.textContent.replace(/\s+/g, ' ').trim())).toEqual([
+      'C#, proficiency 5',
+      'ASP.NET Core, proficiency 5',
+      'Angular, proficiency 3',
+    ]);
+  });
+
+  it('labels the chip list "Skills"', async () => {
+    await render([rahul]);
+
+    expect(items()[0]?.querySelector('ul')?.getAttribute('aria-label')).toBe('Skills');
+  });
+
+  it('lists two members with the same name as two separate items', async () => {
+    await render([member({ id: 'a', name: 'Alex Kim' }), member({ id: 'b', name: 'Alex Kim' })]);
+
+    expect(items()).toHaveLength(2);
+    expect(root().querySelectorAll('button[aria-label="Edit Alex Kim"]')).toHaveLength(2);
+  });
+
+  it('renders no items for an empty list (the page shows the empty state)', async () => {
+    await render([]);
+
+    expect(items()).toHaveLength(0);
+  });
+
+  it('gives each row Edit and Delete buttons whose names start with their visible text', async () => {
+    await render([rahul]);
+
+    expect(buttonNamed('Edit Rahul Mehta').textContent.trim()).toBe('Edit');
+    expect(buttonNamed('Delete Rahul Mehta').textContent.trim()).toBe('Delete');
+  });
+
+  it('asks to edit a member by id', async () => {
+    await render([rahul, mei]);
+
+    buttonNamed('Edit Mei Lin').click();
+
+    expect(editRequests).toEqual(['id-mei']);
+    expect(deleteRequests).toEqual([]);
+  });
+
+  it('asks to delete a member by id', async () => {
+    await render([rahul, mei]);
+
+    buttonNamed('Delete Rahul Mehta').click();
+
+    expect(deleteRequests).toEqual(['id-rahul']);
+    expect(editRequests).toEqual([]);
+  });
+
+  it('puts Edit before Delete, row by row, in the tab order', async () => {
+    await render([rahul, mei]);
+
+    const order = Array.from(root().querySelectorAll('button')).map((button) =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(order).toEqual([
+      'Edit Rahul Mehta',
+      'Delete Rahul Mehta',
+      'Edit Mei Lin',
+      'Delete Mei Lin',
+    ]);
+  });
+
+  describe('focusAction', () => {
+    it('focuses the Edit or Delete button of the member with that id', async () => {
+      await render([rahul, mei]);
+
+      fixture.componentInstance.focusAction('id-mei', 'edit');
+
+      expect(document.activeElement).toBe(buttonNamed('Edit Mei Lin'));
+
+      fixture.componentInstance.focusAction('id-rahul', 'delete');
+
+      expect(document.activeElement).toBe(buttonNamed('Delete Rahul Mehta'));
+    });
+
+    it('does nothing for an id that is not listed', async () => {
+      await render([rahul]);
+      const before = document.activeElement;
+
+      fixture.componentInstance.focusAction('id-unknown', 'edit');
+
+      expect(document.activeElement).toBe(before);
+    });
+  });
+});

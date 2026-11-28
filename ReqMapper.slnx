@@ -20,6 +20,11 @@
     <Project Path="src/App/ReqMapper.Api/ReqMapper.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/ReqMapper.Domain.Tests/ReqMapper.Domain.Tests.csproj" />
+    <Project Path="tests/ReqMapper.Application.Tests/ReqMapper.Application.Tests.csproj" />
+    <Project Path="tests/ReqMapper.Agents.Abstractions.Tests/ReqMapper.Agents.Abstractions.Tests.csproj" />
+    <Project Path="tests/ReqMapper.Infrastructure.Tests/ReqMapper.Infrastructure.Tests.csproj" />
+    <Project Path="tests/ReqMapper.Testing.Database/ReqMapper.Testing.Database.csproj" />
     <Project Path="tests/ReqMapper.ArchitectureTests/ReqMapper.ArchitectureTests.csproj" />
     <Project Path="tests/ReqMapper.Api.IntegrationTests/ReqMapper.Api.IntegrationTests.csproj" />
   </Folder>

@@ -1,0 +1,54 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: var(--size-content-max);
+  margin-inline: auto;
+}
+
+// Narrow: the header stacks and Add team member is full width under the intro.
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.title {
+  margin: 0 0 var(--space-2);
+}
+
+.count {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.intro {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.add {
+  align-self: stretch;
+}
+
+.loading:empty {
+  display: none;
+}
+
+@media (min-width: bp.$breakpoint-medium) {
+  .header {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .add {
+    align-self: flex-start;
+  }
+}

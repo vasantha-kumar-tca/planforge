@@ -1,10 +1,9 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace ReqMapper.Api.IntegrationTests;
 
-public sealed class HealthEndpointTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class HealthEndpointTests(ReqMapperApiFactory factory)
+    : IClassFixture<ReqMapperApiFactory>
 {
     [Fact]
     public async Task Health_endpoint_reports_healthy()

@@ -22,9 +22,10 @@ Humans approve the tech blueprint and the final allocation at two checkpoints.
 ## Run it
 
 Prerequisites: .NET SDK 11 (builds the `net10.0` target, pinned in `global.json`), .NET 10
-runtime, Node 24.
+runtime, Node 24, Docker Desktop.
 
 ```
+docker compose up -d --wait                      # once: PostgreSQL on 127.0.0.1:5432
 dotnet build ReqMapper.slnx
 dotnet test --solution ReqMapper.slnx
 dotnet run --project src/App/ReqMapper.Api       # http://localhost:5080
@@ -39,7 +40,7 @@ npm start                                        # http://localhost:4200
 ASP.NET Core minimal APIs (.NET 10) · Clean Architecture · Microsoft Agent Framework ·
 Microsoft.Extensions.AI with any OpenAI-compatible endpoint, model chosen per agent
 ([ADR 0010](docs/adr/0010-openai-compatible-endpoints-with-per-agent-models.md)) ·
-EF Core + SQLite · Angular 22 (signals, standalone, zoneless) · xUnit v3 · Vitest.
+EF Core + PostgreSQL · Angular 22 (signals, standalone, zoneless) · xUnit v3 · Vitest.
 
 ## Working with Claude Code
 

@@ -5,6 +5,8 @@ Applies to all code. The full picture with diagrams is in `docs/architecture.md`
 ## Layers and allowed dependencies
 
 ```
+      ··· Api ··► Domain.Results only (ADR 0021) ···
+      ·                                            ▼
 ReqMapper.Api ──► ReqMapper.Application ──► ReqMapper.Domain
       │                    │
       ▼                    ▼
@@ -19,7 +21,7 @@ ReqMapper.Infrastructure   ReqMapper.Agents.Abstractions ◄── ReqMapper.Age
 | Domain | nothing |
 | Application | Domain, Agents.Abstractions |
 | Infrastructure | Application, Domain, Agents, Agents.Abstractions, Agents.Presentation |
-| Api | Application, Infrastructure |
+| Api | Application, Infrastructure, Domain (only the `ReqMapper.Domain.Results` namespace: `Result`, `Result<T>`, `ResultError`, `ErrorType`; ADR 0021) |
 
 `tests/ReqMapper.ArchitectureTests` enforces this table. Changing the table needs an ADR and an
 update to `DependencyRuleTests`, in the same change.
@@ -31,6 +33,7 @@ update to `DependencyRuleTests`, in the same change.
 | `Microsoft.Agents.AI*` (Agent Framework) | Referenced only by Agents and Agents.Presentation (and their tests). Others get it transitively and use none of its types; the test checks direct `PackageReference`s and types used. No `PrivateAssets`: the package carries MAF as a dependency. |
 | `ModelContextProtocol*` (MCP client) | Only in Infrastructure, code in `Infrastructure/Agents/ExternalTools/`. Never in `src/Agents/**` (ADR 0015). |
 | `Microsoft.Extensions.AI` types | Application uses none. It gets the package transitively through Abstractions, so the test checks types used, not references. |
+| `Npgsql*` / `Npgsql.EntityFrameworkCore.PostgreSQL` (PostgreSQL provider) | Only Infrastructure references the provider. `Microsoft.EntityFrameworkCore.Design` goes in the Api with `PrivateAssets="all"`. The Api uses no EF Core types. `DependencyRuleTests` enforces it in the step 5 rework (ADR 0019). |
 
 Abstractions references `Microsoft.Extensions.AI.Abstractions` (for `AIFunction`), and no MAF.
 These three rules are owed to `DependencyRuleTests`: the test update lands with the first code
@@ -45,7 +48,7 @@ with this docs change.
   class with one public method (`Handle`/`ExecuteAsync`), its request/response DTOs, and its
   validator. Ports for persistence (`IResourceRepository`) are declared here. No mediator library:
   use cases are injected and called directly so the call graph is easy to follow.
-- **Infrastructure**: EF Core `DbContext`, entity configurations (Fluent API, never attributes
+- **Infrastructure**: EF Core `DbContext` (PostgreSQL through Npgsql), entity configurations (Fluent API, never attributes
   on Domain types), repositories, the per-agent `IChatClient` setup (endpoints and middleware),
   and **adapters** that implement the agents library's ports using this app's data:
   - `Agents/` holds `EfResourcePoolSource`, `EfSkillAliasSource`,

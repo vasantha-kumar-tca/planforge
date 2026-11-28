@@ -148,3 +148,6 @@ dotnet_naming_rule.locals_camel.severity = warning
 dotnet_diagnostic.CA1707.severity = none       # Underscores in test method names
 dotnet_diagnostic.CA1515.severity = none       # Test classes must be public for xUnit
 dotnet_naming_rule.async_methods_end_with_async.severity = none
+
+[**/Persistence/Migrations/*.cs]
+generated_code = true

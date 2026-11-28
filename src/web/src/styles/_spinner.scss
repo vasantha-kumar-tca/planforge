@@ -1,0 +1,23 @@
+// A decorative spinner (always aria-hidden; a text label says what is happening).
+// It stops turning under prefers-reduced-motion. Use: @use 'spinner'; @include spinner.spinner();
+
+@mixin spinner($size: 1rem) {
+  display: inline-block;
+  flex: none;
+  width: $size;
+  height: $size;
+  border: 2px solid currentcolor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: rm-spin 800ms linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+
+  @keyframes rm-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}

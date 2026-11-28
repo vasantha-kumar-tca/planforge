@@ -1,0 +1,79 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.group,
+.row {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.legend {
+  padding: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.row-legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.hint,
+.error {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+
+.hint {
+  color: var(--color-text-muted);
+}
+
+.error {
+  color: var(--color-danger);
+}
+
+// Narrow: Name on its own line, then Proficiency and Remove together.
+.row-fields {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'name name'
+    'proficiency remove';
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.field-name {
+  grid-area: name;
+}
+
+.field-proficiency {
+  grid-area: proficiency;
+}
+
+.remove {
+  grid-area: remove;
+}
+
+.add {
+  align-self: flex-start;
+}
+
+@media (min-width: bp.$breakpoint-medium) {
+  .row-fields {
+    grid-template-columns: 1fr 8rem auto;
+    grid-template-areas: 'name proficiency remove';
+  }
+}

@@ -14,6 +14,12 @@ but `IChatClient` from `Microsoft.Extensions.AI.Abstractions`.
 | OpenAI (official .NET SDK) | 2.15.0 | **ADOPT WITH CONDITIONS** |
 | Microsoft.Extensions.AI.OpenAI | 11.0.1 | **ADOPT WITH CONDITIONS** |
 
+**Version note (2026-11-27, Day 1 plan)**: `Microsoft.Extensions.AI.OpenAI` is pinned at
+**10.11.1**, not 11.0.1, so that the whole `Microsoft.Extensions.AI*` family stays on one version
+that fits the 10.0.x runtime packages (`Microsoft.Extensions.AI` 11.x needs the 11.x runtime
+abstractions). Reasons and sources: [day1-foundation-packages.md](day1-foundation-packages.md).
+10.11.1 needs `OpenAI` >= 2.14.0, so `OpenAI` stays at 2.15.0.
+
 ## OpenAI .NET SDK
 
 ```

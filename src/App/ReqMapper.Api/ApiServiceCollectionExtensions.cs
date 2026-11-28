@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using ReqMapper.Api.Http;
+
 namespace ReqMapper.Api;
 
 /// <summary>
@@ -8,6 +11,9 @@ internal static class ApiServiceCollectionExtensions
     public static IServiceCollection AddApi(this IServiceCollection services)
     {
         services.AddProblemDetails();
+        services.AddExceptionHandler<BadHttpRequestExceptionHandler>();
+        services.ConfigureHttpJsonOptions(options =>
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         services.AddOpenApi();
         services.AddHealthChecks();
 

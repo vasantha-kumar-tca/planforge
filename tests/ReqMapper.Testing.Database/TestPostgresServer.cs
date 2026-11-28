@@ -1,0 +1,64 @@
+using System.Net.Sockets;
+using Npgsql;
+
+namespace ReqMapper.Testing.Database;
+
+/// <summary>
+/// The local PostgreSQL server the database tests run against: the server named by the
+/// <c>REQMAPPER_TEST_POSTGRES</c> environment variable (a full Npgsql connection string), or else
+/// the development server that <c>compose.yaml</c> starts.
+/// </summary>
+public static class TestPostgresServer
+{
+    public const string ConnectionStringVariable = "REQMAPPER_TEST_POSTGRES";
+
+    /// <summary>The compose server, with the dev-only credentials of <c>compose.yaml</c>. The admin database is <c>postgres</c>.</summary>
+    public const string DefaultConnectionString =
+        "Host=127.0.0.1;Port=5432;Database=postgres;Username=reqmapper;Password=reqmapper-dev-only";
+
+    private const string StartCommand = "docker compose up -d --wait";
+    private const int ConnectTimeoutSeconds = 5;
+
+    // One check per test process: when the server is down, every later test class fails at once
+    // with the same message instead of waiting for its own connection attempt.
+    private static readonly Lazy<Task> _reachableCheck = new(CheckReachableAsync);
+
+    /// <summary>A connection string that can run CREATE DATABASE and DROP DATABASE.</summary>
+    public static string AdminConnectionString { get; } = ReadAdminConnectionString();
+
+    /// <exception cref="InvalidOperationException">When the server cannot be reached or rejects the login.</exception>
+    public static Task EnsureReachableAsync(CancellationToken cancellationToken) =>
+        _reachableCheck.Value.WaitAsync(cancellationToken);
+
+    private static string ReadAdminConnectionString()
+    {
+        string? fromEnvironment = Environment.GetEnvironmentVariable(ConnectionStringVariable);
+        string connectionString = string.IsNullOrWhiteSpace(fromEnvironment) ? DefaultConnectionString : fromEnvironment;
+
+        return new NpgsqlConnectionStringBuilder(connectionString) { Timeout = ConnectTimeoutSeconds }.ConnectionString;
+    }
+
+    private static async Task CheckReachableAsync()
+    {
+        var builder = new NpgsqlConnectionStringBuilder(AdminConnectionString);
+
+        try
+        {
+            await using var connection = new NpgsqlConnection(AdminConnectionString);
+            await connection.OpenAsync();
+        }
+        catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.InvalidPassword or PostgresErrorCodes.InvalidAuthorizationSpecification)
+        {
+            throw new InvalidOperationException(
+                $"Database tests failed: PostgreSQL at {builder.Host}:{builder.Port} rejected user '{builder.Username}'. "
+                + $"Check {ConnectionStringVariable} or compose.yaml.",
+                exception);
+        }
+        catch (Exception exception) when (exception is NpgsqlException or SocketException or TimeoutException)
+        {
+            throw new InvalidOperationException(
+                $"Database tests failed: PostgreSQL is not reachable at {builder.Host}:{builder.Port}. Start PostgreSQL: {StartCommand}",
+                exception);
+        }
+    }
+}

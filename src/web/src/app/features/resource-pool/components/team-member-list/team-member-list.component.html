@@ -1,0 +1,37 @@
+<ul class="members" role="list">
+  @for (row of rows(); track row.id) {
+    <li class="member">
+      <h2 class="name">{{ row.name }}</h2>
+      <p class="hours">{{ row.hoursLabel }}</p>
+      <ul class="skills" role="list" aria-label="Skills">
+        @for (skill of row.skills; track $index) {
+          <li><rm-skill-chip [name]="skill.name" [proficiency]="skill.proficiency" /></li>
+        }
+      </ul>
+      <div class="actions">
+        <button
+          rmButton
+          type="button"
+          size="compact"
+          data-action="edit"
+          [attr.data-member-id]="row.id"
+          [attr.aria-label]="row.editLabel"
+          (click)="editRequested.emit(row.id)"
+        >
+          Edit
+        </button>
+        <button
+          rmButton
+          type="button"
+          size="compact"
+          data-action="delete"
+          [attr.data-member-id]="row.id"
+          [attr.aria-label]="row.deleteLabel"
+          (click)="deleteRequested.emit(row.id)"
+        >
+          Delete
+        </button>
+      </div>
+    </li>
+  }
+</ul>
