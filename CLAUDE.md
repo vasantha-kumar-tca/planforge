@@ -92,7 +92,7 @@ to the owner's `skills:` and this table.
 - After each edit the file is formatted (`dotnet format whitespace`, Prettier).
 - At turn end, changed backend, frontend or hook code is built, linted and tested; failures block
   the turn. Docs-only changes trigger nothing. A stopping subagent gets only its own side checked (3 tries).
-- Runs are recorded per branch; new sessions start with a digest (re-brief INTERRUPTED runs first).
+- Runs are recorded per branch (a denied Agent call is closed `abandoned` at turn end); new sessions start with a digest (re-brief INTERRUPTED runs first).
 - Secrets (`.env`, keys, `*.local.json`) cannot be edited by Claude.
 
 ## Reporting

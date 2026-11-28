@@ -15,6 +15,15 @@ export const sidesByAgent = {
 
 const outcomeLine = /^Outcome: (DONE|BLOCKED|APPROVE|CHANGES) - \S/;
 
+/**
+ * True when a SubagentStop belongs to a harness-internal helper (fork, summary) rather than a run the scrum-master
+ * started: helpers report the main session's agent type, which no Agent call can request.
+ * `mainAgent` is the `agent` setting; empty means unknown, so nothing is skipped.
+ */
+export function isMainSessionStop(agentType, mainAgent) {
+  return Boolean(mainAgent) && agentType === mainAgent;
+}
+
 /** Stale sides this agent must verify (`[]` for agents that do not own checks). */
 export function sidesToCheck(agentType, stale) {
   const sides = sidesByAgent[agentType];
@@ -84,7 +93,9 @@ export function decideSubagentStop({ agentType, failures, blocks, stopHookActive
   if (failures.length > 0) {
     return { output: outcome.output, blocks: outcome.consecutiveBlocks, done: !outcome.output.decision };
   }
-  const problem = stopHookActive || !teamAgent ? null : reportProblem(report, agentType, reviewKind);
+  // A missing report (none read) is never a format problem: only a report that was read and is malformed blocks.
+  const hasReport = String(report ?? '').trim() !== '';
+  const problem = stopHookActive || !teamAgent || !hasReport ? null : reportProblem(report, agentType, reviewKind);
   if (problem) {
     return {
       output: { decision: 'block', reason: `Report format (CLAUDE.md Reporting): ${problem} Resend the corrected report only.` },

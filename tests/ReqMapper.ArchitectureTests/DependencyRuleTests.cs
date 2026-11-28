@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Xml.Linq;
 
 namespace ReqMapper.ArchitectureTests;
 
@@ -10,6 +11,9 @@ namespace ReqMapper.ArchitectureTests;
 public sealed class DependencyRuleTests
 {
     private const string ResultsNamespace = "ReqMapper.Domain.Results";
+
+    // The OpenAI SDK, its adapter to IChatClient and its HTTP core: ADR 0010 allows them in Infrastructure only.
+    private static readonly string[] _openAiPackages = ["OpenAI", "Microsoft.Extensions.AI.OpenAI", "System.ClientModel"];
 
     public static TheoryData<string, string[]> AllowedReqMapperReferences => new()
     {
@@ -112,8 +116,66 @@ public sealed class DependencyRuleTests
         result.IsSuccessful.ShouldBeTrue(Describe(Layers.Application, result));
     }
 
+    [Fact]
+    public void OpenAI_packages_are_referenced_only_by_Infrastructure()
+    {
+        string sourceRoot = Path.Combine(RepositoryRoot(), "src");
+
+        string[] offenders = Directory.EnumerateFiles(sourceRoot, "*.csproj", SearchOption.AllDirectories)
+            .Where(project => Path.GetFileNameWithoutExtension(project) != "ReqMapper.Infrastructure")
+            .Where(project => XDocument.Load(project).Descendants("PackageReference")
+                .Select(reference => (string?)reference.Attribute("Include"))
+                .Any(package => package is not null && _openAiPackages.Contains(package)))
+            .Select(Path.GetFileName)
+            .OfType<string>()
+            .ToArray();
+
+        offenders.ShouldBeEmpty("Only ReqMapper.Infrastructure may reference the OpenAI SDK packages (ADR 0010).");
+    }
+
+    [Fact]
+    public void No_assembly_but_Infrastructure_uses_an_OpenAI_type()
+    {
+        // Agents library, Domain, Application and Api reach a model only through IChatClient (ADR 0003, ADR 0010).
+        foreach (Assembly assembly in Layers.All.Where(assembly => assembly != Layers.Infrastructure))
+        {
+            NetArchTest.Rules.TestResult result = NetArchTest.Rules.Types.InAssembly(assembly)
+                .ShouldNot()
+                .HaveDependencyOnAny(_openAiPackages)
+                .GetResult();
+
+            result.IsSuccessful.ShouldBeTrue(Describe(assembly, result));
+        }
+    }
+
+    [Fact]
+    public void No_assembly_references_the_OpenAI_assemblies_except_Infrastructure()
+    {
+        foreach (Assembly assembly in Layers.All.Where(assembly => assembly != Layers.Infrastructure))
+        {
+            string[] openAiReferences = assembly.GetReferencedAssemblies()
+                .Select(reference => reference.Name)
+                .OfType<string>()
+                .Where(name => _openAiPackages.Contains(name))
+                .ToArray();
+
+            openAiReferences.ShouldBeEmpty($"{assembly.GetName().Name} must not reference the OpenAI SDK.");
+        }
+    }
+
     private static bool IsInResultsNamespace(Type type) =>
         type.Namespace is ResultsNamespace || type.Namespace?.StartsWith(ResultsNamespace + ".", StringComparison.Ordinal) == true;
+
+    private static string RepositoryRoot()
+    {
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "ReqMapper.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new InvalidOperationException("The repository root (ReqMapper.slnx) was not found above the test output.");
+    }
 
     private static string Describe(Assembly assembly, NetArchTest.Rules.TestResult result) =>
         $"{assembly.GetName().Name} breaks the rule in: {string.Join(", ", result.FailingTypeNames ?? [])}";

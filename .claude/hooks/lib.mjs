@@ -236,3 +236,17 @@ function ownerIsDead(lockFile) {
     return error.code === 'ESRCH';
   }
 }
+
+/** The `agent` setting (the main session's agent type); local settings win. Empty when unset or unreadable. */
+export function readMainAgentType(root = repoRoot) {
+  let agent = '';
+  for (const file of ['settings.json', 'settings.local.json']) {
+    try {
+      const value = JSON.parse(fs.readFileSync(path.join(root, '.claude', file), 'utf8')).agent;
+      agent = typeof value === 'string' && value ? value : agent;
+    } catch {
+      // Missing or malformed settings: keep what we have.
+    }
+  }
+  return agent;
+}
