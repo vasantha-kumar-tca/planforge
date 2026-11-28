@@ -7,7 +7,8 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createCheckSets } from '../checks.mjs';
-import { decideSubagentStop, reportProblem, findBackgroundRun, reviewKindOfRun, sidesToCheck } from '../subagent-gate.mjs';
+import { reportFromTranscript } from '../subagent-report.mjs';
+import { decideSubagentStop, reportProblem, findBackgroundRun, isMainSessionStop, reviewKindOfRun, sidesToCheck } from '../subagent-gate.mjs';
 
 const hooksDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const good = 'Outcome: DONE - built it\nFiles: a.txt\nChecks: green\nOpen issues: none';
@@ -238,4 +239,125 @@ test('async launch without a matching id is still closed at SubagentStop (real-s
   run('verify-subagent.mjs', { hook_event_name: 'SubagentStop', session_id: 'sess', agent_type: 'docs-sync', agent_id: 'real-id', last_assistant_message: good });
   const [entry] = JSON.parse(fs.readFileSync(progressFile(), 'utf8')).entries;
   assert.deepEqual([entry.status, entry.outcome], ['completed', 'DONE']);
+});
+
+// ---- report from the transcript (background runs have no last_assistant_message) ----
+
+const realKeys = {
+  hook_event_name: 'SubagentStop', session_id: 'sess', transcript_path: 'x', cwd: 'x', scratchpad_dir: 'x', prompt_id: 'p',
+  permission_mode: 'auto', agent_id: 'ag-bg', agent_type: 'docs-sync', effort: 'low', stop_hook_active: false,
+  background_tasks: [], session_crons: [],
+};
+const assistant = (...content) => JSON.stringify({ isSidechain: true, message: { role: 'assistant', content } });
+const handbackLine = (message) => assistant({ type: 'tool_use', name: 'SubagentHandback', input: { message } });
+const attachment = JSON.stringify({ type: 'attachment', attachment: { type: 'hook_blocking_error' } });
+
+function seedBackground(agent = 'docs-sync') {
+  fs.rmSync(path.dirname(progressFile()), { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(progressFile()), { recursive: true });
+  const entry = {
+    seq: 1, toolUseId: 'u1', sessionId: 'sess', agentId: 'ag-bg', status: 'background', agent, description: 'd', startSnapshot: {},
+    files: { changed: 0, top: [] }, checks: {}, outcome: null, summary: '',
+  };
+  fs.writeFileSync(progressFile(), JSON.stringify({ schemaVersion: 2, branch: 'feat/x', entries: [entry] }));
+}
+const transcript = (...lines) => {
+  const file = path.join(repo, 'agent-transcript.jsonl');
+  fs.writeFileSync(file, lines.join('\n') + '\n');
+  return file;
+};
+const firstEntry = () => JSON.parse(fs.readFileSync(progressFile(), 'utf8')).entries[0];
+
+test('reportFromTranscript: last hand-back wins, else last assistant text, else null', () => {
+  assert.equal(reportFromTranscript([assistant({ type: 'text', text: 'thinking' }), handbackLine(good), attachment].join('\n')), good);
+  assert.equal(reportFromTranscript([handbackLine('Outcome: DONE - old'), handbackLine(good)].join('\n')), good);
+  assert.equal(reportFromTranscript([assistant({ type: 'text', text: 'a' }), assistant({ type: 'text', text: good })].join('\n')), good);
+  assert.equal(reportFromTranscript([handbackLine('Outcome: DONE - h'), assistant({ type: 'text', text: 'later text' })].join('\n')), 'Outcome: DONE - h');
+  assert.equal(reportFromTranscript(`{not json\n${attachment}\n\n`), null);
+  assert.equal(reportFromTranscript(''), null);
+  assert.equal(reportFromTranscript(undefined), null);
+});
+
+test('decision: a missing report never blocks; a malformed one still does', () => {
+  const base = { agentType: 'backend-dev', failures: [], blocks: 0, stopHookActive: false };
+  for (const report of [undefined, null, '', '  \n']) {
+    assert.deepEqual(decideSubagentStop({ ...base, report }), { output: null, blocks: 0, done: true });
+  }
+  assert.equal(decideSubagentStop({ ...base, report: 'Here you go' }).done, false);
+});
+
+test('background stop with the real key set: report read from the transcript hand-back, run closed', () => {
+  seedBackground();
+  const file = transcript(assistant({ type: 'text', text: 'working' }), handbackLine('Outcome: DONE - 22 ADR rows\nFiles: none\nChecks: none\nOpen issues: none'), attachment);
+  const result = hook({ ...realKeys, agent_transcript_path: file });
+  assert.deepEqual(result, { code: 0, out: null });
+  const entry = firstEntry();
+  assert.deepEqual([entry.status, entry.outcome], ['completed', 'DONE']);
+  assert.match(entry.summary, /22 ADR rows/);
+});
+
+test('background stop with no hand-back: the last assistant text is the report', () => {
+  seedBackground();
+  const file = transcript(assistant({ type: 'text', text: 'Outcome: BLOCKED - no access\nFiles: none\nChecks: none\nOpen issues: x' }));
+  assert.equal(hook({ ...realKeys, agent_transcript_path: file }).out, null);
+  assert.deepEqual([firstEntry().status, firstEntry().outcome], ['completed', 'BLOCKED']);
+});
+
+test('unreadable or absent transcript never blocks and still closes the run', () => {
+  for (const extra of [{ agent_transcript_path: path.join(repo, 'missing.jsonl') }, {}, { agent_transcript_path: 42 }]) {
+    seedBackground();
+    assert.deepEqual(hook({ ...realKeys, ...extra }), { code: 0, out: null });
+    assert.deepEqual([firstEntry().status, firstEntry().outcome], ['completed', 'UNKNOWN']);
+  }
+});
+
+test('malformed report from the transcript gets the one-time format block; the run stays open', () => {
+  seedBackground();
+  const file = transcript(handbackLine('Sure! Here is my report.\nOutcome: DONE - x'));
+  const blocked = hook({ ...realKeys, agent_transcript_path: file });
+  assert.equal(blocked.out.decision, 'block');
+  assert.equal(firstEntry().status, 'background');
+  const retried = hook({ ...realKeys, stop_hook_active: true, agent_transcript_path: file });
+  assert.equal(retried.out, null);
+  assert.equal(firstEntry().status, 'completed');
+});
+
+test('only the tail of a large transcript is read; the hand-back is still found', () => {
+  seedBackground();
+  const filler = assistant({ type: 'text', text: 'x'.repeat(1000) });
+  const file = transcript(...Array.from({ length: 600 }, () => filler), handbackLine(good));
+  assert.ok(fs.statSync(file).size > 256 * 1024);
+  assert.equal(hook({ ...realKeys, agent_transcript_path: file }).out, null);
+  assert.deepEqual([firstEntry().status, firstEntry().outcome], ['completed', 'DONE']);
+});
+
+// ---- harness helpers report the main session's agent type ----
+
+test('isMainSessionStop: only the configured main agent type, never when unknown', () => {
+  assert.equal(isMainSessionStop('scrum-master', 'scrum-master'), true);
+  assert.equal(isMainSessionStop('devex-engineer', 'scrum-master'), false);
+  assert.equal(isMainSessionStop('', 'scrum-master'), false);
+  assert.equal(isMainSessionStop('scrum-master', ''), false);
+  assert.equal(isMainSessionStop('scrum-master', undefined), false);
+});
+
+test('helper stop (main agent type, real key set) is left alone: no block, no progress or block-count change, traced', () => {
+  seedBackground('scrum-master');
+  const settings = path.join(repo, '.claude', 'settings.json');
+  fs.mkdirSync(path.dirname(settings), { recursive: true });
+  fs.writeFileSync(settings, JSON.stringify({ agent: 'scrum-master' }));
+  const before = fs.readFileSync(progressFile(), 'utf8');
+  const result = hook({ ...realKeys, agent_id: 'affa5207bad77fa7d', agent_type: 'scrum-master', agent_transcript_path: transcript(assistant({ type: 'text', text: 'Here you go' })) });
+  assert.deepEqual(result, { code: 0, out: null });
+  assert.equal(fs.readFileSync(progressFile(), 'utf8'), before);
+  const events = fs.readFileSync(path.join(repo, '.claude', '.state', 'hook-events.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  assert.equal(events.at(-1).result, 'skipped: main-session agent type');
+  assert.equal(events.at(-1).agentId, 'affa5207bad77fa7d');
+  fs.rmSync(settings);
+});
+
+test('the same agent type is not skipped when settings name no main agent', () => {
+  seedBackground('docs-sync');
+  hook({ ...realKeys, agent_transcript_path: transcript(handbackLine('Outcome: DONE - ok\nFiles: none\nChecks: none\nOpen issues: none')) });
+  assert.equal(firstEntry().status, 'completed');
 });

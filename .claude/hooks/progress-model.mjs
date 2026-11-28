@@ -185,6 +185,19 @@ function clearedLater(entries, entry) {
   return entries.some((other) => other.seq > entry.seq && other.agent === entry.agent && other.status === 'completed');
 }
 
+/**
+ * Marks `started` entries of this session as `abandoned`. Call at Stop: a synchronous Agent call finishes inside
+ * the turn, so one still `started` was denied (permission, classifier) and PostToolUse never fired.
+ * Other sessions' entries are left alone. Returns the abandoned entries.
+ */
+export function abandonUnclosedStarts(entries, { sessionId, now }) {
+  const abandoned = (entries ?? []).filter((entry) => entry.status === 'started' && sessionId && entry.sessionId === sessionId);
+  for (const entry of abandoned) {
+    Object.assign(entry, { status: 'abandoned', finishedAt: now, summary: 'Agent call never ran (denied or not executed)' });
+  }
+  return abandoned;
+}
+
 const doneStatuses = new Set(['completed']);
 const runningStatuses = new Set(['started', 'background']);
 
@@ -362,7 +375,7 @@ export function decideReviewGate(input = {}, { loadProgress = () => ({ entries: 
     return deny('A code-reviewer brief must start with "Review:" or "Re-check:".');
   }
   const { entries = [], plan = null } = loadProgress();
-  const mine = entries.filter((entry) => entry.agent === agent && entry.status !== 'failed');
+  const mine = entries.filter((entry) => entry.agent === agent && !['failed', 'abandoned'].includes(entry.status));
   return kind === 'recheck' ? decideRecheck(toolInput, mine) : decideReview(agent, toolInput, { entries, plan, mine, checkStatus });
 }
 

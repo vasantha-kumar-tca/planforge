@@ -270,3 +270,39 @@ test('guard blocks edits to the progress record', () => {
   });
   assert.equal(result.status, 2);
 });
+
+// ---- denied Agent calls: started entries that PostToolUse never closes ----
+
+import { abandonUnclosedStarts } from '../progress-model.mjs';
+
+test('abandonUnclosedStarts: only this session started entries', () => {
+  const entries = [
+    { seq: 1, status: 'started', sessionId: 's1', agent: 'a' },
+    { seq: 2, status: 'started', sessionId: 's2', agent: 'a' },
+    { seq: 3, status: 'background', sessionId: 's1', agent: 'a' },
+    { seq: 4, status: 'completed', sessionId: 's1', agent: 'a' },
+  ];
+  assert.deepEqual(abandonUnclosedStarts(entries, { sessionId: 's1', now: 'T' }).map((entry) => entry.seq), [1]);
+  assert.deepEqual(entries.map((entry) => entry.status), ['abandoned', 'started', 'background', 'completed']);
+  assert.equal(entries[0].finishedAt, 'T');
+  assert.deepEqual(abandonUnclosedStarts(entries, { sessionId: '', now: 'T' }), []);
+  assert.deepEqual(abandonUnclosedStarts(undefined, { sessionId: 's1', now: 'T' }), []);
+});
+
+test('Stop hook abandons a denied call; the digest does not flag it and the next review is not blocked by it', () => {
+  reset();
+  hook('review-gate.mjs', pre('d1', 'backend-dev', 'Denied build'));
+  hook('review-gate.mjs', pre('d2', 'backend-dev', 'Other session', 's2'));
+  assert.equal(progress().entries.length, 2);
+  const result = hook('close-abandoned-runs.mjs', { hook_event_name: 'Stop', session_id: 's1', stop_hook_active: false });
+  assert.deepEqual([result.code, result.out], [0, null]);
+  assert.deepEqual(progress().entries.map((entry) => entry.status), ['abandoned', 'started']);
+  assert.ok(!digest('startup', 's9').split('\n').some((line) => line.includes('#1 ') && line.startsWith('INTERRUPTED')));
+  reset();
+});
+
+test('Stop hook with nothing open does not create a progress record', () => {
+  reset();
+  assert.deepEqual(hook('close-abandoned-runs.mjs', { hook_event_name: 'Stop', session_id: 's1' }), { code: 0, out: null });
+  assert.ok(!fs.existsSync(path.join(repo, '.claude', 'progress')));
+});
