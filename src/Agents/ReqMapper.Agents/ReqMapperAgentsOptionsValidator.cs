@@ -1,0 +1,43 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using ReqMapper.Agents.Abstractions;
+using ReqMapper.Agents.Abstractions.Matching;
+
+namespace ReqMapper.Agents;
+
+/// <summary>
+/// Fails host startup, with a message that says what to do, when the options are out of range, name an
+/// unknown agent, or a port the library cannot work without is not registered.
+/// </summary>
+internal sealed class ReqMapperAgentsOptionsValidator(IServiceProviderIsService registrations) : IValidateOptions<ReqMapperAgentsOptions>
+{
+    public ValidateOptionsResult Validate(string? name, ReqMapperAgentsOptions options)
+    {
+        List<string> failures = [];
+
+        if (!registrations.IsService(typeof(ISkillNameNormaliser)))
+        {
+            failures.Add(
+                $"AddReqMapperAgents needs an {nameof(ISkillNameNormaliser)} registered by the host, so that the keys the host "
+                + "stores and the keys the library derives from a model's answer agree. Register an implementation of "
+                + $"{typeof(ISkillNameNormaliser).FullName}.");
+        }
+
+        if (options.MaxRepairAttempts < 0)
+        {
+            failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.MaxRepairAttempts)} must be zero or more.");
+        }
+
+        if (options.MaxSuggestionInputSkills < 2)
+        {
+            failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.MaxSuggestionInputSkills)} must be at least 2, because a group needs two skills.");
+        }
+
+        foreach (string agentName in options.PromptOverrides.Keys.Where(key => AgentCatalog.All.All(agent => agent.Name != key)))
+        {
+            failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.PromptOverrides)} names an unknown agent '{agentName}'.");
+        }
+
+        return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+}

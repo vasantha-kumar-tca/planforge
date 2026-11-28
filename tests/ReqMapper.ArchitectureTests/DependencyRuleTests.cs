@@ -11,6 +11,7 @@ namespace ReqMapper.ArchitectureTests;
 public sealed class DependencyRuleTests
 {
     private const string ResultsNamespace = "ReqMapper.Domain.Results";
+    private const string AgentFrameworkNamespace = "Microsoft.Agents.AI";
 
     // The OpenAI SDK, its adapter to IChatClient and its HTTP core: ADR 0010 allows them in Infrastructure only.
     private static readonly string[] _openAiPackages = ["OpenAI", "Microsoft.Extensions.AI.OpenAI", "System.ClientModel"];
@@ -160,6 +161,55 @@ public sealed class DependencyRuleTests
                 .ToArray();
 
             openAiReferences.ShouldBeEmpty($"{assembly.GetName().Name} must not reference the OpenAI SDK.");
+        }
+    }
+
+    [Fact]
+    public void Agent_Framework_packages_are_referenced_only_by_the_agents_and_presentation_projects()
+    {
+        string sourceRoot = Path.Combine(RepositoryRoot(), "src");
+        string[] allowedProjects = ["ReqMapper.Agents", "ReqMapper.Agents.Presentation"];
+
+        string[] offenders = Directory.EnumerateFiles(sourceRoot, "*.csproj", SearchOption.AllDirectories)
+            .Where(project => !allowedProjects.Contains(Path.GetFileNameWithoutExtension(project)))
+            .Where(project => XDocument.Load(project).Descendants("PackageReference")
+                .Select(reference => (string?)reference.Attribute("Include"))
+                .Any(package => package is not null && package.StartsWith(AgentFrameworkNamespace, StringComparison.Ordinal)))
+            .Select(Path.GetFileName)
+            .OfType<string>()
+            .ToArray();
+
+        offenders.ShouldBeEmpty("Only Agents and Agents.Presentation may reference Microsoft.Agents.AI* (the packed library carries it transitively).");
+    }
+
+    [Fact]
+    public void Agent_Framework_packages_are_never_marked_private_in_the_agents_library()
+    {
+        // No PrivateAssets: the packed library must carry Microsoft Agent Framework as a NuGet dependency.
+        string sourceRoot = Path.Combine(RepositoryRoot(), "src", "Agents");
+
+        string[] hidden = Directory.EnumerateFiles(sourceRoot, "*.csproj", SearchOption.AllDirectories)
+            .SelectMany(project => XDocument.Load(project).Descendants("PackageReference"))
+            .Where(reference => ((string?)reference.Attribute("Include"))?.StartsWith(AgentFrameworkNamespace, StringComparison.Ordinal) == true)
+            .Where(reference => reference.Attribute("PrivateAssets") is not null || reference.Element("PrivateAssets") is not null)
+            .Select(reference => (string?)reference.Attribute("Include"))
+            .OfType<string>()
+            .ToArray();
+
+        hidden.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void No_assembly_but_Agents_and_Presentation_uses_an_Agent_Framework_type()
+    {
+        foreach (Assembly assembly in Layers.All.Where(assembly => assembly != Layers.Agents && assembly != Layers.AgentsPresentation))
+        {
+            NetArchTest.Rules.TestResult result = NetArchTest.Rules.Types.InAssembly(assembly)
+                .ShouldNot()
+                .HaveDependencyOn(AgentFrameworkNamespace)
+                .GetResult();
+
+            result.IsSuccessful.ShouldBeTrue(Describe(assembly, result));
         }
     }
 

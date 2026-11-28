@@ -1,0 +1,73 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+// Narrow: the header stacks and both actions are full width, Suggest aliases first.
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-lg);
+}
+
+.intro {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+// Narrow and medium: the suggestions and the skills panel stack, suggestions first.
+.regions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.region {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+
+@media (min-width: bp.$breakpoint-medium) {
+  .header {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .actions {
+    flex-direction: row;
+    flex: none;
+  }
+
+  .region {
+    padding: var(--space-5);
+  }
+}
+
+// Wide: the suggestions on the left, the skills panel on the right, so a confirm on the left
+// changes the count on the right in view.
+@media (min-width: bp.$breakpoint-wide) {
+  .regions {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

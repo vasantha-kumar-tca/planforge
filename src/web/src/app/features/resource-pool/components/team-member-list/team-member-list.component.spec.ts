@@ -55,11 +55,11 @@ describe('TeamMemberListComponent', () => {
     await fixture.whenStable();
   }
 
-  it('renders one list item per member, in the order given, each with an h2 name', async () => {
+  it('renders one list item per member, in the order given, each with an h3 name', async () => {
     await render([rahul, mei]);
 
     expect(items()).toHaveLength(2);
-    expect(items().map((item) => item.querySelector('h2')?.textContent)).toEqual([
+    expect(items().map((item) => item.querySelector('h3')?.textContent)).toEqual([
       'Rahul Mehta',
       'Mei Lin',
     ]);

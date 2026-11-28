@@ -1,0 +1,60 @@
+using ReqMapper.Agents.Abstractions.Matching;
+
+namespace ReqMapper.Agents.Matching;
+
+/// <summary>
+/// Decides whether a member holds a skill, treating the keys of a confirmed alias group as one skill
+/// (ADR 0013). A member qualifies through the highest proficiency held among the group's keys. A key
+/// in no group matches only itself.
+/// </summary>
+internal sealed class SkillMatcher
+{
+    private readonly Dictionary<string, HashSet<string>> _groupOfKey = new(StringComparer.Ordinal);
+
+    /// <exception cref="ArgumentException">Two groups share a skill key (a host bug).</exception>
+    public SkillMatcher(IReadOnlyList<ConfirmedAliasGroup> confirmedGroups)
+    {
+        ArgumentNullException.ThrowIfNull(confirmedGroups);
+
+        foreach (ConfirmedAliasGroup group in confirmedGroups)
+        {
+            Register(group);
+        }
+    }
+
+    /// <summary>Whether <paramref name="member"/> holds <paramref name="skillKey"/> at <paramref name="minimumProficiency"/> or better.</summary>
+    public bool Holds(PoolMemberSkills member, string skillKey, int minimumProficiency)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(skillKey);
+
+        HashSet<string> keys = KeysThatCountAs(skillKey);
+
+        return member.Skills.Any(skill => keys.Contains(skill.SkillKey) && skill.Proficiency >= minimumProficiency);
+    }
+
+    /// <summary>How many of <paramref name="members"/> hold <paramref name="skillKey"/>.</summary>
+    public int CountHolders(IReadOnlyList<PoolMemberSkills> members, string skillKey, int minimumProficiency)
+    {
+        ArgumentNullException.ThrowIfNull(members);
+
+        return members.Count(member => Holds(member, skillKey, minimumProficiency));
+    }
+
+    private HashSet<string> KeysThatCountAs(string skillKey) =>
+        _groupOfKey.TryGetValue(skillKey, out HashSet<string>? group) ? group : [skillKey];
+
+    private void Register(ConfirmedAliasGroup group)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+
+        HashSet<string> keys = new(group.SkillKeys, StringComparer.Ordinal) { group.CanonicalKey };
+        foreach (string key in keys)
+        {
+            if (!_groupOfKey.TryAdd(key, keys))
+            {
+                throw new ArgumentException($"The skill key '{key}' is in more than one confirmed alias group.", nameof(group));
+            }
+        }
+    }
+}

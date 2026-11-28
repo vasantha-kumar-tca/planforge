@@ -1,0 +1,29 @@
+using System.Text.Json.Serialization.Metadata;
+using Microsoft.Extensions.AI;
+
+namespace ReqMapper.Agents.Agents;
+
+/// <summary>One model call, described: who asks, with which client, and what shape the answer must have.</summary>
+/// <typeparam name="TOutput">The internal record the model's JSON answer is read into.</typeparam>
+/// <param name="AgentName">The agent's name from <c>AgentNames</c>. It is also the MAF agent ID.</param>
+/// <param name="ChatClient">The client the resolver found for the agent.</param>
+/// <param name="Instructions">The system prompt, from the prompt library. Never contains untrusted data.</param>
+/// <param name="UserMessage">The user message, which carries the untrusted data in delimited blocks.</param>
+/// <param name="OutputType">The strict serialisation metadata of <typeparamref name="TOutput"/>.</param>
+internal sealed record AgentStep<TOutput>(
+    string AgentName,
+    IChatClient ChatClient,
+    string Instructions,
+    string UserMessage,
+    JsonTypeInfo<TOutput> OutputType)
+    where TOutput : class;
+
+/// <summary>What an agent step produced.</summary>
+/// <typeparam name="TOutput">The output record.</typeparam>
+/// <param name="Output">The usable answer, or <see langword="null"/> when none was produced.</param>
+/// <param name="Problem">Why the last answer was unusable, or <see langword="null"/> on success.</param>
+internal sealed record AgentStepResult<TOutput>(TOutput? Output, string? Problem)
+    where TOutput : class
+{
+    public bool Succeeded => Output is not null;
+}

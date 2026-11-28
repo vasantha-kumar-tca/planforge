@@ -3,7 +3,17 @@
     <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2" />
     <path d="M12 7v6m0 3v1" fill="none" stroke="currentColor" stroke-width="2" />
   </svg>
-  <h2 class="heading">{{ heading() }}</h2>
+  @switch (headingLevel()) {
+    @case (3) {
+      <h3 class="heading">{{ heading() }}</h3>
+    }
+    @case (4) {
+      <h4 class="heading">{{ heading() }}</h4>
+    }
+    @default {
+      <h2 class="heading">{{ heading() }}</h2>
+    }
+  }
   <p class="message">{{ message() }}</p>
   <button rmButton type="button" variant="secondary" (click)="retry.emit()">
     {{ retryLabel() }}

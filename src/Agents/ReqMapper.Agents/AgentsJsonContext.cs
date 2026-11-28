@@ -1,0 +1,16 @@
+using System.Text.Json.Serialization;
+using ReqMapper.Agents.Agents.SkillAliasSuggester;
+
+namespace ReqMapper.Agents;
+
+/// <summary>
+/// Source-generated serialisation of the library's internal, model-shaped records. It is strict on purpose:
+/// a null where the record forbids one, or a property marked required that is missing, makes the answer unusable, which starts a repair.
+/// The same context produces the JSON schema sent to the model.
+/// </summary>
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    RespectNullableAnnotations = true)]
+[JsonSerializable(typeof(AliasProposal))]
+[JsonSerializable(typeof(string[]))]
+internal sealed partial class AgentsJsonContext : JsonSerializerContext;

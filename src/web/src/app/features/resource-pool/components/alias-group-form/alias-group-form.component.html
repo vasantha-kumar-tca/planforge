@@ -1,0 +1,111 @@
+<rm-dialog
+  [open]="true"
+  [heading]="title()"
+  [busy]="saving()"
+  [descriptionId]="introId"
+  (cancelRequested)="cancel()"
+>
+  @if (groupGone()) {
+    <p class="gone" [id]="introId">
+      This alias group no longer exists, so your changes were not saved.
+    </p>
+  } @else {
+    <form class="form" novalidate [id]="formId" (submit)="submit($event)">
+      <p class="intro" [id]="introId">{{ intro() }}</p>
+      <rm-error-summary heading="The alias group was not saved" [items]="summaryItems()" />
+      <rm-text-field
+        #nameField
+        label="Main skill name"
+        hint="The name the skills list and planning show for the group."
+        autocomplete="off"
+        [spellcheck]="false"
+        [listId]="datalistId"
+        [fieldId]="nameFieldId"
+        [errors]="nameErrors()"
+        [value]="canonicalName()"
+        (valueChange)="editCanonicalName($event)"
+      />
+
+      <fieldset class="group" [attr.aria-describedby]="aliasesDescribedBy()">
+        <legend class="legend">Same skill as</legend>
+        <p class="hint" [id]="aliasesHintId">Skill names that mean the same as the main name.</p>
+        @if (aliasesErrors().length > 0) {
+          <div class="errors" [id]="aliasesErrorId">
+            @for (error of aliasesErrors(); track $index) {
+              <p class="error"><span class="visually-hidden">Error: </span>{{ error }}</p>
+            }
+          </div>
+        }
+
+        @for (row of rows(); track $index) {
+          <fieldset class="row">
+            <legend class="row-legend">{{ row.legend }}</legend>
+            <div class="row-fields">
+              <rm-text-field
+                #aliasField
+                class="field-name"
+                label="Skill name"
+                autocomplete="off"
+                [spellcheck]="false"
+                [listId]="datalistId"
+                [fieldId]="row.fieldId"
+                [errors]="row.errors"
+                [value]="row.value"
+                (valueChange)="editAlias($index, $event)"
+              />
+              <button
+                rmButton
+                class="remove"
+                type="button"
+                size="compact"
+                [attr.aria-label]="row.removeLabel"
+                (click)="removeAlias($index)"
+              >
+                Remove
+              </button>
+            </div>
+          </fieldset>
+        }
+
+        <button
+          #addButton
+          rmButton
+          class="add"
+          type="button"
+          [id]="addButtonId"
+          (click)="addAlias()"
+        >
+          Add alias
+        </button>
+      </fieldset>
+
+      <datalist [id]="datalistId">
+        @for (name of poolSkillNames(); track $index) {
+          <option [value]="name"></option>
+        }
+      </datalist>
+    </form>
+  }
+
+  @if (groupGone()) {
+    <ng-container rmDialogFooter>
+      <button #closeButton rmButton type="button" variant="primary" (click)="cancelled.emit()">
+        Close
+      </button>
+    </ng-container>
+  } @else {
+    <ng-container rmDialogFooter>
+      <button rmButton type="button" variant="secondary" (click)="cancel()">Cancel</button>
+      <button
+        rmButton
+        type="submit"
+        variant="primary"
+        busyLabel="Saving…"
+        [attr.form]="formId"
+        [busy]="saving()"
+      >
+        {{ submitLabel() }}
+      </button>
+    </ng-container>
+  }
+</rm-dialog>

@@ -17,8 +17,8 @@ var client = new OpenAIClient(
 IChatClient endpointClient = client.GetChatClient(model).AsIChatClient();
 ```
 
-Per endpoint the pipeline is exactly the **SDK client**. From Day 2, when the first structured
-agent call exists, it becomes **SDK client → `StructuredOutputChatClient`** (section 3).
+Per endpoint the pipeline is **SDK client → `StructuredOutputChatClient`** (section 3); the
+registry wraps every endpoint client that way.
 OpenTelemetry and logging are **not** added here; they wrap the per-agent fallback client once
 (section 5), so one agent call is one logical span with its attempts tagged inside it.
 
@@ -39,16 +39,14 @@ retries by default; if they differ from the list in section 4, subclass `ClientR
 
 ## 3. Structured output middleware (`Ai/Middleware/StructuredOutputChatClient.cs`)
 
-Build this with its first caller (Day 2), not before: no middleware without a caller. Until
-then `StructuredOutput` is still bound and validated (section 1), because it is part of the
-endpoint shape.
-
-A generic `DelegatingChatClient` constructed with the endpoint's `StructuredOutputSupport`:
+Built (Day 2, with the first structured caller). An `internal sealed` `DelegatingChatClient`
+constructed with the endpoint's `StructuredOutputSupport`, applied by `LlmEndpointRegistry` to
+every endpoint client:
 
 - `JsonSchema`: pass the request through unchanged.
-- `JsonObject`: replace a schema `ResponseFormat` with `ChatResponseFormat.Json` and add the
-  schema to the system message.
-- `None`: remove `ResponseFormat` and add the schema to the system message.
+- `JsonObject`: replace a schema `ResponseFormat` with `ChatResponseFormat.Json` and put the
+  schema in the system message (appended to the existing one, or a new first system message).
+- `None`: remove `ResponseFormat` and put the schema in the system message.
 
 It only adapts the request. It does **not** retry, does not judge blank content, and never parses
 or repairs JSON; blank content is handled by `FallbackChatClient` and the library validates every
@@ -101,7 +99,8 @@ When the LLM is not configured (section 1), it still registers the options, regi
 "Llm" `HttpClient`, probe service (it only logs the warning), result cache (`NotConfigured`) and
 health check, but no `IChatClient`.
 
-The agents library resolves the keyed client by agent name and falls back to the unkeyed one;
-Infrastructure never tells the library which model it got. Check whether the pinned MAF
+The library's `AgentChatClientResolver` resolves the keyed client by agent name, then the unkeyed
+one, otherwise `null`; it never asks for `AnyKey`. A missing client is the outcome
+`LlmNotConfigured`, not an exception (ADR 0023). Infrastructure never tells the library which model it got. Check whether the pinned MAF
 `ChatClientAgent` already adds function invocation before calling `UseFunctionInvocation()`;
 never add it twice.

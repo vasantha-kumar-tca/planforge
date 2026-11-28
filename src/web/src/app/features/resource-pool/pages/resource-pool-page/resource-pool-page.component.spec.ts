@@ -1,10 +1,12 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
 import { type TeamMember } from '../../data-access/models/team-member.model';
 import { type TeamMemberRules } from '../../data-access/models/team-member-rules.model';
 import { ResourcePoolApiService } from '../../data-access/resource-pool-api.service';
+import { ResourcePoolStatusStore } from '../../data-access/resource-pool-status.store';
 import { ResourcePoolStore } from '../../data-access/resource-pool.store';
+import { SkillAliasStore } from '../../data-access/skill-alias.store';
 import { ResourcePoolPageComponent } from './resource-pool-page.component';
 
 const rules: TeamMemberRules = {
@@ -29,6 +31,8 @@ describe('ResourcePoolPageComponent', () => {
     addMember: vi.fn<ResourcePoolApiService['addMember']>(),
     updateMember: vi.fn<ResourcePoolApiService['updateMember']>(),
     deleteMember: vi.fn<ResourcePoolApiService['deleteMember']>(),
+    getPoolSkills: vi.fn<ResourcePoolApiService['getPoolSkills']>(),
+    listAliasGroups: vi.fn<ResourcePoolApiService['listAliasGroups']>(),
   };
   let fixture: ComponentFixture<ResourcePoolPageComponent>;
 
@@ -51,7 +55,7 @@ describe('ResourcePoolPageComponent', () => {
   }
 
   function dialogButton(label: string): HTMLButtonElement {
-    const buttons = Array.from(root().querySelectorAll('rm-confirm-dialog footer button'));
+    const buttons = Array.from(root().querySelectorAll('.page > rm-confirm-dialog footer button'));
     const match = buttons.find((button) => button.textContent.trim() === label);
     if (!(match instanceof HTMLButtonElement)) {
       throw new Error(`No "${label}" button in the confirm dialog.`);
@@ -75,8 +79,15 @@ describe('ResourcePoolPageComponent', () => {
     Object.values(api).forEach((method) => {
       method.mockReset();
     });
+    api.getPoolSkills.mockReturnValue(of({ skills: [] }));
+    api.listAliasGroups.mockReturnValue(of([]));
     TestBed.configureTestingModule({
-      providers: [ResourcePoolStore, { provide: ResourcePoolApiService, useValue: api }],
+      providers: [
+        ResourcePoolStatusStore,
+        SkillAliasStore,
+        ResourcePoolStore,
+        { provide: ResourcePoolApiService, useValue: api },
+      ],
     });
   });
 
@@ -87,10 +98,82 @@ describe('ResourcePoolPageComponent', () => {
     expect(root().querySelector('.members')).toBeNull();
   });
 
+  it('keeps a visually hidden status region in the page from the first render', () => {
+    api.listMembers.mockReturnValue(new Subject());
+    api.getRules.mockReturnValue(of(rules));
+    fixture = TestBed.createComponent(ResourcePoolPageComponent);
+    fixture.detectChanges();
+
+    const region = requireElement(root(), '.page > [role="status"]', HTMLElement);
+
+    expect(region.classList.contains('visually-hidden')).toBe(true);
+    expect(region.textContent.trim()).toBe('Loading the resource pool…');
+  });
+
   it('lists the members in the order the API sends them', async () => {
     await openPage(zoe, adam);
 
     expect(names()).toEqual(['Zoe', 'Adam']);
+  });
+
+  describe('headings', () => {
+    it('puts Skills and aliases and Team members at the same level, under the page h1', async () => {
+      api.getPoolSkills.mockReturnValue(
+        of({ skills: [{ name: 'C#', holderCount: 1, aliasGroupId: null, aliases: [] }] }),
+      );
+      await openPage(zoe);
+
+      const headings = Array.from(root().querySelectorAll('h1, h2'))
+        .filter((heading) => heading.closest('dialog') === null)
+        .map((heading) => [heading.tagName, heading.textContent.trim()]);
+
+      expect(headings).toEqual([
+        ['H1', 'Resource pool'],
+        ['H2', 'Skills and aliases'],
+        ['H2', 'Team members'],
+      ]);
+    });
+
+    it('renders the empty state heading as h3 under Team members', async () => {
+      await openPage();
+
+      const heading = requireElement(root(), 'rm-empty-state h3', HTMLElement);
+
+      expect(heading.textContent.trim()).toBe('No team members yet');
+      expect(root().querySelector('rm-empty-state h2')).toBeNull();
+    });
+
+    it('renders the load error heading as h3 under Team members', async () => {
+      api.listMembers.mockReturnValue(throwError(() => new Error('down')));
+      api.getRules.mockReturnValue(of(rules));
+      fixture = TestBed.createComponent(ResourcePoolPageComponent);
+      await fixture.whenStable();
+
+      const heading = requireElement(root(), 'rm-error-state h3', HTMLElement);
+
+      expect(heading.textContent.trim()).toBe('Could not load the resource pool');
+      expect(root().querySelector('rm-error-state h2')).toBeNull();
+    });
+
+    it('renders the member names as h3, one level under Team members', async () => {
+      await openPage(zoe, adam);
+
+      const names = Array.from(root().querySelectorAll('h3.name')).map((name) =>
+        name.textContent.trim(),
+      );
+
+      expect(names).toEqual(['Zoe', 'Adam']);
+      expect(root().querySelectorAll('.members h2.name')).toHaveLength(0);
+    });
+
+    it('labels the Team members section by its h2', async () => {
+      await openPage(zoe);
+
+      const section = requireElement(root(), 'section.team-members', HTMLElement);
+      const heading = requireElement(root(), '#team-members-heading', HTMLElement);
+
+      expect(section.getAttribute('aria-labelledby')).toBe(heading.id);
+    });
   });
 
   describe('deleting a member (AC 7)', () => {
@@ -144,7 +227,9 @@ describe('ResourcePoolPageComponent', () => {
 
       await click(dialogButton('Delete'));
 
-      expect(root().querySelector('rm-confirm-dialog footer')?.textContent).toContain('Deleting');
+      expect(root().querySelector('.page > rm-confirm-dialog footer')?.textContent).toContain(
+        'Deleting',
+      );
       pending.next(null);
       pending.complete();
       await vi.waitFor(() => {

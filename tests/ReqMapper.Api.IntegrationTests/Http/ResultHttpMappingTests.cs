@@ -73,6 +73,41 @@ public sealed class ResultHttpMappingTests
     }
 
     [Theory]
+    [InlineData(ErrorType.NotFound)]
+    [InlineData(ErrorType.Conflict)]
+    [InlineData(ErrorType.Failure)]
+    [InlineData(ErrorType.Unavailable)]
+    public async Task Every_non_validation_problem_carries_the_error_code_as_a_top_level_property(ErrorType type)
+    {
+        var error = new ResultError("Feature.SomeCode", "Message.", type);
+
+        (_, JsonElement body) = await ExecuteAsync(new[] { error }.ToProblem());
+
+        body.GetProperty("code").GetString().ShouldBe("Feature.SomeCode");
+        body.TryGetProperty("extensions", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_validation_problem_has_no_code()
+    {
+        (_, JsonElement body) = await ExecuteAsync(new[] { Validation("Name") }.ToProblem());
+
+        body.TryGetProperty("code", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Unavailable_becomes_a_503_problem_with_the_message_as_detail()
+    {
+        var error = new ResultError("SkillAliases.LlmNotConfigured", "No model.", ErrorType.Unavailable);
+
+        (int status, JsonElement body) = await ExecuteAsync(new[] { error }.ToProblem());
+
+        status.ShouldBe(StatusCodes.Status503ServiceUnavailable);
+        body.GetProperty("status").GetInt32().ShouldBe(503);
+        body.GetProperty("detail").GetString().ShouldBe("No model.");
+    }
+
+    [Theory]
     [InlineData(ErrorType.Conflict, StatusCodes.Status409Conflict)]
     [InlineData(ErrorType.Failure, StatusCodes.Status500InternalServerError)]
     public async Task Other_error_types_map_to_their_status(ErrorType type, int expectedStatus)

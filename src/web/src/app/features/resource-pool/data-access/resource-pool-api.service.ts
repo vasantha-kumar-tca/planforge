@@ -7,10 +7,17 @@ import {
   type UpdateTeamMemberRequest,
 } from './models/team-member.model';
 import { type TeamMemberRules } from './models/team-member-rules.model';
+import {
+  type PoolSkillsResponse,
+  type SkillAliasGroup,
+  type SkillAliasGroupRequest,
+  type SkillAliasSuggestionsResponse,
+} from '../models/skill-alias.model';
 
 const RESOURCE_POOL_URL = '/api/resource-pool';
+const ALIAS_GROUPS_URL = `${RESOURCE_POOL_URL}/skill-alias-groups`;
 
-/** The Resource Pool HTTP calls (plan section 3.4). No state and no error handling: the store does that. */
+/** The Resource Pool HTTP calls (Day 1 plan section 3.4, skill aliases plan section 3). No state and no error handling: the store does that. */
 @Injectable({ providedIn: 'root' })
 export class ResourcePoolApiService {
   private readonly http = inject(HttpClient);
@@ -33,5 +40,37 @@ export class ResourcePoolApiService {
 
   deleteMember(id: string): Observable<null> {
     return this.http.delete<null>(`${RESOURCE_POOL_URL}/members/${id}`);
+  }
+
+  getPoolSkills(): Observable<PoolSkillsResponse> {
+    return this.http.get<PoolSkillsResponse>(`${RESOURCE_POOL_URL}/skills`);
+  }
+
+  listAliasGroups(): Observable<SkillAliasGroup[]> {
+    return this.http.get<SkillAliasGroup[]>(ALIAS_GROUPS_URL);
+  }
+
+  createAliasGroup(request: SkillAliasGroupRequest): Observable<SkillAliasGroup> {
+    return this.http.post<SkillAliasGroup>(ALIAS_GROUPS_URL, request);
+  }
+
+  updateAliasGroup(id: string, request: SkillAliasGroupRequest): Observable<SkillAliasGroup> {
+    return this.http.put<SkillAliasGroup>(`${ALIAS_GROUPS_URL}/${id}`, request);
+  }
+
+  deleteAliasGroup(id: string): Observable<null> {
+    return this.http.delete<null>(`${ALIAS_GROUPS_URL}/${id}`);
+  }
+
+  confirmAliasGroup(id: string): Observable<SkillAliasGroup> {
+    return this.http.post<SkillAliasGroup>(`${ALIAS_GROUPS_URL}/${id}/confirm`, null);
+  }
+
+  rejectAliasGroup(id: string): Observable<SkillAliasGroup> {
+    return this.http.post<SkillAliasGroup>(`${ALIAS_GROUPS_URL}/${id}/reject`, null);
+  }
+
+  suggestAliases(): Observable<SkillAliasSuggestionsResponse> {
+    return this.http.post<SkillAliasSuggestionsResponse>(`${ALIAS_GROUPS_URL}/suggestions`, null);
   }
 }

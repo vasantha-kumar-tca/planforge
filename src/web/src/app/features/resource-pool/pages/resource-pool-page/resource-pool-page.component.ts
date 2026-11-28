@@ -23,6 +23,7 @@ import {
   type UpdateTeamMemberRequest,
 } from '../../data-access/models/team-member.model';
 import { ResourcePoolStore } from '../../data-access/resource-pool.store';
+import { SkillsAliasesSectionComponent } from '../skills-aliases-section/skills-aliases-section.component';
 
 /** The open add or edit dialog: `member` is the member being edited, null when adding. */
 interface FormTarget {
@@ -42,6 +43,7 @@ interface FormTarget {
     EmptyState,
     ErrorState,
     LoadingState,
+    SkillsAliasesSectionComponent,
     StatusMessage,
     TeamMemberFormComponent,
     TeamMemberListComponent,
@@ -58,6 +60,10 @@ export class ResourcePoolPageComponent implements OnInit {
 
   protected readonly isLoading = computed(
     () => this.store.loadStatus() === 'idle' || this.store.loadStatus() === 'loading',
+  );
+  protected readonly loadingLabel = 'Loading the resource pool…';
+  protected readonly loadingAnnouncement = computed(() =>
+    this.isLoading() ? this.loadingLabel : '',
   );
   protected readonly isPopulated = computed(
     () => this.store.loadStatus() === 'loaded' && this.store.memberCount() > 0,

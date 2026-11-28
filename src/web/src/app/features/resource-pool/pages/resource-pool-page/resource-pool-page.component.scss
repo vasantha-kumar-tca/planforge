@@ -37,8 +37,15 @@
   align-self: stretch;
 }
 
-.loading:empty {
-  display: none;
+.team-members {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.team-members-title {
+  margin: 0;
+  font-size: var(--font-size-lg);
 }
 
 @media (min-width: bp.$breakpoint-medium) {

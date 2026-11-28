@@ -1,0 +1,81 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-lg);
+}
+
+.explanation {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.skills {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Narrow: name and holders on one line, the alias line below, then the two buttons at equal width.
+.skill {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'identity holders'
+    'actions actions';
+  gap: var(--space-2) var(--space-3);
+  align-items: baseline;
+  padding: var(--space-3) 0;
+
+  & + & {
+    border-top: var(--size-border) solid var(--color-border);
+  }
+}
+
+.identity {
+  grid-area: identity;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-weight: var(--font-weight-semibold);
+}
+
+.aliases {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.holders {
+  grid-area: holders;
+  white-space: nowrap;
+}
+
+.actions {
+  grid-area: actions;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+// Medium and wide: one line per skill: name, holders, actions.
+@media (min-width: bp.$breakpoint-medium) {
+  .skill {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'identity holders actions';
+    align-items: center;
+  }
+
+  .actions {
+    display: flex;
+    gap: var(--space-2);
+  }
+}

@@ -1,0 +1,53 @@
+<h3 #heading class="heading" tabindex="-1" [id]="headingId">Skills in the pool</h3>
+<p class="explanation">
+  Holders count every team member with the skill, at any proficiency. A confirmed alias group is
+  counted once, with all its aliases.
+</p>
+
+@if (rows().length === 0) {
+  <rm-empty-state
+    [headingLevel]="4"
+    heading="No skills yet"
+    message="Skills appear here when team members have them."
+  />
+} @else {
+  <ul class="skills" role="list" [attr.aria-labelledby]="headingId">
+    @for (row of rows(); track row.key) {
+      <li class="skill">
+        <div class="identity">
+          <span class="name">{{ row.name }}</span>
+          @if (row.aliasLine; as aliasLine) {
+            <span class="aliases">{{ aliasLine }}</span>
+          }
+        </div>
+        <span class="holders">{{ row.holdersLabel }}</span>
+        @if (row.aliasGroupId; as groupId) {
+          <div class="actions">
+            <button
+              rmButton
+              type="button"
+              size="compact"
+              data-action="edit"
+              [attr.data-group-id]="groupId"
+              [attr.aria-label]="row.editLabel"
+              (click)="editGroupRequested.emit(groupId)"
+            >
+              Edit
+            </button>
+            <button
+              rmButton
+              type="button"
+              size="compact"
+              data-action="delete"
+              [attr.data-group-id]="groupId"
+              [attr.aria-label]="row.deleteLabel"
+              (click)="deleteGroupRequested.emit(groupId)"
+            >
+              Delete
+            </button>
+          </div>
+        }
+      </li>
+    }
+  </ul>
+}

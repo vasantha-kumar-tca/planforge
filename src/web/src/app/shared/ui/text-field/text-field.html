@@ -6,6 +6,8 @@
     [id]="fieldId()"
     [value]="value()"
     [attr.autocomplete]="autocomplete()"
+    [attr.list]="listId()"
+    [attr.spellcheck]="spellcheck() ? null : 'false'"
     [attr.aria-invalid]="invalid() ? 'true' : null"
     [attr.aria-describedby]="describedBy()"
     (input)="value.set(control.value)"

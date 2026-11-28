@@ -24,6 +24,10 @@ export class TextField {
   readonly errors = input<readonly string[]>([]);
   /** The native `autocomplete` token, for example "off". */
   readonly autocomplete = input<string | null>(null);
+  /** The id of a `<datalist>` that offers existing values; free text is still allowed. */
+  readonly listId = input<string | null>(null);
+  /** Set to false to turn browser spell checking off, for names that are not words. */
+  readonly spellcheck = input(true);
   readonly value = model('');
 
   private readonly control = viewChild.required<ElementRef<HTMLInputElement>>('control');

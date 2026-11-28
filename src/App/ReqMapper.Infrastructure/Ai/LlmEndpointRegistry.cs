@@ -3,6 +3,7 @@ using System.ClientModel.Primitives;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using OpenAI;
+using ReqMapper.Infrastructure.Ai.Middleware;
 using ReqMapper.Infrastructure.Ai.Options;
 
 namespace ReqMapper.Infrastructure.Ai;
@@ -12,7 +13,8 @@ namespace ReqMapper.Infrastructure.Ai;
 /// same way: the OpenAI SDK with the endpoint's base URL and key, over the named <c>"Llm"</c> HttpClient.
 /// </summary>
 /// <remarks>
-/// Per endpoint the pipeline is exactly the SDK client. The SDK's retry policy retries transient HTTP failures
+/// Per endpoint the pipeline is the SDK client wrapped by <see cref="StructuredOutputChatClient"/>, which adapts
+/// the request to the endpoint's structured-output support. The SDK's retry policy retries transient HTTP failures
 /// on the same endpoint; moving to the next endpoint is the job of <c>FallbackChatClient</c> alone.
 /// OpenTelemetry and logging wrap the per-agent chain once, never an endpoint client.
 /// </remarks>
@@ -59,6 +61,8 @@ internal sealed class LlmEndpointRegistry(IOptions<LlmOptions> options, IHttpCli
 
         var client = new OpenAIClient(new ApiKeyCredential(endpoint.ApiKey ?? throw new InvalidOperationException(NotValidatedMessage)), clientOptions);
 
-        return new LlmChainEntry(name, resolvedModel, endpoint.ToolCalling, client.GetChatClient(resolvedModel).AsIChatClient());
+        IChatClient sdkClient = client.GetChatClient(resolvedModel).AsIChatClient();
+
+        return new LlmChainEntry(name, resolvedModel, endpoint.ToolCalling, new StructuredOutputChatClient(sdkClient, endpoint.StructuredOutput));
     }
 }

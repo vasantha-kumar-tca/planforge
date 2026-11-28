@@ -5,18 +5,31 @@ technology blueprint, technical tasks, resource assignments and a skill-gap revi
 
 ## Status
 
-Today the package ships only the registration entry point, `AddReqMapperAgents()`, which does
-not register anything yet. The agents, tools, workflow and the types and ports named below are
-**planned**. They are described here so hosts can see the contract they will need to provide.
-The full design is in the [agentic architecture plan](../../../docs/plans/agentic-architecture.md).
+Available now:
+
+- `AddReqMapperAgents()` registers `ISkillAliasSuggester` (`SkillAliasSuggester`) and
+  `ISkillHolderCounter` (`SkillHolderCounter`), plus the options validation.
+- The host must register `ISkillNameNormaliser`; startup fails without it.
+- `AgentNames` and `AgentCatalog` (with `AgentDescriptor`) are published.
+- Options bind to the `ReqMapperAgents` section.
+
+Still **planned**: `IWhatIfParser`, `IPlanningWorkflow`, `IReplanningService`, the other agents and
+tools, external tools, and the ports other than `ISkillNameNormaliser`. Items marked "(planned)"
+below describe the contract hosts will need to provide. The full design is in the
+[agentic architecture plan](../../../docs/plans/agentic-architecture.md).
 
 ## Register
 
 ```csharp
 services.AddChatClient(defaultClient);                          // unkeyed default, required
-services.AddKeyedChatClient(AgentNames.ResourceMatcher, client); // optional, per agent (planned)
+services.AddKeyedChatClient(AgentNames.SkillAliasSuggester, client); // optional, per agent
+services.AddSingleton<ISkillNameNormaliser, YourNormaliser>();   // required: startup fails without it
 services.AddReqMapperAgents();
 ```
+
+An agent with no keyed and no default client does not fail: `ISkillAliasSuggester` returns the
+outcome `LlmNotConfigured`. Options (`ReqMapperAgents`: `MaxRepairAttempts`,
+`MaxSuggestionInputSkills`, `PromptOverrides`) are validated at startup.
 
 ## Chat clients: what the host provides
 
@@ -24,10 +37,10 @@ services.AddReqMapperAgents();
   `Microsoft.Extensions.AI.IChatClient`.
 - The host registers one **unkeyed default** `IChatClient`.
 - The host may also register a **keyed** `IChatClient` under an agent's name (constants in
-  `AgentNames`, planned). Each agent resolves its keyed client and falls back to the unkeyed
+  `AgentNames`). Each agent resolves its keyed client and falls back to the unkeyed
   default.
 - The library publishes `AgentDescriptor(Name, RequiresToolCalling, AcceptsExternalTools)` for each
-  agent (planned). The host checks at startup that an agent that calls tools gets a client that
+  agent. The host checks at startup that an agent that calls tools gets a client that
   supports tool calling. An agent granted external tools also needs a tool-calling endpoint in its
   chain, even if it does not require tool calling ([ADR 0015](../../../docs/adr/0015-external-mcp-tools-through-a-host-port.md)).
   Only agents that accept external tools are offered host tools, such as MCP tools.
@@ -37,16 +50,17 @@ services.AddReqMapperAgents();
 ReqMapper's own host builds these clients from OpenAI-compatible endpoint configuration; see
 [ADR 0010](../../../docs/adr/0010-openai-compatible-endpoints-with-per-agent-models.md).
 
-## Facades: what the library offers (planned)
+## Facades: what the library offers
 
 The host calls these; the Application layer never sees Agent Framework types.
 
-- `IPlanningWorkflow`: starts a planning run, resumes it after a blueprint decision or an
+- `IPlanningWorkflow` (planned): starts a planning run, resumes it after a blueprint decision or an
   interruption, retries a failed run, and streams progress and warnings.
-- `IReplanningService`: recomputes the allocation after a What-If change and streams the
+- `IReplanningService` (planned): recomputes the allocation after a What-If change and streams the
   explanations and review.
-- `ISkillAliasSuggester`: proposes skill alias groups for the user to confirm.
-- `IWhatIfParser`: turns a What-If sentence into a structured change set that C# then checks.
+- `ISkillAliasSuggester`: proposes skill alias groups for the user to confirm and returns `AliasSuggestions`.
+- `ISkillHolderCounter`: counts the pool members who hold each skill, with each confirmed alias group counted as one skill.
+- `IWhatIfParser` (planned): turns a What-If sentence into a structured change set that C# then checks.
 
 ## Options
 
@@ -67,7 +81,7 @@ boundary.
 | `IRequirementsDocumentSource` | Paged reads of a project's requirements chunks (`CountChunksAsync`, `ReadChunksAsync`) | [ADR 0011](../../../docs/adr/0011-large-document-ingestion-pipeline.md), [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
 | `IExternalToolSource` | Optional. Allow-listed external tools (e.g. MCP) as `ExternalTool(SourceName, AIFunction, AllowedUrlHosts)`. The Null Object default, `NoExternalToolSource`, offers none | [ADR 0015](../../../docs/adr/0015-external-mcp-tools-through-a-host-port.md) |
 | `ISkillAliasSource` | Skill alias groups the user has confirmed, used by skill matching | [ADR 0013](../../../docs/adr/0013-confirmed-skill-aliases-for-matching.md) |
-| `ISkillNameNormaliser` | `string ToKey(string skillName)`: turns a skill name the LLM produced into the host's skill key | [ADR 0013](../../../docs/adr/0013-confirmed-skill-aliases-for-matching.md) |
+| `ISkillNameNormaliser` (available) | `string ToKey(string skillName)`: turns a skill name the LLM produced into the host's skill key | [ADR 0013](../../../docs/adr/0013-confirmed-skill-aliases-for-matching.md) |
 
 The library wraps every external tool in a guard before any agent sees it (timeouts, call caps,
 URL host checks).

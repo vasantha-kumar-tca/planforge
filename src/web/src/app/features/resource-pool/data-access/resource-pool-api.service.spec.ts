@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { type TeamMember, type UpdateTeamMemberRequest } from './models/team-member.model';
+import { type SkillAliasGroup } from '../models/skill-alias.model';
 import { ResourcePoolApiService } from './resource-pool-api.service';
 
 const member: TeamMember = {
@@ -91,5 +92,98 @@ describe('ResourcePoolApiService', () => {
 
     expect(request.request.method).toBe('DELETE');
     request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  describe('skill aliases', () => {
+    const groupsUrl = '/api/resource-pool/skill-alias-groups';
+    const groupId = '22222222-2222-2222-2222-222222222222';
+    const group: SkillAliasGroup = {
+      id: groupId,
+      canonicalName: '.NET',
+      aliases: ['C#', 'ASP.NET Core'],
+      status: 'Suggested',
+    };
+    const groupRequest = { canonicalName: '.NET', aliases: ['C#', 'ASP.NET Core'] };
+
+    it('reads the pool skills with GET /api/resource-pool/skills', () => {
+      let received: unknown = null;
+      api.getPoolSkills().subscribe((response) => {
+        received = response;
+      });
+
+      const request = http.expectOne('/api/resource-pool/skills');
+      request.flush({ skills: [] });
+
+      expect(request.request.method).toBe('GET');
+      expect(received).toEqual({ skills: [] });
+    });
+
+    it('lists the alias groups with GET', () => {
+      api.listAliasGroups().subscribe();
+
+      const request = http.expectOne(groupsUrl);
+
+      expect(request.request.method).toBe('GET');
+      request.flush([group]);
+    });
+
+    it('creates a group with POST and the request as the body', () => {
+      api.createAliasGroup(groupRequest).subscribe();
+
+      const request = http.expectOne(groupsUrl);
+
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual(groupRequest);
+      request.flush({ ...group, status: 'Confirmed' });
+    });
+
+    it('updates a group with PUT to its own URL', () => {
+      api.updateAliasGroup(groupId, groupRequest).subscribe();
+
+      const request = http.expectOne(`${groupsUrl}/${groupId}`);
+
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual(groupRequest);
+      request.flush(group);
+    });
+
+    it('deletes a group with DELETE to its own URL', () => {
+      api.deleteAliasGroup(groupId).subscribe();
+
+      const request = http.expectOne(`${groupsUrl}/${groupId}`);
+
+      expect(request.request.method).toBe('DELETE');
+      request.flush(null, { status: 204, statusText: 'No Content' });
+    });
+
+    it('confirms a suggestion with a POST to its confirm URL and no body', () => {
+      api.confirmAliasGroup(groupId).subscribe();
+
+      const request = http.expectOne(`${groupsUrl}/${groupId}/confirm`);
+
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toBeNull();
+      request.flush({ ...group, status: 'Confirmed' });
+    });
+
+    it('rejects a suggestion with a POST to its reject URL and no body', () => {
+      api.rejectAliasGroup(groupId).subscribe();
+
+      const request = http.expectOne(`${groupsUrl}/${groupId}/reject`);
+
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toBeNull();
+      request.flush({ ...group, status: 'Rejected' });
+    });
+
+    it('asks for suggestions with a POST to the suggestions URL and no body', () => {
+      api.suggestAliases().subscribe();
+
+      const request = http.expectOne(`${groupsUrl}/suggestions`);
+
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toBeNull();
+      request.flush({ createdGroups: [], consideredSkillCount: 0, discardedGroupCount: 0 });
+    });
   });
 });

@@ -86,3 +86,15 @@ export function parseErrorKey(key: string): ErrorKey | null {
     property: property ?? null,
   };
 }
+
+/**
+ * The machine-readable `code` of a problem (for example `SkillAliases.LlmNotConfigured`), or null.
+ * ASP.NET Core writes problem extensions as top-level JSON properties, so only that path is read.
+ */
+export function problemCodeFrom(error: unknown): string | null {
+  if (!(error instanceof HttpErrorResponse)) {
+    return null;
+  }
+  const body: unknown = error.error;
+  return isObject(body) && 'code' in body && typeof body.code === 'string' ? body.code : null;
+}

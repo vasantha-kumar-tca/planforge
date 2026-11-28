@@ -4,7 +4,9 @@ import { Subject, of, throwError } from 'rxjs';
 import { type TeamMember } from './models/team-member.model';
 import { type TeamMemberRules } from './models/team-member-rules.model';
 import { ResourcePoolApiService } from './resource-pool-api.service';
+import { ResourcePoolStatusStore } from './resource-pool-status.store';
 import { ResourcePoolStore } from './resource-pool.store';
+import { SkillAliasStore } from './skill-alias.store';
 
 const rules: TeamMemberRules = {
   defaultWeeklyCapacityHours: 40,
@@ -37,6 +39,7 @@ describe('ResourcePoolStore', () => {
     addMember: vi.fn<ResourcePoolApiService['addMember']>(),
     updateMember: vi.fn<ResourcePoolApiService['updateMember']>(),
     deleteMember: vi.fn<ResourcePoolApiService['deleteMember']>(),
+    getPoolSkills: vi.fn<ResourcePoolApiService['getPoolSkills']>(),
   };
   let store: ResourcePoolStore;
 
@@ -50,8 +53,14 @@ describe('ResourcePoolStore', () => {
     Object.values(api).forEach((method) => {
       method.mockReset();
     });
+    api.getPoolSkills.mockReturnValue(of({ skills: [] }));
     TestBed.configureTestingModule({
-      providers: [ResourcePoolStore, { provide: ResourcePoolApiService, useValue: api }],
+      providers: [
+        ResourcePoolStatusStore,
+        SkillAliasStore,
+        ResourcePoolStore,
+        { provide: ResourcePoolApiService, useValue: api },
+      ],
     });
     store = TestBed.inject(ResourcePoolStore);
   });
@@ -361,6 +370,70 @@ describe('ResourcePoolStore', () => {
       await loadPoolWith(adam);
 
       expect(store.statusMessage()).toBeNull();
+    });
+  });
+
+  describe('pool skill counts (a member change moves the counts)', () => {
+    const counts = {
+      skills: [{ name: 'Python', holderCount: 1, aliasGroupId: null, aliases: [] }],
+    };
+
+    beforeEach(async () => {
+      await loadPoolWith(zoe, adam);
+      api.getPoolSkills.mockClear();
+      api.getPoolSkills.mockReturnValue(of(counts));
+    });
+
+    it('reloads the counts after a member is added', async () => {
+      api.addMember.mockReturnValue(of(member('id-mei', 'Mei Lin', 32)));
+
+      await store.addMember(request);
+
+      expect(api.getPoolSkills).toHaveBeenCalledTimes(1);
+      expect(TestBed.inject(SkillAliasStore).skills()).toEqual(counts.skills);
+    });
+
+    it('reloads the counts after a member is edited', async () => {
+      api.updateMember.mockReturnValue(of(member('id-zoe', 'Zoe Q', 30)));
+
+      await store.updateMember('id-zoe', request);
+
+      expect(api.getPoolSkills).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads the counts after a member is deleted', async () => {
+      api.deleteMember.mockReturnValue(of(null));
+
+      await store.deleteMember('id-zoe');
+
+      expect(api.getPoolSkills).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads the counts when the member was already gone', async () => {
+      api.deleteMember.mockReturnValue(throwError(() => httpFailure(404)));
+
+      await store.deleteMember('id-zoe');
+
+      expect(api.getPoolSkills).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reload the counts when the save failed', async () => {
+      api.addMember.mockReturnValue(throwError(() => httpFailure(400)));
+
+      await store.addMember(request);
+
+      expect(api.getPoolSkills).not.toHaveBeenCalled();
+    });
+
+    it('keeps the saved member and its status when the reload fails, and shows the section error', async () => {
+      api.addMember.mockReturnValue(of(member('id-mei', 'Mei Lin', 32)));
+      api.getPoolSkills.mockReturnValue(throwError(() => httpFailure(500)));
+
+      const outcome = await store.addMember(request);
+
+      expect(outcome).toBe('saved');
+      expect(store.statusMessage()).toBe('Added Mei Lin to the resource pool.');
+      expect(TestBed.inject(SkillAliasStore).loadStatus()).toBe('failed');
     });
   });
 });

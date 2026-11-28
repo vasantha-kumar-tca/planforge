@@ -3,7 +3,13 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using ReqMapper.Agents;
+using ReqMapper.Agents.Abstractions.Matching;
+using ReqMapper.Agents.Abstractions.SkillAliases;
 using ReqMapper.Application;
+using ReqMapper.Application.SkillAliases;
+using ReqMapper.Infrastructure.Agents;
+using ReqMapper.Infrastructure.Persistence.Repositories;
 using ReqMapper.Application.Ownership;
 using ReqMapper.Application.ResourcePool.AddTeamMember;
 using ReqMapper.Application.ResourcePool.DeleteTeamMember;
@@ -113,6 +119,38 @@ public sealed class InfrastructureRegistrationTests
         {
             scope.ServiceProvider.GetRequiredService(handler).ShouldBeOfType(handler);
         }
+    }
+
+    [Fact]
+    public void The_agents_library_options_are_bound_from_the_ReqMapperAgents_section()
+    {
+        using ServiceProvider provider = BuildProvider(Settings(("ReqMapperAgents:MaxRepairAttempts", "3"), ("ReqMapperAgents:MaxSuggestionInputSkills", "50")));
+
+        ReqMapperAgentsOptions options = provider.GetRequiredService<IOptions<ReqMapperAgentsOptions>>().Value;
+
+        options.MaxRepairAttempts.ShouldBe(3);
+        options.MaxSuggestionInputSkills.ShouldBe(50);
+    }
+
+    [Fact]
+    public void Invalid_agents_library_options_fail_with_a_message_naming_the_setting()
+    {
+        using ServiceProvider provider = BuildProvider(Settings(("ReqMapperAgents:MaxSuggestionInputSkills", "0")));
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<ReqMapperAgentsOptions>>().Value);
+
+        error.Message.ShouldContain("MaxSuggestionInputSkills");
+    }
+
+    [Fact]
+    public void The_alias_repository_and_the_library_facades_resolve_with_the_domain_normaliser()
+    {
+        using ServiceProvider provider = BuildProvider();
+        using IServiceScope scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<ISkillAliasGroupRepository>().ShouldBeOfType<SkillAliasGroupRepository>();
+        scope.ServiceProvider.GetRequiredService<ISkillNameNormaliser>().ShouldBeOfType<DomainSkillNameNormaliser>();
+        scope.ServiceProvider.GetRequiredService<ISkillAliasSuggester>().ShouldNotBeNull();
     }
 
     [Fact]

@@ -19,14 +19,9 @@ import {
   savedMessage,
 } from './resource-pool-messages';
 import { ResourcePoolApiService } from './resource-pool-api.service';
-
-export type LoadStatus = 'idle' | 'loading' | 'loaded' | 'failed';
-
-/** What happened to a save: the page closes the form only when it was saved. */
-export type SaveOutcome = 'saved' | 'notSaved';
-
-/** What happened to a delete: the page moves focus differently for each. */
-export type DeleteOutcome = 'deleted' | 'alreadyGone' | 'failed';
+import { type DeleteOutcome, type LoadStatus, type SaveOutcome } from './resource-pool-outcomes';
+import { ResourcePoolStatusStore } from './resource-pool-status.store';
+import { SkillAliasStore } from './skill-alias.store';
 
 /** Why a save did not happen when the API gave no field errors. */
 type SaveFailure = 'unreadable' | 'unreachable' | 'memberGone';
@@ -40,7 +35,6 @@ interface ResourcePoolState {
   readonly saveFailure: SaveFailure | null;
   readonly isDeleting: boolean;
   readonly deleteError: string | null;
-  readonly statusMessage: string | null;
 }
 
 const INITIAL_STATE: ResourcePoolState = {
@@ -52,7 +46,6 @@ const INITIAL_STATE: ResourcePoolState = {
   saveFailure: null,
   isDeleting: false,
   deleteError: null,
-  statusMessage: null,
 };
 
 interface SaveError {
@@ -95,6 +88,8 @@ function isNotFound(error: unknown): boolean {
 @Injectable()
 export class ResourcePoolStore {
   private readonly api = inject(ResourcePoolApiService);
+  private readonly status = inject(ResourcePoolStatusStore);
+  private readonly skillAliases = inject(SkillAliasStore);
   private readonly state = signal<ResourcePoolState>(INITIAL_STATE);
 
   readonly members = computed(() => this.state().members);
@@ -116,11 +111,12 @@ export class ResourcePoolStore {
   });
   readonly isDeleting = computed(() => this.state().isDeleting);
   readonly deleteError = computed(() => this.state().deleteError);
-  readonly statusMessage = computed(() => this.state().statusMessage);
+  readonly statusMessage = this.status.message;
 
   /** Loads the members and the rules together; the screen needs both. */
   async loadPool(): Promise<void> {
-    this.patch({ loadStatus: 'loading', statusMessage: null });
+    this.status.clear();
+    this.patch({ loadStatus: 'loading' });
     try {
       const [members, rules] = await firstValueFrom(
         forkJoin([this.api.listMembers(), this.api.getRules()]),
@@ -135,11 +131,10 @@ export class ResourcePoolStore {
     this.beginSave();
     try {
       const created = await firstValueFrom(this.api.addMember(request));
-      this.patch({
-        members: [...this.members(), created],
-        isSaving: false,
-        statusMessage: addedMessage(created.name),
-      });
+      this.patch({ members: [...this.members(), created] });
+      this.status.show(addedMessage(created.name));
+      await this.skillAliases.reloadSkills();
+      this.patch({ isSaving: false });
       return 'saved';
     } catch (error: unknown) {
       this.failSave(error);
@@ -153,9 +148,10 @@ export class ResourcePoolStore {
       const updated = await firstValueFrom(this.api.updateMember(id, request));
       this.patch({
         members: this.members().map((member) => (member.id === id ? updated : member)),
-        isSaving: false,
-        statusMessage: savedMessage(updated.name),
       });
+      this.status.show(savedMessage(updated.name));
+      await this.skillAliases.reloadSkills();
+      this.patch({ isSaving: false });
       return 'saved';
     } catch (error: unknown) {
       this.failSave(error);
@@ -175,11 +171,10 @@ export class ResourcePoolStore {
     this.patch({ isDeleting: true, deleteError: null });
     try {
       await firstValueFrom(this.api.deleteMember(id));
-      this.patch({
-        members: this.members().filter((candidate) => candidate.id !== id),
-        isDeleting: false,
-        statusMessage: deletedMessage(member.name),
-      });
+      this.patch({ members: this.members().filter((candidate) => candidate.id !== id) });
+      this.status.show(deletedMessage(member.name));
+      await this.skillAliases.reloadSkills();
+      this.patch({ isDeleting: false });
       return 'deleted';
     } catch (error: unknown) {
       if (isNotFound(error)) {
@@ -212,14 +207,15 @@ export class ResourcePoolStore {
   }
 
   clearStatusMessage(): void {
-    this.patch({ statusMessage: null });
+    this.status.clear();
   }
 
   private async reloadAfterAlreadyRemoved(name: string): Promise<void> {
     this.patch({ isDeleting: false });
     await this.loadPool();
+    await this.skillAliases.reloadSkills();
     if (this.loadStatus() === 'loaded') {
-      this.patch({ statusMessage: alreadyRemovedMessage(name) });
+      this.status.show(alreadyRemovedMessage(name));
     }
   }
 

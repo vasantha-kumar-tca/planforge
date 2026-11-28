@@ -5,8 +5,11 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents;
 using ReqMapper.Application.Ownership;
+using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Application.ResourcePool;
+using ReqMapper.Application.SkillAliases;
 using ReqMapper.Domain.ResourcePool;
+using ReqMapper.Infrastructure.Agents;
 using ReqMapper.Infrastructure.Ownership;
 using ReqMapper.Infrastructure.Persistence;
 using ReqMapper.Infrastructure.Persistence.Repositories;
@@ -32,9 +35,20 @@ public static class DependencyInjection
             .AddOwnership()
             .AddPlanningPolicy()
             .AddPersistence()
-            .AddReqMapperAgents();
+            .AddAgentsLibrary();
 
         return services;
+    }
+
+    // The library needs the host's skill-name rule when it starts, so the adapter is registered first.
+    // The library itself validates the options on start (ValidateOnStart).
+    private static IServiceCollection AddAgentsLibrary(this IServiceCollection services)
+    {
+        services.AddSingleton<ISkillNameNormaliser, DomainSkillNameNormaliser>();
+
+        services.AddOptions<ReqMapperAgentsOptions>().BindConfiguration(ReqMapperAgentsOptions.SectionName);
+
+        return services.AddReqMapperAgents();
     }
 
     private static IServiceCollection AddOwnership(this IServiceCollection services)
@@ -81,6 +95,7 @@ public static class DependencyInjection
         });
 
         services.AddScoped<ITeamMemberRepository, TeamMemberRepository>();
+        services.AddScoped<ISkillAliasGroupRepository, SkillAliasGroupRepository>();
         services.AddScoped<SampleTeamSeeder>();
         services.AddHostedService<DatabaseInitializer>();
 

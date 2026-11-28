@@ -27,4 +27,5 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0020 | [EF Core migration files are treated as generated code](0020-ef-core-migrations-are-generated-code.md) (extends 0006) | Accepted |
 | 0021 | [The Api may use the Domain's Result types, and nothing else from the Domain](0021-api-may-use-the-domain-result-types.md) (extends 0001, 0005) | Accepted |
 | 0022 | [A token-budget workflow for the Claude agent team](0022-token-budget-workflow-for-the-agent-team.md) (supersedes 0007 in part) | Accepted |
-| 0023 | [Application calls on-demand library facades inside the request](0023-application-calls-on-demand-library-facades.md) (extends 0002, 0013, 0014, 0017) | Proposed |
+| 0023 | [Application calls on-demand library facades inside the request](0023-application-calls-on-demand-library-facades.md) (extends 0002, 0013, 0014, 0017) | Accepted |
+| 0024 | [Changes to confirmed alias groups are serialised per owner](0024-serialise-confirmed-alias-group-changes-per-owner.md) (extends 0013, 0019) | Accepted |

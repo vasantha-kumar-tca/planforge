@@ -15,7 +15,7 @@ flowchart LR
         Infrastructure["ReqMapper.Infrastructure<br/>EF Core + PostgreSQL, ingestion and planning workers,<br/>IChatClient per agent, agent port adapters"]
     end
     subgraph Lib["Reusable agents library (src/Agents), NuGet packages"]
-        Abstractions["ReqMapper.Agents.Abstractions<br/>contracts + ports"]
+        Abstractions["ReqMapper.Agents.Abstractions<br/>contracts, ports, on-demand facades"]
         Agents["ReqMapper.Agents<br/>MAF agents, tools, workflow"]
         Presentation["ReqMapper.Agents.Presentation<br/>optional .pptx add-on"]
     end
@@ -45,6 +45,9 @@ Arrows point from a project to what it depends on. The rules (enforced by
   document ingestion worker and the planning worker, and calls `AddReqMapperAgents()`. The
   adapters for the agents library's ports live in `ReqMapper.Infrastructure/Agents/` (MCP in
   `Agents/ExternalTools/`).
+- **Application** calls the library only through Abstractions: on-demand facades
+  (`ISkillAliasSuggester`, `ISkillHolderCounter`) inside the request, and the planning workflow
+  through a queued job ([ADR 0023](adr/0023-application-calls-on-demand-library-facades.md)).
 - **Api** maps HTTP to use cases. It never touches agents or the database directly. From the
   Domain it may use only the `ReqMapper.Domain.Results` namespace (`Result`, `Result<T>`,
   `ResultError`, `ErrorType`), which the use cases return; it gets all data as Application DTOs
@@ -164,6 +167,49 @@ sequenceDiagram
 - At every start, `DatabaseInitializer` applies the EF Core migrations. When that start applied
   the first migration, it seeds a sample team once (Development only).
 
+## Request flow: on-demand library facades
+
+Day 2 (skill aliases) is the first feature that uses the agents library inside an HTTP request.
+Short, on-demand work goes through a **facade** in Abstractions, called by a use case; only the
+long planning workflow goes through a job queue
+([ADR 0023](adr/0023-application-calls-on-demand-library-facades.md)).
+
+```mermaid
+sequenceDiagram
+    participant Web as Angular store
+    participant Api as SkillAliasEndpoints (Api)
+    participant H as SuggestSkillAliasesHandler (Application)
+    participant F as ISkillAliasSuggester (Abstractions facade)
+    participant Lib as Skill Alias Suggester (ReqMapper.Agents)
+    Web->>Api: request suggestions
+    Api->>H: HandleAsync
+    H->>F: SuggestAsync(ungrouped pool skill names)
+    F->>Lib: run with the keyed or default IChatClient, if registered
+    Lib-->>H: AliasSuggestions (outcome enum + proposed groups)
+    alt Completed
+        H-->>Api: Result success (valid groups saved as Suggested)
+        Api-->>Web: 200 suggestions
+    else LlmNotConfigured, LlmUnavailable or InvalidModelResponse
+        H-->>Api: Result failure, ErrorType.Unavailable
+        Api-->>Web: 503 ProblemDetails, code SkillAliases.LlmNotConfigured, SkillAliases.LlmUnavailable or SkillAliases.InvalidModelResponse
+    end
+```
+
+- Facades report expected failures as an **outcome enum**, never an exception; the use case maps
+  each outcome to a `Result`. `ErrorType.Unavailable` becomes **503**, and `ToProblem()` adds the
+  error code as a top-level `code` on every non-validation ProblemDetails, so the UI can tell
+  "not configured" from "endpoint down" without parsing text. The suggester has three such
+  outcomes, all `ErrorType.Unavailable` → 503: `LlmNotConfigured`, `LlmUnavailable`, and
+  `InvalidModelResponse` (the model answered, but not in a usable form, even after a repair attempt), with codes
+  `SkillAliases.LlmNotConfigured`, `SkillAliases.LlmUnavailable` and
+  `SkillAliases.InvalidModelResponse` ([SkillAliasErrors](../src/App/ReqMapper.Domain/SkillAliases/SkillAliasErrors.cs)).
+- **Pool skill counts** are not stored. `GetPoolSkillsHandler` computes them on every read
+  through `ISkillHolderCounter`, a synchronous facade over the library's deterministic
+  `SkillMatcher`, so the Resource Pool screen and the planning workflow count holders with the
+  same code. No LLM is involved.
+- Changes to confirmed alias groups are serialised per owner so that two requests cannot create
+  overlapping groups ([ADR 0024](adr/0024-serialise-confirmed-alias-group-changes-per-owner.md)).
+
 ## Database
 
 PostgreSQL 18 runs in Docker on the developer's machine ([ADR 0019](adr/0019-postgresql-on-localhost-for-the-app-database.md),
@@ -268,7 +314,7 @@ sequenceDiagram
   [§3.3](plans/agentic-architecture.md#33-endpoints).
 
 The Api never calls agents: it queues planning jobs, and the planning worker starts and resumes
-the workflow. **C# decides anything that must be correct**: hours, capacity, skill matching,
+the workflow (short on-demand calls go through facades, see above). **C# decides anything that must be correct**: hours, capacity, skill matching,
 tags, pool counts, risks, and the assignments themselves. The LLM proposes, explains and
 suggests, and C# checks every proposal before it is kept; some checks are also offered to
 agents as tools. See `.claude/rules/agent-framework.md`. Details: the
@@ -291,6 +337,7 @@ projects is planned for the next release ([ADR 0016](adr/0016-knowledge-base-of-
 | Planning workflow | Fixed MAF workflow; C# allocator assigns, Resource Matcher explains; checkpoint 2 is app state | [0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
 | External tools | MCP owned by the host, supplied through `IExternalToolSource`; Microsoft Learn, HTTP only, two agents | [0015](adr/0015-external-mcp-tools-through-a-host-port.md) |
 | HTTP API | Minimal APIs, one explicit endpoint group per feature; no mediator library | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md) |
-| Errors | `Result` (in the Domain) for expected failures → RFC 7807 ProblemDetails via `ToProblem()`; the Api may use only the Domain's `Results` namespace | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md), [0021](adr/0021-api-may-use-the-domain-result-types.md) |
+| On-demand library calls | Use cases call Abstractions facades inside the request; facades return an outcome enum, mapped to a `Result` | [0023](adr/0023-application-calls-on-demand-library-facades.md) |
+| Errors | `Result` (in the Domain) for expected failures → RFC 7807 ProblemDetails via `ToProblem()` (`Unavailable` → 503, top-level `code`); the Api may use only the Domain's `Results` namespace | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md), [0021](adr/0021-api-may-use-the-domain-result-types.md), [0023](adr/0023-application-calls-on-demand-library-facades.md) |
 | Testing | xUnit v3 on Microsoft Testing Platform, Shouldly, NSubstitute; Vitest | [0004](adr/0004-testing-stack.md) |
 | Build quality | Warnings as errors, analyzers, central package versions | [0006](adr/0006-strict-build-and-sdk.md) |

@@ -272,6 +272,31 @@ Components live in `src/web/src/app/shared/ui/<name>/` and take inputs and emit 
 - **Keyboard**: the row itself is not focusable; its actions are, in reading order. Screen
   reader users can jump between records with heading navigation.
 - **Implementation**: no shared component; each feature's list component applies the pattern.
+- **Compact variant** (Day 2, Approved (Gate 1, 2026-11-28); first use: the skills panel, [resource-pool.md
+  §8](resource-pool.md#8-skills-panel-and-alias-suggestions-day-2)): for long lists of short
+  records (30+ skills) where a heading per record would flood heading navigation. The record
+  name is `--font-weight-semibold` text, **not a heading**; the list itself is labelled by the
+  heading above it (`aria-labelledby`). One grid line per record on wide and medium
+  (`minmax(0, 1fr) auto auto`: name with a secondary line in `--color-text-muted`
+  `--font-size-sm`, a value such as "3 holders", then actions); narrow stacks the actions in one
+  row at equal width. `--color-border` dividers, no cards. Records without actions are plain
+  text. Values carry their unit in visible text.
+
+### Inline alert
+
+- **Purpose**: an error that belongs to one record or card in a list (for example a confirm that
+  the API refused), shown next to it, without a dialog or an error summary. Approved (Gate 1, 2026-11-28);
+  first use [resource-pool.md §8](resource-pool.md#8-skills-panel-and-alias-suggestions-day-2).
+- **Anatomy**: one line or short paragraph in `--color-danger` (6.5:1 on `--color-surface`),
+  `--font-size-sm`, starting with a visually hidden "Error:", placed directly under the
+  record's buttons. Same look as the confirm dialog's error slot.
+- **ARIA**: the element has `role="alert"` and is rendered only when there is a message, so its
+  appearance is announced; focus stays on the button that was pressed.
+- **Lifetime**: cleared when the user acts on that record again or the list reloads.
+- **Copy**: the API's message verbatim when it names the problem (409), otherwise "Could not
+  {verb} {thing}. Try again."
+- **Implementation**: no shared component on Day 2 (one use); the feature component renders it.
+  Extract to `shared/ui/` when a second feature needs it.
 
 ### Skill chip
 
@@ -390,3 +415,4 @@ These are named now so the system is ready; none is built on Day 1.
 | 2026-11-27 | First version: colour, spacing, size, typography, elevation and motion tokens; global focus and visually-hidden rules; patterns app shell, button, form field, error summary, record list, skill chip, dialog, confirm dialog, status message, empty/loading/error states; reserved status and tag token names and outlines for later patterns. | [Resource pool](resource-pool.md) (Day 1) |
 | 2026-11-27 | Skill chip: the visible proficiency scale text takes its ends from the API (plan D10), no literal 1 or 5. | [Resource pool](resource-pool.md) (Day 1) |
 | 2026-11-27 | Number field: no `step`/`min`/`max` attributes; limits go in the hint from API values; pre-filled values in shortest form without trailing zeros (plan D16). | [Resource pool](resource-pool.md) (Day 1) |
+| 2026-11-28 | Approved (Gate 1, 2026-11-28): Record list compact variant (no heading per record) and Inline alert pattern. No new tokens. | [Resource pool §8](resource-pool.md#8-skills-panel-and-alias-suggestions-day-2) (Day 2) |

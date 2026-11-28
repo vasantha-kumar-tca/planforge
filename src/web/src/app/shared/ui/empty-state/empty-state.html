@@ -1,5 +1,15 @@
 <div class="panel">
-  <h2 class="heading">{{ heading() }}</h2>
+  @switch (headingLevel()) {
+    @case (3) {
+      <h3 class="heading">{{ heading() }}</h3>
+    }
+    @case (4) {
+      <h4 class="heading">{{ heading() }}</h4>
+    }
+    @default {
+      <h2 class="heading">{{ heading() }}</h2>
+    }
+  }
   <p class="message">{{ message() }}</p>
   <div class="action">
     <ng-content />

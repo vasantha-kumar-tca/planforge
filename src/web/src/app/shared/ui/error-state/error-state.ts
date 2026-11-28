@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { Button } from '../button/button';
+import type { HeadingLevel } from '../heading-level';
 
 /**
  * A page-level panel for a failed load. It is a `role="alert"` so its appearance is announced.
@@ -14,6 +15,8 @@ import { Button } from '../button/button';
 })
 export class ErrorState {
   readonly heading = input.required<string>();
+  /** The level of the heading element; pick the one that fits the page outline. */
+  readonly headingLevel = input<HeadingLevel>(2);
   readonly message = input.required<string>();
   readonly retryLabel = input('Try again');
   readonly retry = output();

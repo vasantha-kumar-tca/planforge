@@ -1,6 +1,6 @@
 # 0023. Application calls on-demand library facades inside the request
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 - **Extends:** [0002](0002-reusable-agents-library.md), [0013](0013-confirmed-skill-aliases-for-matching.md), [0014](0014-deterministic-planning-workflow-with-csharp-allocation.md), [0017](0017-opt-in-llm-configuration-outside-checked-in-settings.md)
 

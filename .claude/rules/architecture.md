@@ -74,7 +74,10 @@ with this docs change.
 - **Api**: minimal API endpoints grouped per feature in `Endpoints/<Feature>/`, one static
   `Map<Feature>Endpoints` extension per feature, registered explicitly in
   `EndpointRouteBuilderExtensions`. Endpoints translate HTTP ↔ use case and nothing else.
-  The Api never calls agents: it queues a job, and `PlanningJobWorker` runs the workflow.
+  The Api never calls agents. Endpoints call use cases; use cases call on-demand Abstractions
+  facades (`ISkillAliasSuggester`, `IWhatIfParser`, `ISkillHolderCounter`) directly and queue
+  planning jobs for `PlanningJobWorker` (ADR 0023). Facades return an outcome enum; Application
+  maps it to a `Result` (`ErrorType.Unavailable` → 503 with a `code` extension).
 - **Agents library**: see `.claude/rules/agent-framework.md`.
 
 ## Cross-cutting decisions

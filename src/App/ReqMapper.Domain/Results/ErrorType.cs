@@ -7,4 +7,7 @@ public enum ErrorType
     NotFound,
     Conflict,
     Failure,
+
+    /// <summary>A dependency the caller cannot fix is not available right now (ADR 0023).</summary>
+    Unavailable,
 }

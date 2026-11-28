@@ -28,7 +28,8 @@ ADR 0010 (endpoints and models), ADR 0014 (workflow, C# decides) and ADR 0015 (e
 - The library never chooses an endpoint or model. Each agent resolves the keyed `IChatClient`
   registered under its name and falls back to the unkeyed default. The host builds those clients
   from OpenAI-compatible endpoint configuration, with structured-output adaptation per endpoint
-  and a fallback chain per agent (ADR 0010).
+  and a fallback chain per agent (ADR 0010). On-demand facades report no client as an outcome
+  (`LlmNotConfigured`), never an exception; the resolver never uses `AnyKey` (ADR 0023).
 - Structured output is an endpoint capability the host adapts; the library always requests it
   the same way and never branches on a provider or endpoint. It validates every response against
   its output record, whatever the endpoint's capabilities.

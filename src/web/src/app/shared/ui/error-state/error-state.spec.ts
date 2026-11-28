@@ -50,4 +50,19 @@ describe('ErrorState', () => {
 
     expect(root().querySelector('button')?.textContent.trim()).toBe('Reload');
   });
+
+  it('renders an h2 by default', () => {
+    expect(root().querySelectorAll('h2, h3, h4')).toHaveLength(1);
+    expect(root().querySelector('h2')).not.toBeNull();
+  });
+
+  it.each([3, 4] as const)('renders the heading as an h%i when asked', async (level) => {
+    fixture.componentRef.setInput('headingLevel', level);
+    await fixture.whenStable();
+
+    expect(root().querySelectorAll('h2, h3, h4')).toHaveLength(1);
+    expect(root().querySelector(`h${String(level)}`)?.textContent).toBe(
+      'The resource pool could not be loaded',
+    );
+  });
 });

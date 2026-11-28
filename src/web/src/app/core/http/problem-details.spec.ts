@@ -3,6 +3,7 @@ import {
   isProblemDetails,
   isValidationProblem,
   parseErrorKey,
+  problemCodeFrom,
   problemFromError,
 } from './problem-details';
 
@@ -94,5 +95,28 @@ describe('problem-details', () => {
         expect(parseErrorKey(key)).toBeNull();
       },
     );
+  });
+
+  describe('problemCodeFrom', () => {
+    function failure(error: unknown): HttpErrorResponse {
+      return new HttpErrorResponse({ status: 503, error });
+    }
+
+    it('reads the top-level code, where ASP.NET Core writes problem extensions', () => {
+      expect(problemCodeFrom(failure({ ...problem, code: 'SkillAliases.NotSuggested' }))).toBe(
+        'SkillAliases.NotSuggested',
+      );
+    });
+
+    it.each([
+      ['a network failure', new HttpErrorResponse({ status: 0 })],
+      ['a body without a code', failure(problem)],
+      ['a code nested under extensions', failure({ ...problem, extensions: { code: 'X.Y' } })],
+      ['a numeric code', failure({ ...problem, code: 5 })],
+      ['a string body', failure('oops')],
+      ['a non-HTTP error', new Error('boom')],
+    ])('returns null for %s', (_name, error) => {
+      expect(problemCodeFrom(error)).toBeNull();
+    });
   });
 });

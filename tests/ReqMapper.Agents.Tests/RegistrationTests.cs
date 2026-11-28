@@ -1,0 +1,105 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using ReqMapper.Agents.Abstractions;
+using ReqMapper.Agents.Abstractions.Matching;
+using ReqMapper.Agents.Abstractions.SkillAliases;
+using ReqMapper.Agents.Tests.TestDoubles;
+
+namespace ReqMapper.Agents.Tests;
+
+public sealed class RegistrationTests
+{
+    private static ReqMapperAgentsOptions OptionsOf(ServiceCollection services) =>
+        services.BuildServiceProvider().GetRequiredService<IOptions<ReqMapperAgentsOptions>>().Value;
+
+    [Fact]
+    public void Startup_fails_with_a_clear_message_when_the_host_registers_no_skill_name_normaliser()
+    {
+        ServiceCollection services = AgentServices.Host(withNormaliser: false);
+        services.AddReqMapperAgents();
+
+        OptionsValidationException failure = Should.Throw<OptionsValidationException>(() => OptionsOf(services));
+
+        failure.Message.ShouldContain(nameof(ISkillNameNormaliser));
+        failure.Message.ShouldContain("Register an implementation");
+    }
+
+    [Fact]
+    public void Startup_passes_when_the_normaliser_is_registered()
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.AddReqMapperAgents();
+
+        ReqMapperAgentsOptions options = OptionsOf(services);
+
+        options.MaxRepairAttempts.ShouldBe(1);
+        options.MaxSuggestionInputSkills.ShouldBe(200);
+        options.PromptOverrides.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(-1, 200)]
+    [InlineData(1, 1)]
+    [InlineData(1, 0)]
+    public void Startup_fails_when_an_option_is_out_of_range(int maxRepairAttempts, int maxSuggestionInputSkills)
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.Configure<ReqMapperAgentsOptions>(options =>
+        {
+            options.MaxRepairAttempts = maxRepairAttempts;
+            options.MaxSuggestionInputSkills = maxSuggestionInputSkills;
+        });
+        services.AddReqMapperAgents();
+
+        Should.Throw<OptionsValidationException>(() => OptionsOf(services));
+    }
+
+    [Fact]
+    public void Startup_fails_when_a_prompt_override_names_an_unknown_agent()
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.Configure<ReqMapperAgentsOptions>(options => options.PromptOverrides["NoSuchAgent"] = "text");
+        services.AddReqMapperAgents();
+
+        Should.Throw<OptionsValidationException>(() => OptionsOf(services)).Message.ShouldContain("NoSuchAgent");
+    }
+
+    [Fact]
+    public void Registering_twice_adds_nothing_the_second_time()
+    {
+        ServiceCollection once = AgentServices.Host();
+        once.AddReqMapperAgents();
+        ServiceCollection twice = AgentServices.Host();
+        twice.AddReqMapperAgents().AddReqMapperAgents();
+
+        twice.Count.ShouldBe(once.Count);
+    }
+
+    [Fact]
+    public void A_host_registration_of_the_suggester_is_kept()
+    {
+        ServiceCollection services = AgentServices.Host();
+        ISkillAliasSuggester hostChoice = Substitute.For<ISkillAliasSuggester>();
+        services.AddScoped(_ => hostChoice);
+        services.AddReqMapperAgents();
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<ISkillAliasSuggester>().ShouldBeSameAs(hostChoice);
+    }
+
+    [Fact]
+    public void The_suggester_is_available_as_its_abstraction_without_any_chat_client()
+    {
+        using ServiceProvider provider = AgentServices.Build();
+        using IServiceScope scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<ISkillAliasSuggester>().ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void The_alias_suggester_is_a_known_agent()
+    {
+        AgentCatalog.All.ShouldContain(agent => agent.Name == AgentNames.SkillAliasSuggester);
+    }
+}

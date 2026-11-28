@@ -37,8 +37,18 @@ public sealed record SkillName : IEquatable<SkillName>
             return Result.Failure<SkillName>(ResourcePoolErrors.SkillNameTooLong);
         }
 
-        string key = displayName.Normalize(NormalizationForm.FormC).ToUpperInvariant();
-        return Result.Success(new SkillName(displayName, key));
+        return Result.Success(new SkillName(displayName, ToKey(displayName)));
+    }
+
+    /// <summary>
+    /// The comparison key of any text, by the normalisation rule above. It does no validation, so
+    /// callers that hold arbitrary text (such as an LLM answer) can compare it with stored skills.
+    /// </summary>
+    public static string ToKey(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        return CollapseWhitespace(name).Normalize(NormalizationForm.FormC).ToUpperInvariant();
     }
 
     // Equality follows the key, not the typed text: "C#" and " c# " are one skill.

@@ -8,10 +8,13 @@ namespace ReqMapper.Api.Http;
 /// <summary>Turns the errors of a failed <see cref="Result"/> into an RFC 7807 response.</summary>
 internal static class ResultHttpMapping
 {
+    private const string CodeExtension = "code";
+
     /// <summary>
     /// The first error decides the status. Validation errors become a validation problem whose
     /// <c>errors</c> keys are the error targets in camelCase (<c>Skills[1].Name</c> becomes <c>skills[1].name</c>).
-    /// Other errors become a problem whose detail is the error message.
+    /// Other errors become a problem whose detail is the error message and whose top-level <c>code</c>
+    /// property is the error code, so a client can tell two failures with the same status apart.
     /// </summary>
     public static ProblemHttpResult ToProblem(this IReadOnlyList<ResultError> errors)
     {
@@ -24,14 +27,22 @@ internal static class ResultHttpMapping
         ResultError first = errors[0];
         return first.Type == ErrorType.Validation
             ? TypedResults.Problem(new HttpValidationProblemDetails(ToValidationErrors(errors)))
-            : TypedResults.Problem(new ProblemDetails { Status = StatusCodeFor(first.Type), Detail = first.Message });
+            : TypedResults.Problem(ToProblemDetails(first));
     }
+
+    private static ProblemDetails ToProblemDetails(ResultError error) => new()
+    {
+        Status = StatusCodeFor(error.Type),
+        Detail = error.Message,
+        Extensions = { [CodeExtension] = error.Code },
+    };
 
     private static int StatusCodeFor(ErrorType type) => type switch
     {
         ErrorType.Validation => StatusCodes.Status400BadRequest,
         ErrorType.NotFound => StatusCodes.Status404NotFound,
         ErrorType.Conflict => StatusCodes.Status409Conflict,
+        ErrorType.Unavailable => StatusCodes.Status503ServiceUnavailable,
         _ => StatusCodes.Status500InternalServerError,
     };
 

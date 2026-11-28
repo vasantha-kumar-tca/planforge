@@ -53,6 +53,37 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                     b.ToTable("TeamMembers", (string)null);
                 });
 
+            modelBuilder.Entity("ReqMapper.Domain.SkillAliases.SkillAliasGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CanonicalName")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("SkillAliasGroups", (string)null);
+                });
+
             modelBuilder.Entity("ReqMapper.Domain.ResourcePool.TeamMember", b =>
                 {
                     b.OwnsMany("ReqMapper.Domain.ResourcePool.MemberSkill", "Skills", b1 =>
@@ -135,6 +166,46 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Skills");
+                });
+
+            modelBuilder.Entity("ReqMapper.Domain.SkillAliases.SkillAliasGroup", b =>
+                {
+                    b.OwnsMany("ReqMapper.Domain.ResourcePool.SkillName", "Aliases", b1 =>
+                        {
+                            b1.Property<Guid>("SkillAliasGroupId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<int>("Id"));
+
+                            b1.Property<string>("DisplayName")
+                                .IsRequired()
+                                .HasMaxLength(60)
+                                .HasColumnType("character varying(60)");
+
+                            b1.Property<string>("Key")
+                                .IsRequired()
+                                .HasMaxLength(60)
+                                .HasColumnType("character varying(60)");
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("SkillAliasGroupId", "Id");
+
+                            b1.HasIndex("SkillAliasGroupId", "Key")
+                                .IsUnique();
+
+                            b1.ToTable("SkillAliasGroupSkills", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("SkillAliasGroupId");
+                        });
+
+                    b.Navigation("Aliases");
                 });
 #pragma warning restore 612, 618
         }

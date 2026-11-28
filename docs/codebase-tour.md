@@ -23,6 +23,7 @@ Read in this order. Each entry is one place worth opening, with why.
 - [LlmChatClientFactory.cs](../src/App/ReqMapper.Infrastructure/Ai/LlmChatClientFactory.cs): builds each agent's client chain from generic OpenAI-compatible endpoints.
 - [LlmEndpointRegistry.cs](../src/App/ReqMapper.Infrastructure/Ai/LlmEndpointRegistry.cs): the named endpoints and the model each one offers.
 - [FallbackChatClient.cs](../src/App/ReqMapper.Infrastructure/Ai/Middleware/FallbackChatClient.cs): tries the next endpoint in an agent's chain when one fails (FR-16).
+- [StructuredOutputChatClient.cs](../src/App/ReqMapper.Infrastructure/Ai/Middleware/StructuredOutputChatClient.cs): adapts each agent's structured-output request to what the endpoint supports.
 - [LlmEndpointProbe.cs](../src/App/ReqMapper.Infrastructure/Ai/LlmEndpointProbe.cs) and [LlmEndpointHealthCheck.cs](../src/App/ReqMapper.Infrastructure/Ai/LlmEndpointHealthCheck.cs): the startup probe of each endpoint and its health check.
 - [LlmOptions.cs](../src/App/ReqMapper.Infrastructure/Ai/Options/LlmOptions.cs) and [LlmOptionsValidator.cs](../src/App/ReqMapper.Infrastructure/Ai/Options/LlmOptionsValidator.cs): the typed `Llm:` settings and the checks that fail startup on bad values.
 - [LLM user secrets example](setup/llm-user-secrets.example.json): how to put endpoint keys in user secrets, not in checked-in settings. The [README](../README.md) has the matching section.
@@ -36,7 +37,28 @@ Read in this order. Each entry is one place worth opening, with why.
 - [ServiceCollectionExtensions.cs](../src/Agents/ReqMapper.Agents/ServiceCollectionExtensions.cs):
   `AddReqMapperAgents()`.
 
-## 4. The rules that keep it clean
+## 4. Skill aliases
+
+Free-text skills count as one skill only when the user has confirmed an alias group (ADR 0013).
+Read the domain first, then the library facade, then the request path.
+
+- [SkillAliasGroup.cs](../src/App/ReqMapper.Domain/SkillAliases/SkillAliasGroup.cs): the aggregate: skill names that mean the same skill, with a status of Suggested, Confirmed or Rejected; only confirmed groups change matching.
+- [ConfirmedAliasGroups.cs](../src/App/ReqMapper.Domain/SkillAliases/ConfirmedAliasGroups.cs): one owner's confirmed groups, used to check that a group being confirmed, created or edited shares no skill with another confirmed group.
+- [AliasGroupDefinition.cs](../src/App/ReqMapper.Domain/SkillAliases/AliasGroupDefinition.cs): a validated canonical name and aliases; `Create` reports every broken rule at once (no aliases, too many, two names with the same key).
+- [ISkillHolderCounter.cs](../src/Agents/ReqMapper.Agents.Abstractions/Matching/ISkillHolderCounter.cs): the library contract that counts pool members per skill, with each confirmed group counted as one skill.
+- [ISkillAliasSuggester.cs](../src/Agents/ReqMapper.Agents.Abstractions/SkillAliases/ISkillAliasSuggester.cs) and [AliasSuggestions.cs](../src/Agents/ReqMapper.Agents.Abstractions/SkillAliases/AliasSuggestions.cs): the facade that proposes alias groups, and the result it returns.
+- [SkillMatcher.cs](../src/Agents/ReqMapper.Agents/Matching/SkillMatcher.cs): matches requirement skills to pool members through the confirmed groups.
+- [SkillHolderCounter.cs](../src/Agents/ReqMapper.Agents/Matching/SkillHolderCounter.cs): the deterministic counts behind the holder numbers.
+- [SkillAliasSuggester.cs](../src/Agents/ReqMapper.Agents/Agents/SkillAliasSuggester/SkillAliasSuggester.cs): the facade that asks the model for alias proposals.
+- [AliasProposalVerifier.cs](../src/Agents/ReqMapper.Agents/Agents/SkillAliasSuggester/AliasProposalVerifier.cs): checks each proposed group in C#, because the LLM proposes and C# decides.
+- [SkillAliasSuggester prompt](../src/Agents/ReqMapper.Agents/Prompts/SkillAliasSuggester.md): the instructions the model follows when it suggests alias groups.
+- [Skill alias use cases](../src/App/ReqMapper.Application/SkillAliases/): the eight use cases that list, suggest, create, confirm, reject, update and delete groups, and list pool skills.
+- [IConfirmedGroupsChange.cs](../src/App/ReqMapper.Application/SkillAliases/IConfirmedGroupsChange.cs): the owner's exclusive right to change confirmed groups while the overlap check and save run; `CommitAsync` saves, disposing without it rolls back (ADR 0024).
+- [ConfirmedGroupsChange.cs](../src/App/ReqMapper.Infrastructure/Persistence/Repositories/ConfirmedGroupsChange.cs): the per-owner lock that stops two changes to one user's groups from racing.
+- [SkillAliasEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/SkillAliases/SkillAliasEndpoints.cs): the HTTP routes for skill aliases.
+- Decisions: [ADR 0013](adr/0013-confirmed-skill-aliases-for-matching.md), [ADR 0023](adr/0023-application-calls-on-demand-library-facades.md) and [ADR 0024](adr/0024-serialise-confirmed-alias-group-changes-per-owner.md).
+
+## 5. The rules that keep it clean
 
 - [DependencyRuleTests.cs](../tests/ReqMapper.ArchitectureTests/DependencyRuleTests.cs): the
   layer rules, as executable tests.
@@ -45,13 +67,18 @@ Read in this order. Each entry is one place worth opening, with why.
 - [.editorconfig](../.editorconfig) and [Directory.Build.props](../Directory.Build.props): style
   and analyzer rules; warnings fail the build.
 
-## 5. The frontend
+## 6. The frontend
 
 - [app.config.ts](../src/web/src/app/app.config.ts) and [app.routes.ts](../src/web/src/app/app.routes.ts):
   providers and lazy-loaded feature routes.
+- [SkillsAliasesSection](../src/web/src/app/features/resource-pool/pages/skills-aliases-section/skills-aliases-section.component.ts): the resource pool page section where users review and confirm skill alias groups.
+- [SkillsPanel](../src/web/src/app/features/resource-pool/components/skills-panel/skills-panel.component.ts): lists the pool's skills beside the alias groups.
+- [AliasSuggestions](../src/web/src/app/features/resource-pool/components/alias-suggestions/alias-suggestions.component.ts): shows the model's proposed groups for the user to confirm or reject.
+- [AliasGroupForm](../src/web/src/app/features/resource-pool/components/alias-group-form/alias-group-form.component.ts): the form that creates or edits one alias group.
+- [SkillAliasStore](../src/web/src/app/features/resource-pool/data-access/skill-alias.store.ts): the signal store that holds alias state and calls the API.
 - [eslint.config.js](../src/web/eslint.config.js): the frontend coding rules.
 
-## 6. Decisions
+## 7. Decisions
 
 - [ADR index](adr/README.md): why things are the way they are.
 - Dependency evaluations: why each third-party package was chosen, and where it may be used:
@@ -61,7 +88,7 @@ Read in this order. Each entry is one place worth opening, with why.
   - [MCP client](dependencies/mcp-client.md)
   - [vector search](dependencies/vector-search.md) (next release)
 
-## 7. The Claude workspace
+## 8. The Claude workspace
 
 How the Claude agent team is run. Start with the agents and rules, then the hooks that keep the team on track.
 

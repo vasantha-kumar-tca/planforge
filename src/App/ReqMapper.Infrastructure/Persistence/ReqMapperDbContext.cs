@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ReqMapper.Application.Ownership;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.ResourcePool;
+using ReqMapper.Domain.SkillAliases;
 using ReqMapper.Infrastructure.Persistence.Configurations;
 
 namespace ReqMapper.Infrastructure.Persistence;
@@ -19,6 +20,8 @@ public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> opti
 
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
 
+    public DbSet<SkillAliasGroup> SkillAliasGroups => Set<SkillAliasGroup>();
+
     /// <summary>
     /// The owner the filter compares with. It is read from this context instance every time a
     /// query runs. A value captured when the model was built would be shared by all contexts, because
@@ -28,13 +31,13 @@ public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> opti
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        NumberSkillsInEntryOrder();
+        NumberListsInEntryOrder();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        NumberSkillsInEntryOrder();
+        NumberListsInEntryOrder();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
@@ -45,11 +48,33 @@ public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> opti
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ReqMapperDbContext).Assembly);
 
         modelBuilder.Entity<TeamMember>().HasQueryFilter(OwnerFilterName, member => member.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<SkillAliasGroup>().HasQueryFilter(OwnerFilterName, group => group.OwnerId == CurrentOwnerId);
     }
 
     // PostgreSQL returns rows in no guaranteed order, and a list has no key of its own, so each
-    // skill stores its place in the list. Numbering by list index after every change keeps the
-    // column equal to the entry order, and an unchanged skill keeps its number (no UPDATE).
+    // skill and each alias stores its place in the list. Numbering by list index after every change
+    // keeps the column equal to the entry order, and an unchanged item keeps its number (no UPDATE).
+    private void NumberListsInEntryOrder()
+    {
+        NumberSkillsInEntryOrder();
+        NumberAliasesInEntryOrder();
+    }
+
+    private void NumberAliasesInEntryOrder()
+    {
+        List<SkillAliasGroup> groups = [.. ChangeTracker.Entries<SkillAliasGroup>()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Unchanged)
+            .Select(entry => entry.Entity)];
+
+        foreach (SkillAliasGroup group in groups)
+        {
+            for (int position = 0; position < group.Aliases.Count; position++)
+            {
+                Entry(group.Aliases[position]).Property<int>(SkillAliasGroupConfiguration.PositionColumn).CurrentValue = position;
+            }
+        }
+    }
+
     private void NumberSkillsInEntryOrder()
     {
         List<TeamMember> members = [.. ChangeTracker.Entries<TeamMember>()

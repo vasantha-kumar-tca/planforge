@@ -27,40 +27,47 @@
     }
   </header>
 
-  <div class="loading" role="status">
-    @if (isLoading()) {
-      <rm-loading-state label="Loading the resource pool…" />
-    }
-  </div>
+  <div class="visually-hidden" role="status">{{ loadingAnnouncement() }}</div>
+  @if (isLoading()) {
+    <rm-loading-state [label]="loadingLabel" />
+  }
   <rm-status-message [message]="store.statusMessage()" />
 
-  @switch (store.loadStatus()) {
-    @case ('failed') {
-      <rm-error-state
-        heading="Could not load the resource pool"
-        message="The ReqMapper API did not respond. Check that it is running, then try again."
-        (retry)="retryLoad()"
-      />
-    }
-    @case ('loaded') {
-      @if (isPopulated()) {
-        <rm-team-member-list
-          [members]="store.members()"
-          (editRequested)="openEditForm($event)"
-          (deleteRequested)="openDeleteDialog($event)"
+  <rm-skills-aliases-section />
+
+  <section class="team-members" aria-labelledby="team-members-heading">
+    <h2 id="team-members-heading" class="team-members-title">Team members</h2>
+
+    @switch (store.loadStatus()) {
+      @case ('failed') {
+        <rm-error-state
+          [headingLevel]="3"
+          heading="Could not load the resource pool"
+          message="The ReqMapper API did not respond. Check that it is running, then try again."
+          (retry)="retryLoad()"
         />
-      } @else {
-        <rm-empty-state
-          heading="No team members yet"
-          message="Add the people you plan with, with their skills and weekly hours."
-        >
-          <button #emptyAdd rmButton type="button" variant="primary" (click)="openAddForm()">
-            Add team member
-          </button>
-        </rm-empty-state>
+      }
+      @case ('loaded') {
+        @if (isPopulated()) {
+          <rm-team-member-list
+            [members]="store.members()"
+            (editRequested)="openEditForm($event)"
+            (deleteRequested)="openDeleteDialog($event)"
+          />
+        } @else {
+          <rm-empty-state
+            [headingLevel]="3"
+            heading="No team members yet"
+            message="Add the people you plan with, with their skills and weekly hours."
+          >
+            <button #emptyAdd rmButton type="button" variant="primary" (click)="openAddForm()">
+              Add team member
+            </button>
+          </rm-empty-state>
+        }
       }
     }
-  }
+  </section>
 
   @if (formTarget(); as target) {
     @if (store.rules(); as rules) {

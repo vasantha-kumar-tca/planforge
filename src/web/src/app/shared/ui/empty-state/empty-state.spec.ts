@@ -32,6 +32,25 @@ describe('EmptyState', () => {
     );
   });
 
+  it('renders an h2 by default', async () => {
+    const element = await render();
+
+    expect(element.querySelectorAll('h2, h3, h4')).toHaveLength(1);
+    expect(element.querySelector('h2')).not.toBeNull();
+  });
+
+  it.each([3, 4] as const)('renders the heading as an h%i when asked', async (level) => {
+    const own = TestBed.createComponent(EmptyState);
+    own.componentRef.setInput('heading', 'No skills yet');
+    own.componentRef.setInput('message', 'Nothing here.');
+    own.componentRef.setInput('headingLevel', level);
+    await own.whenStable();
+    const element = own.nativeElement as HTMLElement;
+
+    expect(element.querySelectorAll('h2, h3, h4')).toHaveLength(1);
+    expect(element.querySelector(`h${String(level)}`)?.textContent).toBe('No skills yet');
+  });
+
   it('shows the projected primary action', async () => {
     const element = await render();
 

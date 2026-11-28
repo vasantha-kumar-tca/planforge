@@ -75,6 +75,29 @@ public sealed class SkillNameTests
         error.Target.ShouldBe("Name");
     }
 
+    [Theory]
+    [InlineData(" c# ", "C#")]
+    [InlineData("ASP.NET\t  Core", "ASP.NET CORE")]
+    [InlineData("", "")]
+    public void ToKey_applies_the_normalisation_rule_to_any_text(string text, string expected)
+    {
+        SkillName.ToKey(text).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void ToKey_keeps_symbols_so_C_sharp_is_not_C()
+    {
+        SkillName.ToKey("C#").ShouldNotBe(SkillName.ToKey("C"));
+    }
+
+    [Theory]
+    [InlineData("  Node.js ")]
+    [InlineData("café")]
+    public void The_key_of_a_created_name_is_what_ToKey_returns(string text)
+    {
+        Name(text).Key.ShouldBe(SkillName.ToKey(text));
+    }
+
     [Fact]
     public void A_name_of_the_maximum_length_is_accepted()
     {

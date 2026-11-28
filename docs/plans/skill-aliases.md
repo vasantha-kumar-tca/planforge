@@ -1,10 +1,13 @@
 # Plan: skill alias groups and pool skill counts (Day 2)
 
+**Gate 1 approved 2026-11-28.**
+
 Branch `feat/skill-aliases`. ADRs: [0013](../adr/0013-confirmed-skill-aliases-for-matching.md),
 [0017](../adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md),
-[0023](../adr/0023-application-calls-on-demand-library-facades.md) (new, Proposed).
-**Prerequisite:** Day 1 step 8, the LLM provider ([Day 1 plan](day1-foundation.md) §6), is
-built on its own branch and merged first.
+[0023](../adr/0023-application-calls-on-demand-library-facades.md) (new, accepted at gate 1 on
+2026-11-28).
+**Prerequisite (met):** Day 1 step 8, the LLM provider ([Day 1 plan](day1-foundation.md) §6),
+was built on its own branch, merged to `main`, and `main` has been merged into this branch.
 
 ## 1. Goal
 
@@ -63,9 +66,10 @@ confirming "C#, ASP.NET Core ≈ .NET".
 (AC9, AC10) and match Day 4 planning (ADR 0013). Domain counting would duplicate the matcher;
 host ports (`IResourcePoolSource`) add a round trip Day 2 does not need.
 
-**Infrastructure**: `SkillAliasGroupConfiguration` (table `SkillAliasGroups`, `Owner` query
-filter, index on `OwnerId`; owned `SkillAliasGroupSkills`: `Key`, `DisplayName`, `Role`,
-`Position`); `SkillAliasGroupRepository`; generated migration `AddSkillAliasGroups` (ADR 0020);
+**Infrastructure**: `SkillAliasGroupConfiguration` (table `SkillAliasGroups` with a
+`CanonicalName` column, `Owner` query filter, index on `OwnerId`; the aliases are owned rows in
+`SkillAliasGroupSkills` with `Key`, `DisplayName` and `Position` (entry order), and a unique index
+on (`SkillAliasGroupId`, `Key`); there is no `Role` column); `SkillAliasGroupRepository`; generated migration `AddSkillAliasGroups` (ADR 0020);
 `Agents/DomainSkillNameNormaliser` → `SkillName.ToKey`; `Ai/StructuredOutputChatClient` (Day 1
 D8 deferred it here); options bound with `ValidateOnStart`.
 
@@ -75,8 +79,13 @@ D8 deferred it here); options bound with `ValidateOnStart`.
 **Web** (`features/resource-pool/`): `skills-panel` (group totals only: one row per confirmed
 group, aliases listed by name, and one per ungrouped skill); `alias-suggestions` (Confirm, Edit,
 Reject; Rejected groups hidden); `alias-group-form` dialog (create, edit; confirmed groups offer
-Edit and Delete); API service and `resource-pool.store.ts`, which reloads `GET /skills` and the
-groups after each change.
+Edit and Delete); API service and `resource-pool.store.ts`, which reloads `GET /skills` after
+every alias group change (create, edit, delete, confirm, reject, suggest) and after a member is
+added, edited or deleted, because member skills change the counts too; it reloads the groups after
+each alias group change. Edit of a suggestion is Save (`PUT`), then a separate Confirm (`POST
+…/confirm`); there is no combined action. Reject runs at once, with no confirmation dialog. The
+page gets an h2 "Team members" and member names become h3 (a small Day 1 markup change, so the
+new "Skills" section sits at the same heading level).
 
 Patterns: Facade (library entry points), Adapter (normaliser), Verifier (C# check of LLM output).
 
@@ -102,6 +111,15 @@ public sealed record ProposedAliasGroup(string CanonicalName, IReadOnlyList<stri
 ```
 
 `ConfirmedAliasGroup.SkillKeys` includes the canonical key; `AliasNames` are input display names.
+
+```csharp
+// Application (request body for POST and PUT)
+public sealed record SkillAliasGroupRequest(string CanonicalName, IReadOnlyList<string>? Aliases);
+```
+
+`Aliases` is nullable so a missing list is a validation result, not a binding failure: a missing
+or empty list gives 400 with `SkillAliases.AliasesRequired`, and more than 20 aliases gives 400
+with `SkillAliases.TooManyAliases`.
 
 Routes under `/api/resource-pool`; another owner's ID gives 404 (ADR 0012):
 
@@ -175,10 +193,14 @@ still work (AC6).
 
 Also: suggester with a fake `IChatClient` (delimited prompt; one repair then
 `InvalidModelResponse`; exception → `LlmUnavailable`; verifier drops and counts); suggest
-handler keeps pending groups and does not resend their skills, drops Rejected matches, caps
-input; `Reject` on Confirmed → `NotSuggested`; PostgreSQL repository; `ResultHttpMapping`; MAF
-`DependencyRuleTests`; `StructuredOutputChatClient`; Vitest (Rejected hidden, group totals),
-store, API service. New project `tests/ReqMapper.Agents.Tests`.
+handler keeps pending groups and does not resend their skills, drops Rejected matches (the
+handler has no input cap; the library option `ReqMapperAgents:MaxSuggestionInputSkills` (200) is
+the only one); `Reject` on Confirmed → `NotSuggested`; PostgreSQL repository; `ResultHttpMapping`; MAF
+`DependencyRuleTests`; `StructuredOutputChatClient`; Vitest (Rejected hidden, group totals;
+Reject calls the API without a dialog; Edit saves with `PUT` only and Confirm is a separate
+`POST`; h2 "Team members" and h3 member names), store (reloads `GET /skills` after member add,
+edit and delete as well as after each alias group change; shows the 409 `detail` text), API
+service. New project `tests/ReqMapper.Agents.Tests`.
 
 ## 6. Work breakdown
 
@@ -193,12 +215,14 @@ store, API service. New project `tests/ReqMapper.Agents.Tests`.
 4. **ai-agent-engineer** · `add-maf-agent`, `write-agent-prompt`: MAF package and
    `DependencyRuleTests`, resolver, `AgentStepRunner`, `PromptLibrary`, options, suggester,
    verifier. After 2 and 3.
-5. **backend-dev** · `add-persistence`: configuration, repository, migration, normaliser adapter,
-   options binding.
+5. **backend-dev** · `add-persistence`: configuration (`CanonicalName` column on
+   `SkillAliasGroups`; owned alias rows `Key`, `DisplayName`, `Position`; unique (group, `Key`);
+   no `Role` column), repository, migration, normaliser adapter, options binding.
 6. **backend-dev** · `add-use-case`: the eight handlers.
 7. **backend-dev** · `add-api-endpoint`: endpoints, 503 mapping, `code` extension.
 8. **frontend-dev** · `add-angular-feature`, `build-ui-component`, `add-signal-store`: panel,
-   suggestions, dialog, store. Parallel with 4–7 (needs §3 and the UX spec).
+   suggestions, dialog, store, and the "Team members" h2 / member-name h3 markup change.
+   Parallel with 4–7 (needs §3 and the UX spec).
 9. **test-engineer** · `write-backend-tests`, `test-agents-with-fake-llm`,
    `write-frontend-tests`: §5 gaps.
 10. **docs-sync** · `update-codebase-tour`, `update-adr-index`: tour (matcher, suggester,
@@ -209,7 +233,8 @@ store, API service. New project `tests/ReqMapper.Agents.Tests`.
 ## 7. Risks, decisions and open questions
 
 Risks:
-- Without step 8 merged, the live "Suggest" demo always says "not configured".
+- Step 8 is merged, but the live "Suggest" demo still says "not configured" until a developer
+  sets up an `Llm` endpoint locally (ADR 0017: opt-in, outside checked-in settings).
 - Overlap is checked in code only; two tabs could race. Accepted for one user (ADR 0012).
 - Edit-then-confirm is two calls; a failed confirm leaves the edit Suggested (AC7 wants it).
 - Keyed DI fallback must not use `AnyKey`; a test pins this.
@@ -220,12 +245,35 @@ User decisions (2026-11-28):
 3. Suggesting again keeps pending Suggested groups; only ungrouped skills are sent.
 4. The skills panel shows group totals only.
 5. A Confirmed group can be edited or deleted, not rejected.
-6. ADR 0023 stays Proposed until gate 1.
+6. ADR 0023 was accepted at gate 1 on 2026-11-28.
+7. The resource-pool page gets an h2 "Team members" and member names become h3 (frontend-dev,
+   step 8).
+8. Editing a suggestion is Save (`PUT`) then a separate Confirm (`POST …/confirm`); no combined
+   action. This matches the §3 contract.
+9. The store reloads `GET /skills` after a member is added, edited or deleted, not only after
+   alias group changes.
+10. Reject runs immediately, with no confirmation dialog.
+11. The §3 contract is unchanged: the 20-alias limit is reported only by the API (no rules
+    field); `discardedGroupCount` gets one general sentence in the UI; 409 messages arrive in
+    ProblemDetails `detail` exactly as in the §3 error table (Day 1's `ResultHttpMapping`
+    already puts the message in `detail` for non-validation errors).
+12. The prerequisite is met: `main`, with Day 1 step 8, is merged into this branch.
 
-Open questions: none beyond ADR 0023.
+Open questions: none.
+
+### Changes during build (2026-11-28)
+
+1. Persistence: there is no `Role` column. `CanonicalName` is a column on `SkillAliasGroups`;
+   aliases are owned rows (`Key`, `DisplayName`, `Position`) with a unique index on (group,
+   `Key`). Updated in §2 and §6 step 5.
+2. Input cap: the Suggest handler has no cap of its own. The library option
+   `ReqMapperAgents:MaxSuggestionInputSkills` (200) is the only cap. Updated in §5.
+3. Contract: `SkillAliasGroupRequest(string CanonicalName, IReadOnlyList<string>? Aliases)`. A
+   missing list gives 400 `SkillAliases.AliasesRequired`; more than 20 aliases gives 400
+   `SkillAliases.TooManyAliases`. Added to §3.
 
 ## 8. ADRs written
 
-- [0023](../adr/0023-application-calls-on-demand-library-facades.md) (Proposed): synchronous
+- [0023](../adr/0023-application-calls-on-demand-library-facades.md) (Accepted at gate 1 on 2026-11-28): synchronous
   facade calls, outcome enum, client resolver, `ErrorType.Unavailable` → 503. No new package
   evaluation.
