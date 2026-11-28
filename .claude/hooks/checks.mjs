@@ -37,7 +37,9 @@ export function createCheckSets(repoRoot) {
     },
     {
       name: 'hooks',
-      isRelevant: (file) => file.startsWith('.claude/hooks/'),
+      // Hook code, plus the files workspace-budget.test.mjs guards.
+      isRelevant: (file) =>
+        /^\.claude\/(hooks|agents|skills|rules)\//.test(file) || ['.claude/settings.json', 'CLAUDE.md'].includes(file),
       // The glob, not the directory: Node 24 treats a bare directory as a module.
       steps: [{ label: 'hook tests', command: 'node --test ".claude/hooks/tests/*.test.mjs"', cwd: repoRoot }],
     },

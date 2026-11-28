@@ -45,4 +45,4 @@ brief does not cite one, stop and report BLOCKED.
 ## Check
 
 Skill and agent names resolve, every skill has one owner, the table matches the agent files, and
-`node --test .claude/hooks/tests` is green once those tests exist.
+`node --test ".claude/hooks/tests/*.test.mjs"` is green once those tests exist.

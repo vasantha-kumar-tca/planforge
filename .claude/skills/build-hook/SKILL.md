@@ -31,7 +31,7 @@ $ARGUMENTS
    - Pure module: table-driven unit tests, including empty, malformed and boundary inputs.
    - I/O script: run it as a child process against a temp git repo created under
      `os.tmpdir()`, feed stdin JSON, assert stdout and exit code. Clean up the temp dir.
-8. Run `node --test .claude/hooks/tests`. Fix red yourself. Never weaken or skip a test.
+8. Run `node --test ".claude/hooks/tests/*.test.mjs"`. Fix red yourself. Never weaken or skip a test.
 
 ## Rules
 

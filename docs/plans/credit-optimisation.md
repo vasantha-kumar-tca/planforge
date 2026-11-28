@@ -16,7 +16,7 @@ Fewer tokens per feature, same quality; new sessions resume from a digest, not r
 - AC8 Runs are recorded at start. One that never finishes (e.g. usage limit) shows as **INTERRUPTED** in the next digest, with files changed since start and "re-brief the agent". A run in progress in the same session is never flagged.
 - AC9 A large resumed/forked session gets a digest line recommending `/clear` or a new session; scrum-master and feature-workflow advise it after a usage-limit stop and between features.
 - AC10 Every agent file has a no-filler rule (verdict and facts first; no preamble, restated brief or recap); `.claude/**` prompts get a filler pass within budget limits; scrum-master.md has a Communication section; docs-sync and `Re-check:` run at `effort: low`; human docs are written once, in full, by their owner.
-- AC11 Committed `.claude/settings.json` sets `autoCompactWindow: 180000` for `claude-opus-5-5` (`modelSettings`), after checking the Claude Code settings docs that `modelSettings` is honoured at project scope. If it is not, use the documented alternative (e.g. an `env` setting) or report BLOCKED.
+- AC11 Committed `.claude/settings.json` sets `autoCompactWindow: 180000` for `claude-opus-5-5` (`modelSettings`), after checking the Claude Code settings docs that `modelSettings` is honoured at project scope. If it is not, use the documented alternative (e.g. an `env` setting) or report BLOCKED. Checked 2026-11-28: the [settings reference](https://code.claude.com/docs/en/settings-reference#autocompactwindow) gives `autoCompactWindow` and `modelSettings` scope "Any file", so the top-level key used is honoured at project scope but applies to every model, not only `claude-opus-5-5`.
 
 ## 2. Findings (ADR 0022)
 

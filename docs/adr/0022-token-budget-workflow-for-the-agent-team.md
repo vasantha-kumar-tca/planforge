@@ -58,7 +58,8 @@ instructions alone.
    `ux-designer` review:
    - It denies a review until the build steps (and test steps, when a plan exists) are recorded
      and the checks are green for the current tree.
-   - It requires a `Review:` or `Re-check:` description prefix.
+   - It requires a `Review:` or `Re-check:` prefix at the start of either the description or
+     the prompt.
    - It sets the model through `updatedInput`: Opus for a first review, Sonnet for a re-check.
    - After two re-checks, or on a second first review, it returns `ask`, so the user decides
      through the permission prompt.
@@ -73,9 +74,15 @@ instructions alone.
    - Plans are ≤ 15 KB, and briefs cite plan sections.
    - Generated files are Read-denied.
    - A Node budget test enforces the numbers.
+   - The committed `.claude/settings.json` sets a top-level `autoCompactWindow: 180000`. The
+     [settings reference](https://code.claude.com/docs/en/settings-reference#autocompactwindow)
+     gives both `autoCompactWindow` and `modelSettings` the scope "Any file", so either works at
+     project scope; the top-level key applies to every model, and a per-model
+     `modelSettings.<model>.autoCompactWindow` (Claude Code v2.1.288+) would override it.
 5. **Ownership.** A new Sonnet agent, `devex-engineer`, owns `.claude/**` and the Claude-workflow
    sections of `CLAUDE.md`, with the skills `build-hook`, `author-agent-workflow` and `trim-context`.
-   The hooks are tested with `node --test .claude/hooks/tests`, which the Stop hook also runs.
+   The hooks are tested with `node --test ".claude/hooks/tests/*.test.mjs"`, which the Stop hook
+   also runs.
 6. **Concise writing.** Text that only agents read (reports, briefs, plans, the progress sheet and
    the `.claude/**` prompts) is terse: every agent file says "no preamble, no restating the
    brief, no closing recap; verdict and facts first". Briefs still carry everything the agent
@@ -132,6 +139,6 @@ instructions alone.
 - Harder later: changing the workflow means changing the hooks and their tests too.
 - Enforcement:
   - The hooks themselves.
-  - `node --test .claude/hooks/tests`, including `workspace-budget.test.mjs`, run by the Stop
+  - `node --test ".claude/hooks/tests/*.test.mjs"`, including `workspace-budget.test.mjs`, run by the Stop
     hook and by SubagentStop for `devex-engineer`.
   - The code-reviewer checklist.

@@ -39,7 +39,7 @@ workspace the other agents run in, not the product.
 ## Testing rule
 
 Every hook change ships with tests in `.claude/hooks/tests/`, run with
-`node --test .claude/hooks/tests`. Pure modules get unit tests; I/O scripts get tests against a
+`node --test ".claude/hooks/tests/*.test.mjs"`. Pure modules get unit tests; I/O scripts get tests against a
 temp git repo. Fix red checks yourself before returning. Never weaken a test or a check.
 
 ## Writing

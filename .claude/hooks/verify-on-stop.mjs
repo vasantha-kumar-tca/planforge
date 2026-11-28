@@ -2,7 +2,8 @@
 //
 // It avoids unnecessary builds:
 //   - Only backend, frontend or hooks checks run, depending on which files changed.
-//   - Docs, Markdown (except agent prompts) and Claude config never trigger a build.
+//   - Docs and Markdown (except agent prompts) never trigger a build. Claude config
+//     (.claude/agents, skills, rules, settings.json, CLAUDE.md) runs only the hook tests.
 //   - A fingerprint of the changed files' contents is stored after a green run, so an
 //     unchanged working tree is never checked twice.
 //   - A clean working tree (everything committed) is not checked.

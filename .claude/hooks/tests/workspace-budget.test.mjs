@@ -208,6 +208,10 @@ test('AC10 and user decisions: models and effort', () => {
   }
 });
 
+test('AC11: settings set autoCompactWindow to 180000', () => {
+  assert.equal(JSON.parse(read('.claude', 'settings.json')).autoCompactWindow, 180000);
+});
+
 test('AC10: settings never set CLAUDE_CODE_EFFORT_LEVEL', () => {
   assert.doesNotMatch(read('.claude', 'settings.json'), /CLAUDE_CODE_EFFORT_LEVEL/);
 });

@@ -24,7 +24,7 @@ $ARGUMENTS
 5. Keep every rule. Do not drop a constraint, gate, ownership statement or ban to hit a number;
    if a budget cannot be met without losing a rule, stop and report BLOCKED with the figures.
 6. Check cross-references still resolve (skill names, rule paths, ADR numbers, links).
-7. Re-measure and run `node --test .claude/hooks/tests` when it exists.
+7. Re-measure and run `node --test ".claude/hooks/tests/*.test.mjs"` when it exists.
 
 ## Rules
 
