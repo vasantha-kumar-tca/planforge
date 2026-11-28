@@ -17,6 +17,18 @@ Read in this order. Each entry is one place worth opening, with why.
 - [Infrastructure DependencyInjection.cs](../src/App/ReqMapper.Infrastructure/DependencyInjection.cs):
   where the agents library is plugged into this app.
 
+### The LLM provider
+
+- [LlmServiceCollectionExtensions.cs](../src/App/ReqMapper.Infrastructure/Ai/LlmServiceCollectionExtensions.cs): `AddReqMapperLlm()`, which registers one keyed `IChatClient` per agent from `Llm:` config.
+- [LlmChatClientFactory.cs](../src/App/ReqMapper.Infrastructure/Ai/LlmChatClientFactory.cs): builds each agent's client chain from generic OpenAI-compatible endpoints.
+- [LlmEndpointRegistry.cs](../src/App/ReqMapper.Infrastructure/Ai/LlmEndpointRegistry.cs): the named endpoints and the model each one offers.
+- [FallbackChatClient.cs](../src/App/ReqMapper.Infrastructure/Ai/Middleware/FallbackChatClient.cs): tries the next endpoint in an agent's chain when one fails (FR-16).
+- [LlmEndpointProbe.cs](../src/App/ReqMapper.Infrastructure/Ai/LlmEndpointProbe.cs) and [LlmEndpointHealthCheck.cs](../src/App/ReqMapper.Infrastructure/Ai/LlmEndpointHealthCheck.cs): the startup probe of each endpoint and its health check.
+- [LlmOptions.cs](../src/App/ReqMapper.Infrastructure/Ai/Options/LlmOptions.cs) and [LlmOptionsValidator.cs](../src/App/ReqMapper.Infrastructure/Ai/Options/LlmOptionsValidator.cs): the typed `Llm:` settings and the checks that fail startup on bad values.
+- [LLM user secrets example](setup/llm-user-secrets.example.json): how to put endpoint keys in user secrets, not in checked-in settings. The [README](../README.md) has the matching section.
+- [LlmRegistrationTests.cs](../tests/ReqMapper.Infrastructure.Tests/Ai/LlmRegistrationTests.cs): the tests that show how the per-agent clients are wired.
+- Decisions: [ADR 0010](adr/0010-openai-compatible-endpoints-with-per-agent-models.md) and [ADR 0017](adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md).
+
 ## 3. The reusable agents library
 
 - [Agentic architecture plan](plans/agentic-architecture.md): where to start for the agent workflow.

@@ -53,7 +53,7 @@ public sealed class LlmStartupProbeOptions
 empty, the LLM is *not configured*. That is valid: the app starts, logs one warning naming the
 settings to set, registers no `IChatClient`, and the endpoint status reports `NotConfigured`.
 As soon as any of the three has content, every rule below applies in full, with no exceptions.
-So `Default` is optional only in the not-configured case; otherwise it is required.
+So `Default` is null only when not configured; once anything is configured, `Llm:Default` is required.
 
 The property is `Fallbacks` (plural) because the configuration key is `Fallbacks`. A name that
 does not match binds silently to an empty list, so a test binds the ADR's JSON and asserts the

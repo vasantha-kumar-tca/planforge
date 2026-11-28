@@ -1,9 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using ReqMapper.Application.Integrations;
 using ReqMapper.Testing.Database;
 
 namespace ReqMapper.Api.IntegrationTests;
@@ -15,6 +12,8 @@ namespace ReqMapper.Api.IntegrationTests;
 /// </summary>
 public sealed class ReqMapperApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    private const string TestEnvironment = "Testing";
+
     private TestDatabase? _database;
 
     public async ValueTask InitializeAsync() =>
@@ -34,19 +33,16 @@ public sealed class ReqMapperApiFactory : WebApplicationFactory<Program>, IAsync
         string connectionString = _database?.ConnectionString
             ?? throw new InvalidOperationException("The test database is created in InitializeAsync, before the host starts.");
 
+        // Not "Development": that environment loads the developer's user secrets, which may hold real LLM
+        // endpoints and keys. Llm__* environment variables on a developer machine still load, so the tests
+        // rely on no test calling an LLM. The one Development setting the tests need, the sample team, is set explicitly.
+        builder.UseEnvironment(TestEnvironment);
+        builder.UseSetting("Persistence:SeedSampleTeam", "true");
+
         builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Persistence:ConnectionString"] = connectionString,
             }));
-
-        // Step 8 (the LLM provider) registers the real ILlmEndpointStatusReader. Until then the handler
-        // that needs it would fail the host's service validation. Remove this when step 8 lands.
-        builder.ConfigureTestServices(services =>
-        {
-            ILlmEndpointStatusReader reader = Substitute.For<ILlmEndpointStatusReader>();
-            reader.Read().Returns(new LlmProbeSnapshot(LlmProbeState.NotConfigured, []));
-            services.AddSingleton(reader);
-        });
     }
 }

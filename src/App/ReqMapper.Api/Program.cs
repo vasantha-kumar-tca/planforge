@@ -1,12 +1,14 @@
 using ReqMapper.Api;
 using ReqMapper.Application;
 using ReqMapper.Infrastructure;
+using ReqMapper.Infrastructure.Ai;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services
     .AddApplication()
     .AddInfrastructure(builder.Configuration)
+    .AddReqMapperLlm(builder.Configuration)
     .AddApi();
 
 var app = builder.Build();

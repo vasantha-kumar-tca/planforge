@@ -1,0 +1,125 @@
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using ReqMapper.Agents.Abstractions;
+using ReqMapper.Application.Integrations;
+using ReqMapper.Infrastructure.Ai;
+using ReqMapper.Infrastructure.Ai.Middleware;
+using ReqMapper.Infrastructure.Ai.Options;
+
+namespace ReqMapper.Infrastructure.Tests.Ai;
+
+public sealed class LlmRegistrationTests
+{
+    private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
+
+    // A host registers IConfiguration itself; options binding reads it.
+    private static ServiceCollection NewServices(LlmSettings settings)
+    {
+        IConfiguration configuration = settings.ToConfiguration();
+        ServiceCollection services = new();
+        services.AddLogging();
+        services.AddSingleton(configuration);
+        services.AddReqMapperLlm(configuration);
+
+        return services;
+    }
+
+    private static ServiceProvider Build(LlmSettings settings, StubHttpHandler? network = null)
+    {
+        ServiceCollection services = NewServices(settings);
+
+        if (network is not null)
+        {
+            services.AddHttpClient(LlmServiceCollectionExtensions.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => network);
+        }
+
+        return services.BuildServiceProvider(validateScopes: true);
+    }
+
+    [Fact]
+    public async Task An_agent_with_a_route_gets_its_own_keyed_client_and_the_others_use_the_default()
+    {
+        var network = new StubHttpHandler(_ => Reply.Chat("ok"));
+        await using ServiceProvider provider = Build(LlmSettings.Valid(), network);
+
+        IChatClient analyst = provider.GetRequiredKeyedService<IChatClient>(AgentNames.RequirementsAnalyst);
+        IChatClient fallbackForOthers = provider.GetRequiredService<IChatClient>();
+        await analyst.GetResponseAsync("hello", cancellationToken: Cancellation);
+        await fallbackForOthers.GetResponseAsync("hello", cancellationToken: Cancellation);
+
+        // The analyst's route starts at the secondary endpoint; the default chain starts at the primary.
+        network.Requests.Select(request => request.Uri.Host).ShouldBe([LlmTestKit.SecondaryHost, LlmTestKit.PrimaryHost]);
+        analyst.ShouldNotBeSameAs(fallbackForOthers);
+    }
+
+    [Fact]
+    public void An_agent_without_a_route_has_no_keyed_client_so_the_library_falls_back_to_the_default()
+    {
+        using ServiceProvider provider = Build(LlmSettings.Valid());
+
+        provider.GetKeyedService<IChatClient>(AgentNames.TaskDecomposer).ShouldBeNull();
+        provider.GetService<IChatClient>().ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void Logging_and_telemetry_wrap_the_fallback_client_once_and_never_an_endpoint_client()
+    {
+        using ServiceProvider provider = Build(LlmSettings.Valid());
+        IChatClient client = provider.GetRequiredService<IChatClient>();
+
+        client.ShouldBeOfType<OpenTelemetryChatClient>();
+        client.GetService<LoggingChatClient>().ShouldNotBeNull();
+        FallbackChatClient chain = client.GetService<FallbackChatClient>().ShouldNotBeNull();
+
+        chain.GetService<OpenTelemetryChatClient>().ShouldBeNull();
+        chain.GetService<LoggingChatClient>().ShouldBeNull();
+        var registry = provider.GetRequiredService<LlmEndpointRegistry>();
+        LlmRouteOptions route = provider.GetRequiredService<IOptions<LlmOptions>>().Value.Default.ShouldNotBeNull();
+        registry.BuildChain(route).ShouldAllBe(entry =>
+            entry.Client.GetService(typeof(OpenTelemetryChatClient), null) == null && entry.Client.GetService(typeof(LoggingChatClient), null) == null);
+    }
+
+    [Fact]
+    public void When_the_llm_is_not_configured_no_chat_client_is_registered_but_the_status_and_health_are()
+    {
+        ServiceCollection services = NewServices(LlmSettings.NotConfigured());
+
+        services.ShouldNotContain(descriptor => descriptor.ServiceType == typeof(IChatClient));
+        using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        provider.GetService<IChatClient>().ShouldBeNull();
+        provider.GetRequiredService<ILlmEndpointStatusReader>().Read().State.ShouldBe(LlmProbeState.NotConfigured);
+        provider.GetServices<IHostedService>().ShouldContain(service => service is LlmEndpointProbe);
+    }
+
+    [Fact]
+    public async Task The_health_check_is_registered_and_polling_it_sends_no_request()
+    {
+        var network = new StubHttpHandler(_ => Reply.Chat("never"));
+        await using ServiceProvider provider = Build(LlmSettings.Valid(), network);
+        HealthCheckService health = provider.GetRequiredService<HealthCheckService>();
+
+        for (int poll = 0; poll < 3; poll++)
+        {
+            HealthReport report = await health.CheckHealthAsync(cancellationToken: Cancellation);
+
+            report.Entries.ShouldContainKey("llm");
+        }
+
+        network.Requests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Invalid_options_fail_with_a_message_naming_the_setting()
+    {
+        using ServiceProvider provider = Build(LlmSettings.Valid().Without("Llm:Endpoints:Primary:ApiKey"));
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<LlmOptions>>().Value);
+
+        error.Message.ShouldContain("Llm:Endpoints:Primary:ApiKey is required");
+        error.Message.ShouldNotContain(LlmSettings.SecondaryKey);
+    }
+}

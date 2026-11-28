@@ -34,8 +34,9 @@ health polling never does. The check is split in two:
   (reachable or not, the failure category such as timeout or HTTP status, the probe time from
   `TimeProvider` and the duration) goes into a singleton result cache. A failing endpoint is
   logged (endpoint name and failure category). The probe never blocks startup and never throws
-  out of `ExecuteAsync`. When the LLM is not configured, there is nothing to probe: the cache
-  reports `NotConfigured`.
+  out of `ExecuteAsync`. When the LLM is not configured, there is nothing to probe: the service
+  only logs the one warning and the cache reports `NotConfigured`. Options, registry, "Llm"
+  `HttpClient`, probe, cache and health check stay registered; no `IChatClient`.
 - **Health check, from the cache**: an `IHealthCheck` registered with `AddHealthChecks()` only
   reads the cache and never calls a model, so health polling costs nothing. Each endpoint is
   reported by name, an unreachable one as unhealthy (ADR 0010). The overall status is

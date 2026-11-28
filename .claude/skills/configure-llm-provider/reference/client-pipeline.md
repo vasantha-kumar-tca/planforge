@@ -85,7 +85,8 @@ For each entry in order:
 
 ## 5. Keyed per-agent clients (`Ai/ServiceCollectionExtensions.cs`)
 
-`AddReqMapperLlm(this IServiceCollection services)` (called from the Api composition root):
+`AddReqMapperLlm(this IServiceCollection services, IConfiguration configuration)` (called from the Api
+composition root; it reads `Llm:Agents` at registration time because keyed clients need their keys then):
 
 - registers the options, validator and registry, plus the startup probe, its result cache and
   the health check (section 7);
@@ -96,8 +97,9 @@ For each entry in order:
 - for each entry in `Llm:Agents`, registers that pipeline as a keyed `IChatClient` under the agent
   name (`services.AddKeyedChatClient(AgentNames.X, ...)` or `AddKeyedSingleton<IChatClient>`).
 
-When the LLM is not configured (section 1), it registers only the options, the probe result
-cache (state `NotConfigured`) and the health check: no registry, no probe run, no `IChatClient`.
+When the LLM is not configured (section 1), it still registers the options, registry, named
+"Llm" `HttpClient`, probe service (it only logs the warning), result cache (`NotConfigured`) and
+health check, but no `IChatClient`.
 
 The agents library resolves the keyed client by agent name and falls back to the unkeyed one;
 Infrastructure never tells the library which model it got. Check whether the pinned MAF
