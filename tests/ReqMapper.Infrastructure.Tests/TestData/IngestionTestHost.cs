@@ -36,6 +36,10 @@ internal sealed class IngestionTestHost : IAsyncDisposable
             ["Ingestion:ChunkCharacterBudget"] = "48000",
             ["Ingestion:ChunkOverlapCharacters"] = "400",
             ["Ingestion:MaxProcessingAttempts"] = "3",
+            ["Ingestion:MaxPackageEntries"] = "10000",
+            ["Ingestion:MaxPackagePartBytes"] = "268435456",
+            ["Ingestion:MaxPackageElementCharacters"] = "4000000",
+            ["Ingestion:MinPdfCharactersPerPage"] = "40",
         }).Build();
 
         _provider = new ServiceCollection()

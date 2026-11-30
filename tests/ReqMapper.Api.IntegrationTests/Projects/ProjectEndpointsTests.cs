@@ -171,7 +171,7 @@ public sealed class ProjectEndpointsTests(ReqMapperApiFactory factory) : IClassF
         rules.GetProperty("maxFileBytes").GetInt64().ShouldBe(104_857_600);
         rules.GetProperty("maxChunksPerDocument").GetInt32().ShouldBe(500);
         rules.GetProperty("acceptedFileExtensions").EnumerateArray().Select(item => item.GetString())
-            .ShouldBe([".txt", ".md", ".markdown"], ignoreOrder: true);
+            .ShouldBe([".txt", ".md", ".markdown", ".pdf", ".docx", ".pptx"], ignoreOrder: true);
     }
 
     [Fact]

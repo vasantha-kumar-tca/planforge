@@ -33,7 +33,7 @@ public sealed class IngestionWorkerTests(PostgresDatabaseFixture database) : ICl
 
         RequirementsDocument stored = (await host.LoadAsync(_owner, document.Id, timeout.Token)).ShouldNotBeNull();
         stored.Status.ShouldBe(DocumentStatus.Ready);
-        stored.Format.ShouldBe(DocumentFormat.Markdown);
+        stored.Format.ShouldBe(Domain.Documents.DocumentFormat.Markdown);
         stored.ChunkCount.ShouldBe(published[^1].ChunkCount);
         (await host.CountChunksAsync(_owner, document.Id, timeout.Token)).ShouldBe(stored.ChunkCount.GetValueOrDefault());
     }

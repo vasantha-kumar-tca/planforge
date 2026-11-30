@@ -63,14 +63,14 @@ public sealed class RequirementsDocumentRepositoryTests(PostgresDatabaseFixture 
             var repository = new RequirementsDocumentRepository(context);
             RequirementsDocument tracked = (await repository.FindAsync(document.Id, ct)).ShouldNotBeNull();
             tracked.BeginChecking(_start);
-            tracked.BeginExtracting(DocumentFormat.Markdown, _start);
+            tracked.BeginExtracting(Domain.Documents.DocumentFormat.Markdown, _start);
             await repository.SaveChangesAsync(ct);
         }
 
         await using ReqMapperDbContext reading = database.CreateContext(_owner);
         RequirementsDocument loaded = (await new RequirementsDocumentRepository(reading).FindAsync(document.Id, ct)).ShouldNotBeNull();
         loaded.Status.ShouldBe(DocumentStatus.Extracting);
-        loaded.Format.ShouldBe(DocumentFormat.Markdown);
+        loaded.Format.ShouldBe(Domain.Documents.DocumentFormat.Markdown);
         loaded.ProcessingAttempts.ShouldBe(1);
     }
 

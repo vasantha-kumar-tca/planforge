@@ -4,6 +4,7 @@
     <ProjectReference Include="..\..\src\App\ReqMapper.Application\ReqMapper.Application.csproj" />
     <ProjectReference Include="..\..\src\App\ReqMapper.Domain\ReqMapper.Domain.csproj" />
     <ProjectReference Include="..\ReqMapper.Testing.Database\ReqMapper.Testing.Database.csproj" />
+    <ProjectReference Include="..\ReqMapper.Testing.Documents\ReqMapper.Testing.Documents.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />

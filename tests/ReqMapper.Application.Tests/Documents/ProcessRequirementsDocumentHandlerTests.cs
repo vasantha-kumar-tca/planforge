@@ -1,5 +1,5 @@
-using Microsoft.Extensions.Time.Testing;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using ReqMapper.Application.Documents;
 using ReqMapper.Application.Documents.Chunking;
 using ReqMapper.Application.Documents.ProcessRequirementsDocument;
@@ -153,6 +153,44 @@ public sealed class ProcessRequirementsDocumentHandlerTests
     }
 
     [Fact]
+    public async Task An_old_office_file_fails_the_document_before_extraction_starts()
+    {
+        _fileBytes = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0];
+        var extractor = new FakeDocumentTextExtractor([Ok(Line(1, "Some text."))]);
+
+        Result result = await HandleAsync(extractor);
+
+        result.IsSuccess.ShouldBeTrue();
+        _document.Status.ShouldBe(DocumentStatus.Failed);
+        _document.Failure.ShouldNotBeNull().Code.ShouldBe("Documents.LegacyOfficeFile");
+        extractor.ResultsPulled.ShouldBe(0);
+        _events.ShouldNotContain("publish:Extracting");
+    }
+
+    [Fact]
+    public async Task A_zip_the_inspector_refuses_fails_the_document_straight_after_checking()
+    {
+        _fileBytes = ZipFixtures.WordPackageWithEndRecordCount(ushort.MaxValue);
+        var extractor = new FakeDocumentTextExtractor([Ok(Line(1, "Some text."))]);
+
+        await HandleAsync(extractor);
+
+        _document.Failure.ShouldNotBeNull().Code.ShouldBe("Documents.PackageLimitExceeded");
+        _events.ShouldBe(["save", "publish:Checking", "save", "publish:Failed"]);
+    }
+
+    [Fact]
+    public async Task The_signature_of_a_word_package_reaches_the_extractor()
+    {
+        _fileBytes = ZipFixtures.Package(ZipFixtures.WordMainContentType);
+        var extractor = new FakeDocumentTextExtractor([Ok(Line(1, "Some text."))]);
+
+        await HandleAsync(extractor);
+
+        extractor.LastCandidate.ShouldNotBeNull().Signature.ShouldBe(ContentSignature.WordDocument);
+    }
+
+    [Fact]
     public async Task A_file_no_extractor_accepts_fails_the_document_with_the_unsupported_type_reason()
     {
         var extractor = new FakeDocumentTextExtractor([], accepts: _ => false, acceptedExtensions: [".txt", ".md"]);
@@ -263,6 +301,7 @@ public sealed class ProcessRequirementsDocumentHandlerTests
             _fileStore,
             _chunks,
             _publisher,
+            new DocumentContentInspector(new PackageLimits(100, 1_000_000, 1_000_000)),
             new DocumentExtractorSelector([extractor]),
             new ChunkingSettings(Budget, 20),
             new IngestionPolicy(1_000_000, maxChunks, 3),

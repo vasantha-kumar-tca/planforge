@@ -6,7 +6,7 @@ plan records the as-built design. ADRs: [0011](../adr/0011-large-document-ingest
 [0012](../adr/0012-single-user-v1-with-ownership-seam.md), [0020](../adr/0020-ef-core-migrations-are-generated-code.md),
 [0021](../adr/0021-api-may-use-the-domain-result-types.md), [0023](../adr/0023-application-calls-on-demand-library-facades.md),
 new [0026](../adr/0026-ingestion-job-state-on-the-document-row.md). UX spec:
-[docs/ux/projects.md](../ux/projects.md). Day 3b adds PDF, DOCX, PPTX.
+[docs/ux/projects.md](../ux/projects.md). Day 3b adds PDF, DOCX, PPTX: [pdf-office-extraction.md](pdf-office-extraction.md).
 
 ## 1. Goal
 

@@ -1,7 +1,7 @@
 # Dependency evaluation: document text extraction
 
 Supports [ADR 0011](../adr/0011-large-document-ingestion-pipeline.md). Evaluated 2026-11-27 with
-the `evaluate-dependency` checklist. **Nothing has been added to any project yet.**
+the `evaluate-dependency` checklist. The packages were added in Day 3b (`feat/pdf-office-extraction`), referenced by Infrastructure only.
 
 All extraction packages are referenced directly only by `ReqMapper.Infrastructure`. The agents
 library receives text chunks through a port and takes none of them. (The optional deck add-on
@@ -35,6 +35,11 @@ Conditions: open from a file path, never a byte array; extract page by page with
   time limit; spike with a 100 MB sample to measure memory before Day 3.
 ```
 
+Measurement (2026-11-30, Release console harness, one process per file): a 97 MB text-dense PDF
+with 30 751 pages peaked at 133 MB of working set and took 67 s; a 100 MB image-heavy PDF peaked
+at 59 MB. Both are far below the 1 GiB and 10 minute limits, so no upper size cap was added.
+Details: [PDF, Word and PowerPoint extraction plan](../plans/pdf-office-extraction.md#7-risks-and-decisions).
+
 Rejected:
 
 - **iText** (AGPL-3.0 or commercial): licence not permissive.
@@ -50,7 +55,8 @@ Need / alternatives: .docx and .pptx are zipped XML; reading them by hand with
   System.IO.Packaging is possible but long and easy to get wrong.
 Licence: MIT (Microsoft, https://www.nuget.org/packages/DocumentFormat.OpenXml/).
 Maintenance: 3.5.1 released 2026-03-18; ~500 M downloads; maintained by Microsoft.
-Compatibility: includes a net10.0 build.
+Compatibility: the DocumentFormat.OpenXml package itself targets net8.0 and netstandard2.0; the net10.0
+  build comes from its dependency DocumentFormat.OpenXml.Framework 3.5.1.
 Footprint: DocumentFormat.OpenXml.Framework only.
 Allowed in: ReqMapper.Infrastructure.
 Conditions: open read-only from the stored file; read body text with OpenXmlReader (forward

@@ -5,4 +5,7 @@ public enum DocumentFormat
 {
     PlainText,
     Markdown,
+    Pdf,
+    Docx,
+    Pptx,
 }

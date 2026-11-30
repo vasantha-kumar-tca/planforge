@@ -59,8 +59,6 @@ public sealed class DocumentIntakeEdgeCaseTests(ReqMapperApiFactory factory) : I
 
     [Theory]
     [InlineData("binary.txt", new byte[] { 0x41, 0x00, 0x42, 0x00 })]
-    [InlineData("package.md", new byte[] { 0x50, 0x4B, 0x03, 0x04, 0x14, 0x00 })]
-    [InlineData("legacy.txt", new byte[] { 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1 })]
     public async Task A_binary_file_with_a_text_name_fails_as_an_unsupported_type(string fileName, byte[] bytes)
     {
         using HttpClient client = factory.CreateClient();

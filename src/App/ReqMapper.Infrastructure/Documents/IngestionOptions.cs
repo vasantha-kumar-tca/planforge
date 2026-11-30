@@ -25,4 +25,16 @@ public sealed class IngestionOptions
 
     /// <summary>How often processing may start (restarts included) before the document fails.</summary>
     public int MaxProcessingAttempts { get; init; }
+
+    /// <summary>The most entries (internal parts) a Word or PowerPoint file may have. At most 65534; see the validator.</summary>
+    public int MaxPackageEntries { get; init; }
+
+    /// <summary>The largest part of a Word or PowerPoint file once unpacked, in bytes.</summary>
+    public long MaxPackagePartBytes { get; init; }
+
+    /// <summary>The most characters of markup one paragraph, shape or style of a Word or PowerPoint file may have; each is read whole into memory.</summary>
+    public int MaxPackageElementCharacters { get; init; }
+
+    /// <summary>The average non-whitespace characters per page below which a PDF counts as a scanned image.</summary>
+    public int MinPdfCharactersPerPage { get; init; }
 }

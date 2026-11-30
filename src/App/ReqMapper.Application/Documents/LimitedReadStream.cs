@@ -22,6 +22,9 @@ public sealed class LimitedReadStream : Stream
         _limit = limit;
     }
 
+    /// <summary>How many bytes the source has delivered so far (one past the limit at most).</summary>
+    public long BytesRead => _bytesRead;
+
     /// <summary>True once the source has delivered more than the limit.</summary>
     public bool ExceededLimit => _bytesRead > _limit;
 

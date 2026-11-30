@@ -156,8 +156,6 @@ public sealed class DocumentEndpointsTests(ReqMapperApiFactory factory) : IClass
     }
 
     [Theory]
-    [InlineData("scan.pdf", "%PDF-1.7 not text")]
-    [InlineData("notes.txt", "%PDF-1.7 a pdf named txt")]
     [InlineData("data.csv", "a,b,c")]
     public async Task A_file_of_an_unsupported_type_fails_with_the_accepted_types_in_the_message(string fileName, string content)
     {
@@ -170,7 +168,7 @@ public sealed class DocumentEndpointsTests(ReqMapperApiFactory factory) : IClass
         JsonElement last = events[^1];
         last.GetProperty("status").GetString().ShouldBe("Failed");
         last.GetProperty("failure").GetProperty("code").GetString().ShouldBe("Documents.UnsupportedType");
-        last.GetProperty("failure").GetProperty("message").GetString().ShouldNotBeNull().ShouldContain(".txt, .md");
+        last.GetProperty("failure").GetProperty("message").GetString().ShouldNotBeNull().ShouldContain(".txt, .md, .markdown, .pdf, .docx or .pptx");
         JsonElement failed = await GetDocumentAsync(client, projectId, documentId);
         failed.GetProperty("failure").GetProperty("code").GetString().ShouldBe("Documents.UnsupportedType");
     }

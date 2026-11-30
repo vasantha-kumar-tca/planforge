@@ -53,6 +53,40 @@ public static class DocumentErrors
             ErrorType.Failure);
     }
 
+    public static ResultError LegacyOfficeFile { get; } = new(
+        "Documents.LegacyOfficeFile",
+        "This is an older Word or PowerPoint file (.doc, .ppt) or a password-protected Office file, and it cannot be read. "
+            + "Open it in Word or PowerPoint, save it as .docx or .pptx without a password, and upload it again.",
+        ErrorType.Failure);
+
+    public static ResultError EncryptedPdf { get; } = new(
+        "Documents.EncryptedPdf",
+        "This PDF is password-protected, so its text cannot be read. Save a copy without a password and upload that.",
+        ErrorType.Failure);
+
+    public static ResultError ScannedPdf { get; } = new(
+        "Documents.ScannedPdf",
+        "This PDF has almost no selectable text; it looks like a scanned image. "
+            + "Upload a PDF with selectable text, or paste the text instead.",
+        ErrorType.Failure);
+
+    public static ResultError DamagedFile { get; } = new(
+        "Documents.DamagedFile",
+        "The file could not be read; it may be damaged. Open it, save a new copy and upload that.",
+        ErrorType.Failure);
+
+    public static ResultError PackageLimitExceeded(int maxEntries, long maxPartBytes) => new(
+        "Documents.PackageLimitExceeded",
+        $"This file has more than {maxEntries} internal parts or a part larger than {FormatMegabytes(maxPartBytes)} MB "
+            + "when unpacked, so it was not opened. Split it into smaller documents.",
+        ErrorType.Failure);
+
+    public static ResultError ElementTooLarge { get; } = new(
+        "Documents.ElementTooLarge",
+        "One paragraph or shape in this file is too large to read. "
+            + "Split it into smaller paragraphs or slides and upload it again.",
+        ErrorType.Failure);
+
     public static ResultError TooManyChunks(int maxChunksPerDocument) => new(
         "Documents.TooManyChunks",
         $"This document needs more than {maxChunksPerDocument} chunks; the limit is {maxChunksPerDocument}. "

@@ -27,10 +27,10 @@
   §5.2 and the new checklist items in §6. The nav gains "Skills" between Resource pool and
   Projects ([skills.md](skills.md)). No copy, data or behaviour changes otherwise.
 
-Out of scope for these screens: analysis and planning steps, plan versions, sample documents,
-and `.pdf`, `.docx` and `.pptx` files (a separate backlog item). The copy and the accepted-type
-list are built so those formats can be added without changing the screens (§5.2 "Accepted
-types").
+Out of scope for these screens: analysis and planning steps, plan versions and sample documents.
+Accepted files: `.txt`, `.md`, `.markdown`, and (Day 3b) text-based `.pdf`, `.docx` and `.pptx`.
+The copy and the accepted-type list come from the API, so adding these formats changed no
+layout or flow, only the copy in §4 and §5.2 "Accepted types".
 
 ## 1. Users and jobs
 
@@ -144,7 +144,13 @@ Text that is not quoted from §3.4 is UI copy. Where each message is read from:
 | File larger than `ProjectRules.maxFileBytes`, known before sending (UI pre-check, §5.2) | **At the upload control** (under the drop zone), no row, nothing sent: "{fileName}: The file is larger than the {maxFileSize} limit. Split it into smaller documents." (UI copy that mirrors the API's text) | Split the file; choose smaller files |
 | Upload `413` `Documents.TooLarge` (D7: no document row is stored) | **At the upload control only**, no row: "{fileName}: " + the API's message ("The file is larger than the 100 MB limit. Split it into smaller documents."). For pasted text the message shows under the paste box, without the prefix | Split; upload again |
 | Upload `400` `errors.content` (`Documents.Empty`, e.g. a 0-byte file) | At the upload control, no row: "{fileName}: The document is empty." (the API's message). For pasted text, under the paste box | Choose another file |
-| Stored failure `Documents.UnsupportedType` (e.g. `.pdf`, `.docx`, an old Word `.doc` file) | Row **Failed** with `failure.message` ("This file type is not supported. Accepted types: .txt, .md or .markdown. Paste the text instead, or save it as .txt, .md or .markdown.") | **Delete**; paste the text, or save as `.txt`, `.md` or `.markdown` and upload again |
+| Stored failure `Documents.UnsupportedType` (e.g. a plain ZIP, `.xlsx`, `.docm` or another binary file) | Row **Failed** with `failure.message` ("This file type is not supported. Accepted types: .txt, .md, .markdown, .pdf, .docx or .pptx. Paste the text instead, or save it as .txt, .md, .markdown, .pdf, .docx or .pptx.") | **Delete**; paste the text, or save as one of the six types and upload again |
+| Stored failure `Documents.LegacyOfficeFile` (an old `.doc`, `.ppt` or `.xls` file, or a password-protected Office file) | Row **Failed** with `failure.message` ("This is an older Word or PowerPoint file (.doc, .ppt) or a password-protected Office file, and it cannot be read. Open it in Word or PowerPoint, save it as .docx or .pptx without a password, and upload it again.") | **Delete**; save as `.docx` or `.pptx` without a password, upload again |
+| Stored failure `Documents.EncryptedPdf` | Row **Failed** with `failure.message` ("This PDF is password-protected, so its text cannot be read. Save a copy without a password and upload that.") | **Delete**; save a copy without a password, upload it |
+| Stored failure `Documents.ScannedPdf` | Row **Failed** with `failure.message` ("This PDF has almost no selectable text; it looks like a scanned image. Upload a PDF with selectable text, or paste the text instead.") | **Delete**; upload a PDF with selectable text, or paste the text |
+| Stored failure `Documents.PackageLimitExceeded` | Row **Failed** with `failure.message` ("This file has more than 10000 internal parts or a part larger than 256 MB when unpacked, so it was not opened. Split it into smaller documents.") | **Delete**; split the file, upload the parts |
+| Stored failure `Documents.ElementTooLarge` (a Word or PowerPoint file with one paragraph or shape above the configured size cap) | Row **Failed** with `failure.message` ("One paragraph or shape in this file is too large to read. Split it into smaller paragraphs or slides and upload it again.") | **Delete**; fix the file as the message says, upload it again |
+| Stored failure `Documents.DamagedFile` | Row **Failed** with `failure.message` ("The file could not be read; it may be damaged. Open it, save a new copy and upload that.") | **Delete**; save a new copy, upload it |
 | Stored failure `Documents.NotUtf8Text` (D5) | Row **Failed** with `failure.message` ("The file is not UTF-8 text. Save it as UTF-8 and upload it again.") | Delete; save as UTF-8, upload again |
 | Stored failure `Documents.NoText` (only spaces or blank lines) | Row **Failed** with `failure.message` ("The document contains no text.") | Delete; choose another file |
 | Stored failure `Documents.TooManyChunks` | Row **Failed** with `failure.message` ("This document needs more than 500 chunks; the limit is 500. Split the document into smaller documents.") | Delete; split the document, upload the parts |
@@ -406,7 +412,8 @@ Add requirements panel below it (Upload files, then Paste text, stacked).
 | +--------------------------+ |
 | | [     Choose files     ] | |
 | | Accepted: .txt, .md,     | |
-| | .markdown.               | |
+| | .markdown, .pdf, .docx,  | |
+| | .pptx.                   | |
 | | Up to 100 MB per file.   | |
 | +--------------------------+ |
 | h3 Paste text                |
@@ -453,7 +460,7 @@ On narrow screens the drop zone keeps its border but drops the "Drag files here,
 | On screen | Source |
 |---|---|
 | Project name, weeks | `ProjectDetail.name`, `ProjectDetail.durationWeeks`, from `GET /api/projects/{id}` |
-| Accepted types in the hint and the picker's `accept` attribute | `ProjectRules.acceptedFileExtensions` (strings such as `.txt`), from `GET /api/projects/rules`: hint "Accepted: .txt, .md, .markdown."; `accept=".txt,.md,.markdown"` (extensions only, the contract has no media types). No literal list in the UI |
+| Accepted types in the hint and the picker's `accept` attribute | `ProjectRules.acceptedFileExtensions` (strings such as `.txt`), from `GET /api/projects/rules`: hint "Accepted: .txt, .md, .markdown, .pdf, .docx, .pptx."; `accept=".txt,.md,.markdown,.pdf,.docx,.pptx"` (extensions only, the contract has no media types). No literal list in the UI |
 | "Up to 100 MB per file." | `ProjectRules.maxFileBytes`, shown with the size display rule below |
 | Document name | `RequirementsDocument.fileName` (already sanitised by the API, ADR 0011), as plain text, for every row with no special case. The API stores "Pasted text" as the `fileName` of every pasted document |
 | Document size | `RequirementsDocument.sizeBytes`, size display rule. While uploading: the selected file's size from the browser |
@@ -546,9 +553,10 @@ enforces.
   On a `413` or `400` the API's message shows under the box (no row) and the text stays; on a
   network failure or 5xx the text stays and a Failed row offers Retry upload and Remove.
   While the paste is uploading, Add text is busy ("Adding…").
-- **Accepted types**: the hint and `accept` list are built from `ProjectRules.acceptedFileExtensions`, so when the
-  API starts accepting `.pdf`, `.docx` and `.pptx`, the hint reads "Accepted: .txt, .md, .markdown, .pdf,
-  .docx, .pptx." with no UI change. The intro says "files" and "text", never "text files only".
+- **Accepted types**: the hint and `accept` list are built from `ProjectRules.acceptedFileExtensions`, so
+  now that the API accepts `.pdf`, `.docx` and `.pptx` (Day 3b), the hint reads "Accepted: .txt, .md,
+  .markdown, .pdf, .docx, .pptx." with no UI change. Only text-based PDFs work; scanned, password-protected and
+  older Office files fail with the messages in §4. The intro says "files" and "text", never "text files only".
 
 **Live progress**
 
@@ -1102,7 +1110,7 @@ DOM-level test (test-engineer). Layout items are judged from code, not a rendere
   documents"; D8 as the `Queued` stage.
 - **UI choices approved with this spec**: size pre-check before sending (plan §7 Risks), several
   files at once, an empty duration box at the start, binary MB (plan §3.4), no "coming soon"
-  text for PDF, Word or PowerPoint.
+  text for PDF, Word or PowerPoint (they are accepted since Day 3b).
 
 ### Contract gaps answered by the architect (plan §2, §3.2, §3.3, §3.4, §3.7)
 

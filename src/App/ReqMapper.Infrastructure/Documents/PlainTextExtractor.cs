@@ -9,7 +9,8 @@ public sealed class PlainTextExtractor : IDocumentTextExtractor
 {
     private const string TextExtension = ".txt";
 
-    public DocumentFormat Format => DocumentFormat.PlainText;
+    // Fully qualified: the DocumentFormat.OpenXml package puts a namespace of the same name in scope.
+    public Domain.Documents.DocumentFormat Format => Domain.Documents.DocumentFormat.PlainText;
 
     public IReadOnlyList<string> AcceptedExtensions { get; } = [TextExtension];
 

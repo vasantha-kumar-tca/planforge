@@ -4,11 +4,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents;
+using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Application.Documents;
 using ReqMapper.Application.Documents.Chunking;
 using ReqMapper.Application.Ownership;
 using ReqMapper.Application.Projects;
-using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Application.ResourcePool;
 using ReqMapper.Application.SkillAliases;
 using ReqMapper.Domain.Documents;
@@ -106,6 +106,11 @@ public static class DependencyInjection
             IngestionOptions options = provider.GetRequiredService<IOptions<IngestionOptions>>().Value;
             return new ChunkingSettings(options.ChunkCharacterBudget, options.ChunkOverlapCharacters);
         });
+        services.AddSingleton(provider =>
+        {
+            IngestionOptions options = provider.GetRequiredService<IOptions<IngestionOptions>>().Value;
+            return new PackageLimits(options.MaxPackageEntries, options.MaxPackagePartBytes, options.MaxPackageElementCharacters);
+        });
 
         // One instance serves both: the port for the use cases, the class itself for startup recovery's file listing.
         services.AddSingleton<LocalDocumentFileStore>();
@@ -113,6 +118,9 @@ public static class DependencyInjection
 
         services.AddSingleton<IDocumentTextExtractor, PlainTextExtractor>();
         services.AddSingleton<IDocumentTextExtractor, MarkdownExtractor>();
+        services.AddSingleton<IDocumentTextExtractor, PdfTextExtractor>();
+        services.AddSingleton<IDocumentTextExtractor, WordDocumentExtractor>();
+        services.AddSingleton<IDocumentTextExtractor, PowerPointExtractor>();
 
         services.AddSingleton<ChannelIngestionJobScheduler>();
         services.AddSingleton<IIngestionJobScheduler>(provider => provider.GetRequiredService<ChannelIngestionJobScheduler>());

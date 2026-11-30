@@ -65,6 +65,40 @@ public sealed class IngestionOptionsValidatorTests
         _validator.Validate(name: null, Valid(budget: 1_000, overlap: 249)).Succeeded.ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(65_535)]
+    public void Package_entries_outside_one_to_65534_are_rejected(int entries)
+    {
+        _validator.Validate(name: null, Valid(packageEntries: entries)).FailureMessage.ShouldNotBeNull().ShouldContain("Ingestion:MaxPackageEntries");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(65_534)]
+    public void Package_entries_at_the_edges_are_accepted(int entries)
+    {
+        _validator.Validate(name: null, Valid(packageEntries: entries)).Succeeded.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_package_part_limit_of_zero_is_rejected()
+    {
+        _validator.Validate(name: null, Valid(packagePartBytes: 0)).FailureMessage.ShouldNotBeNull().ShouldContain("Ingestion:MaxPackagePartBytes");
+    }
+
+    [Fact]
+    public void An_element_limit_of_zero_characters_is_rejected()
+    {
+        _validator.Validate(name: null, Valid(packageElementCharacters: 0)).FailureMessage.ShouldNotBeNull().ShouldContain("Ingestion:MaxPackageElementCharacters");
+    }
+
+    [Fact]
+    public void A_minimum_of_zero_characters_per_pdf_page_is_rejected()
+    {
+        _validator.Validate(name: null, Valid(minPdfCharacters: 0)).FailureMessage.ShouldNotBeNull().ShouldContain("Ingestion:MinPdfCharactersPerPage");
+    }
+
     [Fact]
     public void Several_problems_are_reported_together()
     {
@@ -79,7 +113,11 @@ public sealed class IngestionOptionsValidatorTests
         int maxChunks = 500,
         int budget = 48_000,
         int overlap = 400,
-        int attempts = 3) =>
+        int attempts = 3,
+        int packageEntries = 10_000,
+        long packagePartBytes = 268_435_456,
+        int packageElementCharacters = 4_000_000,
+        int minPdfCharacters = 40) =>
         new()
         {
             DataFolder = dataFolder,
@@ -88,5 +126,9 @@ public sealed class IngestionOptionsValidatorTests
             ChunkCharacterBudget = budget,
             ChunkOverlapCharacters = overlap,
             MaxProcessingAttempts = attempts,
+            MaxPackageEntries = packageEntries,
+            MaxPackagePartBytes = packagePartBytes,
+            MaxPackageElementCharacters = packageElementCharacters,
+            MinPdfCharactersPerPage = minPdfCharacters,
         };
 }

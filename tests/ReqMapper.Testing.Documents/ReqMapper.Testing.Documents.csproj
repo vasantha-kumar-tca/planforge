@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test support, not a test project: it builds small PDF, Word and PowerPoint files in memory with the
+       same libraries the extractors use, so no binary fixture is committed except the two encrypted PDFs
+       (see Fixtures/README.md). It opts out of the test-project defaults in tests/Directory.Build.props. -->
+  <PropertyGroup>
+    <IsTestProject>false</IsTestProject>
+    <OutputType>Library</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="Xunit" />
+    <Using Remove="Shouldly" />
+    <Using Remove="NSubstitute" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Fixtures\*.pdf" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="DocumentFormat.OpenXml" />
+    <PackageReference Include="PdfPig" />
+  </ItemGroup>
+</Project>

@@ -57,8 +57,14 @@ is also its ingestion job (ADR 0026). Read the domain first, then the use cases,
 - [DocumentChunk.cs](../src/App/ReqMapper.Domain/Documents/DocumentChunk.cs): one chunk of text, with the source location it came from.
 - [UploadRequirementsDocumentHandler.cs](../src/App/ReqMapper.Application/Documents/UploadRequirementsDocument/UploadRequirementsDocumentHandler.cs): stores the file first, then saves the row as Queued and schedules the job.
 - [ProcessRequirementsDocumentHandler.cs](../src/App/ReqMapper.Application/Documents/ProcessRequirementsDocument/ProcessRequirementsDocumentHandler.cs): the use case that checks, extracts and chunks one document.
-- [StructureAwareChunker.cs](../src/App/ReqMapper.Application/Documents/Chunking/StructureAwareChunker.cs): splits text at headings and paragraphs, keeping each chunk's location.
+- [DocumentContentInspector.cs](../src/App/ReqMapper.Application/Documents/DocumentContentInspector.cs): the Checking stage; it reads the file's first bytes and rejects old Office (OLE) files before any parser runs.
+- [OfficePackageInspector.cs](../src/App/ReqMapper.Application/Documents/OfficePackageInspector.cs): counts ZIP entries and part sizes against the limits, then tells Word, PowerPoint and other ZIP files apart by content type.
 - [MarkdownExtractor.cs](../src/App/ReqMapper.Infrastructure/Documents/MarkdownExtractor.cs) and [PlainTextExtractor.cs](../src/App/ReqMapper.Infrastructure/Documents/PlainTextExtractor.cs): read the text of the formats accepted in Day 3a.
+- [PdfTextExtractor.cs](../src/App/ReqMapper.Infrastructure/Documents/PdfTextExtractor.cs): reads a PDF page by page with PdfPig and fails encrypted or scanned PDFs with a reason.
+- [WordDocumentExtractor.cs](../src/App/ReqMapper.Infrastructure/Documents/WordDocumentExtractor.cs): reads a .docx paragraph by paragraph, with heading levels from its styles.
+- [PowerPointExtractor.cs](../src/App/ReqMapper.Infrastructure/Documents/PowerPointExtractor.cs): reads a .pptx slide by slide, with each slide title as a heading.
+- [BoundedElementWriter.cs](../src/App/ReqMapper.Infrastructure/Documents/BoundedElementWriter.cs): caps the size of one Word paragraph or PowerPoint shape, so one huge element cannot exhaust memory.
+- [Document test fixtures](../tests/ReqMapper.Testing.Documents/): builders for PDF, Word and PowerPoint files, shared by the Infrastructure and Api tests.
 - [ChannelIngestionJobScheduler.cs](../src/App/ReqMapper.Infrastructure/Documents/ChannelIngestionJobScheduler.cs): the in-memory queue that wakes the worker; losing it loses no data.
 - [IngestionWorker.cs](../src/App/ReqMapper.Infrastructure/Documents/IngestionWorker.cs): runs one job at a time as the document's owner.
 - [IngestionRecoveryService.cs](../src/App/ReqMapper.Infrastructure/Documents/IngestionRecoveryService.cs): at startup, re-queues unfinished documents and deletes orphan files.

@@ -99,7 +99,7 @@ public sealed class IngestionRecoveryTests(PostgresDatabaseFixture database) : I
         }
 
         document.BeginChecking(_now);
-        document.BeginExtracting(DocumentFormat.Markdown, _now);
+        document.BeginExtracting(Domain.Documents.DocumentFormat.Markdown, _now);
         await UpdateAsync(document, ct);
     }
 

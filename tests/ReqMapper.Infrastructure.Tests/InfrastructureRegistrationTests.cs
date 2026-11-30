@@ -1,6 +1,3 @@
-using ReqMapper.Application.Documents.Chunking;
-using ReqMapper.Application.Projects;
-using ReqMapper.Application.Projects.GetProjectRules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,26 +7,29 @@ using ReqMapper.Agents;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.SkillAliases;
 using ReqMapper.Application;
-using ReqMapper.Application.SkillAliases;
-using ReqMapper.Infrastructure.Agents;
-using ReqMapper.Infrastructure.Persistence.Repositories;
+using ReqMapper.Application.Documents;
+using ReqMapper.Application.Documents.Chunking;
+using ReqMapper.Application.Documents.FailUnprocessedDocument;
+using ReqMapper.Application.Documents.ProcessRequirementsDocument;
+using ReqMapper.Application.Documents.RecoverInterruptedDocument;
 using ReqMapper.Application.Ownership;
+using ReqMapper.Application.Projects;
+using ReqMapper.Application.Projects.GetProjectRules;
 using ReqMapper.Application.ResourcePool.AddTeamMember;
 using ReqMapper.Application.ResourcePool.DeleteTeamMember;
 using ReqMapper.Application.ResourcePool.GetTeamMember;
 using ReqMapper.Application.ResourcePool.GetTeamMemberRules;
 using ReqMapper.Application.ResourcePool.ListTeamMembers;
 using ReqMapper.Application.ResourcePool.UpdateTeamMember;
-using ReqMapper.Application.Documents;
-using ReqMapper.Application.Documents.FailUnprocessedDocument;
-using ReqMapper.Application.Documents.ProcessRequirementsDocument;
-using ReqMapper.Application.Documents.RecoverInterruptedDocument;
+using ReqMapper.Application.SkillAliases;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Ownership;
+using ReqMapper.Domain.ResourcePool;
+using ReqMapper.Infrastructure.Agents;
 using ReqMapper.Infrastructure.Documents;
 using ReqMapper.Infrastructure.Ownership;
-using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Infrastructure.Persistence;
+using ReqMapper.Infrastructure.Persistence.Repositories;
 using ReqMapper.Infrastructure.Tests.TestData;
 
 namespace ReqMapper.Infrastructure.Tests;
@@ -220,17 +220,19 @@ public sealed class InfrastructureRegistrationTests
     }
 
     [Fact]
-    public void The_plain_text_and_markdown_extractors_are_registered_and_the_ingestion_handlers_resolve()
+    public void The_five_extractors_are_registered_in_order_and_the_ingestion_handlers_resolve()
     {
         using ServiceProvider provider = BuildProvider();
         using IServiceScope scope = provider.CreateScope();
 
         provider.GetServices<IDocumentTextExtractor>().Select(extractor => extractor.GetType())
-            .ShouldBe([typeof(PlainTextExtractor), typeof(MarkdownExtractor)]);
+            .ShouldBe([typeof(PlainTextExtractor), typeof(MarkdownExtractor), typeof(PdfTextExtractor), typeof(WordDocumentExtractor), typeof(PowerPointExtractor)]);
         scope.ServiceProvider.GetRequiredService<ProcessRequirementsDocumentHandler>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<RecoverInterruptedDocumentHandler>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<FailUnprocessedDocumentHandler>().ShouldNotBeNull();
         scope.ServiceProvider.GetRequiredService<GetProjectRulesHandler>().ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<GetProjectRulesHandler>().Handle().AcceptedFileExtensions
+            .ShouldBe([".txt", ".md", ".markdown", ".pdf", ".docx", ".pptx"]);
         scope.ServiceProvider.GetRequiredService<IngestionRecoveryQueries>().ShouldNotBeNull();
     }
 
@@ -276,6 +278,10 @@ public sealed class InfrastructureRegistrationTests
             ["Ingestion:ChunkCharacterBudget"] = "48000",
             ["Ingestion:ChunkOverlapCharacters"] = "400",
             ["Ingestion:MaxProcessingAttempts"] = "3",
+            ["Ingestion:MaxPackageEntries"] = "10000",
+            ["Ingestion:MaxPackagePartBytes"] = "268435456",
+            ["Ingestion:MaxPackageElementCharacters"] = "4000000",
+            ["Ingestion:MinPdfCharactersPerPage"] = "40",
         };
 
         foreach ((string key, string value) in overrides)

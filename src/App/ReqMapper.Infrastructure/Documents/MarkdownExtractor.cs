@@ -12,7 +12,8 @@ public sealed class MarkdownExtractor : IDocumentTextExtractor
 {
     private static readonly string[] _markdownExtensions = [".md", ".markdown"];
 
-    public DocumentFormat Format => DocumentFormat.Markdown;
+    // Fully qualified: the DocumentFormat.OpenXml package puts a namespace of the same name in scope.
+    public Domain.Documents.DocumentFormat Format => Domain.Documents.DocumentFormat.Markdown;
 
     public IReadOnlyList<string> AcceptedExtensions => _markdownExtensions;
 

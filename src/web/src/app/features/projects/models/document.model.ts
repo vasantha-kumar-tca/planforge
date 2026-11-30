@@ -12,7 +12,7 @@ export interface RequirementsDocument {
   readonly projectId: string;
   readonly fileName: string;
   readonly source: 'Pasted' | 'Uploaded';
-  readonly format: 'PlainText' | 'Markdown' | null;
+  readonly format: 'PlainText' | 'Markdown' | 'Pdf' | 'Docx' | 'Pptx' | null;
   readonly sizeBytes: number;
   readonly status: DocumentStatus;
   readonly processingAttempts: number;

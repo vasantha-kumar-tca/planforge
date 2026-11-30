@@ -9,8 +9,17 @@ public enum ContentSignature
     /// <summary>Starts with <c>%PDF-</c>.</summary>
     Pdf,
 
-    /// <summary>A ZIP package (DOCX, PPTX, XLSX and plain ZIP files).</summary>
+    /// <summary>
+    /// Any ZIP file that is not a Word or PowerPoint document: <c>.zip</c>, <c>.xlsx</c> and the
+    /// macro-enabled <c>.docm</c> and <c>.pptm</c>. Also what the sniffer says before the package is opened.
+    /// </summary>
     ZipPackage,
+
+    /// <summary>An Open XML package whose main part is a Word document (<c>.docx</c>).</summary>
+    WordDocument,
+
+    /// <summary>An Open XML package whose main part is a PowerPoint presentation (<c>.pptx</c>).</summary>
+    PowerPointPresentation,
 
     /// <summary>An OLE compound file (legacy DOC, PPT, XLS).</summary>
     OleCompound,

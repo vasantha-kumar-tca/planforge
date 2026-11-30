@@ -231,9 +231,8 @@ flowchart LR
 
 ## Document ingestion
 
-A requirements document (pasted text, `.txt`, `.md` or `.markdown` in Day 3a, up to 100 MB)
-is streamed to disk by the upload endpoint, which returns `202 Accepted`. PDF, DOCX and PPTX
-follow in Day 3b. A background worker in
+A requirements document (pasted text, `.txt`, `.md`, `.markdown`, `.pdf`, `.docx` or `.pptx`,
+up to 100 MB) is streamed to disk by the upload endpoint, which returns `202 Accepted`. A background worker in
 Infrastructure runs the Application use case `ProcessRequirementsDocument`, which detects the
 type from the content, extracts text page by page or slide by slide, and splits it into chunks
 with a source location, each step through a port that Infrastructure implements. Progress is
@@ -252,8 +251,10 @@ which makes `IRequirementsDocumentSource` paged), [ADR 0012](adr/0012-single-use
 - **One cross-owner query.** `IngestionRecoveryQueries` is the only place that skips the owner
   filter. It reads document IDs and owners only; an architecture test fails if any other file
   does so ([ADR 0026](adr/0026-ingestion-job-state-on-the-document-row.md)).
-- **Day 3a formats.** `.txt`, `.md`, `.markdown` and pasted text are accepted. Other types are
-  stored as Failed with an unsupported-type error. Plan: [projects ingestion](plans/projects-ingestion.md).
+- **Ingestion formats.** `.txt`, `.md`, `.markdown`, pasted text, `.pdf` (PdfPig), `.docx` and
+  `.pptx` (DocumentFormat.OpenXml) are accepted. Only Infrastructure references those packages.
+  Other types are stored as Failed with an unsupported-type error. Plans: [projects ingestion](plans/projects-ingestion.md)
+  and [PDF, Word and PowerPoint extraction](plans/pdf-office-extraction.md).
 
 ## Agent workflow
 

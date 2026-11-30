@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using ReqMapper.Application.Documents;
-using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Infrastructure.Tests.TestData;
@@ -19,7 +18,8 @@ internal sealed class ScriptedExtractor : IDocumentTextExtractor
 
     private readonly TaskCompletionSource _blocked = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public DocumentFormat Format => DocumentFormat.PlainText;
+    // Fully qualified: the DocumentFormat.OpenXml package puts a namespace of the same name in scope.
+    public Domain.Documents.DocumentFormat Format => Domain.Documents.DocumentFormat.PlainText;
 
     public IReadOnlyList<string> AcceptedExtensions { get; } = [Extension];
 

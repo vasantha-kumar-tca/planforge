@@ -18,6 +18,7 @@ public sealed class ProcessRequirementsDocumentHandler(
     IDocumentFileStore fileStore,
     IDocumentChunkStore chunkStore,
     IIngestionProgressPublisher publisher,
+    DocumentContentInspector inspector,
     DocumentExtractorSelector extractors,
     ChunkingSettings chunkingSettings,
     IngestionPolicy policy,
@@ -73,19 +74,16 @@ public sealed class ProcessRequirementsDocumentHandler(
     private async Task<Result<IDocumentTextExtractor>> ChooseExtractorAsync(
         RequirementsDocument document, CancellationToken cancellationToken)
     {
-        ContentSignature signature = await SniffAsync(document.Id, cancellationToken);
-        var candidate = new ExtractionCandidate(signature, document.DisplayFileName.Extension, document.Source);
+        await using Stream stream = fileStore.OpenRead(document.Id);
+        Result<ContentSignature> signature = await inspector.InspectAsync(stream, cancellationToken);
+        if (signature.IsFailure)
+        {
+            return Result.Failure<IDocumentTextExtractor>(signature.Errors);
+        }
+
+        var candidate = new ExtractionCandidate(signature.Value, document.DisplayFileName.Extension, document.Source);
 
         return extractors.Select(candidate);
-    }
-
-    private async Task<ContentSignature> SniffAsync(DocumentId id, CancellationToken cancellationToken)
-    {
-        await using Stream stream = fileStore.OpenRead(id);
-        byte[] window = new byte[ContentSniffer.WindowSize];
-        int read = await stream.ReadAtLeastAsync(window, window.Length, throwOnEndOfStream: false, cancellationToken);
-
-        return ContentSniffer.Identify(window.AsSpan(0, read));
     }
 
     private async Task<Result<int>> ExtractAndChunkAsync(

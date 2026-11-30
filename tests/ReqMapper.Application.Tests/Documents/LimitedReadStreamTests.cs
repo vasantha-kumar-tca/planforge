@@ -58,6 +58,20 @@ public sealed class LimitedReadStreamTests
     }
 
     [Fact]
+    public async Task The_bytes_read_so_far_are_counted()
+    {
+        using var source = new MemoryStream(new byte[100]);
+        await using var limited = new LimitedReadStream(source, Limit);
+        byte[] buffer = new byte[4];
+
+        await limited.ReadExactlyAsync(buffer, TestContext.Current.CancellationToken);
+        limited.BytesRead.ShouldBe(4);
+
+        await ReadToEndAsync(limited);
+        limited.BytesRead.ShouldBe(Limit + 1);
+    }
+
+    [Fact]
     public async Task An_empty_source_is_not_over_the_limit()
     {
         using var source = new MemoryStream();

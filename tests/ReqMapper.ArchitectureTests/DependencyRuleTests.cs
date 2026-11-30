@@ -13,6 +13,10 @@ public sealed class DependencyRuleTests
     private const string ResultsNamespace = "ReqMapper.Domain.Results";
     private const string AgentFrameworkNamespace = "Microsoft.Agents.AI";
 
+    // The document text extraction packages and their namespaces: ADR 0011 allows them in Infrastructure only.
+    private static readonly string[] _documentPackagePrefixes = ["PdfPig", "DocumentFormat.OpenXml"];
+    private static readonly string[] _documentNamespaces = ["UglyToad.PdfPig", "DocumentFormat.OpenXml"];
+
     // The OpenAI SDK, its adapter to IChatClient and its HTTP core: ADR 0010 allows them in Infrastructure only.
     private static readonly string[] _openAiPackages = ["OpenAI", "Microsoft.Extensions.AI.OpenAI", "System.ClientModel"];
 
@@ -212,6 +216,69 @@ public sealed class DependencyRuleTests
             result.IsSuccessful.ShouldBeTrue(Describe(assembly, result));
         }
     }
+
+    [Fact]
+    public void Document_extraction_packages_are_referenced_only_by_Infrastructure()
+    {
+        string sourceRoot = Path.Combine(RepositoryRoot(), "src");
+
+        string[] offenders = Directory.EnumerateFiles(sourceRoot, "*.csproj", SearchOption.AllDirectories)
+            .Where(project => Path.GetFileNameWithoutExtension(project) != "ReqMapper.Infrastructure")
+            .Where(project => XDocument.Load(project).Descendants("PackageReference")
+                .Select(reference => (string?)reference.Attribute("Include"))
+                .Any(package => package is not null && IsDocumentPackage(package)))
+            .Select(Path.GetFileName)
+            .OfType<string>()
+            .ToArray();
+
+        offenders.ShouldBeEmpty("Only ReqMapper.Infrastructure may reference PdfPig and DocumentFormat.OpenXml (ADR 0011).");
+    }
+
+    [Fact]
+    public void Infrastructure_references_both_document_extraction_packages()
+    {
+        string project = Path.Combine(RepositoryRoot(), "src", "App", "ReqMapper.Infrastructure", "ReqMapper.Infrastructure.csproj");
+
+        string[] packages = XDocument.Load(project).Descendants("PackageReference")
+            .Select(reference => (string?)reference.Attribute("Include"))
+            .OfType<string>()
+            .ToArray();
+
+        packages.ShouldContain("PdfPig");
+        packages.ShouldContain("DocumentFormat.OpenXml");
+    }
+
+    [Fact]
+    public void No_assembly_but_Infrastructure_uses_a_document_extraction_type()
+    {
+        foreach (Assembly assembly in Layers.All.Where(assembly => assembly != Layers.Infrastructure))
+        {
+            NetArchTest.Rules.TestResult result = NetArchTest.Rules.Types.InAssembly(assembly)
+                .ShouldNot()
+                .HaveDependencyOnAny(_documentNamespaces)
+                .GetResult();
+
+            result.IsSuccessful.ShouldBeTrue(Describe(assembly, result));
+        }
+    }
+
+    [Fact]
+    public void No_assembly_references_the_document_extraction_assemblies_except_Infrastructure()
+    {
+        foreach (Assembly assembly in Layers.All.Where(assembly => assembly != Layers.Infrastructure))
+        {
+            string[] references = assembly.GetReferencedAssemblies()
+                .Select(reference => reference.Name)
+                .OfType<string>()
+                .Where(name => _documentNamespaces.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
+                .ToArray();
+
+            references.ShouldBeEmpty($"{assembly.GetName().Name} must not reference PdfPig or DocumentFormat.OpenXml.");
+        }
+    }
+
+    private static bool IsDocumentPackage(string package) =>
+        _documentPackagePrefixes.Any(prefix => package.StartsWith(prefix, StringComparison.Ordinal));
 
     private static bool IsInResultsNamespace(Type type) =>
         type.Namespace is ResultsNamespace || type.Namespace?.StartsWith(ResultsNamespace + ".", StringComparison.Ordinal) == true;

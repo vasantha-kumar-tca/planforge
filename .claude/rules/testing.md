@@ -28,6 +28,9 @@ understand a feature's behaviour from its test names alone.
   database test class gets its own throwaway `reqmapper_test_<random>` database on the local
   server (`REQMAPPER_TEST_POSTGRES` when set, otherwise the compose server), dropped afterwards.
   `MigrateAsync` runs once per class, and each test gets a fresh owner.
+- Document tests build PDF, Word and PowerPoint fixtures with the
+  `tests/ReqMapper.Testing.Documents` library, shared by `ReqMapper.Infrastructure.Tests` and
+  `ReqMapper.Api.IntegrationTests`.
 - Only `ReqMapper.Infrastructure.Tests` database classes and `ReqMapper.Api.IntegrationTests` need
   PostgreSQL; unit tests never connect. If the server is down, database tests fail with the
   "Start PostgreSQL: docker compose up -d --wait" message. They are never skipped, and
