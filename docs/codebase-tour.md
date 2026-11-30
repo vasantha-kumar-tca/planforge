@@ -37,7 +37,32 @@ Read in this order. Each entry is one place worth opening, with why.
 - [ServiceCollectionExtensions.cs](../src/Agents/ReqMapper.Agents/ServiceCollectionExtensions.cs):
   `AddReqMapperAgents()`.
 
-## 4. Skill aliases
+## 4. Projects and document ingestion
+
+A project holds requirements documents. Each upload or pasted text becomes a document whose row
+is also its ingestion job (ADR 0026). Read the domain first, then the use cases, then the worker.
+
+- [Project.cs](../src/App/ReqMapper.Domain/Projects/Project.cs): the project aggregate and the rules for its name and details.
+- [ProjectLimits.cs](../src/App/ReqMapper.Domain/Projects/ProjectLimits.cs): the bounds a project's values must stay within.
+- [RequirementsDocument.cs](../src/App/ReqMapper.Domain/Documents/RequirementsDocument.cs): the status machine that a document moves through from Queued to Ready or Failed.
+- [DocumentChunk.cs](../src/App/ReqMapper.Domain/Documents/DocumentChunk.cs): one chunk of text, with the source location it came from.
+- [UploadRequirementsDocumentHandler.cs](../src/App/ReqMapper.Application/Documents/UploadRequirementsDocument/UploadRequirementsDocumentHandler.cs): stores the file first, then saves the row as Queued and schedules the job.
+- [ProcessRequirementsDocumentHandler.cs](../src/App/ReqMapper.Application/Documents/ProcessRequirementsDocument/ProcessRequirementsDocumentHandler.cs): the use case that checks, extracts and chunks one document.
+- [StructureAwareChunker.cs](../src/App/ReqMapper.Application/Documents/Chunking/StructureAwareChunker.cs): splits text at headings and paragraphs, keeping each chunk's location.
+- [MarkdownExtractor.cs](../src/App/ReqMapper.Infrastructure/Documents/MarkdownExtractor.cs) and [PlainTextExtractor.cs](../src/App/ReqMapper.Infrastructure/Documents/PlainTextExtractor.cs): read the text of the formats accepted in Day 3a.
+- [ChannelIngestionJobScheduler.cs](../src/App/ReqMapper.Infrastructure/Documents/ChannelIngestionJobScheduler.cs): the in-memory queue that wakes the worker; losing it loses no data.
+- [IngestionWorker.cs](../src/App/ReqMapper.Infrastructure/Documents/IngestionWorker.cs): runs one job at a time as the document's owner.
+- [IngestionRecoveryService.cs](../src/App/ReqMapper.Infrastructure/Documents/IngestionRecoveryService.cs): at startup, re-queues unfinished documents and deletes orphan files.
+- [IngestionRecoveryQueries.cs](../src/App/ReqMapper.Infrastructure/Documents/IngestionRecoveryQueries.cs): the one query that ignores the owner filter, used only by recovery.
+- [DocumentEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Documents/DocumentEndpoints.cs): the upload, delete and progress stream routes for documents.
+- [ProjectEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Projects/ProjectEndpoints.cs): the project routes.
+- [projects.routes.ts](../src/web/src/app/features/projects/projects.routes.ts): the Angular routes for the projects pages.
+- [ProjectsPage](../src/web/src/app/features/projects/pages/projects-page/projects-page.component.ts): the list of projects.
+- [ProjectDetailPage](../src/web/src/app/features/projects/pages/project-detail-page/project-detail-page.component.ts): one project, with its documents and their live progress.
+- [DocumentLiveProgressStore](../src/web/src/app/features/projects/data-access/document-live-progress.store.ts): the signal store that applies progress events to the document list.
+- Decisions and plans: [ADR 0011](adr/0011-large-document-ingestion-pipeline.md), [ADR 0012](adr/0012-single-user-v1-with-ownership-seam.md), [ADR 0026](adr/0026-ingestion-job-state-on-the-document-row.md) and the [projects ingestion plan](plans/projects-ingestion.md) with its [UX spec](ux/projects.md).
+
+## 5. Skill aliases
 
 Free-text skills count as one skill only when the user has confirmed an alias group (ADR 0013).
 Read the domain first, then the library facade, then the request path.
@@ -58,7 +83,7 @@ Read the domain first, then the library facade, then the request path.
 - [SkillAliasEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/SkillAliases/SkillAliasEndpoints.cs): the HTTP routes for skill aliases.
 - Decisions: [ADR 0013](adr/0013-confirmed-skill-aliases-for-matching.md), [ADR 0023](adr/0023-application-calls-on-demand-library-facades.md) and [ADR 0024](adr/0024-serialise-confirmed-alias-group-changes-per-owner.md).
 
-## 5. The rules that keep it clean
+## 6. The rules that keep it clean
 
 - [DependencyRuleTests.cs](../tests/ReqMapper.ArchitectureTests/DependencyRuleTests.cs): the
   layer rules, as executable tests.
@@ -67,7 +92,7 @@ Read the domain first, then the library facade, then the request path.
 - [.editorconfig](../.editorconfig) and [Directory.Build.props](../Directory.Build.props): style
   and analyzer rules; warnings fail the build.
 
-## 6. The frontend
+## 7. The frontend
 
 - [app.config.ts](../src/web/src/app/app.config.ts) and [app.routes.ts](../src/web/src/app/app.routes.ts):
   providers and lazy-loaded feature routes.
@@ -78,7 +103,7 @@ Read the domain first, then the library facade, then the request path.
 - [SkillAliasStore](../src/web/src/app/features/resource-pool/data-access/skill-alias.store.ts): the signal store that holds alias state and calls the API.
 - [eslint.config.js](../src/web/eslint.config.js): the frontend coding rules.
 
-## 7. Decisions
+## 8. Decisions
 
 - [ADR index](adr/README.md): why things are the way they are.
 - Dependency evaluations: why each third-party package was chosen, and where it may be used:
@@ -88,7 +113,7 @@ Read the domain first, then the library facade, then the request path.
   - [MCP client](dependencies/mcp-client.md)
   - [vector search](dependencies/vector-search.md) (next release)
 
-## 8. The Claude workspace
+## 9. The Claude workspace
 
 How the Claude agent team is run. Start with the agents and rules, then the few hooks that remain.
 

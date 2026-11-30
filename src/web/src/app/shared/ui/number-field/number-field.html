@@ -3,7 +3,7 @@
     #control
     class="control"
     type="text"
-    inputmode="decimal"
+    [attr.inputmode]="inputMode()"
     autocomplete="off"
     [id]="fieldId()"
     [value]="value()"

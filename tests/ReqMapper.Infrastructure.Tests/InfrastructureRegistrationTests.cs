@@ -1,3 +1,6 @@
+using ReqMapper.Application.Documents.Chunking;
+using ReqMapper.Application.Projects;
+using ReqMapper.Application.Projects.GetProjectRules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,9 +20,17 @@ using ReqMapper.Application.ResourcePool.GetTeamMember;
 using ReqMapper.Application.ResourcePool.GetTeamMemberRules;
 using ReqMapper.Application.ResourcePool.ListTeamMembers;
 using ReqMapper.Application.ResourcePool.UpdateTeamMember;
+using ReqMapper.Application.Documents;
+using ReqMapper.Application.Documents.FailUnprocessedDocument;
+using ReqMapper.Application.Documents.ProcessRequirementsDocument;
+using ReqMapper.Application.Documents.RecoverInterruptedDocument;
+using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Ownership;
+using ReqMapper.Infrastructure.Documents;
+using ReqMapper.Infrastructure.Ownership;
 using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Infrastructure.Persistence;
+using ReqMapper.Infrastructure.Tests.TestData;
 
 namespace ReqMapper.Infrastructure.Tests;
 
@@ -65,16 +76,18 @@ public sealed class InfrastructureRegistrationTests
     public void The_current_user_is_the_built_in_user()
     {
         using ServiceProvider provider = BuildProvider();
+        using IServiceScope scope = provider.CreateScope();
 
-        provider.GetRequiredService<ICurrentUser>().Id.ShouldBe(new UserId(new Guid(BuiltInUserId)));
+        scope.ServiceProvider.GetRequiredService<ICurrentUser>().Id.ShouldBe(new UserId(new Guid(BuiltInUserId)));
     }
 
     [Fact]
     public void A_missing_built_in_user_fails_with_a_message_naming_the_setting()
     {
         using ServiceProvider provider = BuildProvider(SettingsWithout("Ownership:BuiltInUserId"));
+        using IServiceScope scope = provider.CreateScope();
 
-        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<ICurrentUser>());
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => scope.ServiceProvider.GetRequiredService<ICurrentUser>());
 
         error.Message.ShouldContain("Ownership:BuiltInUserId");
     }
@@ -154,6 +167,83 @@ public sealed class InfrastructureRegistrationTests
     }
 
     [Fact]
+    public void The_job_and_the_request_share_one_current_user_per_scope()
+    {
+        using ServiceProvider provider = BuildProvider();
+        using IServiceScope scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<ICurrentUser>().ShouldBeSameAs(scope.ServiceProvider.GetRequiredService<JobCurrentUser>());
+    }
+
+    [Fact]
+    public void The_ingestion_policy_and_chunking_settings_are_built_from_configuration()
+    {
+        using ServiceProvider provider = BuildProvider(Settings(("Ingestion:ChunkCharacterBudget", "1000"), ("Ingestion:ChunkOverlapCharacters", "100"), ("Ingestion:MaxChunksPerDocument", "7")));
+
+        provider.GetRequiredService<ChunkingSettings>().CharacterBudget.ShouldBe(1_000);
+        provider.GetRequiredService<ChunkingSettings>().OverlapCharacters.ShouldBe(100);
+        provider.GetRequiredService<IngestionPolicy>().MaxChunksPerDocument.ShouldBe(7);
+    }
+
+    [Fact]
+    public void Invalid_ingestion_options_fail_with_a_message_naming_the_setting()
+    {
+        using ServiceProvider provider = BuildProvider(Settings(("Ingestion:MaxFileBytes", "0")));
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<IngestionOptions>>().Value);
+
+        error.Message.ShouldContain("Ingestion:MaxFileBytes");
+    }
+
+    [Fact]
+    public void The_document_ports_resolve_to_their_adapters()
+    {
+        using ServiceProvider provider = BuildProvider();
+        using IServiceScope scope = provider.CreateScope();
+
+        provider.GetRequiredService<IDocumentFileStore>().ShouldBeOfType<LocalDocumentFileStore>();
+        scope.ServiceProvider.GetRequiredService<IProjectRepository>().ShouldBeOfType<ProjectRepository>();
+        scope.ServiceProvider.GetRequiredService<IRequirementsDocumentRepository>().ShouldBeOfType<RequirementsDocumentRepository>();
+        scope.ServiceProvider.GetRequiredService<IDocumentChunkStore>().ShouldBeOfType<DocumentChunkStore>();
+    }
+
+    [Fact]
+    public void The_ingestion_ports_resolve_to_the_one_shared_instance_of_their_adapter()
+    {
+        using ServiceProvider provider = BuildProvider();
+
+        provider.GetRequiredService<IIngestionJobScheduler>().ShouldBeSameAs(provider.GetRequiredService<ChannelIngestionJobScheduler>());
+        provider.GetRequiredService<IIngestionProgressPublisher>().ShouldBeSameAs(provider.GetRequiredService<IngestionProgressHub>());
+        provider.GetRequiredService<IIngestionProgressFeed>().ShouldBeSameAs(provider.GetRequiredService<IngestionProgressHub>());
+        provider.GetRequiredService<IIngestionCancellation>().ShouldBeSameAs(provider.GetRequiredService<ActiveIngestionJobs>());
+        provider.GetRequiredService<IDocumentFileStore>().ShouldBeSameAs(provider.GetRequiredService<LocalDocumentFileStore>());
+    }
+
+    [Fact]
+    public void The_plain_text_and_markdown_extractors_are_registered_and_the_ingestion_handlers_resolve()
+    {
+        using ServiceProvider provider = BuildProvider();
+        using IServiceScope scope = provider.CreateScope();
+
+        provider.GetServices<IDocumentTextExtractor>().Select(extractor => extractor.GetType())
+            .ShouldBe([typeof(PlainTextExtractor), typeof(MarkdownExtractor)]);
+        scope.ServiceProvider.GetRequiredService<ProcessRequirementsDocumentHandler>().ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<RecoverInterruptedDocumentHandler>().ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<FailUnprocessedDocumentHandler>().ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<GetProjectRulesHandler>().ShouldNotBeNull();
+        scope.ServiceProvider.GetRequiredService<IngestionRecoveryQueries>().ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void The_host_migrates_then_recovers_then_runs_the_worker()
+    {
+        using ServiceProvider provider = BuildProvider();
+
+        provider.GetServices<IHostedService>().Select(service => service.GetType())
+            .ShouldBe([typeof(DatabaseInitializer), typeof(IngestionRecoveryService), typeof(IngestionWorker)], ignoreOrder: false);
+    }
+
+    [Fact]
     public void The_database_initializer_runs_when_the_host_starts()
     {
         using ServiceProvider provider = BuildProvider();
@@ -180,6 +270,12 @@ public sealed class InfrastructureRegistrationTests
         {
             ["Ownership:BuiltInUserId"] = BuiltInUserId,
             ["Persistence:ConnectionString"] = "Host=127.0.0.1;Port=5432;Database=reqmapper;Username=reqmapper;Password=reqmapper-dev-only",
+            ["Ingestion:DataFolder"] = "data",
+            ["Ingestion:MaxFileBytes"] = "104857600",
+            ["Ingestion:MaxChunksPerDocument"] = "500",
+            ["Ingestion:ChunkCharacterBudget"] = "48000",
+            ["Ingestion:ChunkOverlapCharacters"] = "400",
+            ["Ingestion:MaxProcessingAttempts"] = "3",
         };
 
         foreach ((string key, string value) in overrides)
@@ -197,12 +293,15 @@ public sealed class InfrastructureRegistrationTests
         return settings;
     }
 
+    private static IHostEnvironment HostAt() => IngestionData.HostAt(Path.GetTempPath());
+
     private static ServiceProvider BuildProvider(Dictionary<string, string?>? settings = null)
     {
         IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(settings ?? Settings()).Build();
 
         return new ServiceCollection()
             .AddLogging()
+            .AddSingleton(HostAt())
             .AddSingleton(configuration)
             .AddApplication()
             .AddInfrastructure(configuration)

@@ -1,0 +1,422 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
+import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
+import { EVENT_SOURCE_FACTORY } from '../../data-access/document-events.service';
+import { uploadingRow } from '../../data-access/document-row';
+import { DocumentRowsStore } from '../../data-access/document-rows.store';
+import { ProjectFormStore } from '../../data-access/project-form.store';
+import {
+  documentDeletedAnnouncement,
+  PASTE_ADDED_MESSAGE,
+} from '../../data-access/projects-messages';
+import { FakeEventSources } from '../../testing/fake-event-source.testing';
+import {
+  detail,
+  document as makeDocument,
+  PROJECT_ID,
+  rules,
+} from '../../testing/projects.testing';
+import { ProjectDetailPageComponent } from './project-detail-page.component';
+
+const PROJECT_URL = `/api/projects/${PROJECT_ID}`;
+const RULES_URL = '/api/projects/rules';
+const SERVER_ERROR = { status: 500, statusText: 'Error' };
+
+describe('ProjectDetailPageComponent', () => {
+  let fixture: ComponentFixture<ProjectDetailPageComponent>;
+  let http: HttpTestingController;
+  let root: HTMLElement;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        ProjectFormStore,
+        DocumentAnnouncer,
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: EVENT_SOURCE_FACTORY, useValue: new FakeEventSources().factory },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+    document.body.replaceChildren();
+  });
+
+  /** Lets the stores' promises finish (a few microtask hops), then the view update. */
+  async function settle(): Promise<void> {
+    for (let hop = 0; hop < 10; hop++) {
+      await Promise.resolve();
+    }
+    await fixture.whenStable();
+  }
+
+  function create(): void {
+    fixture = TestBed.createComponent(ProjectDetailPageComponent);
+    fixture.componentRef.setInput('projectId', PROJECT_ID);
+    root = fixture.nativeElement as HTMLElement;
+    document.body.append(root);
+    fixture.detectChanges();
+  }
+
+  /** A deep link: the page asks for the project and the limits itself. */
+  async function open(documents: ReturnType<typeof makeDocument>[] = []): Promise<void> {
+    create();
+    http.expectOne(PROJECT_URL).flush(detail(documents));
+    http.expectOne(RULES_URL).flush(rules);
+    await settle();
+  }
+
+  function rowsStore(): DocumentRowsStore {
+    return fixture.debugElement.injector.get(DocumentRowsStore);
+  }
+
+  function button(label: string): HTMLButtonElement {
+    const match = Array.from(root.querySelectorAll('button')).find(
+      (candidate) =>
+        candidate.textContent.trim() === label || candidate.getAttribute('aria-label') === label,
+    );
+    if (match === undefined) {
+      throw new Error(`No button "${label}".`);
+    }
+    return match;
+  }
+
+  async function click(label: string): Promise<void> {
+    button(label).click();
+    await settle();
+  }
+
+  function dialogButton(label: string): HTMLButtonElement {
+    const match = Array.from(root.querySelectorAll<HTMLButtonElement>('footer button')).find(
+      (candidate) => candidate.textContent.trim() === label,
+    );
+    if (match === undefined) {
+      throw new Error(`No dialog button "${label}".`);
+    }
+    return match;
+  }
+
+  it('shows a loading state while the project loads', () => {
+    create();
+
+    expect(root.textContent).toContain('Loading the project…');
+    http.expectOne(PROJECT_URL).flush(detail());
+    http.expectOne(RULES_URL).flush(rules);
+  });
+
+  it('shows the project, how to add requirements and its documents', async () => {
+    await open([makeDocument({ fileName: 'scope.md' })]);
+
+    expect(requireElement(root, 'h1', HTMLHeadingElement).textContent).toBe('Payments revamp');
+    expect(root.textContent).toContain('Add requirements');
+    expect(root.textContent).toContain('Documents (1)');
+    expect(root.textContent).toContain('scope.md');
+  });
+
+  it('titles the browser tab with the project name', async () => {
+    await open();
+
+    expect(TestBed.inject(Title).getTitle()).toBe('Payments revamp · ReqMapper');
+  });
+
+  it('takes the accepted files and the size limit from the API rules', async () => {
+    await open();
+
+    expect(root.textContent).toContain('Accepted: .txt, .md, .markdown. Up to 100 MB per file.');
+    expect(requireElement(root, 'input[type="file"]', HTMLInputElement).accept).toBe(
+      '.txt,.md,.markdown',
+    );
+  });
+
+  it('loads the limits on a deep link and does not ask again when the list already did', async () => {
+    const loadingRules = TestBed.inject(ProjectFormStore).loadRules();
+    http.expectOne(RULES_URL).flush(rules);
+    await loadingRules;
+    create();
+
+    http.expectOne(PROJECT_URL).flush(detail());
+    await settle();
+
+    expect(root.textContent).toContain('Accepted: .txt, .md, .markdown.');
+  });
+
+  it('shows the load error when the limits cannot be loaded', async () => {
+    create();
+    http.expectOne(PROJECT_URL).flush(detail());
+    http.expectOne(RULES_URL).flush(null, SERVER_ERROR);
+    await settle();
+
+    expect(root.textContent).toContain('Could not load this project');
+    expect(root.querySelector('rm-file-drop-zone')).toBeNull();
+  });
+
+  it('waits for the limits before showing the page', async () => {
+    create();
+    http.expectOne(PROJECT_URL).flush(detail());
+    await settle();
+
+    expect(root.textContent).toContain('Loading the project…');
+    expect(root.querySelector('rm-file-drop-zone')).toBeNull();
+    http.expectOne(RULES_URL).flush(rules);
+  });
+
+  it('says the project no longer exists on a 404', async () => {
+    create();
+    http.expectOne(PROJECT_URL).flush(null, { status: 404, statusText: 'Not Found' });
+    http.expectOne(RULES_URL).flush(rules);
+    await settle();
+
+    expect(requireElement(root, 'h1', HTMLHeadingElement).textContent).toContain(
+      'This project no longer exists',
+    );
+    expect(root.querySelector('rm-file-drop-zone')).toBeNull();
+  });
+
+  it('explains a failed load and loads again on Try again', async () => {
+    create();
+    http.expectOne(PROJECT_URL).flush(null, SERVER_ERROR);
+    http.expectOne(RULES_URL).flush(rules);
+    await settle();
+    expect(root.textContent).toContain('Could not load this project');
+
+    await click('Try again');
+    http.expectOne(PROJECT_URL).flush(detail());
+    await settle();
+
+    expect(root.textContent).toContain('Add requirements');
+  });
+
+  describe('pasting text', () => {
+    function paste(text: string): HTMLTextAreaElement {
+      const box = requireElement(root, 'textarea', HTMLTextAreaElement);
+      box.value = text;
+      box.dispatchEvent(new Event('input'));
+      return box;
+    }
+
+    it('adds a document and empties the box when the text is accepted', async () => {
+      await open();
+      const box = paste('# Scope');
+      await settle();
+
+      await click('Add text');
+      const request = http.expectOne(`${PROJECT_URL}/documents`);
+      expect(request.request.body).toBe('# Scope');
+      request.flush(makeDocument({ id: 'doc-2', source: 'Pasted', status: 'Queued' }));
+      await settle();
+
+      expect(box.value).toBe('');
+      expect(root.textContent).toContain('Documents (1)');
+      expect(root.textContent).toContain(PASTE_ADDED_MESSAGE);
+    });
+
+    it('keeps the text and shows the API message when it is refused', async () => {
+      await open();
+      const box = paste('   x');
+      await settle();
+
+      await click('Add text');
+      http
+        .expectOne(`${PROJECT_URL}/documents`)
+        .flush(
+          { title: 'Rejected', status: 400, detail: 'The text is not valid.' },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      await settle();
+
+      expect(box.value).toBe('   x');
+      expect(root.textContent).toContain('The text is not valid.');
+    });
+  });
+
+  describe('deleting a document', () => {
+    it('asks first and says processing stops for a document still being processed', async () => {
+      await open([makeDocument({ fileName: 'scope.md', status: 'Chunking' })]);
+
+      await click('Delete scope.md');
+
+      expect(root.textContent).toContain('Delete scope.md?');
+      expect(root.textContent).toContain('Processing stops.');
+    });
+
+    it('removes the row and announces it when confirmed', async () => {
+      await open([makeDocument({ fileName: 'scope.md' })]);
+      await click('Delete scope.md');
+
+      dialogButton('Delete').click();
+      http
+        .expectOne(`${PROJECT_URL}/documents/doc-1`)
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+
+      expect(root.textContent).toContain('Documents (0)');
+      expect(root.textContent).toContain(documentDeletedAnnouncement('scope.md'));
+    });
+
+    it('keeps the dialog and the row when the delete fails', async () => {
+      await open([makeDocument({ fileName: 'scope.md' })]);
+      await click('Delete scope.md');
+
+      dialogButton('Delete').click();
+      http.expectOne(`${PROJECT_URL}/documents/doc-1`).flush(null, SERVER_ERROR);
+      await settle();
+
+      expect(root.textContent).toContain('Delete scope.md?');
+      expect(root.textContent).toContain('Documents (1)');
+    });
+
+    it('returns focus to the row Delete button on Cancel', async () => {
+      await open([makeDocument({ fileName: 'scope.md' })]);
+      await click('Delete scope.md');
+
+      dialogButton('Cancel').click();
+      await settle();
+
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Delete scope.md');
+    });
+  });
+
+  describe('the status region', () => {
+    function liveRegion(): HTMLElement {
+      return requireElement(root, '.visually-hidden[role="status"]', HTMLElement);
+    }
+
+    it('exists before the project loads and is the same element afterwards', async () => {
+      create();
+      const before = liveRegion();
+      http.expectOne(PROJECT_URL).flush(detail());
+      http.expectOne(RULES_URL).flush(rules);
+      await settle();
+
+      expect(liveRegion()).toBe(before);
+    });
+
+    it('speaks every message but shows only successes in the visible panel', async () => {
+      await open();
+      const announcer = TestBed.inject(DocumentAnnouncer);
+
+      announcer.announce('Created Payments revamp. Add its requirements below.', 'success');
+      announcer.announce('scope.md failed: Not UTF-8.');
+      await settle();
+
+      expect(liveRegion().textContent).toContain('scope.md failed: Not UTF-8.');
+      expect(liveRegion().textContent).toContain('Created Payments revamp.');
+      const panel = requireElement(root, '.panel .text', HTMLElement);
+      expect(panel.textContent).toContain('Created Payments revamp.');
+      expect(panel.textContent).not.toContain('failed');
+    });
+
+    it('does not show the green panel for a failure alone', async () => {
+      await open();
+
+      TestBed.inject(DocumentAnnouncer).announce('Live progress lost for scope.md.');
+      await settle();
+
+      expect(liveRegion().textContent).toContain('Live progress lost for scope.md.');
+      expect(root.querySelector('.panel .text')).toBeNull();
+    });
+  });
+
+  describe('refreshing a document status', () => {
+    it('moves focus to the row Delete button once the row follows live progress again', async () => {
+      await open([makeDocument({ fileName: 'scope.md', status: 'Ready' })]);
+      fixture.debugElement.injector
+        .get(DocumentRowsStore)
+        .update('doc-1', (row) => ({ ...row, liveProgress: 'lost' }));
+      await settle();
+      const refresh = button('Refresh status scope.md');
+      refresh.focus();
+
+      refresh.click();
+      http
+        .expectOne(`${PROJECT_URL}/documents/doc-1`)
+        .flush(makeDocument({ fileName: 'scope.md', status: 'Ready' }));
+      await settle();
+
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Delete scope.md');
+    });
+  });
+
+  describe('editing the project', () => {
+    it('saves the new name and shows it as the heading', async () => {
+      await open();
+      await click('Edit project Payments revamp');
+
+      dialogButton('Save').click();
+      const request = http.expectOne(PROJECT_URL);
+      expect(request.request.method).toBe('PUT');
+      request.flush(detail([], { name: 'Renamed' }));
+      await settle();
+
+      expect(requireElement(root, 'h1', HTMLHeadingElement).textContent).toBe('Renamed');
+      expect(root.querySelector('rm-project-form')).toBeNull();
+    });
+  });
+
+  describe('leaving the page', () => {
+    it('lets the person go when nothing is uploading', async () => {
+      await open();
+
+      expect(fixture.componentInstance.canLeave()).toBe(true);
+    });
+
+    it('asks first while a file is uploading and stays on Stay', async () => {
+      await open();
+      rowsStore().append(uploadingRow('u1', 'big.txt', 10));
+      await settle();
+
+      const decision = fixture.componentInstance.canLeave();
+      await settle();
+      expect(root.textContent).toContain('Stop uploading?');
+      expect(root.textContent).toContain('big.txt is still uploading.');
+      dialogButton('Stay').click();
+
+      expect(await decision).toBe(false);
+    });
+
+    it('leaves on Leave and stop uploads', async () => {
+      await open();
+      rowsStore().append(uploadingRow('u1', 'big.txt', 10));
+      await settle();
+
+      const decision = fixture.componentInstance.canLeave();
+      await settle();
+      dialogButton('Leave and stop uploads').click();
+
+      expect(await decision).toBe(true);
+    });
+
+    it('warns the browser before the tab closes only while uploading', async () => {
+      await open();
+      const event = (): Event => {
+        const unload = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(unload);
+        return unload;
+      };
+      expect(event().defaultPrevented).toBe(false);
+
+      rowsStore().append(uploadingRow('u1', 'big.txt', 10));
+      await settle();
+
+      expect(event().defaultPrevented).toBe(true);
+    });
+  });
+
+  it('empties the shared announcer when the page is destroyed', async () => {
+    await open();
+    const announcer = TestBed.inject(DocumentAnnouncer);
+    announcer.announce('Created Payments revamp.');
+
+    fixture.destroy();
+
+    expect(announcer.message()).toBe('');
+  });
+});

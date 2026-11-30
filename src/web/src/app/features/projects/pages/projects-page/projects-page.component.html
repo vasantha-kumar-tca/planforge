@@ -1,0 +1,89 @@
+<div class="page">
+  <header class="header">
+    <div class="titles">
+      <h1 #heading class="title" tabindex="-1">Projects</h1>
+      @if (isPopulated()) {
+        <p class="count">{{ countLabel() }}</p>
+        <p class="intro">Each project holds the requirements documents that planning reads.</p>
+      }
+    </div>
+    @if (isPopulated()) {
+      <button
+        #headerCreate
+        rmButton
+        class="create"
+        type="button"
+        variant="primary"
+        (click)="openCreateForm()"
+      >
+        Create project
+      </button>
+    }
+  </header>
+
+  <div class="visually-hidden" role="status">{{ loadingAnnouncement() }}</div>
+  @if (isLoading()) {
+    <rm-loading-state [label]="loadingLabel" />
+  }
+  <rm-status-message [message]="store.statusMessage()" />
+
+  @switch (store.loadStatus()) {
+    @case ('failed') {
+      <rm-error-state
+        [headingLevel]="2"
+        heading="Could not load your projects"
+        message="The ReqMapper API did not respond. Check that it is running, then try again."
+        (retry)="retryLoad()"
+      />
+    }
+    @case ('loaded') {
+      @if (isPopulated()) {
+        <section aria-labelledby="projects-heading">
+          <h2 id="projects-heading" class="visually-hidden">Your projects</h2>
+          <rm-project-list
+            [projects]="store.projects()"
+            (editRequested)="openEditForm($event)"
+            (deleteRequested)="openDeleteDialog($event)"
+          />
+        </section>
+      } @else {
+        <rm-empty-state
+          [headingLevel]="2"
+          heading="No projects yet"
+          message="Create a project for each piece of work you want to plan. You add its requirements next."
+        >
+          <button #emptyCreate rmButton type="button" variant="primary" (click)="openCreateForm()">
+            Create project
+          </button>
+        </rm-empty-state>
+      }
+    }
+  }
+
+  @if (formTarget(); as target) {
+    <rm-project-form
+      [mode]="target.project === null ? 'create' : 'edit'"
+      [project]="target.project"
+      [rules]="form.rules()"
+      [fieldErrors]="form.fieldErrors()"
+      [formError]="form.formError()"
+      [projectGone]="form.isProjectGone()"
+      [saving]="form.isSaving()"
+      (submitted)="saveProject($event)"
+      (cancelled)="cancelForm()"
+      (fieldEdited)="clearFieldError($event)"
+    />
+  }
+
+  <rm-confirm-dialog
+    confirmLabel="Delete"
+    busyLabel="Deleting…"
+    [open]="isDeleteOpen()"
+    [heading]="deleteHeading()"
+    [message]="deleteMessage()"
+    [busy]="store.isDeleting()"
+    [error]="store.deleteError()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
+</div>

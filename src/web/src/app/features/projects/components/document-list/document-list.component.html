@@ -1,0 +1,19 @@
+<h2 class="title" [id]="headingId()">{{ heading() }}</h2>
+@if (rows().length === 0) {
+  <p class="empty">No documents yet. Upload a file or paste text above.</p>
+} @else {
+  <ul class="documents" role="list" [attr.aria-labelledby]="headingId()">
+    @for (row of rows(); track row.key) {
+      <li class="document">
+        <rm-document-row
+          [row]="row"
+          (deleteRequested)="deleteRequested.emit($event)"
+          (cancelUploadRequested)="cancelUploadRequested.emit($event)"
+          (retryUploadRequested)="retryUploadRequested.emit($event)"
+          (removeRequested)="removeRequested.emit($event)"
+          (refreshStatusRequested)="refreshStatusRequested.emit($event)"
+        />
+      </li>
+    }
+  </ul>
+}

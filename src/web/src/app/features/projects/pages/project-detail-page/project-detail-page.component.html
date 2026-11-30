@@ -1,0 +1,121 @@
+<div class="page">
+  <a class="back" routerLink="/projects">Back to projects</a>
+
+  <div class="visually-hidden" role="status">{{ liveAnnouncement() }}</div>
+
+  @switch (viewStatus()) {
+    @case ('failed') {
+      <h1 class="visually-hidden">Project</h1>
+      <rm-error-state
+        [headingLevel]="2"
+        heading="Could not load this project"
+        message="The ReqMapper API did not respond. Check that it is running, then try again."
+        (retry)="retryLoad()"
+      />
+    }
+    @case ('notFound') {
+      <section class="not-found" aria-labelledby="not-found-heading">
+        <h1 #notFoundHeading id="not-found-heading" class="not-found-title" tabindex="-1">
+          This project no longer exists
+        </h1>
+        <p class="not-found-text">It may have been deleted.</p>
+        <a class="link" routerLink="/projects">Back to projects</a>
+      </section>
+    }
+    @case ('loaded') {
+      @if (store.project(); as project) {
+        <rm-project-header
+          [name]="project.name"
+          [durationWeeks]="project.durationWeeks"
+          (editRequested)="openEditForm()"
+        />
+
+        <rm-status-message [announce]="false" [message]="announcer.successMessage()" />
+
+        <section class="add" aria-labelledby="add-heading">
+          <h2 id="add-heading" class="section-title">Add requirements</h2>
+          <p class="intro">
+            Add the requirements as files or paste them as text. Each file or paste becomes one
+            document.
+          </p>
+          <div class="panels">
+            <section class="panel" aria-labelledby="upload-heading">
+              <h3 id="upload-heading" class="panel-title">Upload files</h3>
+              <rm-file-drop-zone
+                zoneId="project-upload"
+                [accept]="acceptedExtensions()"
+                [hint]="uploadHint()"
+                [messages]="intake.fileMessages()"
+                (filesSelected)="addFiles($event)"
+              />
+            </section>
+            <section class="panel" aria-labelledby="paste-heading">
+              <h3 id="paste-heading" class="panel-title">Paste text</h3>
+              <rm-paste-text-form
+                [error]="intake.pasteMessage()"
+                [submitting]="intake.isPasting()"
+                [clearSignal]="clearPaste()"
+                (submitted)="addPastedText($event)"
+                (edited)="intake.clearPasteMessage()"
+              />
+            </section>
+          </div>
+        </section>
+
+        <section class="documents" aria-labelledby="documents-heading">
+          <rm-document-list
+            headingId="documents-heading"
+            [rows]="rows.rows()"
+            (deleteRequested)="openDeleteDialog($event)"
+            (cancelUploadRequested)="cancelUpload($event)"
+            (retryUploadRequested)="retryUpload($event)"
+            (removeRequested)="removeRow($event)"
+            (refreshStatusRequested)="refreshStatus($event)"
+          />
+        </section>
+      }
+    }
+    @default {
+      <h1 class="visually-hidden">Project</h1>
+      <rm-loading-state [label]="loadingLabel" />
+    }
+  }
+
+  @if (isEditing()) {
+    <rm-project-form
+      mode="edit"
+      [project]="store.project()"
+      [rules]="form.rules()"
+      [fieldErrors]="form.fieldErrors()"
+      [formError]="form.formError()"
+      [projectGone]="form.isProjectGone()"
+      [saving]="form.isSaving()"
+      (submitted)="saveProject($event)"
+      (cancelled)="cancelEditForm()"
+      (fieldEdited)="clearFieldError($event)"
+    />
+  }
+
+  <rm-confirm-dialog
+    confirmLabel="Delete"
+    busyLabel="Deleting…"
+    [open]="isDeleteOpen()"
+    [heading]="deleteHeading()"
+    [message]="deleteMessage()"
+    [busy]="store.isDeleting()"
+    [error]="store.deleteError()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
+
+  <rm-confirm-dialog
+    heading="Stop uploading?"
+    confirmLabel="Leave and stop uploads"
+    busyLabel="Leaving…"
+    cancelLabel="Stay"
+    [open]="leaveGuard.isAsking()"
+    [message]="leaveGuard.message()"
+    (confirmed)="leavePage()"
+    (cancelled)="stayOnPage()"
+  />
+</div>

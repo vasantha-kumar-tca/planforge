@@ -1,0 +1,42 @@
+<ul class="projects" role="list">
+  @for (row of rows(); track row.id) {
+    <li class="project">
+      <h3 class="name">
+        <a
+          class="link"
+          data-action="open"
+          [attr.data-project-id]="row.id"
+          [routerLink]="['/projects', row.id]"
+          >{{ row.name }}</a
+        >
+      </h3>
+      <p class="weeks">{{ row.weeksLabel }}</p>
+      <p class="documents">{{ row.documentsLabel }}</p>
+      <p class="updated">Updated {{ row.updatedAt | date: 'd MMM y' }}</p>
+      <div class="actions">
+        <button
+          rmButton
+          type="button"
+          size="compact"
+          data-action="edit"
+          [attr.data-project-id]="row.id"
+          [attr.aria-label]="row.editLabel"
+          (click)="editRequested.emit(row.id)"
+        >
+          Edit
+        </button>
+        <button
+          rmButton
+          type="button"
+          size="compact"
+          data-action="delete"
+          [attr.data-project-id]="row.id"
+          [attr.aria-label]="row.deleteLabel"
+          (click)="deleteRequested.emit(row.id)"
+        >
+          Delete
+        </button>
+      </div>
+    </li>
+  }
+</ul>

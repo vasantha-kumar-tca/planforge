@@ -1,0 +1,44 @@
+:host {
+  display: block;
+}
+
+.bar {
+  display: block;
+  width: 100%;
+  height: var(--size-progress-height);
+  border: var(--size-border) solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  color: var(--color-status-running);
+  appearance: none;
+  overflow: hidden;
+
+  &::-webkit-progress-bar {
+    background: var(--color-surface-muted);
+  }
+
+  &::-webkit-progress-value {
+    background: var(--color-status-running);
+  }
+
+  &::-moz-progress-bar {
+    background: var(--color-status-running);
+  }
+
+  @media (forced-colors: active) {
+    background: CanvasText;
+    color: Highlight;
+
+    &::-webkit-progress-bar {
+      background: CanvasText;
+    }
+
+    &::-webkit-progress-value {
+      background: Highlight;
+    }
+
+    &::-moz-progress-bar {
+      background: Highlight;
+    }
+  }
+}

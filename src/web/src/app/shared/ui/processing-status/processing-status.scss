@@ -1,0 +1,57 @@
+@use 'spinner';
+
+:host {
+  display: block;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--font-weight-semibold);
+}
+
+.waiting {
+  color: var(--color-text-muted);
+}
+
+.running {
+  color: var(--color-status-running);
+}
+
+.done {
+  color: var(--color-success);
+}
+
+.failed {
+  color: var(--color-danger);
+}
+
+.spinner {
+  @include spinner.spinner(1rem);
+}
+
+.icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
+.bar {
+  flex: 1 1 6rem;
+  min-width: 6rem;
+}
+
+.percentage {
+  color: var(--color-text);
+  font-weight: var(--font-weight-regular);
+  font-variant-numeric: tabular-nums;
+}
+
+.detail {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text);
+  font-weight: var(--font-weight-regular);
+  overflow-wrap: anywhere;
+}

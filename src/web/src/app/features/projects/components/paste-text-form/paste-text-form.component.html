@@ -1,0 +1,20 @@
+<form class="form" novalidate (submit)="submit($event)">
+  <rm-text-area-field
+    label="Requirements text"
+    hint="Paste plain text or Markdown."
+    [fieldId]="fieldId"
+    [errors]="errors()"
+    [value]="text()"
+    (valueChange)="edit($event)"
+  />
+  <button
+    rmButton
+    class="submit"
+    type="submit"
+    variant="primary"
+    busyLabel="Adding…"
+    [busy]="submitting()"
+  >
+    Add text
+  </button>
+</form>

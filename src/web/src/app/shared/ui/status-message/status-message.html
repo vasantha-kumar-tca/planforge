@@ -1,4 +1,4 @@
-<div class="region" role="status">
+<div class="region" [attr.role]="announce() ? 'status' : null">
   @if (message(); as text) {
     <div class="panel">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">

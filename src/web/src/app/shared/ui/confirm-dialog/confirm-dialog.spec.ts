@@ -128,3 +128,36 @@ describe('ConfirmDialog', () => {
     });
   });
 });
+
+@Component({
+  imports: [ConfirmDialog],
+  template: `
+    <rm-confirm-dialog
+      [heading]="named"
+      message="The upload stops."
+      confirmLabel="Leave and stop uploads"
+      busyLabel="Leaving…"
+      cancelLabel="Stay"
+      [open]="true"
+    />
+  `,
+})
+class CustomCancelHost {
+  readonly named = 'Stop uploading?';
+}
+
+describe('ConfirmDialog with its own Cancel wording', () => {
+  it('shows the given text on the safe choice', async () => {
+    const fixture = TestBed.createComponent(CustomCancelHost);
+    await fixture.whenStable();
+
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('footer button'),
+    );
+
+    expect(buttons.map((button) => button.textContent.trim())).toEqual([
+      'Stay',
+      'Leave and stop uploads',
+    ]);
+  });
+});

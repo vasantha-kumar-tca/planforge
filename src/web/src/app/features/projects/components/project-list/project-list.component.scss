@@ -1,0 +1,106 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.projects {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Narrow: each project is a card; name, facts, then the two buttons at equal width.
+.project {
+  display: grid;
+  grid-template-areas:
+    'name'
+    'weeks'
+    'documents'
+    'updated'
+    'actions';
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.name {
+  grid-area: name;
+  margin: 0;
+  font-size: var(--font-size-lg);
+  overflow-wrap: anywhere;
+}
+
+.link {
+  color: var(--color-primary);
+}
+
+.weeks,
+.documents,
+.updated {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.weeks {
+  grid-area: weeks;
+}
+
+.documents {
+  grid-area: documents;
+}
+
+.updated {
+  grid-area: updated;
+}
+
+.actions {
+  grid-area: actions;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+@media (min-width: bp.$breakpoint-medium) {
+  .project {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'name weeks actions'
+      'documents updated actions';
+    align-items: center;
+    column-gap: var(--space-5);
+  }
+
+  .actions {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: 0;
+  }
+}
+
+@media (min-width: bp.$breakpoint-wide) {
+  .projects {
+    gap: 0;
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-raised);
+    overflow: hidden;
+  }
+
+  .project {
+    grid-template-columns: minmax(12rem, 3fr) 6rem 9rem 10rem auto;
+    grid-template-areas: 'name weeks documents updated actions';
+    border-radius: 0;
+    box-shadow: none;
+
+    & + & {
+      border-top: var(--size-border) solid var(--color-border);
+    }
+  }
+}

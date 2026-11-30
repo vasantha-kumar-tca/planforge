@@ -501,6 +501,9 @@ src/web/coverage/
 .env.*
 appsettings.*.local.json
 
+# Uploaded requirements documents (Ingestion:DataFolder)
+src/App/ReqMapper.Api/data/
+
 # Claude Code local state
 .claude/settings.local.json
 

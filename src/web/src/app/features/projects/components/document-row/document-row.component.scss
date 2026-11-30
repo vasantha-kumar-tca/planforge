@@ -1,0 +1,74 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+// Narrow: a card; name, status (with its bar and reason), then the actions at equal width.
+.row {
+  display: grid;
+  grid-template-areas:
+    'name'
+    'status'
+    'actions';
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.identity {
+  grid-area: name;
+  min-width: 0;
+}
+
+.size {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.name {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.status {
+  grid-area: status;
+  min-width: 0;
+}
+
+.live-note {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+}
+
+.actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+
+  > * {
+    flex: 1 1 8rem;
+  }
+}
+
+@media (min-width: bp.$breakpoint-medium) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name actions'
+      'status status';
+    align-items: start;
+  }
+
+  .actions > * {
+    flex: 0 0 auto;
+  }
+}
+
+@media (min-width: bp.$breakpoint-wide) {
+  .row {
+    grid-template-columns: minmax(12rem, 2fr) minmax(14rem, 3fr) auto;
+    grid-template-areas: 'name status actions';
+  }
+}

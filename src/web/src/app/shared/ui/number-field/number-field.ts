@@ -10,7 +10,7 @@ import {
 import { describedByOf, FieldShell } from '../field-shell/field-shell';
 
 /**
- * A labelled numeric input. It is a text input with `inputmode="decimal"`, not
+ * A labelled numeric input. It is a text input with an `inputmode` (decimal by default), not
  * `type="number"` (which changes the value on mouse-wheel scroll and reads badly in screen
  * readers). It holds the text as typed; the owning form converts and validates it.
  */
@@ -26,6 +26,8 @@ export class NumberField {
   readonly label = input.required<string>();
   readonly hint = input<string | null>(null);
   readonly errors = input<readonly string[]>([]);
+  /** The on-screen keyboard: `numeric` for whole numbers, `decimal` (default) for fractions. */
+  readonly inputMode = input<'decimal' | 'numeric'>('decimal');
   readonly value = model('');
 
   private readonly control = viewChild.required<ElementRef<HTMLInputElement>>('control');

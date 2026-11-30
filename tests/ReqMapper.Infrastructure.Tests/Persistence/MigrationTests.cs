@@ -23,4 +23,12 @@ public sealed class MigrationTests
 
         context.Database.GetMigrations().ShouldContain(migration => migration.EndsWith("_InitialResourcePool", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void The_projects_and_documents_migration_exists()
+    {
+        using ReqMapperDbContext context = ReqMapperContexts.CreateWithoutServer();
+
+        context.Database.GetMigrations().ShouldContain(migration => migration.EndsWith("_AddProjectsAndDocuments", StringComparison.Ordinal));
+    }
 }

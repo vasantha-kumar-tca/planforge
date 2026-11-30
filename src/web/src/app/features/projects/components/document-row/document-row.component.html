@@ -1,0 +1,36 @@
+<div class="row">
+  <div class="identity">
+    <p class="name">{{ row().fileName }}</p>
+    <p class="size">{{ size() }}</p>
+  </div>
+  <div class="status">
+    <rm-processing-status
+      [kind]="status().kind"
+      [label]="status().label"
+      [percentage]="status().percentage"
+      [progressLabel]="status().progressLabel"
+      [detail]="status().detail"
+    />
+    @if (liveNote(); as note) {
+      <p class="live-note">{{ note }}</p>
+    }
+  </div>
+  <div class="actions">
+    @for (button of buttons(); track button.action) {
+      <button
+        rmButton
+        type="button"
+        size="compact"
+        busyLabel="Refreshing…"
+        [attr.data-action]="button.action"
+        [attr.data-row-key]="row().key"
+        [attr.aria-label]="button.accessibleName"
+        [variant]="button.action === 'delete' ? 'danger' : 'secondary'"
+        [busy]="button.action === 'refresh' && isRefreshing()"
+        (click)="request(button.action)"
+      >
+        {{ button.text }}
+      </button>
+    }
+  </div>
+</div>

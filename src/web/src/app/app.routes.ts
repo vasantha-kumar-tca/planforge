@@ -10,4 +10,9 @@ export const routes: Routes = [
         (module) => module.RESOURCE_POOL_ROUTES,
       ),
   },
+  {
+    path: 'projects',
+    loadChildren: () =>
+      import('./features/projects/projects.routes').then((module) => module.PROJECTS_ROUTES),
+  },
 ];

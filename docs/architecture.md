@@ -231,8 +231,9 @@ flowchart LR
 
 ## Document ingestion
 
-A requirements document (pasted text, `.txt`, `.md`, `.pdf`, `.docx` or `.pptx`, up to 100 MB)
-is streamed to disk by the upload endpoint, which returns `202 Accepted`. A background worker in
+A requirements document (pasted text, `.txt`, `.md` or `.markdown` in Day 3a, up to 100 MB)
+is streamed to disk by the upload endpoint, which returns `202 Accepted`. PDF, DOCX and PPTX
+follow in Day 3b. A background worker in
 Infrastructure runs the Application use case `ProcessRequirementsDocument`, which detects the
 type from the content, extracts text page by page or slide by slide, and splits it into chunks
 with a source location, each step through a port that Infrastructure implements. Progress is
@@ -241,6 +242,18 @@ queried directly carry an `OwnerId` and every query on them is filtered by the c
 other entities are reached only through their owner-filtered aggregate. Why: [ADR 0011](adr/0011-large-document-ingestion-pipeline.md)
 (superseded in part by [ADR 0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md),
 which makes `IRequirementsDocumentSource` paged), [ADR 0012](adr/0012-single-user-v1-with-ownership-seam.md).
+
+- **Job state lives on the document row.** The document's `Status` and `ProcessingAttempts` are
+  the only job state; there is no jobs table. The in-memory queue only wakes the worker
+  ([ADR 0026](adr/0026-ingestion-job-state-on-the-document-row.md)).
+- **Startup recovery.** Before requests are served, `IngestionRecoveryService` re-queues each
+  unfinished document. A document that reaches `Ingestion:MaxProcessingAttempts` (3) is marked
+  Failed instead. Orphan files are deleted.
+- **One cross-owner query.** `IngestionRecoveryQueries` is the only place that skips the owner
+  filter. It reads document IDs and owners only; an architecture test fails if any other file
+  does so ([ADR 0026](adr/0026-ingestion-job-state-on-the-document-row.md)).
+- **Day 3a formats.** `.txt`, `.md`, `.markdown` and pasted text are accepted. Other types are
+  stored as Failed with an unsupported-type error. Plan: [projects ingestion](plans/projects-ingestion.md).
 
 ## Agent workflow
 

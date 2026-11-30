@@ -20,6 +20,7 @@ interface NavLink {
 export class AppShell {
   protected readonly links: readonly NavLink[] = [
     { label: 'Resource pool', path: '/resource-pool' },
+    { label: 'Projects', path: '/projects' },
   ];
 
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');

@@ -10,4 +10,7 @@ public enum ErrorType
 
     /// <summary>A dependency the caller cannot fix is not available right now (ADR 0023).</summary>
     Unavailable,
+
+    /// <summary>The input is bigger than the allowed size; the Api answers 413 (ADR 0021).</summary>
+    TooLarge,
 }

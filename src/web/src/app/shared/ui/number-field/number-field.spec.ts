@@ -31,6 +31,12 @@ describe('NumberField', () => {
     expect(input().getAttribute('inputmode')).toBe('decimal');
   });
 
+  it('offers a numeric keypad when asked for whole numbers', async () => {
+    await render({ inputMode: 'numeric' });
+
+    expect(input().getAttribute('inputmode')).toBe('numeric');
+  });
+
   it('links the hint and shows errors verbatim with a hidden "Error:" prefix', async () => {
     await render({
       hint: 'Up to 60 hours.',

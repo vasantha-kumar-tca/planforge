@@ -1,0 +1,8 @@
+@use 'control';
+
+.control {
+  @include control.field-control;
+
+  padding-block: var(--space-2);
+  resize: vertical;
+}

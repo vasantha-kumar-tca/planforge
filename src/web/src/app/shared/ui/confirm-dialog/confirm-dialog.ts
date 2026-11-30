@@ -24,6 +24,8 @@ export class ConfirmDialog {
   /** The action's verb, for example "Delete". Never "OK" or "Yes". */
   readonly confirmLabel = input.required<string>();
   readonly busyLabel = input.required<string>();
+  /** The safe choice's text; "Cancel" unless the question reads better with another word ("Stay"). */
+  readonly cancelLabel = input('Cancel');
   readonly busy = input(false);
   readonly error = input<string | null>(null);
   readonly confirmed = output();

@@ -14,7 +14,7 @@ public sealed class PostgresDatabaseFixture : IAsyncLifetime
 {
     private TestDatabase? _database;
 
-    private string ConnectionString =>
+    public string ConnectionString =>
         (_database ?? throw new InvalidOperationException("The fixture is not initialised.")).ConnectionString;
 
     public async ValueTask InitializeAsync()

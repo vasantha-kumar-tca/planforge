@@ -1,5 +1,19 @@
 using Microsoft.Extensions.DependencyInjection;
+using ReqMapper.Application.Documents;
+using ReqMapper.Application.Documents.DeleteRequirementsDocument;
+using ReqMapper.Application.Documents.FailUnprocessedDocument;
+using ReqMapper.Application.Documents.GetRequirementsDocument;
+using ReqMapper.Application.Documents.ProcessRequirementsDocument;
+using ReqMapper.Application.Documents.RecoverInterruptedDocument;
+using ReqMapper.Application.Documents.UploadRequirementsDocument;
+using ReqMapper.Application.Documents.WatchDocumentProgress;
 using ReqMapper.Application.Integrations.GetLlmEndpointStatus;
+using ReqMapper.Application.Projects.CreateProject;
+using ReqMapper.Application.Projects.DeleteProject;
+using ReqMapper.Application.Projects.GetProject;
+using ReqMapper.Application.Projects.GetProjectRules;
+using ReqMapper.Application.Projects.ListProjects;
+using ReqMapper.Application.Projects.UpdateProject;
 using ReqMapper.Application.ResourcePool.AddTeamMember;
 using ReqMapper.Application.ResourcePool.DeleteTeamMember;
 using ReqMapper.Application.ResourcePool.GetTeamMember;
@@ -34,6 +48,22 @@ public static class DependencyInjection
         services.AddScoped<DeleteTeamMemberHandler>();
         services.AddScoped<GetTeamMemberRulesHandler>();
         services.AddScoped<GetLlmEndpointStatusHandler>();
+
+        services.AddScoped<ListProjectsHandler>();
+        services.AddScoped<GetProjectHandler>();
+        services.AddScoped<CreateProjectHandler>();
+        services.AddScoped<UpdateProjectHandler>();
+        services.AddScoped<DeleteProjectHandler>();
+        services.AddScoped<GetProjectRulesHandler>();
+
+        services.AddScoped<UploadRequirementsDocumentHandler>();
+        services.AddScoped<ProcessRequirementsDocumentHandler>();
+        services.AddScoped<RecoverInterruptedDocumentHandler>();
+        services.AddScoped<FailUnprocessedDocumentHandler>();
+        services.AddScoped<DeleteRequirementsDocumentHandler>();
+        services.AddScoped<GetRequirementsDocumentHandler>();
+        services.AddScoped<WatchDocumentProgressHandler>();
+        services.AddScoped<DocumentExtractorSelector>();
 
         services.AddScoped<GetPoolSkillsHandler>();
         services.AddScoped<ListSkillAliasGroupsHandler>();

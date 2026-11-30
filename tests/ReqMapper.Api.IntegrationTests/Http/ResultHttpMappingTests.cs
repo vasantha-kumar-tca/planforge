@@ -109,6 +109,7 @@ public sealed class ResultHttpMappingTests
 
     [Theory]
     [InlineData(ErrorType.Conflict, StatusCodes.Status409Conflict)]
+    [InlineData(ErrorType.TooLarge, StatusCodes.Status413PayloadTooLarge)]
     [InlineData(ErrorType.Failure, StatusCodes.Status500InternalServerError)]
     public async Task Other_error_types_map_to_their_status(ErrorType type, int expectedStatus)
     {

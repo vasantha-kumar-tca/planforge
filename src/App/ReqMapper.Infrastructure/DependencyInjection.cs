@@ -4,12 +4,17 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents;
+using ReqMapper.Application.Documents;
+using ReqMapper.Application.Documents.Chunking;
 using ReqMapper.Application.Ownership;
+using ReqMapper.Application.Projects;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Application.ResourcePool;
 using ReqMapper.Application.SkillAliases;
+using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Infrastructure.Agents;
+using ReqMapper.Infrastructure.Documents;
 using ReqMapper.Infrastructure.Ownership;
 using ReqMapper.Infrastructure.Persistence;
 using ReqMapper.Infrastructure.Persistence.Repositories;
@@ -35,6 +40,7 @@ public static class DependencyInjection
             .AddOwnership()
             .AddPlanningPolicy()
             .AddPersistence()
+            .AddIngestion()
             .AddAgentsLibrary();
 
         return services;
@@ -58,7 +64,11 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<OwnershipOptions>, OwnershipOptionsValidator>();
 
-        services.AddSingleton<ICurrentUser, SingleUserCurrentUser>();
+        // Scoped: a background job assigns the owner of its work in its own scope (ADR 0026);
+        // everywhere else the built-in user answers.
+        services.AddScoped<SingleUserCurrentUser>();
+        services.AddScoped<JobCurrentUser>();
+        services.AddScoped<ICurrentUser>(provider => provider.GetRequiredService<JobCurrentUser>());
 
         return services;
     }
@@ -75,6 +85,48 @@ public static class DependencyInjection
             PlanningPolicyOptions policy = provider.GetRequiredService<IOptions<PlanningPolicyOptions>>().Value;
             return new WeeklyCapacityPolicy(policy.DefaultWeeklyCapacityHours, policy.MaximumWeeklyCapacityHours);
         });
+
+        return services;
+    }
+
+    private static IServiceCollection AddIngestion(this IServiceCollection services)
+    {
+        services.AddOptions<IngestionOptions>()
+            .BindConfiguration(IngestionOptions.SectionName)
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<IngestionOptions>, IngestionOptionsValidator>();
+
+        services.AddSingleton(provider =>
+        {
+            IngestionOptions options = provider.GetRequiredService<IOptions<IngestionOptions>>().Value;
+            return new IngestionPolicy(options.MaxFileBytes, options.MaxChunksPerDocument, options.MaxProcessingAttempts);
+        });
+        services.AddSingleton(provider =>
+        {
+            IngestionOptions options = provider.GetRequiredService<IOptions<IngestionOptions>>().Value;
+            return new ChunkingSettings(options.ChunkCharacterBudget, options.ChunkOverlapCharacters);
+        });
+
+        // One instance serves both: the port for the use cases, the class itself for startup recovery's file listing.
+        services.AddSingleton<LocalDocumentFileStore>();
+        services.AddSingleton<IDocumentFileStore>(provider => provider.GetRequiredService<LocalDocumentFileStore>());
+
+        services.AddSingleton<IDocumentTextExtractor, PlainTextExtractor>();
+        services.AddSingleton<IDocumentTextExtractor, MarkdownExtractor>();
+
+        services.AddSingleton<ChannelIngestionJobScheduler>();
+        services.AddSingleton<IIngestionJobScheduler>(provider => provider.GetRequiredService<ChannelIngestionJobScheduler>());
+        services.AddSingleton<IngestionProgressHub>();
+        services.AddSingleton<IIngestionProgressPublisher>(provider => provider.GetRequiredService<IngestionProgressHub>());
+        services.AddSingleton<IIngestionProgressFeed>(provider => provider.GetRequiredService<IngestionProgressHub>());
+        services.AddSingleton<ActiveIngestionJobs>();
+        services.AddSingleton<IIngestionCancellation>(provider => provider.GetRequiredService<ActiveIngestionJobs>());
+
+        services.AddScoped<IngestionRecoveryQueries>();
+
+        // After DatabaseInitializer (AddPersistence runs first): migrate, then recover, then work (ADR 0026).
+        services.AddHostedService<IngestionRecoveryService>();
+        services.AddHostedService<IngestionWorker>();
 
         return services;
     }
@@ -96,6 +148,9 @@ public static class DependencyInjection
 
         services.AddScoped<ITeamMemberRepository, TeamMemberRepository>();
         services.AddScoped<ISkillAliasGroupRepository, SkillAliasGroupRepository>();
+        services.AddScoped<IProjectRepository, ProjectRepository>();
+        services.AddScoped<IRequirementsDocumentRepository, RequirementsDocumentRepository>();
+        services.AddScoped<IDocumentChunkStore, DocumentChunkStore>();
         services.AddScoped<SampleTeamSeeder>();
         services.AddHostedService<DatabaseInitializer>();
 

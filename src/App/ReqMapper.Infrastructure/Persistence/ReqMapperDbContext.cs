@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using ReqMapper.Application.Ownership;
+using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Ownership;
+using ReqMapper.Domain.Projects;
 using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Domain.SkillAliases;
 using ReqMapper.Infrastructure.Persistence.Configurations;
@@ -21,6 +23,12 @@ public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> opti
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
 
     public DbSet<SkillAliasGroup> SkillAliasGroups => Set<SkillAliasGroup>();
+
+    public DbSet<Project> Projects => Set<Project>();
+
+    public DbSet<RequirementsDocument> RequirementsDocuments => Set<RequirementsDocument>();
+
+    public DbSet<DocumentChunk> DocumentChunks => Set<DocumentChunk>();
 
     /// <summary>
     /// The owner the filter compares with. It is read from this context instance every time a
@@ -49,6 +57,9 @@ public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> opti
 
         modelBuilder.Entity<TeamMember>().HasQueryFilter(OwnerFilterName, member => member.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<SkillAliasGroup>().HasQueryFilter(OwnerFilterName, group => group.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<Project>().HasQueryFilter(OwnerFilterName, project => project.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<RequirementsDocument>().HasQueryFilter(OwnerFilterName, document => document.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<DocumentChunk>().HasQueryFilter(OwnerFilterName, chunk => chunk.OwnerId == CurrentOwnerId);
     }
 
     // PostgreSQL returns rows in no guaranteed order, and a list has no key of its own, so each

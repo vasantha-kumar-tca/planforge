@@ -45,6 +45,7 @@ requirement.
 | `--color-success` | `#1E7A3C` | success icon and success-message border | 5.3:1 (`--color-surface`), 4.8:1 (`--color-success-surface`) |
 | `--color-success-surface` | `#EAF5EE` | success status message background | 13.9:1 (`--color-text` on it) |
 | `--color-backdrop` | `rgb(26 34 48 / 60%)` | the modal dialog backdrop | decorative |
+| `--color-status-running` | `#1F5FAD` | icon of a running stage (Processing status), progress bar fill | 6.3:1 (`--color-surface`), 5.2:1 (`--color-surface-muted`, the bar track) — meets 3:1 for UI parts. Same value as `--color-primary`, separate name so status colours can change on their own. Day 3a, proposed |
 
 **Reserved for later screens (named now, values set when the pattern is detailed).** These
 names are fixed so later features do not invent synonyms. Each one gets a value, a calculated
@@ -52,8 +53,8 @@ contrast ratio and an icon or text rule before it is used:
 `--color-status-overloaded`, `--color-status-at-capacity`, `--color-status-available` (utilisation
 bar, Day 5–6), `--color-status-gap` (skill gap alert, Potential Gap badge), `--color-tag-mandated`,
 `--color-tag-preferred`, `--color-tag-pool-aligned`, `--color-tag-recommended` (origin tags,
-Day 4), `--color-status-warning` (warnings such as "external tools unreachable", Day 8),
-`--color-status-running` (streaming agent progress, Day 3–7).
+Day 4), `--color-status-warning` (warnings such as "external tools unreachable", Day 8).
+`--color-status-running` got its value on Day 3a (table above).
 
 ### Spacing
 
@@ -83,6 +84,8 @@ One scale in 4 px steps. Use the token, never a raw value.
 | `--size-focus-offset` | `2px` | gap between the element and its focus outline |
 | `--size-border` | `1px` | standard border width |
 | `--size-border-invalid` | `2px` | border width of an input that has an error |
+| `--size-progress-height` | `0.5rem` (8 px) | height of a progress bar track (Day 3a, proposed) |
+| `--size-border-drop-zone` | `2px` | dashed border of a file drop zone (Day 3a, proposed) |
 
 **Breakpoints.** CSS custom properties cannot be used in media queries, so the breakpoints are
 Sass variables in one partial (location is frontend-dev's choice), used by every component:
@@ -171,7 +174,8 @@ Components live in `src/web/src/app/shared/ui/<name>/` and take inputs and emit 
   to `<main>`.
 - **Document title**: each route sets `<page name> · ReqMapper` (Angular route `title`).
 - **Implementation**: `core/layout/` (an app singleton, not `shared/`). Day 1 has one nav link:
-  "Resource pool".
+  "Resource pool". Day 3a adds "Projects" after it; it is current on `/projects` and every
+  route below it.
 
 ### Button
 
@@ -216,8 +220,13 @@ Components live in `src/web/src/app/shared/ui/<name>/` and take inputs and emit 
     text input); limits such as a maximum or a number of decimal places are stated in the hint,
     from API values, and enforced by the API. A pre-filled value is shown in its shortest form
     (40, 37.5; never 40.00 or 37.50) with a dot as the decimal separator.
+    The `inputMode` input is `decimal` (default) or `numeric` (whole numbers such as weeks,
+    Day 3a); both stay `type="text"`.
   - **Select field**: native `<select>`, with a first option "Select" (empty value) when the
     field has no default.
+  - **Text area** (Day 3a, proposed): native `<textarea>` with a `rows` input (default 8),
+    `resize: vertical`, no `maxlength`; Enter adds a line and never submits. Same label, hint,
+    error and ARIA rules. `shared/ui/text-area-field/`. Not built yet.
 - **States**: default; focus (focus ring); **invalid**: border `--size-border-invalid`
   `--color-danger`, `aria-invalid="true"`, and the error text visible with a leading
   visually hidden "Error:". The border change is never the only signal: the message is always
@@ -374,6 +383,75 @@ Components live in `src/web/src/app/shared/ui/<name>/` and take inputs and emit 
 - **Implementation**: `shared/ui/status-message/`, input `message` (`string | null`). Not built
   yet.
 
+### Progress bar
+
+Day 3a, proposed; first use [projects.md §5.2](projects.md#52-project-detail-projectsprojectid-pagesproject-detail-page).
+
+- **Purpose**: shows a percentage that the API (or, for uploads, the browser) measured. Only
+  for measurable progress: a stage with no percentage shows no bar, never an indeterminate or
+  fake one.
+- **Anatomy**: a track (`--color-surface-muted`, `--size-border` `--color-border-strong`,
+  radius `--radius-pill`, height `--size-progress-height`, full width of its container) with a
+  fill in `--color-status-running` (5.2:1 against the track); the number "{n} %" is always shown
+  as text next to or above the bar, so the bar is never the only signal.
+- **ARIA**: native `<progress max="100" value="n">` (or `role="progressbar"` with
+  `aria-valuenow`, `aria-valuemin="0"`, `aria-valuemax="100"`), with an accessible name from the
+  `label` input ("Upload progress for scope-v2.md"). Not a live region: value changes are not
+  announced; the owning screen announces outcomes.
+- **Motion**: the fill width may transition with `--motion-duration-base`; none under reduced
+  motion.
+- **Forced colours**: the track border and fill use system colours (`CanvasText`, `Highlight`).
+- **Implementation**: `shared/ui/progress-bar/`, inputs `value` (0–100) and `label`. Not built
+  yet.
+
+### Processing status
+
+Day 3a, proposed; first use projects.md §5.2. Will also serve the step states of *Streaming
+agent progress*.
+
+- **Purpose**: one line that says which stage a long-running item is in, with a percentage
+  when one is measured, and a detail line (a result such as "42 chunks" or a failure reason).
+- **Anatomy**: icon (decorative, `aria-hidden`) + stage label (`--font-weight-semibold`) +
+  "{n} %" when present; then a progress bar when there is a percentage; then the detail text
+  (`--font-size-sm`; `--color-text` for results, `--color-danger` for a failure reason).
+- **Stages and signals** (the label is always text; icon and colour repeat it):
+  | Kind | Icon | Colour | Example labels |
+  |---|---|---|---|
+  | waiting | clock | `--color-text-muted` (7.5:1 on `--color-surface`) | Queued |
+  | running | spinner, or an arrow for uploads | `--color-status-running` | Uploading, Checking, Extracting, Chunking |
+  | done | check | `--color-success` | Ready |
+  | failed | error (exclamation) | `--color-danger` | Failed |
+  The screen names the stages; the component only knows the four kinds and the text it is
+  given. Which stage applies comes from an API field, never from a UI rule.
+- **ARIA**: no live region in the component (several rows update at once). The page's polite
+  status region announces only outcomes the screen spec lists.
+- **Motion**: the spinner stops under reduced motion; the label still says the stage.
+- **Implementation**: `shared/ui/processing-status/`, inputs `kind` (`waiting | running |
+  done | failed`), `label`, `percentage` (`number | null`), `progressLabel`, `detail` (`string |
+  null`). Not built yet.
+
+### File drop zone
+
+Day 3a, proposed; first use projects.md §5.2.
+
+- **Purpose**: choose files with a button or by dragging them in.
+- **Anatomy**: a panel (`--color-surface`, dashed `--size-border-drop-zone`
+  `--color-border-strong` (4.6:1), radius `--radius-md`, padding `--space-5`) holding the text
+  "Drag files here, or" (medium and wide only), a secondary **button** (the only focusable
+  element), and a hint (`--color-text-muted`, `--font-size-sm`) naming the accepted types and
+  size limit from API values. A visually hidden `<input type="file">` with `tabindex="-1"` and
+  `aria-hidden="true"` is opened by the button.
+- **States**: default; **drag-over** (border `--color-primary`, background
+  `--color-surface-muted` (text 13.7:1), the text changes to "Drop to upload": the text change is
+  the signal, not the colour); disabled (button `aria-disabled`).
+- **Keyboard**: Tab reaches the button; Enter or Space opens the picker. Dragging is never the
+  only way (WCAG 2.5.7).
+- **Behaviour**: a drop emits the same output as the picker. The zone does not check types or
+  sizes; the owner decides. Dropping outside the zone must not open the file in the browser (the
+  owning page prevents the default on `dragover`/`drop`).
+- **Implementation**: `shared/ui/file-drop-zone/`, inputs `accept` (string), `multiple`,
+  `buttonLabel`, `hint`, `disabled`; output `filesSelected` (`File[]`). Not built yet.
+
 ### Empty, loading and error states
 
 Page-level states for any screen that shows data. Each occupies the content area below the page
@@ -416,3 +494,5 @@ These are named now so the system is ready; none is built on Day 1.
 | 2026-11-27 | Skill chip: the visible proficiency scale text takes its ends from the API (plan D10), no literal 1 or 5. | [Resource pool](resource-pool.md) (Day 1) |
 | 2026-11-27 | Number field: no `step`/`min`/`max` attributes; limits go in the hint from API values; pre-filled values in shortest form without trailing zeros (plan D16). | [Resource pool](resource-pool.md) (Day 1) |
 | 2026-11-28 | Approved (Gate 1, 2026-11-28): Record list compact variant (no heading per record) and Inline alert pattern. No new tokens. | [Resource pool §8](resource-pool.md#8-skills-panel-and-alias-suggestions-day-2) (Day 2) |
+| 2026-11-30 | Gate 1 approved the Day 3a additions below. Processing status gains the kind `waiting` (clock icon, `--color-text-muted`) for the `Queued` stage (D8). | [Projects](projects.md) (Day 3a) |
+| 2026-11-28 | Proposed for Gate 1: value for `--color-status-running`; new tokens `--size-progress-height`, `--size-border-drop-zone`; patterns Progress bar, Processing status, File drop zone; form field Text area kind and number field `inputMode`; app shell nav link "Projects". | [Projects](projects.md) (Day 3a) |

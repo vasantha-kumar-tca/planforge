@@ -1,0 +1,58 @@
+using System.Runtime.CompilerServices;
+using ReqMapper.Application.Documents;
+using ReqMapper.Domain.Documents;
+using ReqMapper.Domain.Results;
+
+namespace ReqMapper.Infrastructure.Tests.TestData;
+
+/// <summary>
+/// An extractor for the test-only extension <c>.scripted</c>, so a test can make ingestion hang or
+/// throw at a known moment. The file content is the script: <see cref="ThrowScript"/> throws, <see cref="ForeignCancellationScript"/> throws a cancellation that is not the job's,
+/// anything else waits until the job is stopped. Real extractors never see this extension.
+/// </summary>
+internal sealed class ScriptedExtractor : IDocumentTextExtractor
+{
+    public const string Extension = ".scripted";
+    public const string ThrowScript = "throw";
+    public const string BlockScript = "block";
+    public const string ForeignCancellationScript = "foreign-cancel";
+
+    private readonly TaskCompletionSource _blocked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public DocumentFormat Format => DocumentFormat.PlainText;
+
+    public IReadOnlyList<string> AcceptedExtensions { get; } = [Extension];
+
+    /// <summary>Completes when an extraction is waiting to be stopped.</summary>
+    public Task Blocked => _blocked.Task;
+
+    public bool CanExtract(ExtractionCandidate candidate)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+
+        return candidate.Extension == Extension;
+    }
+
+    public async IAsyncEnumerable<Result<ExtractedPart>> ExtractAsync(
+        Stream content, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+
+        using var reader = new StreamReader(content);
+        string script = await reader.ReadToEndAsync(cancellationToken);
+        if (script == ThrowScript)
+        {
+            throw new InvalidOperationException("The scripted extractor failed on purpose.");
+        }
+
+        if (script == ForeignCancellationScript)
+        {
+            // Like an HTTP or database timeout: a cancellation that is not the job's own token.
+            throw new OperationCanceledException("A timeout that is not the job's token.");
+        }
+
+        _blocked.TrySetResult();
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+        yield break;
+    }
+}

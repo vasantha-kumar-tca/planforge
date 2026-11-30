@@ -1,0 +1,32 @@
+<div class="line" [class]="'line ' + kind()">
+  @switch (kind()) {
+    @case ('running') {
+      <span class="spinner" aria-hidden="true"></span>
+    }
+    @case ('waiting') {
+      <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+      </svg>
+    }
+    @case ('done') {
+      <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" />
+      </svg>
+    }
+    @default {
+      <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" />
+      </svg>
+    }
+  }
+  <span class="label">{{ label() }}</span>
+  @let percent = percentage();
+  @if (percent !== null) {
+    <rm-progress-bar class="bar" [value]="percent" [label]="progressLabel()" />
+    <span class="percentage">{{ percent }} %</span>
+  }
+</div>
+@if (detail(); as text) {
+  <p class="detail">{{ text }}</p>
+}

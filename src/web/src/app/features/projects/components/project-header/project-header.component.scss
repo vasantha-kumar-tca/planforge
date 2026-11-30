@@ -1,0 +1,30 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.weeks {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+}
+
+@media (min-width: bp.$breakpoint-medium) {
+  .header {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+}

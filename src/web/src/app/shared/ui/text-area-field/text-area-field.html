@@ -1,0 +1,12 @@
+<rm-field-shell [fieldId]="fieldId()" [label]="label()" [hint]="hint()" [errors]="errors()">
+  <textarea
+    #control
+    class="control"
+    [id]="fieldId()"
+    [rows]="rows()"
+    [value]="value()"
+    [attr.aria-invalid]="invalid() ? 'true' : null"
+    [attr.aria-describedby]="describedBy()"
+    (input)="value.set(control.value)"
+  ></textarea>
+</rm-field-shell>

@@ -20,6 +20,7 @@
   --color-danger-surface: #fcedec;
   --color-success: #1e7a3c;
   --color-success-surface: #eaf5ee;
+  --color-status-running: #1f5fad;
   --color-backdrop: rgb(26 34 48 / 60%);
 
   // Spacing (4px steps)
@@ -42,6 +43,8 @@
   --size-focus-offset: 2px;
   --size-border: 1px;
   --size-border-invalid: 2px;
+  --size-border-drop-zone: 2px;
+  --size-progress-height: 0.5rem;
 
   // Typography
   --font-family-base:

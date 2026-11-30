@@ -1,0 +1,17 @@
+<header class="header">
+  <div class="titles">
+    <h1 #heading class="title" tabindex="-1">{{ name() }}</h1>
+    <p class="weeks">{{ weeksLabel() }}</p>
+  </div>
+  <button
+    #edit
+    rmButton
+    class="edit"
+    type="button"
+    variant="secondary"
+    [attr.aria-label]="editLabel()"
+    (click)="editRequested.emit()"
+  >
+    Edit
+  </button>
+</header>

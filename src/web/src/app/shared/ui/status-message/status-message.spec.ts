@@ -45,4 +45,13 @@ describe('StatusMessage', () => {
 
     expect(region()?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
+
+  it('is only visual when the owner announces the text itself', async () => {
+    fixture.componentRef.setInput('announce', false);
+    fixture.componentRef.setInput('message', 'Saved.');
+    await fixture.whenStable();
+
+    expect(region()).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Saved.');
+  });
 });

@@ -1,0 +1,87 @@
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import { type ProjectSummary } from '../../models/project.model';
+import { summary } from '../../testing/projects.testing';
+import { ProjectListComponent } from './project-list.component';
+
+describe('ProjectListComponent', () => {
+  interface Rendered {
+    readonly fixture: ComponentFixture<ProjectListComponent>;
+    readonly root: HTMLElement;
+  }
+
+  async function render(...projects: ProjectSummary[]): Promise<Rendered> {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(ProjectListComponent);
+    fixture.componentRef.setInput('projects', projects);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.append(root);
+    return { fixture, root };
+  }
+
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it('lists the projects in the order given, each linking to its page', async () => {
+    const { root } = await render(
+      summary({ id: 'b', name: 'Beta' }),
+      summary({ id: 'a', name: 'Alpha' }),
+    );
+
+    const links = Array.from(root.querySelectorAll('a'));
+    expect(links.map((link) => link.textContent)).toEqual(['Beta', 'Alpha']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/projects/b', '/projects/a']);
+  });
+
+  it.each([
+    [1, 0, '1 week', 'No documents'],
+    [12, 1, '12 weeks', '1 document'],
+    [4, 3, '4 weeks', '3 documents'],
+  ])('describes %s weeks and %s documents', async (weeks, documents, weeksText, documentsText) => {
+    const { root } = await render(summary({ durationWeeks: weeks, documentCount: documents }));
+
+    expect(root.textContent).toContain(weeksText);
+    expect(root.textContent).toContain(documentsText);
+  });
+
+  it('names the project on each Edit and Delete button', async () => {
+    const { root } = await render(summary({ name: 'Alpha' }));
+
+    const labels = Array.from(root.querySelectorAll('button')).map((button) =>
+      button.getAttribute('aria-label'),
+    );
+    expect(labels).toEqual(['Edit Alpha', 'Delete Alpha']);
+  });
+
+  it('asks to edit or delete by project id', async () => {
+    const { fixture, root } = await render(summary({ id: 'p1' }));
+    const edit = vi.fn();
+    const remove = vi.fn();
+    fixture.componentInstance.editRequested.subscribe(edit);
+    fixture.componentInstance.deleteRequested.subscribe(remove);
+
+    requireElement(root, 'button[data-action="edit"]', HTMLButtonElement).click();
+    requireElement(root, 'button[data-action="delete"]', HTMLButtonElement).click();
+
+    expect(edit).toHaveBeenCalledWith('p1');
+    expect(remove).toHaveBeenCalledWith('p1');
+  });
+
+  it('moves focus to a row control found by project id', async () => {
+    const { fixture, root } = await render(summary({ id: 'a' }), summary({ id: 'b' }));
+
+    fixture.componentInstance.focusAction('b', 'delete');
+
+    expect(document.activeElement).toBe(
+      requireElement(root, 'button[data-action="delete"][data-project-id="b"]', HTMLButtonElement),
+    );
+
+    fixture.componentInstance.focusAction('a', 'open');
+    expect(document.activeElement).toBe(
+      requireElement(root, 'a[data-project-id="a"]', HTMLAnchorElement),
+    );
+  });
+});

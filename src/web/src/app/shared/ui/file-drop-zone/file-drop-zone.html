@@ -1,0 +1,40 @@
+<div
+  class="zone"
+  [class.dragging]="dragging()"
+  (dragover)="onDragOver($event)"
+  (dragleave)="onDragLeave($event)"
+  (drop)="onDrop($event)"
+>
+  <p class="prompt">
+    <span class="drag-text">{{ dragging() ? 'Drop to upload' : 'Drag files here, or' }}</span>
+    <button
+      #choose
+      rmButton
+      type="button"
+      variant="secondary"
+      [disabled]="disabled()"
+      [attr.aria-describedby]="messages().length > 0 ? zoneId() + '-messages' : null"
+      (click)="openPicker()"
+    >
+      {{ buttonLabel() }}
+    </button>
+  </p>
+  @if (hint(); as hintText) {
+    <p class="hint">{{ hintText }}</p>
+  }
+  <input
+    #picker
+    class="visually-hidden"
+    type="file"
+    tabindex="-1"
+    aria-hidden="true"
+    [multiple]="multiple()"
+    [attr.accept]="accept() === '' ? null : accept()"
+    (change)="onPicked()"
+  />
+</div>
+<ul class="messages" role="alert" [id]="zoneId() + '-messages'">
+  @for (message of messages(); track $index) {
+    <li class="message">{{ message }}</li>
+  }
+</ul>
