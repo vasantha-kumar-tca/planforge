@@ -111,7 +111,7 @@ We split the work into **ingestion** (deterministic C#, no LLM, in the app) and 
   and the digest's quotes, and for the later agents the pool data they need (member IDs,
   display names, skills with proficiency, weekly capacity and leave hours). Accepted for this
   POC ([blueprint](../product/blueprint.md) NFR-6).
-- Follow-up: a spike confirms PdfPig's memory use on a 100 MB file before Day 3.
+- Follow-up: a spike confirms PdfPig's memory use on a 100 MB file before Day 3. Done in Day 3b: peak working set 133 MB for a 97 MB text-dense PDF and 59 MB for an image-heavy one, within the 1 GiB and 10 minute thresholds ([results](../plans/pdf-office-extraction.md#7-risks-and-decisions)).
 - Enforcement: `DependencyRuleTests`: the ingestion extraction packages (PdfPig,
   DocumentFormat.OpenXml) are referenced directly only by Infrastructure, and nothing new is
   referenced by `src/Agents/**`. The rule is about direct references, so the later deck add-on

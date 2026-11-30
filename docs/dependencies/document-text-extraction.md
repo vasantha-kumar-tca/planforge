@@ -38,7 +38,7 @@ Conditions: open from a file path, never a byte array; extract page by page with
 Measurement (2026-11-30, Release console harness, one process per file): a 97 MB text-dense PDF
 with 30 751 pages peaked at 133 MB of working set and took 67 s; a 100 MB image-heavy PDF peaked
 at 59 MB. Both are far below the 1 GiB and 10 minute limits, so no upper size cap was added.
-Details: [PDF, Word and PowerPoint extraction plan](../plans/pdf-office-extraction.md#7-risks-and-decisions).
+Details: [PDF, Word and PowerPoint extraction plan](../plans/pdf-office-extraction.md#7-risks-and-decisions). The memory spike listed in the conditions above was done in Day 3b, within the thresholds.
 
 Rejected:
 
