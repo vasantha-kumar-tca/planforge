@@ -1,7 +1,6 @@
 # No shortcuts
 
-Applies to all work. This codebase is read and demonstrated by people, so maintainability beats
-speed. If one of these is truly needed, stop and ask the user, or record an ADR.
+Applies to all work. People read and demo this codebase, so maintainability beats speed. If one of these is needed, stop and ask the user, or record an ADR.
 
 ## Never
 
@@ -27,5 +26,7 @@ speed. If one of these is truly needed, stop and ask the user, or record an ADR.
 - Name things so the code reads like the domain: `ResourcePool`, `CapacityPolicy`,
   `SkillGap`, `TechBlueprint`. Avoid abbreviations except well-known ones (`Id`, `Dto`, `Api`).
 - Keep functions small and at one level of abstraction.
-- Leave code a little cleaner than you found it, within the scope of the task.
+- Leave code a little cleaner than you found it, within task scope.
 - When unsure whether something is a shortcut, assume it is and ask.
+- Bound every wait/poll loop (max attempts or time); fail clearly on expiry.
+- Stop every background shell, server or watcher you started before reporting; list survivors under `Open issues:`.
