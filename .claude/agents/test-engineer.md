@@ -25,6 +25,7 @@ someone reading only the test names should understand what the feature does.
 
 ## Rules
 
+- You own `tests/**`, including `tests/Docker/**` (the compose smoke script).
 - You change **tests and test helpers only**. If a test reveals a bug in production code, do not
   fix it: report it with the failing test name, expected vs actual, and leave the test in place
   but tell the caller it is failing on purpose.
