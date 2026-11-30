@@ -1,71 +1,81 @@
-<h3 #heading class="heading" tabindex="-1" [id]="headingId">Alias suggestions to review</h3>
-
-@if (suggestAlert(); as alert) {
-  <rm-error-state
-    [headingLevel]="4"
-    [heading]="alert.heading"
-    [message]="alert.message"
-    [retryLabel]="alert.action === 'create' ? 'Create alias group' : 'Try again'"
-    (retry)="answerAlert(alert)"
-  />
-}
-
-@if (cards().length === 0) {
-  <p class="none">
-    <span class="none-title">No suggestions to review.</span>
-    Choose Suggest aliases to ask the assistant which skills mean the same thing.
-  </p>
-} @else {
-  <p class="count">{{ countLabel() }}</p>
-  <ul class="cards" role="list" [attr.aria-labelledby]="headingId">
-    @for (card of cards(); track card.id) {
-      <li class="card">
-        <h4 class="name">{{ card.name }}</h4>
-        <p class="aliases">{{ card.aliasLine }}</p>
-        <div class="actions">
-          <button
-            rmButton
-            type="button"
-            size="compact"
-            variant="primary"
-            data-action="confirm"
-            busyLabel="Confirming…"
-            [attr.data-group-id]="card.id"
-            [attr.aria-label]="card.confirmLabel"
-            [busy]="card.confirmBusy"
-            (click)="confirm(card.id)"
-          >
-            Confirm
-          </button>
-          <button
-            rmButton
-            type="button"
-            size="compact"
-            data-action="edit"
-            [attr.data-group-id]="card.id"
-            [attr.aria-label]="card.editLabel"
-            (click)="edit(card.id)"
-          >
-            Edit
-          </button>
-          <button
-            rmButton
-            type="button"
-            size="compact"
-            data-action="reject"
-            busyLabel="Rejecting…"
-            [attr.data-group-id]="card.id"
-            [attr.aria-label]="card.rejectLabel"
-            [busy]="card.rejectBusy"
-            (click)="reject(card.id)"
-          >
-            Reject
-          </button>
-        </div>
-        @if (card.error; as error) {
-          <p class="error" role="alert"><span class="visually-hidden">Error: </span>{{ error }}</p>
-        }
-      </li>
+<rm-fit-panel [labelledBy]="headingId">
+  <div fitPanelHeader class="header">
+    <h2 #heading class="heading" tabindex="-1" [id]="headingId">Alias suggestions to review</h2>
+    @if (cards().length > 0) {
+      <p class="count">{{ countLabel() }}</p>
     }
-  </ul>
-}
+  </div>
+
+  <div class="panel-body">
+    @if (suggestAlert(); as alert) {
+      <rm-error-state
+        [headingLevel]="3"
+        [heading]="alert.heading"
+        [message]="alert.message"
+        [retryLabel]="alert.action === 'create' ? 'Create alias group' : 'Try again'"
+        (retry)="answerAlert(alert)"
+      />
+    }
+
+    @if (cards().length === 0) {
+      <p class="none">
+        <span class="none-title">No suggestions to review.</span>
+        Choose Suggest aliases to ask the assistant which skills mean the same thing.
+      </p>
+    } @else {
+      <ul class="cards" role="list" [attr.aria-labelledby]="headingId">
+        @for (card of cards(); track card.id) {
+          <li class="card">
+            <h3 class="name">{{ card.name }}</h3>
+            <p class="aliases">{{ card.aliasLine }}</p>
+            <div class="actions">
+              <button
+                rmButton
+                type="button"
+                size="compact"
+                variant="primary"
+                data-action="confirm"
+                busyLabel="Confirming…"
+                [attr.data-group-id]="card.id"
+                [attr.aria-label]="card.confirmLabel"
+                [busy]="card.confirmBusy"
+                (click)="confirm(card.id)"
+              >
+                Confirm
+              </button>
+              <button
+                rmButton
+                type="button"
+                size="compact"
+                data-action="edit"
+                [attr.data-group-id]="card.id"
+                [attr.aria-label]="card.editLabel"
+                (click)="edit(card.id)"
+              >
+                Edit
+              </button>
+              <button
+                rmButton
+                type="button"
+                size="compact"
+                data-action="reject"
+                busyLabel="Rejecting…"
+                [attr.data-group-id]="card.id"
+                [attr.aria-label]="card.rejectLabel"
+                [busy]="card.rejectBusy"
+                (click)="reject(card.id)"
+              >
+                Reject
+              </button>
+            </div>
+            @if (card.error; as error) {
+              <p class="error" role="alert">
+                <span class="visually-hidden">Error: </span>{{ error }}
+              </p>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</rm-fit-panel>

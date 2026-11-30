@@ -27,6 +27,7 @@ export interface SkillAliasState {
   readonly isGroupGone: boolean;
   readonly isDeleting: boolean;
   readonly deleteError: string | null;
+  readonly lastChangedGroupId: string | null;
 }
 
 export const INITIAL_SKILL_ALIAS_STATE: SkillAliasState = {
@@ -43,4 +44,5 @@ export const INITIAL_SKILL_ALIAS_STATE: SkillAliasState = {
   isGroupGone: false,
   isDeleting: false,
   deleteError: null,
+  lastChangedGroupId: null,
 };

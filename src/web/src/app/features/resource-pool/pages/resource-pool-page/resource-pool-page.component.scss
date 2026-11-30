@@ -1,4 +1,5 @@
 @use 'breakpoints' as bp;
+@use 'fit-panel';
 
 :host {
   display: block;
@@ -7,9 +8,16 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-5);
   max-width: var(--size-content-max);
   margin-inline: auto;
+}
+
+// The header and status never scroll; the panel row takes the rest.
+.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 // Narrow: the header stacks and Add team member is full width under the intro.
@@ -48,14 +56,13 @@
   align-self: stretch;
 }
 
-.team-members {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
 .team-members-title {
   margin: 0;
+  @include fit-panel.header;
+}
+
+.panel-body {
+  @include fit-panel.body;
 }
 
 // From 600px the populated list is a table inside this panel; the h2 sits in the panel.
@@ -85,17 +92,22 @@
     grid-row: 1;
     align-self: start;
   }
+}
 
-  .team-members-panel {
-    gap: 0;
-    border: var(--size-border) solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-raised);
-    overflow: hidden;
+// Fit-to-screen mode: the page fills <main>; the panel row takes what the header leaves, at
+// least --size-fit-content-min, and the panel scrolls its own body.
+@include bp.fit-to-screen {
+  :host {
+    height: 100%;
+  }
 
-    .team-members-title {
-      padding: var(--space-4) var(--space-5) var(--space-3);
-    }
+  .page {
+    display: grid;
+    grid-template-rows: auto minmax(var(--size-fit-content-min), 1fr);
+    height: 100%;
+  }
+
+  .page-body {
+    min-height: 0;
   }
 }

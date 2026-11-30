@@ -64,6 +64,8 @@ export class SkillAliasStore {
   readonly isGroupGone = computed(() => this.state().isGroupGone);
   readonly isDeleting = computed(() => this.state().isDeleting);
   readonly deleteError = computed(() => this.state().deleteError);
+  /** The group the last confirm, create or edit changed, so the page can show its row; else null. */
+  readonly lastChangedGroupId = computed(() => this.state().lastChangedGroupId);
 
   /** First load of the skills section, and Try again: shows the loading state. */
   async loadSkillsAndGroups(): Promise<void> {
@@ -81,16 +83,6 @@ export class SkillAliasStore {
         forkJoin([this.api.getPoolSkills(), this.api.listAliasGroups()]),
       );
       this.patch({ skills: response.skills, groups, loadStatus: 'loaded', suggestionErrors: {} });
-    } catch {
-      this.patch({ loadStatus: 'failed' });
-    }
-  }
-
-  /** Reloads only the counts: a team member changed, the groups did not. */
-  async reloadSkills(): Promise<void> {
-    try {
-      const response = await firstValueFrom(this.api.getPoolSkills());
-      this.patch({ skills: response.skills });
     } catch {
       this.patch({ loadStatus: 'failed' });
     }
@@ -211,7 +203,10 @@ export class SkillAliasStore {
       const result = await firstValueFrom(
         action === 'confirm' ? this.api.confirmAliasGroup(id) : this.api.rejectAliasGroup(id),
       );
-      this.patch({ busySuggestion: null });
+      this.patch({
+        busySuggestion: null,
+        lastChangedGroupId: action === 'confirm' ? result.id : null,
+      });
       this.status.show(
         action === 'confirm'
           ? confirmedMessage(result.canonicalName)
@@ -242,9 +237,16 @@ export class SkillAliasStore {
     successMessage: (group: SkillAliasGroup) => string,
   ): Promise<SaveOutcome> {
     this.status.clear();
-    this.patch({ isSaving: true, fieldErrors: {}, formError: null, isGroupGone: false });
+    this.patch({
+      isSaving: true,
+      fieldErrors: {},
+      formError: null,
+      isGroupGone: false,
+      lastChangedGroupId: null,
+    });
     try {
       const group = await firstValueFrom(request);
+      this.patch({ lastChangedGroupId: group.id });
       this.status.show(successMessage(group));
       await this.reloadSkillsAndGroups();
       this.patch({ isSaving: false });

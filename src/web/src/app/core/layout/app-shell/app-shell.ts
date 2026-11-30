@@ -20,6 +20,7 @@ interface NavLink {
 export class AppShell {
   protected readonly links: readonly NavLink[] = [
     { label: 'Resource pool', path: '/resource-pool' },
+    { label: 'Skills', path: '/skills' },
     { label: 'Projects', path: '/projects' },
   ];
 

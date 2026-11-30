@@ -116,6 +116,23 @@ describe('ProjectsPageComponent', () => {
     expect(root.querySelectorAll('rm-project-list li')).toHaveLength(2);
   });
 
+  it('puts the list in a fit panel named by a hidden Your projects heading', async () => {
+    await open([summary({ id: 'a', name: 'Alpha' })]);
+
+    const panel = root.querySelector('rm-fit-panel');
+
+    expect(panel?.querySelector('.header h2#projects-heading')?.textContent.trim()).toBe(
+      'Your projects',
+    );
+    expect(panel?.querySelector('rm-project-list')).not.toBeNull();
+  });
+
+  it('shows no panel for the empty state', async () => {
+    await open([]);
+
+    expect(root.querySelector('rm-fit-panel')).toBeNull();
+  });
+
   it('explains a failed load and loads again on Retry', async () => {
     await open('fail');
     expect(root.textContent).toContain('Could not load your projects');

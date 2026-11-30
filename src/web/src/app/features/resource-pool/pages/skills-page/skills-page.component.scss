@@ -4,7 +4,16 @@
   display: block;
 }
 
-.section {
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: var(--size-content-max);
+  margin-inline: auto;
+}
+
+// The header, the progress and status regions and the suggesting indicator: never scrolls.
+.page-head {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -19,12 +28,13 @@
 
 .title {
   margin: 0 0 var(--space-2);
-  font-size: var(--font-size-lg);
 }
 
 .intro {
+  max-width: 44rem;
   margin: 0;
   color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
 
 .actions {
@@ -37,19 +47,7 @@
 .regions {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
-}
-
-.region {
-  padding: var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
-
-  // The shadow and fill are dropped in forced colours, and this panel has no border of its own.
-  @media (forced-colors: active) {
-    border: var(--size-border) solid CanvasText;
-  }
+  gap: var(--space-6);
 }
 
 @media (min-width: bp.$breakpoint-medium) {
@@ -63,10 +61,6 @@
     flex-direction: row;
     flex: none;
   }
-
-  .region {
-    padding: var(--space-5);
-  }
 }
 
 // Wide: the suggestions on the left, the skills panel on the right, so a confirm on the left
@@ -74,5 +68,28 @@
 @media (min-width: bp.$breakpoint-wide) {
   .regions {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+// Fit-to-screen mode: the page fills <main>; the panel row takes what the header leaves, at
+// least --size-fit-content-min, and each panel scrolls its own body.
+@include bp.fit-to-screen {
+  :host {
+    height: 100%;
+  }
+
+  .page {
+    display: grid;
+    grid-template-rows: auto minmax(var(--size-fit-content-min), 1fr);
+    height: 100%;
+  }
+
+  .page-body {
+    min-height: 0;
+  }
+
+  .regions {
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
   }
 }

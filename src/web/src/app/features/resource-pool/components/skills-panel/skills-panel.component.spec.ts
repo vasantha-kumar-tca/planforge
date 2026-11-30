@@ -1,4 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import { setScrollSize } from '../../../../shared/ui/testing/resize-observer.testing';
 import { type PoolSkill } from '../../models/skill-alias.model';
 import { SkillsPanelComponent } from './skills-panel.component';
 
@@ -100,17 +102,17 @@ describe('SkillsPanelComponent', () => {
     expect(root().querySelector('.name')?.textContent).toBe(' c# ');
   });
 
-  it('labels the list by the "Skills in the pool" h3 and keeps the record names out of headings', async () => {
+  it('labels the list by the "Skills in the pool" h2 and keeps the record names out of headings', async () => {
     await render([dotNet, angular]);
 
-    const heading = root().querySelector('h3');
+    const heading = root().querySelector('h2');
     const list = root().querySelector('ul');
 
     expect(heading?.textContent.trim()).toBe('Skills in the pool');
     expect(heading?.getAttribute('tabindex')).toBe('-1');
     expect(list?.getAttribute('role')).toBe('list');
     expect(list?.getAttribute('aria-labelledby')).toBe(heading?.id);
-    expect(root().querySelectorAll('h4')).toHaveLength(0);
+    expect(root().querySelectorAll('h3')).toHaveLength(0);
   });
 
   it('explains what a holder is', async () => {
@@ -189,7 +191,39 @@ describe('SkillsPanelComponent', () => {
 
       fixture.componentInstance.focusHeading();
 
-      expect(document.activeElement).toBe(root().querySelector('h3'));
+      expect(document.activeElement).toBe(root().querySelector('h2'));
     });
+  });
+
+  describe('revealRow', () => {
+    it('scrolls the row of a group into view without moving focus', async () => {
+      await render([azure, dotNet]);
+      const row = rows().find((candidate) => text(candidate.querySelector('.name')) === '.NET');
+      const scrollIntoView = vi.fn();
+      if (row === undefined) {
+        throw new Error('No .NET row');
+      }
+      row.scrollIntoView = scrollIntoView;
+      setScrollSize(requireElement(root(), '.body', HTMLElement), 600, 200);
+      const before = document.activeElement;
+
+      expect(fixture.componentInstance.revealRow('group-1')).toBe(true);
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+      expect(document.activeElement).toBe(before);
+    });
+
+    it('reports false for a group that is not listed', async () => {
+      await render([dotNet]);
+
+      expect(fixture.componentInstance.revealRow('missing')).toBe(false);
+    });
+  });
+
+  it('puts the empty state one level under the panel heading', async () => {
+    await render([]);
+
+    expect(text(root().querySelector('rm-empty-state h3'))).toBe('No skills yet');
+    expect(root().querySelector('.body')?.hasAttribute('tabindex')).toBe(false);
   });
 });

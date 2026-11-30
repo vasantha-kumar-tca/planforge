@@ -14,6 +14,7 @@ import { Button } from '../../../../shared/ui/button/button';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
+import { FitPanel } from '../../../../shared/ui/fit-panel/fit-panel';
 import { LoadingState } from '../../../../shared/ui/loading-state/loading-state';
 import { StatusMessage } from '../../../../shared/ui/status-message/status-message';
 import { TeamMemberFormComponent } from '../../components/team-member-form/team-member-form.component';
@@ -23,7 +24,6 @@ import {
   type UpdateTeamMemberRequest,
 } from '../../data-access/models/team-member.model';
 import { ResourcePoolStore } from '../../data-access/resource-pool.store';
-import { SkillsAliasesSectionComponent } from '../skills-aliases-section/skills-aliases-section.component';
 
 /** The open add or edit dialog: `member` is the member being edited, null when adding. */
 interface FormTarget {
@@ -42,8 +42,8 @@ interface FormTarget {
     ConfirmDialog,
     EmptyState,
     ErrorState,
+    FitPanel,
     LoadingState,
-    SkillsAliasesSectionComponent,
     StatusMessage,
     TeamMemberFormComponent,
     TeamMemberListComponent,
@@ -88,6 +88,7 @@ export class ResourcePoolPageComponent implements OnInit {
     read: ElementRef,
   });
   private readonly list = viewChild(TeamMemberListComponent);
+  private readonly panel = viewChild(FitPanel);
 
   ngOnInit(): void {
     void this.store.loadPool();
@@ -122,6 +123,9 @@ export class ResourcePoolPageComponent implements OnInit {
         : await this.store.updateMember(target.member.id, request);
     if (outcome === 'saved') {
       this.closeForm(target);
+      if (target.member === null) {
+        this.revealNewestMember();
+      }
     }
   }
 
@@ -205,6 +209,17 @@ export class ResourcePoolPageComponent implements OnInit {
         this.focusAddButton();
       } else {
         this.list()?.focusAction(memberId, 'edit');
+      }
+    });
+  }
+
+  /** A new member is appended last: scroll it into view in the panel while focus stays on Add. */
+  private revealNewestMember(): void {
+    this.focusAfterRender(() => {
+      const newest = this.store.members().at(-1);
+      const row = newest === undefined ? undefined : this.list()?.rowElement(newest.id);
+      if (row !== undefined) {
+        this.panel()?.reveal(row);
       }
     });
   }

@@ -110,7 +110,11 @@ Read the domain first, then the library facade, then the request path.
 - [_data-table.scss](../src/web/src/styles/_data-table.scss) and [_control.scss](../src/web/src/styles/_control.scss): the shared table and form control styles that components reuse.
 - [media-query.ts](../src/web/src/app/shared/ui/media-query.ts): `matchesMedia`, which switches a component between a table and a card list.
 - [viewport.testing.ts](../src/web/src/app/shared/ui/testing/viewport.testing.ts): `setViewport` for specs, which picks the narrow or wide layout; [test-setup.ts](../src/web/src/test-setup.ts) starts every spec on a narrow viewport.
-- [SkillsAliasesSection](../src/web/src/app/features/resource-pool/pages/skills-aliases-section/skills-aliases-section.component.ts): the resource pool page section where users review and confirm skill alias groups.
+- [SkillsPage](../src/web/src/app/features/resource-pool/pages/skills-page/skills-page.component.ts): the `/skills` page, a route in the resource pool feature, where users review and confirm skill alias groups.
+- [Skills UX spec](ux/skills.md): the design of the Skills page, read before changing it.
+- [SkillsFragmentGuard](../src/web/src/app/features/resource-pool/skills-fragment.guard.ts): redirects the old `/resource-pool#skills-aliases-heading` link to `/skills`.
+- [FitPanel](../src/web/src/app/shared/ui/fit-panel/fit-panel.ts): the fit-to-screen panel; at 1024 by 640 pixels and larger, lists scroll inside the panel.
+- [_fit-panel.scss](../src/web/src/styles/_fit-panel.scss): the styles that size a screen to its panel.
 - [SkillsPanel](../src/web/src/app/features/resource-pool/components/skills-panel/skills-panel.component.ts): lists the pool's skills beside the alias groups.
 - [AliasSuggestions](../src/web/src/app/features/resource-pool/components/alias-suggestions/alias-suggestions.component.ts): shows the model's proposed groups for the user to confirm or reject.
 - [AliasGroupForm](../src/web/src/app/features/resource-pool/components/alias-group-form/alias-group-form.component.ts): the form that creates or edits one alias group.

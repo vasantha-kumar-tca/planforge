@@ -21,7 +21,6 @@ import {
 import { ResourcePoolApiService } from './resource-pool-api.service';
 import { type DeleteOutcome, type LoadStatus, type SaveOutcome } from './resource-pool-outcomes';
 import { ResourcePoolStatusStore } from './resource-pool-status.store';
-import { SkillAliasStore } from './skill-alias.store';
 
 /** Why a save did not happen when the API gave no field errors. */
 type SaveFailure = 'unreadable' | 'unreachable' | 'memberGone';
@@ -89,7 +88,6 @@ function isNotFound(error: unknown): boolean {
 export class ResourcePoolStore {
   private readonly api = inject(ResourcePoolApiService);
   private readonly status = inject(ResourcePoolStatusStore);
-  private readonly skillAliases = inject(SkillAliasStore);
   private readonly state = signal<ResourcePoolState>(INITIAL_STATE);
 
   readonly members = computed(() => this.state().members);
@@ -133,7 +131,6 @@ export class ResourcePoolStore {
       const created = await firstValueFrom(this.api.addMember(request));
       this.patch({ members: [...this.members(), created] });
       this.status.show(addedMessage(created.name));
-      await this.skillAliases.reloadSkills();
       this.patch({ isSaving: false });
       return 'saved';
     } catch (error: unknown) {
@@ -150,7 +147,6 @@ export class ResourcePoolStore {
         members: this.members().map((member) => (member.id === id ? updated : member)),
       });
       this.status.show(savedMessage(updated.name));
-      await this.skillAliases.reloadSkills();
       this.patch({ isSaving: false });
       return 'saved';
     } catch (error: unknown) {
@@ -173,7 +169,6 @@ export class ResourcePoolStore {
       await firstValueFrom(this.api.deleteMember(id));
       this.patch({ members: this.members().filter((candidate) => candidate.id !== id) });
       this.status.show(deletedMessage(member.name));
-      await this.skillAliases.reloadSkills();
       this.patch({ isDeleting: false });
       return 'deleted';
     } catch (error: unknown) {
@@ -213,7 +208,6 @@ export class ResourcePoolStore {
   private async reloadAfterAlreadyRemoved(name: string): Promise<void> {
     this.patch({ isDeleting: false });
     await this.loadPool();
-    await this.skillAliases.reloadSkills();
     if (this.loadStatus() === 'loaded') {
       this.status.show(alreadyRemovedMessage(name));
     }

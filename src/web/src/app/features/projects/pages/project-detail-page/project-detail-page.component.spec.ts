@@ -1,3 +1,4 @@
+import { type MockInstance } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
@@ -5,6 +6,7 @@ import { Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { setViewport } from '../../../../shared/ui/testing/viewport.testing';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import { setScrollSize } from '../../../../shared/ui/testing/resize-observer.testing';
 import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { EVENT_SOURCE_FACTORY } from '../../data-access/document-events.service';
 import { uploadingRow } from '../../data-access/document-row';
@@ -22,6 +24,8 @@ import {
   rules,
 } from '../../testing/projects.testing';
 import { ProjectDetailPageComponent } from './project-detail-page.component';
+
+type ScrollSpy = MockInstance<Element['scrollIntoView']>;
 
 const PROJECT_URL = `/api/projects/${PROJECT_ID}`;
 const RULES_URL = '/api/projects/rules';
@@ -271,6 +275,72 @@ describe('ProjectDetailPageComponent', () => {
 
       expect(box.value).toBe('   x');
       expect(root.textContent).toContain('The text is not valid.');
+    });
+  });
+
+  describe('revealing a new row', () => {
+    async function openWithOverflowingDocuments(): Promise<ScrollSpy> {
+      await open();
+      setScrollSize(requireElement(root, 'rm-document-list .body', HTMLElement), 600, 200);
+      return vi.spyOn(Element.prototype, 'scrollIntoView');
+    }
+
+    function revealedRowButton(scrollIntoView: ScrollSpy): unknown {
+      return scrollIntoView.mock.contexts.find(
+        (context) =>
+          context instanceof HTMLButtonElement && context.dataset['rowKey'] !== undefined,
+      );
+    }
+
+    it('scrolls the row of an added file into the Documents panel', async () => {
+      const scrollIntoView = await openWithOverflowingDocuments();
+      const file = new File(['# Scope'], 'scope.md');
+      const drop = new Event('drop', { cancelable: true });
+      Object.defineProperty(drop, 'dataTransfer', { value: { files: [file] } });
+
+      requireElement(root, 'rm-file-drop-zone .zone', HTMLElement).dispatchEvent(drop);
+      http
+        .expectOne(`${PROJECT_URL}/documents?fileName=scope.md`)
+        .flush(makeDocument({ id: 'doc-2' }));
+      await settle();
+
+      expect(revealedRowButton(scrollIntoView)).toBeInstanceOf(HTMLButtonElement);
+      scrollIntoView.mockRestore();
+    });
+
+    it('scrolls the row of pasted text into the Documents panel', async () => {
+      const scrollIntoView = await openWithOverflowingDocuments();
+      const box = requireElement(root, 'textarea', HTMLTextAreaElement);
+      box.value = '# Scope';
+      box.dispatchEvent(new Event('input'));
+      await settle();
+
+      await click('Add text');
+      http
+        .expectOne(`${PROJECT_URL}/documents`)
+        .flush(makeDocument({ id: 'doc-2', source: 'Pasted', status: 'Queued' }));
+      await settle();
+
+      expect(revealedRowButton(scrollIntoView)).toBeInstanceOf(HTMLButtonElement);
+      scrollIntoView.mockRestore();
+    });
+
+    it('does not scroll when the Documents panel does not overflow', async () => {
+      await open();
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+      const box = requireElement(root, 'textarea', HTMLTextAreaElement);
+      box.value = '# Scope';
+      box.dispatchEvent(new Event('input'));
+      await settle();
+
+      await click('Add text');
+      http
+        .expectOne(`${PROJECT_URL}/documents`)
+        .flush(makeDocument({ id: 'doc-2', source: 'Pasted', status: 'Queued' }));
+      await settle();
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      scrollIntoView.mockRestore();
     });
   });
 

@@ -15,6 +15,7 @@ import { Button } from '../../../../shared/ui/button/button';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
+import { FitPanel } from '../../../../shared/ui/fit-panel/fit-panel';
 import { LoadingState } from '../../../../shared/ui/loading-state/loading-state';
 import { StatusMessage } from '../../../../shared/ui/status-message/status-message';
 import { ProjectFormComponent } from '../../components/project-form/project-form.component';
@@ -52,6 +53,7 @@ function deleteMessageOf(project: ProjectSummary | null): string {
     ConfirmDialog,
     EmptyState,
     ErrorState,
+    FitPanel,
     LoadingState,
     ProjectFormComponent,
     ProjectListComponent,

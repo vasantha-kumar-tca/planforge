@@ -1,12 +1,12 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import { setScrollSize } from '../../../../shared/ui/testing/resize-observer.testing';
 import { type TeamMember } from '../../data-access/models/team-member.model';
 import { type TeamMemberRules } from '../../data-access/models/team-member-rules.model';
 import { ResourcePoolApiService } from '../../data-access/resource-pool-api.service';
 import { ResourcePoolStatusStore } from '../../data-access/resource-pool-status.store';
 import { ResourcePoolStore } from '../../data-access/resource-pool.store';
-import { SkillAliasStore } from '../../data-access/skill-alias.store';
 import { ResourcePoolPageComponent } from './resource-pool-page.component';
 
 const rules: TeamMemberRules = {
@@ -55,7 +55,7 @@ describe('ResourcePoolPageComponent', () => {
   }
 
   function dialogButton(label: string): HTMLButtonElement {
-    const buttons = Array.from(root().querySelectorAll('.page > rm-confirm-dialog footer button'));
+    const buttons = Array.from(root().querySelectorAll('rm-confirm-dialog footer button'));
     const match = buttons.find((button) => button.textContent.trim() === label);
     if (!(match instanceof HTMLButtonElement)) {
       throw new Error(`No "${label}" button in the confirm dialog.`);
@@ -79,12 +79,9 @@ describe('ResourcePoolPageComponent', () => {
     Object.values(api).forEach((method) => {
       method.mockReset();
     });
-    api.getPoolSkills.mockReturnValue(of({ skills: [] }));
-    api.listAliasGroups.mockReturnValue(of([]));
     TestBed.configureTestingModule({
       providers: [
         ResourcePoolStatusStore,
-        SkillAliasStore,
         ResourcePoolStore,
         { provide: ResourcePoolApiService, useValue: api },
       ],
@@ -104,7 +101,7 @@ describe('ResourcePoolPageComponent', () => {
     fixture = TestBed.createComponent(ResourcePoolPageComponent);
     fixture.detectChanges();
 
-    const region = requireElement(root(), '.page > [role="status"]', HTMLElement);
+    const region = requireElement(root(), '.page-head > [role="status"]', HTMLElement);
 
     expect(region.classList.contains('visually-hidden')).toBe(true);
     expect(region.textContent.trim()).toBe('Loading the resource pool…');
@@ -127,10 +124,7 @@ describe('ResourcePoolPageComponent', () => {
   });
 
   describe('headings', () => {
-    it('puts Skills and aliases and Team members at the same level, under the page h1', async () => {
-      api.getPoolSkills.mockReturnValue(
-        of({ skills: [{ name: 'C#', holderCount: 1, aliasGroupId: null, aliases: [] }] }),
-      );
+    it('puts Team members under the page h1 and shows no skills panel', async () => {
       await openPage(zoe);
 
       const headings = Array.from(root().querySelectorAll('h1, h2'))
@@ -139,9 +133,13 @@ describe('ResourcePoolPageComponent', () => {
 
       expect(headings).toEqual([
         ['H1', 'Resource pool'],
-        ['H2', 'Skills and aliases'],
         ['H2', 'Team members'],
       ]);
+      expect(root().querySelector('rm-skills-panel')).toBeNull();
+      expect(root().querySelector('rm-alias-suggestions')).toBeNull();
+      expect(root().textContent).not.toContain('Skills and aliases');
+      expect(api.getPoolSkills).not.toHaveBeenCalled();
+      expect(api.listAliasGroups).not.toHaveBeenCalled();
     });
 
     it('renders the empty state heading as h3 under Team members', async () => {
@@ -176,13 +174,14 @@ describe('ResourcePoolPageComponent', () => {
       expect(root().querySelectorAll('.members h2.name')).toHaveLength(0);
     });
 
-    it('labels the Team members section by its h2', async () => {
+    it('puts the Team members h2 in a fit panel that names itself by it', async () => {
       await openPage(zoe);
 
-      const section = requireElement(root(), 'section.team-members', HTMLElement);
-      const heading = requireElement(root(), '#team-members-heading', HTMLElement);
+      const panel = requireElement(root(), 'rm-fit-panel', HTMLElement);
+      const heading = requireElement(panel, '#team-members-heading', HTMLElement);
 
-      expect(section.getAttribute('aria-labelledby')).toBe(heading.id);
+      expect(heading.tagName).toBe('H2');
+      expect(panel.querySelector('rm-team-member-list')).not.toBeNull();
     });
   });
 
@@ -237,15 +236,70 @@ describe('ResourcePoolPageComponent', () => {
 
       await click(dialogButton('Delete'));
 
-      expect(root().querySelector('.page > rm-confirm-dialog footer')?.textContent).toContain(
-        'Deleting',
-      );
+      expect(root().querySelector('rm-confirm-dialog footer')?.textContent).toContain('Deleting');
       pending.next(null);
       pending.complete();
       await vi.waitFor(() => {
         fixture.detectChanges();
         expect(root().textContent).toContain('No team members yet');
       });
+    });
+  });
+
+  describe('adding a member', () => {
+    async function save(name: string): Promise<void> {
+      await click(requireButton('Add team member'));
+      const form = requireElement(root(), 'rm-team-member-form', HTMLElement);
+      await type(requireElement(form, 'input[id$="-name"]', HTMLInputElement), name);
+      await type(requireElement(form, 'input[id$="-skill-1-name"]', HTMLInputElement), 'C#');
+      const proficiency = requireElement(
+        form,
+        'select[id$="-skill-1-proficiency"]',
+        HTMLSelectElement,
+      );
+      proficiency.value = '4';
+      proficiency.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+      await click(requireButton('Save'));
+    }
+
+    function requireButton(label: string): HTMLButtonElement {
+      const found = Array.from(root().querySelectorAll('button')).find(
+        (button) => button.textContent.trim() === label,
+      );
+      if (found === undefined) {
+        throw new Error(`No "${label}" button.`);
+      }
+      return found;
+    }
+
+    async function type(input: HTMLInputElement, value: string): Promise<void> {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    }
+
+    it('scrolls the new member into the panel while the panel overflows, focus staying put', async () => {
+      await openPage(zoe);
+      setScrollSize(requireElement(root(), 'rm-fit-panel .body', HTMLElement), 600, 200);
+      api.addMember.mockReturnValue(of(adam));
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+
+      await save('Adam');
+
+      expect(scrollIntoView.mock.contexts).toContain(rowButton('edit', adam.id));
+      scrollIntoView.mockRestore();
+    });
+
+    it('does not scroll when the panel does not overflow', async () => {
+      await openPage(zoe);
+      api.addMember.mockReturnValue(of(adam));
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+
+      await save('Adam');
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      scrollIntoView.mockRestore();
     });
   });
 

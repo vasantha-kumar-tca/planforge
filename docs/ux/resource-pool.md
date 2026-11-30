@@ -17,6 +17,14 @@
   now says. The skills list in §8 keeps the compact record-list pattern. Behaviour, copy,
   focus rules and ARIA there are unchanged.
 
+- **Skills page and fit-to-screen panels (Draft, for Gate 1, 2026-11-30)**: the *Skills and
+  aliases* section (§8) moves to its own page at `/skills`, specified in
+  [skills.md](skills.md). This page now shows **team members only**. The Team members panel
+  becomes a *Fit-to-screen panel* ([design system](design-system.md#fit-to-screen-panel)) on
+  wide, tall windows; see "Fit-to-screen mode" in §5.1 and the new checklist items in §6.
+  `/resource-pool` still works; the old fragment `#skills-aliases-heading` redirects to
+  `/skills` (skills.md §3).
+
 Out of scope for this screen: the LLM endpoint status (API and logs only on Day 1) and
 projects. Skill aliases were added on Day 2 (§8).
 
@@ -105,8 +113,17 @@ request.
 |---|---|---|---|
 | Resource pool | `/resource-pool` (lazy `features/resource-pool/resource-pool.routes.ts`; `''` redirects here) | `features/resource-pool/pages/resource-pool-page/` | list, add, edit and delete team members |
 
+| Skills (2026-11-30) | `/skills` | `features/resource-pool/pages/skills-page/` | alias suggestions, pool skill counts and alias groups ([skills.md](skills.md)) |
+
 The add/edit form and the delete confirmation are **dialogs on this page, not routes** (reason
 in §5.2). Document title: "Resource pool · ReqMapper".
+
+**Route providers (2026-11-30)**: `RESOURCE_POOL_ROUTES` provides `ResourcePoolStatusStore` and
+`ResourcePoolStore` only; `SkillAliasStore` moves to `SKILLS_ROUTES`. `ResourcePoolStore` no
+longer reloads skills after a member change (Day 2 S4 is retired; the Skills page loads fresh
+counts each time it opens). A route-level check on this route redirects
+`/resource-pool#skills-aliases-heading` to `/skills`, replacing the history entry; any other
+fragment is ignored (skills.md §3).
 
 ## 4. Errors and recovery
 
@@ -296,8 +313,9 @@ the name of the member as it was listed.
 
 **Keyboard and focus**
 
-- **Tab order**: skip link → nav "Resource pool" → Add team member → for each member, in list
-  order: Edit, Delete. In the empty state: … → nav → Add team member (in the empty state). In the
+- **Tab order**: skip link → nav (Resource pool, Skills, Projects) → Add team member → Team
+  members panel body (fit-to-screen mode only, and only while it overflows) → for each member,
+  in list order: Edit, Delete. In the empty state: … → nav → Add team member (in the empty state). In the
   error state: … → nav → Try again.
 - **Keys**: Enter or Space activate buttons. There are no custom keyboard shortcuts.
 - **Focus after the add dialog closes** (saved or cancelled): the Add team member button that
@@ -330,6 +348,57 @@ the name of the member as it was listed.
   `--space-4`, `--space-4` between cards): `h3` name, "40 h per week", chips, then Edit and
   Delete (secondary compact buttons) sharing one row at equal width. Nothing scrolls sideways
   at 320 px.
+
+**Fit-to-screen mode (2026-11-30, Draft for Gate 1)**
+
+Applies only at wide widths (≥ 1024 px) **and** at least 640 px tall (the design system's
+fit-to-screen media query); everything above stays the layout outside it.
+
+```
++------------------------------------------------------------------------------------------+
+| ReqMapper (serif)     [Resource pool]  Skills  Projects                       56 px bar   |
++------------------------------------------------------------------------------------------+
+| h1 Resource pool  40 team members                                     [Add team member]   |
+| The people, skills and weekly hours that planning assigns work to.                        |
+| Skill chips show proficiency: 1 is the lowest, 5 the highest.                             |
+| (status line)                                                                             |
+| .--------------------------------------------------------------------------------------. |
+| | h2 Team members                                                                      | |  <- header: stays
+| |--------------------------------------------------------------------------------------| |
+| | Name               Hours per week   Skills                                           | |  <- sticky thead
+| | Rahul Mehta                     40  [C# 5] [Azure 4] [Angular 3]         Edit Delete | |
+| | Priya Nair                    37.5  [Python 4] [SQL 3]                   Edit Delete | |  <- body scrolls
+| | ...                                                                                  | |
+| | Anita Rao                       40  [Java 4] [Spring 3]                  Edit Delete v |
+| '--------------------------------------------------------------------------------------' |
+|                                                             (--space-6 to the window edge)|
++------------------------------------------------------------------------------------------+
+```
+
+- **Layout**: the page is a grid filling `<main>`: rows page header, status region and status
+  line (`auto`), then the panel row `minmax(var(--size-fit-content-min), 1fr)`. Bottom padding
+  `--space-6` (not `--space-8`).
+- **Team members panel** (`rm-fit-panel`, `labelledBy` `team-members-heading`): header holds the
+  `h2` "Team members"; the body holds the table, the empty state or the error state. The
+  table's `<thead>` is sticky inside the body (design system, *Data table*: in a fit-to-screen
+  panel). The count stays in the page header, next to the `h1`, as today.
+- **Long list** (40 members): the panel reaches `--space-6` above the window's bottom edge, the
+  body scrolls, the panel header, page header, count and Add team member stay in view. The body
+  becomes a focusable region named "Team members" while it overflows.
+- **Short list, one member, empty or error**: the panel is as tall as its content; no scroll
+  region, no empty box below the last row.
+- **Loading**: the loading panel is as tall as its content (unchanged).
+- **After Add team member saves**: the new row (appended, D12) is scrolled into view in the
+  panel body with the panel's `reveal(element)`, while focus returns to Add team member as
+  specified above. After an edit, the focused row's Edit button is scrolled into view by
+  `focus()`.
+- **Focus after delete or a dialog** moves to a row button; `focus()` scrolls it into view
+  inside the body, clear of the sticky header (`scroll-padding-top`).
+- **Narrow and medium, or shorter than 640 px**: page-scroll mode, exactly as above. No nested
+  scrolling.
+- **Implementation**: the page keeps its `<section aria-labelledby="team-members-heading">` and
+  wraps the heading and content in `rm-fit-panel`. `<rm-skills-aliases-section />` is removed
+  from the template.
 
 **Copy**
 
@@ -690,7 +759,22 @@ DOM-level test (test-engineer). Layout items are judged from code, not a rendere
 - [ ] A member with `weeklyCapacityHours` 37.5 (A2) shows "37.5" in the table ("37.5 h per
       week" in the narrow list).
 - [ ] Each row's Edit and Delete buttons have accessible names "Edit {name}" and "Delete {name}".
-- [ ] Tab order on the page is skip link, nav, Add team member, then Edit and Delete per row.
+- [ ] Tab order on the page is skip link, nav, Add team member, then Edit and Delete per row
+      (with the Team members panel body before the rows only while it overflows in
+      fit-to-screen mode).
+- [ ] (2026-11-30) The page renders no skills panel, no alias suggestions and no "Skills and
+      aliases" heading; `RESOURCE_POOL_ROUTES` does not provide `SkillAliasStore`.
+- [ ] (2026-11-30) The Team members section uses `rm-fit-panel` with `labelledBy`
+      `team-members-heading`; the `h2` is in the panel header, outside the scroll body.
+- [ ] (2026-11-30) Fit-to-screen styles (page grid, panel max height, sticky `<thead>`,
+      `scroll-padding-top: var(--size-sticky-head-offset)`) apply only inside the shared fit
+      media query; outside it the page scrolls and no panel body has `overflow-y: auto`.
+- [ ] (2026-11-30) In fit mode no element between the panel body and the `<thead>` sets
+      `overflow` (sticky works); the table frame's `overflow: hidden` is dropped there.
+- [ ] (2026-11-30) After a successful add, the new row is revealed in the panel body and focus
+      still returns to Add team member.
+- [ ] (2026-11-30) With 0 or 1 members the panel has no fixed or minimum height and its body
+      has no `tabindex` or `role="region"`.
 - [ ] Layout: SCSS and template implement the table in a `--radius-md` panel with columns name,
       hours, skills, actions at 600 px and up (medium: narrower hours column, chips wrap), the
       stacked cards below 600 px, `h1`, count and the Add button on one line on wide and medium,
@@ -823,6 +907,15 @@ and skill-count limits are not needed in the UI because the API reports them.
 - **Module**: Resource Pool Manager ([blueprint, core module 1](../product/blueprint.md#core-modules),
   FR-2, FR-3); rules in [ADR 0013](../adr/0013-confirmed-skill-aliases-for-matching.md), 503 with
   a `code` extension in [ADR 0023](../adr/0023-application-calls-on-demand-library-facades.md)
+
+> **Moved to its own page (2026-11-30, Draft for Gate 1).** This section now lives on the
+> Skills page at `/skills`, specified in [skills.md](skills.md). skills.md is the source of
+> truth for placement, route, heading levels (`h1` Skills, `h2` panels, `h3` cards), focus
+> targets that named the section heading, tab order, panel behaviour and the load error copy.
+> Everything else here (flow, alias group form, delete confirm, errors, status messages,
+> decisions U2 to U5 and S1 to S7, except S4 which is retired) still applies. Where this
+> section says "on `/resource-pool`" or "rendered by `resource-pool-page`", read "on `/skills`,
+> rendered by `skills-page`".
 
 This section extends the Resource pool screen (§5.1). It adds a **Skills and aliases** section
 to the same page: the alias suggestions to review, the skills panel with pool holder counts, and

@@ -1,0 +1,107 @@
+<div class="page">
+  <div class="page-head">
+    <header class="header">
+      <div class="titles">
+        <h1 #heading class="title" tabindex="-1">Skills</h1>
+        <p class="intro">
+          Skills that mean the same thing count as one once you confirm them as an alias group.
+          Planning uses confirmed groups only.
+        </p>
+      </div>
+      @if (store.loadStatus() === 'loaded') {
+        <div class="actions">
+          <button
+            #suggestButton
+            rmButton
+            type="button"
+            variant="primary"
+            busyLabel="Suggesting…"
+            [busy]="store.isSuggesting()"
+            (click)="suggestAliases()"
+          >
+            Suggest aliases
+          </button>
+          <button
+            #createButton
+            rmButton
+            type="button"
+            variant="secondary"
+            (click)="openCreateForm()"
+          >
+            Create alias group
+          </button>
+        </div>
+      }
+    </header>
+
+    <div class="visually-hidden" role="status">{{ progressAnnouncement() }}</div>
+    <rm-status-message [message]="status.message()" />
+    @if (store.isSuggesting()) {
+      <rm-loading-state [label]="suggestingLabel" />
+    }
+  </div>
+
+  <div class="page-body">
+    @if (isLoading()) {
+      <rm-loading-state [label]="loadingLabel" />
+    } @else {
+      @switch (store.loadStatus()) {
+        @case ('failed') {
+          <rm-error-state
+            [headingLevel]="2"
+            heading="Could not load skills and aliases"
+            message="The ReqMapper API did not respond. Check that it is running, then try again."
+            (retry)="retryLoad()"
+          />
+        }
+        @case ('loaded') {
+          <div class="regions">
+            <rm-alias-suggestions
+              [groups]="store.suggestedGroups()"
+              [suggestAlert]="suggestAlert()"
+              [busyCard]="store.busySuggestion()"
+              [cardErrors]="store.suggestionErrors()"
+              (confirmRequested)="confirmSuggestion($event)"
+              (editRequested)="editSuggestion($event)"
+              (rejectRequested)="rejectSuggestion($event)"
+              (retryRequested)="retrySuggest()"
+              (createRequested)="openCreateForm()"
+            />
+            <rm-skills-panel
+              [skills]="store.skills()"
+              (editGroupRequested)="editGroup($event)"
+              (deleteGroupRequested)="openDeleteDialog($event)"
+            />
+          </div>
+        }
+      }
+    }
+  </div>
+</div>
+
+@if (formTarget(); as target) {
+  <rm-alias-group-form
+    [mode]="target.group === null ? 'create' : 'edit'"
+    [group]="target.group"
+    [poolSkillNames]="poolSkillNames()"
+    [fieldErrors]="store.fieldErrors()"
+    [formError]="store.formError()"
+    [groupGone]="store.isGroupGone()"
+    [saving]="store.isSaving()"
+    (submitted)="saveGroup($event)"
+    (cancelled)="cancelForm()"
+    (fieldEdited)="clearFieldError($event)"
+  />
+}
+
+<rm-confirm-dialog
+  confirmLabel="Delete"
+  busyLabel="Deleting…"
+  [open]="isDeleteOpen()"
+  [heading]="deleteHeading()"
+  [message]="deleteMessage()"
+  [busy]="store.isDeleting()"
+  [error]="store.deleteError()"
+  (confirmed)="confirmDelete()"
+  (cancelled)="cancelDelete()"
+/>

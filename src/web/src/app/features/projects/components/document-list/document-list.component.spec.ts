@@ -1,6 +1,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { setViewport } from '../../../../shared/ui/testing/viewport.testing';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import { setScrollSize } from '../../../../shared/ui/testing/resize-observer.testing';
 import { type DocumentRow, rowFromDocument, uploadingRow } from '../../data-access/document-row';
 import { document as makeDocument } from '../../testing/projects.testing';
 import { DocumentListComponent } from './document-list.component';
@@ -24,6 +25,42 @@ describe('DocumentListComponent', () => {
   afterEach(() => {
     window.document.body.replaceChildren();
     setViewport('narrow');
+  });
+
+  describe('in a fit panel', () => {
+    it('puts the heading in the panel header, outside the scrolling body', async () => {
+      const { root } = await render([rowFromDocument(makeDocument({ id: 'a' }))]);
+
+      const panel = requireElement(root, 'rm-fit-panel', HTMLElement);
+
+      expect(requireElement(panel, '.header h2', HTMLElement).id).toBe('documents-heading');
+      expect(panel.querySelector('.body h2')).toBeNull();
+      expect(requireElement(panel, '.body', HTMLElement).hasAttribute('tabindex')).toBe(false);
+    });
+
+    it('scrolls a row into view without moving focus when the body overflows', async () => {
+      const { fixture, root } = await render([rowFromDocument(makeDocument({ id: 'a' }))]);
+      setScrollSize(requireElement(root, '.body', HTMLElement), 600, 200);
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+      const before = window.document.activeElement;
+
+      fixture.componentInstance.reveal('a');
+
+      const button = requireElement(root, 'button[data-row-key="a"]', HTMLButtonElement);
+      expect(scrollIntoView.mock.contexts).toContain(button);
+      expect(window.document.activeElement).toBe(before);
+      scrollIntoView.mockRestore();
+    });
+
+    it('does not scroll when the body does not overflow', async () => {
+      const { fixture } = await render([rowFromDocument(makeDocument({ id: 'a' }))]);
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+
+      fixture.componentInstance.reveal('a');
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      scrollIntoView.mockRestore();
+    });
   });
 
   describe('at 600px and wider', () => {
@@ -133,7 +170,7 @@ describe('DocumentListComponent', () => {
   it('says there are no documents yet', async () => {
     const { root } = await render([]);
 
-    expect(root.querySelector('h2')?.textContent).toBe('Documents (0)');
+    expect(root.querySelector('h2')?.textContent.trim()).toBe('Documents (0)');
     expect(root.textContent).toContain(
       'No documents yet. Use Add requirements to upload a file or paste text.',
     );
@@ -146,7 +183,7 @@ describe('DocumentListComponent', () => {
       rowFromDocument(makeDocument({ id: 'b', fileName: 'b.md' })),
     ]);
 
-    expect(root.querySelector('h2')?.textContent).toBe('Documents (2)');
+    expect(root.querySelector('h2')?.textContent.trim()).toBe('Documents (2)');
     expect(root.querySelector('h2')?.id).toBe('documents-heading');
     expect(root.querySelector('ul')?.getAttribute('aria-labelledby')).toBe('documents-heading');
     expect(root.querySelectorAll('li')).toHaveLength(2);

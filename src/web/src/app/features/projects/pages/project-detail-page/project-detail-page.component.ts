@@ -15,6 +15,7 @@ import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
+import { FitPanel } from '../../../../shared/ui/fit-panel/fit-panel';
 import { FileDropZone } from '../../../../shared/ui/file-drop-zone/file-drop-zone';
 import { LoadingState } from '../../../../shared/ui/loading-state/loading-state';
 import { StatusMessage } from '../../../../shared/ui/status-message/status-message';
@@ -48,6 +49,7 @@ import { ProjectDetailFocus } from './project-detail-focus';
     DocumentListComponent,
     ErrorState,
     FileDropZone,
+    FitPanel,
     LoadingState,
     PasteTextFormComponent,
     ProjectFormComponent,
@@ -202,15 +204,19 @@ export class ProjectDetailPageComponent {
   }
 
   protected addFiles(files: File[]): void {
+    const countBefore = this.rows.rows().length;
     this.intake.addFiles(this.projectId(), files);
+    this.focus.revealFirstNewRow(countBefore);
   }
 
   protected async addPastedText(text: string): Promise<void> {
+    const countBefore = this.rows.rows().length;
     const outcome = await this.intake.addPastedText(this.projectId(), text);
     if (outcome === 'accepted') {
       this.clearPaste.update((count) => count + 1);
     }
     this.focus.afterPasteHandled();
+    this.focus.revealFirstNewRow(countBefore);
   }
 
   protected cancelUpload(key: string): void {

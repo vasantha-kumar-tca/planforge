@@ -254,6 +254,7 @@ describe('SkillAliasStore', () => {
       expect(store.suggestedGroups()).toEqual([second]);
       expect(status.message()).toBe('Confirmed the alias group .NET. Skill counts are updated.');
       expect(store.busySuggestion()).toBeNull();
+      expect(store.lastChangedGroupId()).toBe('g-1');
     });
 
     it('is busy with the pressed action while the request runs', async () => {
@@ -364,6 +365,15 @@ describe('SkillAliasStore', () => {
       expect(api.createAliasGroup).toHaveBeenCalledWith(request);
       expect(status.message()).toBe('Created the alias group .NET. Skill counts are updated.');
       expect(store.isSaving()).toBe(false);
+      expect(store.lastChangedGroupId()).toBe(confirmed.id);
+    });
+
+    it('reports no changed group when the save fails', async () => {
+      api.createAliasGroup.mockReturnValue(throwError(() => problem(400)));
+
+      await store.createGroup(request);
+
+      expect(store.lastChangedGroupId()).toBeNull();
     });
 
     it('is saving while the request runs', async () => {

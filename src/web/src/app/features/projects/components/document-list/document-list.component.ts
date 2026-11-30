@@ -12,22 +12,22 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { FitPanel } from '../../../../shared/ui/fit-panel/fit-panel';
 import { MEDIUM_AND_UP_QUERY, matchesMedia } from '../../../../shared/ui/media-query';
 import { type DocumentRow } from '../../data-access/document-row';
 import { DocumentRowComponent } from '../document-row/document-row.component';
 import { type RowAction } from '../document-row/document-row-view';
 
 /**
- * The Documents list: a heading with the count, then a data table (from 600 px) or cards, or a
- * line saying there are none. It
- * reports which row button was pressed, by the row's `key`. Pages move focus with
+ * The Documents list: a fit panel with the count as its heading, then a data table (from 600 px)
+ * or cards, or a line saying there are none. It reports which row button was pressed, by the row's `key`. Pages move focus with
  * `focusAction` and `focusFirstAction`; the list itself only hands focus from a Cancel upload
  * button to the Delete button that replaces it when the upload is stored, and from the table or
  * the cards to its heading when the screen width swaps one for the other.
  */
 @Component({
   selector: 'rm-document-list',
-  imports: [DocumentRowComponent],
+  imports: [DocumentRowComponent, FitPanel],
   templateUrl: './document-list.component.html',
   styleUrl: './document-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,6 +45,7 @@ export class DocumentListComponent {
   protected readonly heading = computed(() => `Documents (${String(this.rows().length)})`);
 
   private readonly titleElement = viewChild.required<ElementRef<HTMLElement>>('titleElement');
+  private readonly panel = viewChild.required(FitPanel);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -68,6 +69,14 @@ export class DocumentListComponent {
     this.buttonsOf(key)
       .find((button) => button.dataset['action'] === action)
       ?.focus();
+  }
+
+  /** Scrolls a row into view in the panel body; focus does not move. */
+  reveal(key: string): void {
+    const button = this.buttonsOf(key).at(0);
+    if (button !== undefined) {
+      this.panel().reveal(button);
+    }
   }
 
   /** Focuses the first button of a row, or nothing when the row is not in the list. */

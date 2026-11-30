@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import { setScrollSize } from '../../../../shared/ui/testing/resize-observer.testing';
 import { ResourcePoolApiService } from '../../data-access/resource-pool-api.service';
 import { ResourcePoolStatusStore } from '../../data-access/resource-pool-status.store';
 import { SkillAliasStore } from '../../data-access/skill-alias.store';
@@ -10,7 +11,7 @@ import {
   type SkillAliasGroup,
   type SkillAliasSuggestionsResponse,
 } from '../../models/skill-alias.model';
-import { SkillsAliasesSectionComponent } from './skills-aliases-section.component';
+import { SkillsPageComponent } from './skills-page.component';
 
 const priyaOnly: PoolSkill[] = [
   { name: '.NET', holderCount: 1, aliasGroupId: null, aliases: [] },
@@ -44,7 +45,7 @@ function problem(status: number, extra: Record<string, unknown> = {}): HttpError
   return new HttpErrorResponse({ status, error: { title: 'Problem', status, ...extra } });
 }
 
-describe('SkillsAliasesSectionComponent', () => {
+describe('SkillsPageComponent', () => {
   const api = {
     getPoolSkills: vi.fn<ResourcePoolApiService['getPoolSkills']>(),
     listAliasGroups: vi.fn<ResourcePoolApiService['listAliasGroups']>(),
@@ -55,7 +56,7 @@ describe('SkillsAliasesSectionComponent', () => {
     rejectAliasGroup: vi.fn<ResourcePoolApiService['rejectAliasGroup']>(),
     suggestAliases: vi.fn<ResourcePoolApiService['suggestAliases']>(),
   };
-  let fixture: ComponentFixture<SkillsAliasesSectionComponent>;
+  let fixture: ComponentFixture<SkillsPageComponent>;
 
   function root(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -80,7 +81,7 @@ describe('SkillsAliasesSectionComponent', () => {
   }
 
   function cardNames(): string[] {
-    return Array.from(root().querySelectorAll('rm-alias-suggestions li h4')).map((h) => text(h));
+    return Array.from(root().querySelectorAll('rm-alias-suggestions li h3')).map((h) => text(h));
   }
 
   function named(label: string): HTMLButtonElement {
@@ -130,9 +131,13 @@ describe('SkillsAliasesSectionComponent', () => {
   ): Promise<void> {
     api.getPoolSkills.mockReturnValue(of({ skills }));
     api.listAliasGroups.mockReturnValue(of(groups));
-    fixture = TestBed.createComponent(SkillsAliasesSectionComponent);
+    fixture = TestBed.createComponent(SkillsPageComponent);
     await fixture.whenStable();
   }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   beforeEach(() => {
     Object.values(api).forEach((method) => {
@@ -151,7 +156,7 @@ describe('SkillsAliasesSectionComponent', () => {
     it('has its status region before loading starts and shows the loading label in it', async () => {
       api.getPoolSkills.mockReturnValue(new Subject());
       api.listAliasGroups.mockReturnValue(new Subject());
-      fixture = TestBed.createComponent(SkillsAliasesSectionComponent);
+      fixture = TestBed.createComponent(SkillsPageComponent);
       await fixture.whenStable();
 
       const region = requireElement(root(), '[role="status"]', HTMLElement);
@@ -164,7 +169,7 @@ describe('SkillsAliasesSectionComponent', () => {
     it('shows the error state with Try again when a request fails, and reloads on Try again', async () => {
       api.getPoolSkills.mockReturnValue(throwError(() => problem(500)));
       api.listAliasGroups.mockReturnValue(of([]));
-      fixture = TestBed.createComponent(SkillsAliasesSectionComponent);
+      fixture = TestBed.createComponent(SkillsPageComponent);
       await fixture.whenStable();
 
       const alert = requireElement(root(), '[role="alert"]', HTMLElement);
@@ -179,7 +184,7 @@ describe('SkillsAliasesSectionComponent', () => {
       await click(requireElement(alert, 'button', HTMLButtonElement));
 
       expect(rowNames()).toEqual(['.NET', 'ASP.NET Core', 'C#']);
-      expect(document.activeElement).toBe(requireElement(root(), 'h2', HTMLElement));
+      expect(document.activeElement).toBe(requireElement(root(), 'h1', HTMLElement));
     });
 
     it('shows the empty skills text and both actions when there are no skills', async () => {
@@ -200,23 +205,24 @@ describe('SkillsAliasesSectionComponent', () => {
   });
 
   describe('structure', () => {
-    it('labels the section by its h2 and puts the two regions under it as h3', async () => {
+    it('has the page h1, the two panels as h2 and the card names as h3', async () => {
       await open([dotNet]);
 
-      const section = requireElement(root(), 'section', HTMLElement);
-      const h2 = requireElement(root(), 'h2', HTMLElement);
-      const h3s = Array.from(root().querySelectorAll('h3')).map((h) => text(h));
+      const h1s = Array.from(root().querySelectorAll('h1')).map((h) => text(h));
+      const h2s = Array.from(root().querySelectorAll('h2'))
+        .filter((h) => h.closest('dialog') === null)
+        .map((h) => text(h));
 
-      expect(text(h2)).toBe('Skills and aliases');
-      expect(section.getAttribute('aria-labelledby')).toBe(h2.id);
-      expect(h3s).toEqual(['Alias suggestions to review', 'Skills in the pool']);
-      expect(Array.from(root().querySelectorAll('h4')).map((h) => text(h))).toEqual(['.NET']);
+      expect(h1s).toEqual(['Skills']);
+      expect(h2s).toEqual(['Alias suggestions to review', 'Skills in the pool']);
+      expect(Array.from(root().querySelectorAll('h3')).map((h) => text(h))).toEqual(['.NET']);
+      expect(root().querySelectorAll('rm-fit-panel')).toHaveLength(2);
     });
 
     it('keeps the empty-skills state one level under the Skills in the pool heading', async () => {
       await open([], []);
 
-      const empty = requireElement(root(), 'rm-skills-panel rm-empty-state h4', HTMLElement);
+      const empty = requireElement(root(), 'rm-skills-panel rm-empty-state h3', HTMLElement);
 
       expect(text(empty)).toBe('No skills yet');
       expect(root().querySelector('rm-skills-panel rm-empty-state h2')).toBeNull();
@@ -229,20 +235,33 @@ describe('SkillsAliasesSectionComponent', () => {
       );
       await click(labelled('Suggest aliases'));
 
-      const alert = requireElement(root(), 'rm-alias-suggestions [role="alert"] h4', HTMLElement);
+      const alert = requireElement(root(), 'rm-alias-suggestions [role="alert"] h3', HTMLElement);
 
       expect(text(alert)).toBe('Suggestions are not available');
     });
 
-    it('puts the load error one level under the section h2', async () => {
+    it('puts the load error under the page h1 as an h2', async () => {
       api.getPoolSkills.mockReturnValue(throwError(() => problem(500)));
       api.listAliasGroups.mockReturnValue(of([]));
-      fixture = TestBed.createComponent(SkillsAliasesSectionComponent);
+      fixture = TestBed.createComponent(SkillsPageComponent);
       await fixture.whenStable();
 
-      const heading = requireElement(root(), '[role="alert"] h3', HTMLElement);
+      const heading = requireElement(root(), '[role="alert"] h2', HTMLElement);
 
       expect(text(heading)).toBe('Could not load skills and aliases');
+      expect(root().querySelector('rm-fit-panel')).toBeNull();
+    });
+
+    it('makes no panel focusable while its content fits (one item, no overflow)', async () => {
+      await open([dotNet], grouped);
+
+      const bodies = Array.from(root().querySelectorAll('rm-fit-panel .body'));
+
+      expect(bodies).toHaveLength(2);
+      for (const body of bodies) {
+        expect(body.hasAttribute('tabindex')).toBe(false);
+        expect(body.hasAttribute('role')).toBe(false);
+      }
     });
 
     it('introduces the section and puts Suggest aliases before Create alias group', async () => {
@@ -435,7 +454,7 @@ describe('SkillsAliasesSectionComponent', () => {
       await click(named('Confirm alias group .NET'));
 
       expect(root().querySelector('rm-alias-suggestions')).toBeNull();
-      expect(document.activeElement).toBe(requireElement(root(), 'h2', HTMLElement));
+      expect(document.activeElement).toBe(requireElement(root(), 'h1', HTMLElement));
     });
 
     it('focuses the section heading after Delete', async () => {
@@ -446,7 +465,7 @@ describe('SkillsAliasesSectionComponent', () => {
       await click(named('Delete alias group .NET'));
       await click(deleteDialogButton('Delete'));
 
-      expect(document.activeElement).toBe(requireElement(root(), 'h2', HTMLElement));
+      expect(document.activeElement).toBe(requireElement(root(), 'h1', HTMLElement));
     });
   });
 
@@ -467,6 +486,25 @@ describe('SkillsAliasesSectionComponent', () => {
         'Alias group. Also counts: C#, ASP.NET Core',
       );
       expect(status()).toBe('Confirmed the alias group .NET. Skill counts are updated.');
+    });
+
+    it('scrolls the confirmed group row into view without moving focus', async () => {
+      await open([dotNet]);
+      setScrollSize(requireElement(root(), 'rm-skills-panel .body', HTMLElement), 600, 200);
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+      api.confirmAliasGroup.mockReturnValue(of({ ...dotNet, status: 'Confirmed' }));
+      api.getPoolSkills.mockReturnValue(of({ skills: grouped }));
+      api.listAliasGroups.mockReturnValue(of([{ ...dotNet, status: 'Confirmed' }]));
+
+      await click(named('Confirm alias group .NET'));
+
+      const row = requireElement(
+        root(),
+        'rm-skills-panel li[data-row-group-id="g-1"]',
+        HTMLElement,
+      );
+      expect(scrollIntoView.mock.contexts).toContain(row);
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
     });
 
     it('shows Confirming… while in flight', async () => {
@@ -506,7 +544,7 @@ describe('SkillsAliasesSectionComponent', () => {
       await click(named('Confirm alias group .NET'));
 
       expect(document.activeElement).toBe(
-        requireElement(root(), 'rm-alias-suggestions h3', HTMLElement),
+        requireElement(root(), 'rm-alias-suggestions h2', HTMLElement),
       );
     });
 
@@ -675,6 +713,28 @@ describe('SkillsAliasesSectionComponent', () => {
       expect(document.activeElement).toBe(labelled('Create alias group'));
     });
 
+    it('scrolls the new group row into view, leaving focus on Create alias group', async () => {
+      await open();
+      setScrollSize(requireElement(root(), 'rm-skills-panel .body', HTMLElement), 600, 200);
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+      await click(labelled('Create alias group'));
+      await type(requireElement(root(), 'dialog input[id$="-name"]', HTMLInputElement), '.NET');
+      await type(requireElement(root(), 'dialog input[id$="-alias-1"]', HTMLInputElement), 'C#');
+      api.createAliasGroup.mockReturnValue(of({ ...dotNet, status: 'Confirmed' }));
+      api.getPoolSkills.mockReturnValue(of({ skills: grouped }));
+      api.listAliasGroups.mockReturnValue(of([{ ...dotNet, status: 'Confirmed' }]));
+
+      await click(labelled('Create group'));
+
+      const row = requireElement(
+        root(),
+        'rm-skills-panel li[data-row-group-id="g-1"]',
+        HTMLElement,
+      );
+      expect(scrollIntoView.mock.contexts).toContain(row);
+      expect(document.activeElement).toBe(labelled('Create alias group'));
+    });
+
     it('keeps the dialog open with the API errors and the draft when the API says no', async () => {
       await open();
       await click(labelled('Create alias group'));
@@ -747,7 +807,7 @@ describe('SkillsAliasesSectionComponent', () => {
       expect(api.listAliasGroups).toHaveBeenCalledTimes(1);
       expect(rowNames()).toEqual(['.NET', 'ASP.NET Core', 'C#']);
       expect(document.activeElement).toBe(
-        requireElement(root(), 'rm-skills-panel h3', HTMLElement),
+        requireElement(root(), 'rm-skills-panel h2', HTMLElement),
       );
     });
 
@@ -792,7 +852,7 @@ describe('SkillsAliasesSectionComponent', () => {
         'Deleted the alias group .NET. Its skills are counted separately again.',
       );
       expect(document.activeElement).toBe(
-        requireElement(root(), 'rm-skills-panel h3', HTMLElement),
+        requireElement(root(), 'rm-skills-panel h2', HTMLElement),
       );
     });
 

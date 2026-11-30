@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Button } from '../../../../shared/ui/button/button';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
+import { FitPanel } from '../../../../shared/ui/fit-panel/fit-panel';
 import { nextUniqueId } from '../../../../shared/ui/unique-id';
 import { type PoolSkill } from '../../models/skill-alias.model';
 
@@ -47,7 +48,7 @@ function toRow(skill: PoolSkill): SkillRow {
  */
 @Component({
   selector: 'rm-skills-panel',
-  imports: [Button, EmptyState],
+  imports: [Button, EmptyState, FitPanel],
   templateUrl: './skills-panel.component.html',
   styleUrl: './skills-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,9 +64,25 @@ export class SkillsPanelComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly panel = viewChild.required(FitPanel);
 
   focusHeading(): void {
     this.heading().nativeElement.focus();
+  }
+
+  /**
+   * Scrolls a group's row into view in the panel without moving focus, so a changed total is
+   * visible next to the list the user is working in. Returns false when the row is not shown.
+   */
+  revealRow(aliasGroupId: string): boolean {
+    const row = Array.from(
+      this.host.nativeElement.querySelectorAll<HTMLElement>('li[data-row-group-id]'),
+    ).find((candidate) => candidate.dataset['rowGroupId'] === aliasGroupId);
+    if (row === undefined) {
+      return false;
+    }
+    this.panel().reveal(row);
+    return true;
   }
 
   /** Moves focus to a group row's Edit or Delete, found by group id. Returns false when absent. */

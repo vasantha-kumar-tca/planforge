@@ -11,6 +11,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'skills',
+    loadChildren: () =>
+      import('./features/resource-pool/resource-pool.routes').then(
+        (module) => module.SKILLS_ROUTES,
+      ),
+  },
+  {
     path: 'projects',
     loadChildren: () =>
       import('./features/projects/projects.routes').then((module) => module.PROJECTS_ROUTES),

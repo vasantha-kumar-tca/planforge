@@ -14,6 +14,7 @@ import { Button } from '../../../../shared/ui/button/button';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { LoadingState } from '../../../../shared/ui/loading-state/loading-state';
+import { StatusMessage } from '../../../../shared/ui/status-message/status-message';
 import { AliasGroupFormComponent } from '../../components/alias-group-form/alias-group-form.component';
 import { AliasSuggestionsComponent } from '../../components/alias-suggestions/alias-suggestions.component';
 import { SkillsPanelComponent } from '../../components/skills-panel/skills-panel.component';
@@ -35,13 +36,13 @@ interface AliasFormTarget {
 }
 
 /**
- * The "Skills and aliases" section of the Resource Pool screen. Like the page it decides what is
- * shown, which dialog is open and where focus goes; the store does the work and the components
- * only show things and report what the user asked for. Its outcomes are announced through the
- * page's status line (the shared `ResourcePoolStatusStore`).
+ * The Skills screen: alias suggestions to review, the skills in the pool with their holder counts,
+ * and the alias group dialogs. It decides what is shown, which dialog is open and where focus goes;
+ * the store does the work and the components only show things and report what the user asked for.
+ * Outcomes are announced through the status line (the shared `ResourcePoolStatusStore`).
  */
 @Component({
-  selector: 'rm-skills-aliases-section',
+  selector: 'rm-skills-page',
   imports: [
     AliasGroupFormComponent,
     AliasSuggestionsComponent,
@@ -50,13 +51,16 @@ interface AliasFormTarget {
     ErrorState,
     LoadingState,
     SkillsPanelComponent,
+    StatusMessage,
   ],
-  templateUrl: './skills-aliases-section.component.html',
-  styleUrl: './skills-aliases-section.component.scss',
+  templateUrl: './skills-page.component.html',
+  styleUrl: './skills-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SkillsAliasesSectionComponent implements OnInit {
+export class SkillsPageComponent implements OnInit {
   protected readonly store = inject(SkillAliasStore);
+  protected readonly loadingLabel = LOADING_LABEL;
+  protected readonly suggestingLabel = SUGGESTING_LABEL;
 
   protected readonly formTarget = signal<AliasFormTarget | null>(null);
   protected readonly deleting = signal<SkillAliasGroup | null>(null);
@@ -64,7 +68,7 @@ export class SkillsAliasesSectionComponent implements OnInit {
   protected readonly isLoading = computed(
     () => this.store.loadStatus() === 'idle' || this.store.loadStatus() === 'loading',
   );
-  /** What the live region announces and the loading panel shows; empty when nothing is in flight. */
+  /** What the live region announces; empty when nothing is in flight. */
   protected readonly progressAnnouncement = computed(() => {
     if (this.isLoading()) {
       return LOADING_LABEL;
@@ -87,7 +91,7 @@ export class SkillsAliasesSectionComponent implements OnInit {
       `${joinWithAnd(this.deleting()?.aliases ?? [])} will be counted as separate skills again. Team members keep their skills.`,
   );
 
-  private readonly status = inject(ResourcePoolStatusStore);
+  protected readonly status = inject(ResourcePoolStatusStore);
   private readonly injector = inject(Injector);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly suggestButton = viewChild<string, ElementRef<HTMLElement>>('suggestButton', {
@@ -154,10 +158,11 @@ export class SkillsAliasesSectionComponent implements OnInit {
         : await this.store.updateGroup(target.group.id, request);
     if (outcome === 'saved') {
       this.closeForm(target);
+      this.revealChangedRow();
     }
   }
 
-  /** Cancel, Escape, or Close after "no longer exists" (which also reloads the section). */
+  /** Cancel, Escape, or Close after "no longer exists" (which also reloads the page). */
   protected async cancelForm(): Promise<void> {
     const target = this.formTarget();
     if (target === null) {
@@ -226,6 +231,22 @@ export class SkillsAliasesSectionComponent implements OnInit {
     this.focusAfterRender(() => {
       this.focusAfterSuggestionHandled(position);
     });
+    if (outcome === 'done') {
+      this.revealChangedRow();
+    }
+  }
+
+  /** After a confirm or a save, shows the changed group's row in the skills panel; focus stays put. */
+  private revealChangedRow(): void {
+    afterNextRender(
+      () => {
+        const groupId = this.store.lastChangedGroupId();
+        if (groupId !== null) {
+          this.skillsPanel()?.revealRow(groupId);
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   /** The Confirm of the card now in that position, else the previous card's, else the heading. */
@@ -245,7 +266,7 @@ export class SkillsAliasesSectionComponent implements OnInit {
     this.formTarget.set({ group });
   }
 
-  /** Closes the dialog and returns focus to what opened it; `null` skips the focus (the section reloads). */
+  /** Closes the dialog and returns focus to what opened it; `null` skips the focus (the page reloads). */
   private closeForm(target: AliasFormTarget | null): void {
     this.formTarget.set(null);
     this.store.clearFormErrors();
@@ -256,7 +277,7 @@ export class SkillsAliasesSectionComponent implements OnInit {
     }
   }
 
-  /** The opener's Edit button, or the create button; the region heading when a reload removed it. */
+  /** The opener's Edit button, or the create button; the panel heading when a reload removed it. */
   private focusFormOpener(group: SkillAliasGroup | null): void {
     if (group === null) {
       this.createButton()?.nativeElement.focus();
@@ -275,7 +296,7 @@ export class SkillsAliasesSectionComponent implements OnInit {
     }
   }
 
-  /** Runs `focus` after the next render; when the section failed to reload, focuses its heading. */
+  /** Runs `focus` after the next render; when the page failed to reload, focuses its heading. */
   private focusAfterRender(focus: () => void): void {
     afterNextRender(
       () => {

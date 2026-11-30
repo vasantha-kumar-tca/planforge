@@ -66,6 +66,9 @@
   --size-border-invalid: 2px;
   --size-progress-height: 0.375rem;
   --size-border-drop-zone: 1px;
+  // Fit-to-screen mode: the smallest panel row, and the room a sticky table header takes.
+  --size-fit-content-min: 16rem;
+  --size-sticky-head-offset: 3rem;
 
   // Typography
   --font-family-base:

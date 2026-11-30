@@ -58,7 +58,7 @@ describe('AliasSuggestionsComponent', () => {
   it('renders one card per group in the order given, with its name and aliases', async () => {
     await render([js, dotNet]);
 
-    expect(cards().map((card) => text(card.querySelector('h4')))).toEqual(['JavaScript', '.NET']);
+    expect(cards().map((card) => text(card.querySelector('h3')))).toEqual(['JavaScript', '.NET']);
     expect(text(cards()[1]?.querySelector('.aliases'))).toBe('Same skill as: C#, ASP.NET Core');
   });
 
@@ -71,10 +71,10 @@ describe('AliasSuggestionsComponent', () => {
     expect(text(root().querySelector('.count'))).toBe(label);
   });
 
-  it('labels the list by the "Alias suggestions to review" h3, with card names as h4', async () => {
+  it('labels the list by the "Alias suggestions to review" h2, with card names as h3', async () => {
     await render([dotNet]);
 
-    const heading = root().querySelector('h3');
+    const heading = root().querySelector('h2');
     const list = root().querySelector('ul');
 
     expect(heading?.textContent.trim()).toBe('Alias suggestions to review');
@@ -185,7 +185,7 @@ describe('AliasSuggestionsComponent', () => {
 
       const alert = cards()[0]?.querySelector('[role="alert"]');
 
-      expect(alert?.textContent).toBe(`Error: ${message}`);
+      expect(alert?.textContent.trim()).toBe(`Error: ${message}`);
       expect(alert?.querySelector('.visually-hidden')?.textContent).toBe('Error: ');
       expect(cards()[1]?.querySelector('[role="alert"]')).toBeNull();
     });
@@ -254,7 +254,7 @@ describe('AliasSuggestionsComponent', () => {
 
       fixture.componentInstance.focusHeading();
 
-      expect(document.activeElement).toBe(root().querySelector('h3'));
+      expect(document.activeElement).toBe(root().querySelector('h2'));
     });
   });
 });

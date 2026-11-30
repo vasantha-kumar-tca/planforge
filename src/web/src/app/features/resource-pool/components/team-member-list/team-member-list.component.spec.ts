@@ -146,6 +146,20 @@ describe('TeamMemberListComponent', () => {
     ]);
   });
 
+  describe('rowElement', () => {
+    it('gives the element of the member with that id, for the panel to reveal', async () => {
+      await render([rahul, mei]);
+
+      expect(fixture.componentInstance.rowElement('id-mei')).toBe(buttonNamed('Edit Mei Lin'));
+    });
+
+    it('gives nothing for an id that is not listed', async () => {
+      await render([rahul]);
+
+      expect(fixture.componentInstance.rowElement('id-mei')).toBeUndefined();
+    });
+  });
+
   describe('focusAction', () => {
     it('focuses the Edit or Delete button of the member with that id', async () => {
       await render([rahul, mei]);

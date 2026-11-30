@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Button } from '../../../../shared/ui/button/button';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
+import { FitPanel } from '../../../../shared/ui/fit-panel/fit-panel';
 import { nextUniqueId } from '../../../../shared/ui/unique-id';
 import {
   type SuggestAlertCopy,
@@ -46,7 +47,7 @@ interface SuggestionCard {
  */
 @Component({
   selector: 'rm-alias-suggestions',
-  imports: [Button, ErrorState],
+  imports: [Button, ErrorState, FitPanel],
   templateUrl: './alias-suggestions.component.html',
   styleUrl: './alias-suggestions.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,15 +1,29 @@
+@use 'fit-panel';
+
+// The panel is the grid item of the page, so the host adds no box of its own.
 :host {
-  display: block;
+  display: contents;
+}
+
+.header {
+  @include fit-panel.header;
+}
+
+.panel-body {
+  @include fit-panel.body;
 }
 
 .heading {
-  margin: 0 0 var(--space-2);
-  font-size: var(--font-size-lg);
+  margin: 0;
 }
 
 .none,
 .count {
-  margin: 0 0 var(--space-3);
+  margin: 0;
+}
+
+.count {
+  margin-top: var(--space-1);
 }
 
 .none {

@@ -1,0 +1,24 @@
+// Spacing inside a fit-to-screen panel (docs/ux/design-system.md, "Panel"), shared by every
+// component that fills one. `rm-fit-panel` owns the frame, the scrolling and the overflow
+// measurement; the component that projects content owns the padding of that content.
+// Use: @use 'fit-panel'; then @include fit-panel.header; or @include fit-panel.body.
+@use 'breakpoints' as bp;
+
+// The heading, count or explanation at the top of the panel; it never scrolls.
+@mixin header {
+  padding: var(--space-4) var(--space-4) var(--space-3);
+
+  @media (min-width: bp.$breakpoint-medium) {
+    padding-inline: var(--space-5);
+  }
+}
+
+// Cards, text or a form block in the scrolling body (a table runs edge to edge and skips this).
+@mixin body {
+  padding: 0 var(--space-4) var(--space-4);
+
+  @media (min-width: bp.$breakpoint-medium) {
+    padding-inline: var(--space-5);
+    padding-bottom: var(--space-5);
+  }
+}

@@ -20,6 +20,13 @@
   through the shared tokens and the one-line page header. §5.3 to §5.5 (dialogs) change only
   through the shared styles.
 
+- **Fit-to-screen panels (Draft, for Gate 1, 2026-11-30)**: on wide, tall windows the projects
+  list (§5.1), the Documents panel and the Add requirements panel (§5.2) become *Fit-to-screen
+  panels* ([design system](design-system.md#fit-to-screen-panel)): a long list scrolls inside
+  its panel while the headers and actions stay in view. See "Fit-to-screen mode" in §5.1 and
+  §5.2 and the new checklist items in §6. The nav gains "Skills" between Resource pool and
+  Projects ([skills.md](skills.md)). No copy, data or behaviour changes otherwise.
+
 Out of scope for these screens: analysis and planning steps, plan versions, sample documents,
 and `.pdf`, `.docx` and `.pptx` files (a separate backlog item). The copy and the accepted-type
 list are built so those formats can be added without changing the screens (§5.2 "Accepted
@@ -263,8 +270,9 @@ shown.
 
 **Keyboard and focus**
 
-- **Tab order**: skip link → nav (Resource pool, Projects) → Create project → per project, in
-  list order: name link, Edit, Delete. Empty state: … → Create project. Error: … → Try again.
+- **Tab order**: skip link → nav (Resource pool, Skills, Projects) → Create project → list panel
+  body (fit-to-screen mode only, while it overflows) → per project, in list order: name link,
+  Edit, Delete. Empty state: … → Create project. Error: … → Try again.
 - **Keys**: Enter opens a project link; Enter or Space activate buttons. No custom shortcuts.
 - **Focus after create dialog Cancel**: the Create project button that opened it. After a
   successful create: the detail page's `h1` (§5.2).
@@ -288,6 +296,21 @@ shown.
 - **Narrow**: padding `--space-4`; header stacks, Create project full width. Each project is a
   card (`--radius-md`, `--shadow-raised`): name, "12 weeks · 2 documents", updated, then Edit
   and Delete at equal width. No sideways scrolling at 320 px.
+
+**Fit-to-screen mode (2026-11-30, Draft for Gate 1)**: only at wide widths (≥ 1024 px) and at
+least 640 px tall; outside it the layout above applies and the page scrolls.
+
+- The page is a grid filling `<main>`: page header, status region and status line (`auto`), then
+  the panel row `minmax(var(--size-fit-content-min), 1fr)`; bottom padding `--space-6`.
+- The list panel is an `rm-fit-panel` **without a visible header**: the page header already holds
+  the `h1`, the count and Create project, which stay in view. The visually hidden `h2` "Your
+  projects" stays first in the panel, outside the scroll body, and names the scroll region
+  (`labelledBy` its id).
+- A long list (30 projects) scrolls inside the panel body; while it overflows the body is a
+  focusable region named "Your projects".
+- Empty, loading, error and one project: the panel is as tall as its content; no scroll region.
+- Focus moved to a row's link or Edit button (after edit or delete) is scrolled into view by
+  `focus()`. A successful create navigates to the detail page, so no reveal is needed.
 
 **Copy**
 
@@ -593,13 +616,14 @@ enforces.
 
 **Keyboard and focus**
 
-- **Tab order** (documents first, 2026-11-30): skip link → nav → Back to projects → Edit → per
-  document row, in list order: its action buttons (Cancel upload; or Retry upload, Remove; or
+- **Tab order** (documents first, 2026-11-30): skip link → nav → Back to projects → Edit →
+  Documents panel body (fit-to-screen mode only, while it overflows) → per document row, in list order: its action buttons (Cancel upload; or Retry upload, Remove; or
   Refresh status, Delete; or Delete) → Choose files → Requirements text → Add text. Rows
   themselves, progress bars and status text are not focusable; screen reader users read them in
   the table (name as row header, then Size, Stage) or list. With many documents the Add
   requirements controls are far down the tab order; the skip link does not help here, so the
-  page does not add one.
+  page does not add one. In fit-to-screen mode the Add requirements panel body sits between the
+  last document row and Choose files, and is a tab stop only while it overflows.
 - **Keys**: Enter or Space on Choose files opens the picker; Enter in the text area adds a new
   line (it does not submit; Add text submits). No custom shortcuts; drag and drop is never the
   only way (WCAG 2.5.7).
@@ -658,6 +682,55 @@ enforces.
   followed by the Add requirements panel; the drop zone shows only the button and hint; Add
   text is full width. Long file names wrap (`overflow-wrap: anywhere`), never truncate. No
   sideways scrolling at 320 px.
+
+**Fit-to-screen mode (2026-11-30, Draft for Gate 1)**: only at wide widths (≥ 1024 px) and at
+least 640 px tall; outside it (medium, narrow, shorter windows, 200 % zoom) the layout above
+applies, panels size to their content and the page scrolls.
+
+```
++------------------------------------------------------------------------------------------+
+| ReqMapper (serif)     Resource pool  Skills  [Projects]                       56 px bar   |
++------------------------------------------------------------------------------------------+
+| Back to projects                                                                          |
+| h1 Billing portal  12 weeks                                                       [Edit]  |
+| (status line)                                                                             |
+| .------------------------------------------------------------.  .----------------------. |
+| | h2 Documents (30)                                          |  | h2 Add requirements  | |  <- headers stay
+| |------------------------------------------------------------|  | Add the requirements | |
+| | Name                     Size   Stage                      |  |----------------------| |  <- sticky thead
+| | scope.md                12 KB   (check) Ready: 14 chunks   |  | h3 Upload files      | |
+| |                                                    Delete  |  | [drop zone]          | |  <- bodies scroll
+| | notes.txt                3 KB   (bar) Extracting 45 %      |  | h3 Paste text        | |
+| | ...                                                        |  | [text area]          | |
+| | api.md                   8 KB   (clock) Queued      Delete v |  | [Add text]         v | |
+| '------------------------------------------------------------'  '----------------------' |
+|                                                             (--space-6 to the window edge)|
++------------------------------------------------------------------------------------------+
+```
+
+- **Layout**: the page is a grid filling `<main>`: back link, page header, status region and
+  status line (`auto`), then the panel row `minmax(var(--size-fit-content-min), 1fr)` holding the
+  two columns as today (`minmax(0, 1fr)` and `20rem`, gap `--space-6`). Bottom padding
+  `--space-6`. Each panel is top-aligned and as tall as its content, at most the row's height.
+- **Documents panel** (`rm-fit-panel`, `labelledBy` `documents-heading`): header holds the `h2`
+  "Documents ({n})"; the body holds the table (sticky `<thead>`, design system *Data table*: in a
+  fit-to-screen panel), the empty state or the error. With 30 documents the body scrolls and the
+  heading with its count stays in view; the body is a focusable region named "Documents (30)"
+  while it overflows.
+- **Add requirements panel** (`rm-fit-panel`, `labelledBy` `add-heading`): header holds the `h2`
+  "Add requirements" and the intro; the body holds the Upload files and Paste text blocks. On a
+  window where both blocks do not fit, the body scrolls; Choose files and Add text are reached by
+  Tab, and `focus()` scrolls them into view. Messages under the drop zone and the paste error
+  sit in the body next to their control.
+- **After files are added or text is pasted**: the first new row is scrolled into view in the
+  Documents panel body with the panel's `reveal(element)`; focus stays on Choose files or the
+  text area as specified above.
+- **Focus after Cancel upload, Remove, Retry, delete or a stage change** lands on a row button;
+  `focus()` scrolls it into view clear of the sticky header (`scroll-padding-top`).
+- **Empty, loading, error, one document**: panels as tall as their content; no scroll region; no
+  empty box. The not-found and load-error states have no panels and are unchanged.
+- **Implementation**: `document-list` keeps its `h2` and wraps its content in `rm-fit-panel`; the
+  page wraps the Add requirements heading, intro and blocks in `rm-fit-panel`.
 
 **Copy**
 
@@ -998,6 +1071,23 @@ DOM-level test (test-engineer). Layout items are judged from code, not a rendere
       `RequirementsDocument`, `DocumentProgressEvent` or `ProjectRules`, except the browser's upload percentage and the
       selected file's size before upload.
 - [ ] All copy matches §5.1 to §5.5 exactly.
+
+**Fit-to-screen panels (2026-11-30)**
+
+- [ ] The nav shows Resource pool, Skills, Projects; tab orders in §5.1 and §5.2 include it.
+- [ ] Fit-to-screen styles apply only inside the shared fit media query (≥ 1024 px wide and
+      ≥ 640 px tall); outside it the pages scroll and no panel body has `overflow-y: auto`.
+- [ ] The projects list, the Documents panel and the Add requirements panel use `rm-fit-panel`;
+      the headings ("Your projects" visually hidden, "Documents ({n})", "Add requirements") are
+      outside the scroll body and name it through `labelledBy`.
+- [ ] With 30 projects or 30 documents in fit mode, only the panel body scrolls; the page header,
+      Edit, back link and panel headings stay in view. The documents `<thead>` is sticky, no
+      element between it and the body sets `overflow`, and the body has
+      `scroll-padding-top: var(--size-sticky-head-offset)`.
+- [ ] A panel body has `tabindex="0"`, `role="region"` and `aria-labelledby` only while it
+      overflows; with 0 or 1 items the panel has no fixed or minimum height.
+- [ ] After files are added or text is pasted, the first new row is revealed in the Documents
+      body; focus stays as specified.
 
 ## 7. Open questions
 

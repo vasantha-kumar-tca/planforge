@@ -125,6 +125,8 @@ element use `min-height`.
 | `--size-border-invalid` | `2px` | border width of an input that has an error |
 | `--size-progress-height` | `0.375rem` (6 px) | height of a progress bar track |
 | `--size-border-drop-zone` | `1px` | dashed border of a file drop zone (was 2 px) |
+| `--size-fit-content-min` | `16rem` (256 px) | smallest height of a page's panel row in fit-to-screen mode; below it `<main>` scrolls instead of squeezing the panels (new, *Fit-to-screen panel*) |
+| `--size-sticky-head-offset` | `3rem` (48 px) | `scroll-padding-top` of a panel body with a sticky table header, so a focused row is never hidden under it (WCAG 2.4.11) (new, *Fit-to-screen panel*) |
 
 A row with buttons (44 px) leaves 6 px above and below a 32 px compact action, so buttons never
 touch the hairlines. On a 1080p screen all 9 seeded team members fit with the page header.
@@ -137,6 +139,14 @@ Sass variables in one partial (location is frontend-dev's choice), used by every
 | narrow | below 600 px | (default, mobile first) |
 | medium | 600 px to 1023 px | `$breakpoint-medium: 600px` |
 | wide | 1024 px and up | `$breakpoint-wide: 1024px` |
+| fit (height condition, new) | 640 px tall and up, combined with wide | `$breakpoint-fit-height: 640px` |
+
+**Fit-to-screen media query** (new, 2026-11-30): `(min-width: 1024px) and (min-height: 640px)`,
+written once as a Sass mixin (for example `@include fit-to-screen { … }`) in the breakpoints
+partial, so every page and panel uses the same rule. Inside it, pages use the *Fit-to-screen
+panel* pattern; outside it, every page scrolls normally. 640 px leaves a 1366 × 768 laptop
+browser (about 650 px of viewport) in fit mode, and puts a 1920 × 1080 screen at 200 % zoom
+(960 × 540 CSS px) in page-scroll mode.
 
 Layouts must also reflow at 320 CSS px wide (400 % zoom, WCAG 1.4.10) without horizontal
 scrolling. The narrow layout covers this; a table does not reflow at 320 px, so tables are used
@@ -271,8 +281,13 @@ Components live in `src/web/src/app/shared/ui/<name>/` and take inputs and emit 
 - **Keyboard**: Tab order is skip link, nav links, then page content. The skip link moves focus
   to `<main>`.
 - **Document title**: each route sets `<page name> · ReqMapper` (Angular route `title`).
-- **Implementation**: `core/layout/` (an app singleton, not `shared/`). Links: "Resource pool"
-  and "Projects"; Projects is current on `/projects` and every route below it.
+- **Implementation**: `core/layout/` (an app singleton, not `shared/`). Links, in order:
+  "Resource pool" (`/resource-pool`), "Skills" (`/skills`) and "Projects" (`/projects`);
+  Projects is current on `/projects` and every route below it.
+- **Fit-to-screen mode** (see *Fit-to-screen panel*): the shell is a grid `height: 100dvh`,
+  rows `auto minmax(0, 1fr)`; `<main>` has `overflow-y: auto` as a safety valve, so content is
+  never clipped when the window is smaller than a page's minimum. Outside fit mode the shell
+  is unchanged and the document scrolls.
 
 ### Page header and panel
 
@@ -285,7 +300,66 @@ Components live in `src/web/src/app/shared/ui/<name>/` and take inputs and emit 
   (`h2`, Source Serif 4, `--font-size-lg`) sits inside with `--space-4` above, `--space-3` below
   and `--space-5` from the left edge. Panel padding `--space-5` (narrow: `--space-4`). Gap
   between panels, side by side or stacked: `--space-6`.
-- **Implementation**: styles in the page and feature components; no shared component.
+- **Implementation**: styles in the page and feature components; no shared component. A panel
+  that holds a list uses the *Fit-to-screen panel* below.
+
+### Fit-to-screen panel
+
+New (2026-11-30, [skills.md](skills.md), [resource-pool.md §5.1](resource-pool.md#51-resource-pool-resource-pool-pagesresource-pool-page),
+[projects.md §5.1 and §5.2](projects.md#5-screens)).
+
+- **Purpose**: keep each screen's sections in view on a desktop. A panel is sized to the
+  viewport; a long list scrolls inside the panel while the panel's heading, count and actions
+  stay visible. The page itself does not scroll.
+- **When it applies**: only inside the fit-to-screen media query (wide, ≥ 1024 px, **and** at
+  least 640 px tall). Outside it (medium, narrow, short windows, 200 % zoom on 1080p) every
+  panel is as tall as its content, nothing scrolls inside a panel, and the page scrolls as
+  before. One scroll context at a time: never a scrolling panel inside a scrolling page on
+  small screens.
+- **Anatomy**: a *panel* (surface, border, radius, shadow as above) laid out as a flex column:
+  - **Header** (does not scroll): the panel `h2`, its count or explanation, and any panel
+    actions. Padding as the panel title. Optional: when the page header already holds the
+    title, count and actions (Projects list), the panel has no visible header; its `h2` stays
+    visually hidden and still names the region.
+  - **Body** (scrolls): `overflow-y: auto; min-height: 0; flex: 1 1 auto`. Holds the table,
+    record list, cards, form blocks or a state.
+  - The panel itself: `max-height: 100%`, `align-self: start`, `overflow: hidden` (clips the
+    corners). It is **as tall as its content** and at most as tall as its grid row, so a short
+    list, an empty state, loading or an error gives a short panel, never a large empty box.
+- **Page layout in fit mode**: the routed page is a grid that fills `<main>` (`height: 100%`),
+  rows `auto` for each header, status or progress region, then the panel row
+  `minmax(var(--size-fit-content-min), 1fr)`. Side-by-side panels share the panel row as
+  columns. Page padding `--space-6`, including the bottom. If the window is smaller than the
+  page's minimum, `<main>` scrolls (App shell): nothing is clipped.
+- **Scroll region (accessibility)**: while the body overflows (measured, for example with a
+  `ResizeObserver` comparing `scrollHeight` with `clientHeight`, not guessed from an item count)
+  it has `tabindex="0"`, `role="region"` and `aria-labelledby` pointing at the panel heading,
+  so a keyboard user can Tab to it and scroll with Arrow keys, Page Up/Down, Home, End and
+  Space (native), and a screen reader announces it by name (WCAG 2.1.1, 4.1.2). When it does
+  not overflow it has none of the three, so there is no empty tab stop. Its tab position is
+  after the panel header's actions and before the first control in the body.
+- **Focus ring**: the body draws the global focus ring inset (`--size-focus-offset-inset`) so the
+  panel's clipping does not hide it; controls inside keep their normal ring, inset where an
+  outer ring would be clipped.
+- **Focus and scrolling**: a control focused programmatically uses `focus()` without
+  `preventScroll`, so the browser scrolls it into view inside the body (AC: focus moved into a
+  panel by an action is visible). To show a changed row without moving focus (a row just
+  added, a group just confirmed), the owner calls the panel's `reveal(element)`, which uses
+  `scrollIntoView({ block: 'nearest' })`. No smooth scrolling (motion rule). With a sticky
+  table header, `scroll-padding-top: var(--size-sticky-head-offset)` keeps the target clear of
+  it (WCAG 2.4.11).
+- **Scroll cue**: no custom shadow or indicator. The count in the header, the native scrollbar
+  and the row cut off at the panel's bottom edge show that there is more.
+- **Reflow and zoom** (WCAG 1.4.10): at 200 % zoom on a 1920 × 1080 screen (960 × 540 CSS px)
+  and at 400 % (320 px) the query does not match, so content reflows into normal page scroll.
+  Text spacing (1.4.12) only makes panels taller; the body scrolls, nothing is cut.
+- **Forced colours**: the panel border becomes `CanvasText`; the body's focus ring uses
+  `Highlight` (global rule). No colour carries meaning.
+- **Implementation**: `shared/ui/fit-panel/` (`rm-fit-panel`), presentational, no services.
+  Content projection with two slots (header, body); input `labelledBy` (the id of the
+  projected heading). It owns the overflow measurement, the region attributes and
+  `reveal(element)`. The component that owns the heading today keeps it and wraps its content
+  in `rm-fit-panel`. Fit-mode styles sit inside the shared media-query mixin only.
 
 ### Button
 
@@ -411,6 +485,14 @@ and documents ([projects.md §5.2](projects.md#52-project-detail-projectsproject
   records once.
 - **Empty, loading and error**: shown inside the panel in place of the table (see the state
   patterns), not as an empty table.
+- **In a fit-to-screen panel** (new, 2026-11-30): the `<thead>` is `position: sticky; top: 0`
+  inside the panel body with an opaque `--color-surface-muted` fill (and a `--color-border`
+  hairline below), so the column headers stay while the rows scroll. No element between the
+  panel body and the `<thead>` may set `overflow`, or sticky stops working: in fit mode the
+  table frame drops its `overflow: hidden` and the fit panel clips its own corners. The body
+  sets `scroll-padding-top: var(--size-sticky-head-offset)`, so a focused row button is scrolled
+  clear of the sticky header (WCAG 2.4.11 Focus not obscured). Forced colours: the sticky
+  header keeps a `CanvasText` bottom border so it stays distinct from the rows below.
 - **Implementation**: no shared component yet (two lists use it); each list component applies the
   pattern. Extract `shared/ui/data-table/` when a third table appears or when the
   heatmap is built.
@@ -648,3 +730,4 @@ Named now so the visual direction can show it. Band names, colours and field nam
 | 2026-11-28 | Proposed for Gate 1: value for `--color-status-running`; new tokens `--size-progress-height`, `--size-border-drop-zone`; patterns Progress bar, Processing status, File drop zone; form field Text area kind and number field `inputMode`; app shell nav link "Projects". | [Projects](projects.md) (Day 3a) |
 | 2026-11-30 | **Visual refresh, Direction C "Drafting Table"** (approved by the user). New colour values for light, and a dark variant that follows `prefers-color-scheme`; values for the reserved status colours (`available`, `at-capacity`, `overloaded`, `warning`) and a proposal for `--color-heat-*`; new tokens `--color-text-subtle`, `--color-row-hover`, `--color-danger-hover` dark value, `--space-half`, `--space-8`, `--size-header-height`, `--size-row-height`, `--size-row-height-compact`, `--size-heat-cell`, `--size-focus-offset-inset`, `--radius-xs`, `--font-family-display`, `--font-family-mono`, `--font-size-xs`, `--font-size-input`, `--font-weight-medium`, `--font-numeric`; changed values for `--font-size-*` (12/13/14/18/28 px), `--line-height-base` (1.57), `--radius-sm/md` (8/12 px), `--shadow-*`, `--motion-duration-fast` (140 ms), `--size-content-max` (80 rem), `--size-control-height*` unchanged (40/32 px), `--size-progress-height` (6 px), `--size-border-drop-zone` (1 px). Fonts: Inter 400/500/600 and Source Serif 4 600 (no 700), self-hosted. New patterns: Data table, Page header and panel, Utilisation heatmap (proposal). Changed patterns: app shell, button (quiet variant for table row actions), form field, error summary, record list (narrow form), skill chip (8 px rectangle), dialog, status message (one line), progress bar, processing status (two lines), file drop zone, empty/loading/error states (left-aligned in a panel). Behaviour, copy and ARIA are unchanged except as listed in the Data table pattern. | [Visual direction](visual-direction.md); [Resource pool](resource-pool.md) §5.1, [Projects](projects.md) §5.2 |
 | 2026-11-30 | From the UX review: dark `--color-row-hover` changes from `#2D2A25` to `#28251F` (contrast of muted text and quiet-button text stated); new global Forced colours list under Global rules. | [Visual direction](visual-direction.md) |
+| 2026-11-30 | Draft (Gate 1): new pattern *Fit-to-screen panel* (`shared/ui/fit-panel/`); fit-to-screen media query `(min-width: 1024px) and (min-height: 640px)` with `$breakpoint-fit-height`; new size tokens `--size-fit-content-min` and `--size-sticky-head-offset`; App shell gains the "Skills" link and a fit-mode grid; Data table gains a sticky header inside a fit panel. No new colours. | [Skills](skills.md), [Resource pool](resource-pool.md), [Projects](projects.md) |

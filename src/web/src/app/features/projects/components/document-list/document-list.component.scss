@@ -1,64 +1,51 @@
 @use 'breakpoints' as bp;
 @use 'data-table';
+@use 'fit-panel';
 
+// The panel is the grid item of the page, so the host adds no box of its own.
 :host {
-  display: block;
+  display: contents;
 }
 
 .title {
-  margin: 0 0 var(--space-3);
+  margin: 0;
+  @include fit-panel.header;
 }
 
-// Narrow: the line sits in a card under the heading, like the documents would. From 600px the
-// host is the panel and the line only needs padding.
 .empty {
   margin: 0;
-  padding: var(--space-4);
-  border: var(--size-border) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
   color: var(--color-text-muted);
+  @include fit-panel.body;
 }
 
+// Narrow: the cards stack inside the panel body.
 .documents {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   margin: 0;
-  padding: 0;
   list-style: none;
+  @include fit-panel.body;
 }
 
-// From 600px: the section is a framed panel holding the heading and the data table.
-@media (min-width: bp.$breakpoint-medium) {
-  :host {
-    border: var(--size-border) solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-raised);
-    overflow: hidden;
-  }
-
-  .title {
-    margin: 0;
-    padding: var(--space-4) var(--space-5);
-  }
-
-  .empty {
-    padding: 0 var(--space-5) var(--space-5);
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-  }
-}
-
+// The table runs edge to edge in the panel body.
 .table {
   @include data-table.table;
 
   th[scope='col'] {
     @include data-table.head-cell;
+  }
+
+  // Fit mode: the header row stays visible while the rows scroll in the panel. It is opaque so
+  // rows never show through, and a hairline replaces the shadow the scroll would hide.
+  @include bp.fit-to-screen {
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--color-surface-muted);
+      box-shadow: 0 var(--size-border) 0 var(--color-border);
+    }
   }
 
   .size-column {

@@ -11,7 +11,12 @@ class StubPage {
 describe('AppShell', () => {
   async function render(url = '/resource-pool'): Promise<HTMLElement> {
     TestBed.configureTestingModule({
-      providers: [provideRouter([{ path: 'resource-pool', component: StubPage }])],
+      providers: [
+        provideRouter([
+          { path: 'resource-pool', component: StubPage },
+          { path: 'skills', component: StubPage },
+        ]),
+      ],
     });
     const fixture = TestBed.createComponent(AppShell);
     await TestBed.inject(Router).navigateByUrl(url);
@@ -55,13 +60,34 @@ describe('AppShell', () => {
     expect(link?.getAttribute('href')).toBe('/resource-pool');
   });
 
-  it('links to projects after the resource pool', async () => {
+  it('links to projects last', async () => {
     const element = await render();
 
     const links = Array.from(element.querySelectorAll('nav a'));
 
-    expect(links.map((link) => link.textContent.trim())).toEqual(['Resource pool', 'Projects']);
-    expect(links[1]?.getAttribute('href')).toBe('/projects');
+    expect(links[2]?.textContent.trim()).toBe('Projects');
+    expect(links[2]?.getAttribute('href')).toBe('/projects');
+  });
+
+  it('lists Resource pool, Skills and Projects in that order', async () => {
+    const element = await render();
+
+    const links = Array.from(element.querySelectorAll('nav a'));
+
+    expect(links.map((link) => link.textContent.trim())).toEqual([
+      'Resource pool',
+      'Skills',
+      'Projects',
+    ]);
+    expect(links[1]?.getAttribute('href')).toBe('/skills');
+  });
+
+  it('marks only Skills as current on /skills', async () => {
+    const element = await render('/skills');
+
+    const current = Array.from(element.querySelectorAll('nav a[aria-current="page"]'));
+
+    expect(current.map((link) => link.textContent.trim())).toEqual(['Skills']);
   });
 
   it('marks the link of the current route with aria-current="page"', async () => {

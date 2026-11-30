@@ -61,6 +61,19 @@ export class ProjectDetailFocus {
     });
   }
 
+  /**
+   * Scrolls the first row added after `countBefore` rows into view in the Documents panel; focus
+   * stays where it is (Choose files or Add text).
+   */
+  revealFirstNewRow(countBefore: number): void {
+    this.afterRender(() => {
+      const added = this.rows.rows().at(countBefore);
+      if (added !== undefined) {
+        this.targets?.documentList()?.reveal(added.key);
+      }
+    });
+  }
+
   /** On a row's button: after a retry, Cancel upload; after a dialog is cancelled, Delete. */
   onRowAction(key: string, action: RowAction): void {
     this.afterRender(() => {

@@ -5,3 +5,14 @@
 
 $breakpoint-medium: 600px;
 $breakpoint-wide: 1024px;
+$breakpoint-fit-height: 640px;
+
+// Fit-to-screen mode: wide and at least 640px tall. Inside it each page fills the viewport and a
+// long list scrolls inside its panel; outside it every panel is as tall as its content and the
+// page scrolls. One rule for every page and panel (docs/ux/design-system.md, "Fit-to-screen panel").
+// Use: @use 'breakpoints' as bp; then @include bp.fit-to-screen { ... }
+@mixin fit-to-screen {
+  @media (min-width: $breakpoint-wide) and (min-height: $breakpoint-fit-height) {
+    @content;
+  }
+}

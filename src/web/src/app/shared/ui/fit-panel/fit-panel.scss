@@ -1,0 +1,44 @@
+@use 'breakpoints' as bp;
+
+// The panel look (design system, "Panel"). The body holds no padding: a table runs edge to edge,
+// cards and text add their own.
+:host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: var(--size-border) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+  overflow: hidden;
+
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+// Fit-to-screen mode only: as tall as the content and at most as tall as the page's panel row,
+// and the body scrolls. Outside it nothing here caps the height or scrolls.
+@include bp.fit-to-screen {
+  :host {
+    align-self: start;
+    max-height: 100%;
+    min-height: 0;
+  }
+
+  .body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+
+    // The panel clips, so the ring is drawn inside the body.
+    &:focus-visible {
+      outline-offset: var(--size-focus-offset-inset);
+    }
+  }
+
+  // A focused row is scrolled clear of a sticky table header (WCAG 2.4.11).
+  :host(.has-sticky-head) .body {
+    scroll-padding-top: var(--size-sticky-head-offset);
+  }
+}

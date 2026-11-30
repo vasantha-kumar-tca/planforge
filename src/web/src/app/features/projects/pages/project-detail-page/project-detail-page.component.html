@@ -33,47 +33,47 @@
         <rm-status-message [announce]="false" [message]="announcer.successMessage()" />
 
         <div class="content">
-          <section class="documents" aria-labelledby="documents-heading">
-            <rm-document-list
-              headingId="documents-heading"
-              [rows]="rows.rows()"
-              (deleteRequested)="openDeleteDialog($event)"
-              (cancelUploadRequested)="cancelUpload($event)"
-              (retryUploadRequested)="retryUpload($event)"
-              (removeRequested)="removeRow($event)"
-              (refreshStatusRequested)="refreshStatus($event)"
-            />
-          </section>
+          <rm-document-list
+            headingId="documents-heading"
+            [rows]="rows.rows()"
+            (deleteRequested)="openDeleteDialog($event)"
+            (cancelUploadRequested)="cancelUpload($event)"
+            (retryUploadRequested)="retryUpload($event)"
+            (removeRequested)="removeRow($event)"
+            (refreshStatusRequested)="refreshStatus($event)"
+          />
 
-          <section class="add-requirements" aria-labelledby="add-heading">
-            <h2 id="add-heading" class="section-title">Add requirements</h2>
-            <p class="intro">
+          <rm-fit-panel labelledBy="add-heading">
+            <h2 fitPanelHeader id="add-heading" class="section-title">Add requirements</h2>
+            <p fitPanelHeader class="intro">
               Add the requirements as files or paste them as text. Each file or paste becomes one
               document.
             </p>
-            <div class="blocks">
-              <section class="block" aria-labelledby="upload-heading">
-                <h3 id="upload-heading" class="block-title">Upload files</h3>
-                <rm-file-drop-zone
-                  zoneId="project-upload"
-                  [accept]="acceptedExtensions()"
-                  [hint]="uploadHint()"
-                  [messages]="intake.fileMessages()"
-                  (filesSelected)="addFiles($event)"
-                />
-              </section>
-              <section class="block" aria-labelledby="paste-heading">
-                <h3 id="paste-heading" class="block-title">Paste text</h3>
-                <rm-paste-text-form
-                  [error]="intake.pasteMessage()"
-                  [submitting]="intake.isPasting()"
-                  [clearSignal]="clearPaste()"
-                  (submitted)="addPastedText($event)"
-                  (edited)="intake.clearPasteMessage()"
-                />
-              </section>
+            <div class="add-body">
+              <div class="blocks">
+                <section class="block" aria-labelledby="upload-heading">
+                  <h3 id="upload-heading" class="block-title">Upload files</h3>
+                  <rm-file-drop-zone
+                    zoneId="project-upload"
+                    [accept]="acceptedExtensions()"
+                    [hint]="uploadHint()"
+                    [messages]="intake.fileMessages()"
+                    (filesSelected)="addFiles($event)"
+                  />
+                </section>
+                <section class="block" aria-labelledby="paste-heading">
+                  <h3 id="paste-heading" class="block-title">Paste text</h3>
+                  <rm-paste-text-form
+                    [error]="intake.pasteMessage()"
+                    [submitting]="intake.isPasting()"
+                    [clearSignal]="clearPaste()"
+                    (submitted)="addPastedText($event)"
+                    (edited)="intake.clearPasteMessage()"
+                  />
+                </section>
+              </div>
             </div>
-          </section>
+          </rm-fit-panel>
         </div>
       }
     }
@@ -82,42 +82,42 @@
       <rm-loading-state [label]="loadingLabel" />
     }
   }
-
-  @if (isEditing()) {
-    <rm-project-form
-      mode="edit"
-      [project]="store.project()"
-      [rules]="form.rules()"
-      [fieldErrors]="form.fieldErrors()"
-      [formError]="form.formError()"
-      [projectGone]="form.isProjectGone()"
-      [saving]="form.isSaving()"
-      (submitted)="saveProject($event)"
-      (cancelled)="cancelEditForm()"
-      (fieldEdited)="clearFieldError($event)"
-    />
-  }
-
-  <rm-confirm-dialog
-    confirmLabel="Delete"
-    busyLabel="Deleting…"
-    [open]="isDeleteOpen()"
-    [heading]="deleteHeading()"
-    [message]="deleteMessage()"
-    [busy]="store.isDeleting()"
-    [error]="store.deleteError()"
-    (confirmed)="confirmDelete()"
-    (cancelled)="cancelDelete()"
-  />
-
-  <rm-confirm-dialog
-    heading="Stop uploading?"
-    confirmLabel="Leave and stop uploads"
-    busyLabel="Leaving…"
-    cancelLabel="Stay"
-    [open]="leaveGuard.isAsking()"
-    [message]="leaveGuard.message()"
-    (confirmed)="leavePage()"
-    (cancelled)="stayOnPage()"
-  />
 </div>
+
+@if (isEditing()) {
+  <rm-project-form
+    mode="edit"
+    [project]="store.project()"
+    [rules]="form.rules()"
+    [fieldErrors]="form.fieldErrors()"
+    [formError]="form.formError()"
+    [projectGone]="form.isProjectGone()"
+    [saving]="form.isSaving()"
+    (submitted)="saveProject($event)"
+    (cancelled)="cancelEditForm()"
+    (fieldEdited)="clearFieldError($event)"
+  />
+}
+
+<rm-confirm-dialog
+  confirmLabel="Delete"
+  busyLabel="Deleting…"
+  [open]="isDeleteOpen()"
+  [heading]="deleteHeading()"
+  [message]="deleteMessage()"
+  [busy]="store.isDeleting()"
+  [error]="store.deleteError()"
+  (confirmed)="confirmDelete()"
+  (cancelled)="cancelDelete()"
+/>
+
+<rm-confirm-dialog
+  heading="Stop uploading?"
+  confirmLabel="Leave and stop uploads"
+  busyLabel="Leaving…"
+  cancelLabel="Stay"
+  [open]="leaveGuard.isAsking()"
+  [message]="leaveGuard.message()"
+  (confirmed)="leavePage()"
+  (cancelled)="stayOnPage()"
+/>

@@ -63,14 +63,21 @@ export class TeamMemberListComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  /** The element to reveal for a member's row; the page hands it to the panel that scrolls. */
+  rowElement(memberId: string): HTMLElement | undefined {
+    return this.findAction(memberId, 'edit');
+  }
+
   /** Moves focus to a row's Edit or Delete button, found by member `id` so a rename cannot lose it. */
   focusAction(memberId: string, action: MemberRowAction): void {
+    this.findAction(memberId, action)?.focus();
+  }
+
+  private findAction(memberId: string, action: MemberRowAction): HTMLButtonElement | undefined {
     const buttons =
       this.host.nativeElement.querySelectorAll<HTMLButtonElement>('button[data-action]');
-    Array.from(buttons)
-      .find(
-        (button) => button.dataset['memberId'] === memberId && button.dataset['action'] === action,
-      )
-      ?.focus();
+    return Array.from(buttons).find(
+      (button) => button.dataset['memberId'] === memberId && button.dataset['action'] === action,
+    );
   }
 }
