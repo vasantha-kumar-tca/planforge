@@ -4,8 +4,9 @@ namespace ReqMapper.Infrastructure.Documents;
 
 /// <summary>
 /// Collects the markup an <see cref="System.Xml.XmlWriter"/> writes and throws
-/// <see cref="PackageElementTooLargeException"/> the moment it would pass the limit, so an oversized
-/// element is never held in memory whole.
+/// <see cref="PackageElementTooLargeException"/> the moment it would pass the limit, so the copy of an
+/// oversized element is never held in memory whole. A single text node or attribute value is still
+/// read whole by the reader, so only the part-size cap bounds it (see the <see cref="PartXml"/> remarks).
 /// </summary>
 internal sealed class BoundedElementWriter(int maxCharacters) : TextWriter
 {
