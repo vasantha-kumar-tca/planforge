@@ -10,8 +10,9 @@ using ReqMapper.Testing.Documents;
 namespace ReqMapper.Infrastructure.Tests.Documents;
 
 /// <summary>
-/// One paragraph or shape is read whole into memory, so its size has its own limit
+/// The markup copied out of one paragraph or shape has its own limit
 /// (<c>Ingestion:MaxPackageElementCharacters</c>), apart from the limit on a whole part.
+/// What it does not bound is described in the <c>PartXml</c> remarks.
 /// </summary>
 public sealed class PackageElementLimitTests
 {

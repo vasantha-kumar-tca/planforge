@@ -6,5 +6,5 @@ namespace ReqMapper.Application.Documents;
 /// </summary>
 /// <param name="MaxEntries">The most entries (internal parts) a ZIP file may have.</param>
 /// <param name="MaxPartBytes">The most bytes one part may have once unpacked.</param>
-/// <param name="MaxElementCharacters">The most characters of markup one paragraph, shape or style may have; it is read whole into memory.</param>
+/// <param name="MaxElementCharacters">The most characters of markup one paragraph, shape or style may have, counted as it is copied. It does not bound a single text node or attribute value; <c>MaxPartBytes</c> does.</param>
 public sealed record PackageLimits(int MaxEntries, long MaxPartBytes, int MaxElementCharacters);

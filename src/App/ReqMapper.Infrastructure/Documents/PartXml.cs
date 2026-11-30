@@ -12,6 +12,12 @@ internal readonly record struct PartElement(string LocalName, string OuterXml);
 /// that carry text (a paragraph, a shape, a style) are handed to the SDK to be parsed into typed
 /// objects, one at a time.
 /// </summary>
+/// <remarks>
+/// <c>Ingestion:MaxPackageElementCharacters</c> bounds the markup copied out of one element, counted as it
+/// is written. It does not bound a single text node or attribute value: <see cref="XmlReader"/> builds
+/// those whole before the copy sees them, so one huge text run is limited only by the part-size cap
+/// (<c>Ingestion:MaxPackagePartBytes</c>, enforced by <see cref="Application.Documents.LimitedReadStream"/>).
+/// </remarks>
 internal static class PartXml
 {
     public const string WordprocessingNamespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -32,7 +38,7 @@ internal static class PartXml
     /// </summary>
     /// <param name="reader">Positioned anywhere in the part; afterwards it is just past the returned element.</param>
     /// <param name="isWanted">Tells from the element's namespace and local name whether to return it.</param>
-    /// <param name="maxElementCharacters">The most characters of markup one element may have.</param>
+    /// <param name="maxElementCharacters">The most characters of markup the copy of one element may have (see the class remarks for what this does not bound).</param>
     /// <exception cref="PackageElementTooLargeException">An element is larger than the limit; it was not read whole.</exception>
     public static PartElement? ReadNext(XmlReader reader, Func<string, string, bool> isWanted, int maxElementCharacters)
     {
@@ -53,7 +59,8 @@ internal static class PartXml
         return null;
     }
 
-    // ReadOuterXml would build the whole element before any size check; here the copy stops at the limit.
+    // ReadOuterXml would build the whole element before any size check; here the copy stops at the limit,
+    // though a single text node or attribute value is still read whole by the reader first.
     private static string CopyElement(XmlReader reader, int maxElementCharacters)
     {
         using var markup = new BoundedElementWriter(maxElementCharacters);

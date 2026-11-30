@@ -32,7 +32,7 @@ public sealed class IngestionOptions
     /// <summary>The largest part of a Word or PowerPoint file once unpacked, in bytes.</summary>
     public long MaxPackagePartBytes { get; init; }
 
-    /// <summary>The most characters of markup one paragraph, shape or style of a Word or PowerPoint file may have; each is read whole into memory.</summary>
+    /// <summary>The most characters of markup one paragraph, shape or style of a Word or PowerPoint file may have, counted as it is copied. A single text node or attribute value is not bounded by this; see the <c>PartXml</c> remarks.</summary>
     public int MaxPackageElementCharacters { get; init; }
 
     /// <summary>The average non-whitespace characters per page below which a PDF counts as a scanned image.</summary>
