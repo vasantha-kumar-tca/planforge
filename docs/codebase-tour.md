@@ -23,8 +23,10 @@ Read in this order. Each entry is one place worth opening, with why.
 - [API Dockerfile](../src/App/ReqMapper.Api/Dockerfile): builds the API image that the `app` profile runs.
 - [Web Dockerfile](../src/web/Dockerfile): builds the Angular app and serves it from an nginx image.
 - [nginx template](../src/web/nginx/default.conf.template): the web server settings the web container starts with.
+- [LiteLLM setup script](../docker/litellm/setup.sh): the one-shot job that checks the LiteLLM keys and creates its database role before the proxy starts.
+- [README LiteLLM section](../README.md#litellm-proxy): how to fill in the LiteLLM settings and point the app at the proxy.
 - [Docker smoke test](../tests/Docker/Invoke-DockerSmokeTest.ps1): starts the demo stack and checks it answers; run it after changing a Dockerfile, the template or `compose.yaml`.
-- Decision: [ADR 0027](adr/0027-run-the-whole-app-from-docker-compose-for-demos.md) explains why the whole app can run from compose.
+- Decisions: [ADR 0027](adr/0027-run-the-whole-app-from-docker-compose-for-demos.md) explains why the whole app can run from compose; [ADR 0029](adr/0029-litellm-proxy-in-the-app-compose-profile.md) explains the LiteLLM proxy in the `app` profile.
 
 ### The LLM provider
 

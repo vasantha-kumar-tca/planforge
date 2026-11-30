@@ -37,10 +37,10 @@ npm start                                        # http://localhost:4200
 
 ### Run the whole app in Docker (demo)
 
-Needs only Docker Desktop ([ADR 0027](docs/adr/0027-run-the-whole-app-from-docker-compose-for-demos.md)):
+Needs Docker Desktop and a filled-in `.env.litellm` (see "LiteLLM proxy" below) ([ADR 0027](docs/adr/0027-run-the-whole-app-from-docker-compose-for-demos.md)):
 
 ```
-docker compose --profile app up -d --build --wait    # PostgreSQL, API and web; first build takes minutes
+docker compose --profile app up -d --build --wait    # PostgreSQL, LiteLLM, API and web; first build takes minutes
 docker compose --profile app down                    # stop; the data stays
 ```
 
@@ -55,6 +55,34 @@ Open http://localhost:8080. The sample team is already in the Resource Pool.
 - The API logs one expected warning at startup: `LlmEndpointProbe` reports that no LLM endpoint is configured. It is not an error.
 - Smoke test: `pwsh tests/Docker/Invoke-DockerSmokeTest.ps1` starts the demo stack and checks that it answers. Add `-WebPort <port>` if 8081 is taken.
   Run it after changing a Dockerfile, the nginx template or `compose.yaml`.
+
+### LiteLLM proxy
+
+The `app` profile also starts a [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) proxy
+([ADR 0029](docs/adr/0029-litellm-proxy-in-the-app-compose-profile.md)). You enter provider keys and models once
+in its admin UI, and the app uses a virtual key. Plain `docker compose up -d --wait` still starts only PostgreSQL.
+
+1. Copy [docs/setup/litellm.env.example](docs/setup/litellm.env.example) to `.env.litellm` (git-ignored).
+2. Generate two keys with the commands in that file and fill in `LITELLM_MASTER_KEY` (`sk-` plus at least 32 characters) and `LITELLM_SALT_KEY` (at least 32 characters). Short keys such as `sk-1234` are rejected.
+3. `docker compose --profile app up -d --build --wait`, then open http://localhost:4000/ui and log in as `admin`
+   with the master key. Add a provider key and a model, then create a virtual key for ReqMapper.
+4. Point the app at it with the LiteLLM block in [docs/setup/llm.env.example](docs/setup/llm.env.example):
+   base URL `http://litellm:4000/v1` in containers, `http://127.0.0.1:4000/v1` for `dotnet run` (`127.0.0.1`
+   because compose binds IPv4 loopback only), and the virtual key as `ApiKey`.
+
+> **Never change `LITELLM_SALT_KEY` after you stored a provider key.** The stored keys become unreadable. The only fix
+> is to delete the `litellm` database and enter them again.
+
+- Models, provider keys and virtual keys live in the `litellm` database on the shared PostgreSQL server, so they survive
+  `down` and `up`. `docker compose down -v` deletes them with everything else.
+- A one-shot `litellm-setup` service creates the `litellm` role and database (also on an existing volume) and refuses to
+  continue without both keys. Without them compose stops with
+  `service "litellm-setup" didn't complete successfully: exit 1`, and `docker compose logs litellm-setup` says which key is missing.
+- For `dotnet run` on the host: `docker compose --profile app up -d --wait litellm` starts only PostgreSQL, the setup
+  step and the proxy. Never use `--no-deps` for `litellm`: it skips the key check.
+- API requests need a valid key (401 otherwise); only the health checks under `/health/` and the login page `/ui` answer without one. The port is bound to `127.0.0.1`; change it with `REQMAPPER_LITELLM_PORT`.
+- The image is pinned by tag and digest in [compose.yaml](compose.yaml). Upgrades verify the signature first
+  ([docs/dependencies/litellm-proxy-image.md](docs/dependencies/litellm-proxy-image.md)).
 
 ### Optional: connect a language model
 
