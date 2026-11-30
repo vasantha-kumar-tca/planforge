@@ -1,0 +1,16 @@
+# Keeps the API image's build context small and free of secrets (ADR 0027).
+**/bin
+**/obj
+.git
+.vs
+.idea
+.claude
+src/web
+tests
+tools
+docs
+src/App/ReqMapper.Api/data
+.env*
+**/*.user
+**/appsettings.*.local.json
+**/secrets.json

@@ -35,6 +35,27 @@ npm install
 npm start                                        # http://localhost:4200
 ```
 
+### Run the whole app in Docker (demo)
+
+Needs only Docker Desktop ([ADR 0027](docs/adr/0027-run-the-whole-app-from-docker-compose-for-demos.md)):
+
+```
+docker compose --profile app up -d --build --wait    # PostgreSQL, API and web; first build takes minutes
+docker compose --profile app down                    # stop; the data stays
+```
+
+Open http://localhost:8080. The sample team is already in the Resource Pool.
+
+- The web port is bound to `127.0.0.1`; change it with `REQMAPPER_WEB_PORT`.
+- The demo uses its own database, `reqmapper_demo`, and its own volume for uploaded files, so it never
+  mixes with the data of `dotnet run`. `docker compose down -v` deletes the dev data and the demo data.
+- Language model (optional): copy [docs/setup/llm.env.example](docs/setup/llm.env.example) to `.env.llm`
+  (git-ignored), set the keys and start again.
+- The container health check calls `/health/live`, which ignores the language model; `/health` shows it.
+- The API logs one expected warning at startup: `LlmEndpointProbe` reports that no LLM endpoint is configured. It is not an error.
+- Smoke test: `pwsh tests/Docker/Invoke-DockerSmokeTest.ps1` starts the demo stack and checks that it answers. Add `-WebPort <port>` if 8081 is taken.
+  Run it after changing a Dockerfile, the nginx template or `compose.yaml`.
+
 ### Optional: connect a language model
 
 The Resource Pool needs no model. Planning does, from Day 2. Without any `Llm` setting the app starts, logs

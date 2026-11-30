@@ -1,5 +1,6 @@
-# Local PostgreSQL for development and for the database tests (ADR 0019).
-# Start it with: docker compose up -d --wait
+# Local PostgreSQL for development and for the database tests (ADR 0019), and the whole app for demos (ADR 0027).
+# Dev and tests, PostgreSQL only:   docker compose up -d --wait
+# Whole app at http://localhost:8080: docker compose --profile app up -d --build --wait
 name: reqmapper
 services:
   postgres:
@@ -20,5 +21,56 @@ services:
       timeout: 3s
       retries: 15
       start_period: 5s
+  # Everything below runs only with --profile app, so plain `docker compose up` still starts PostgreSQL alone.
+  api:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: src/App/ReqMapper.Api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      # Own database on the shared server, so demo data never mixes with the dev API's uploaded files.
+      # The host is the compose service name and the port is the container port: REQMAPPER_POSTGRES_PORT is host-only.
+      Persistence__ConnectionString: Host=postgres;Port=5432;Database=reqmapper_demo;Username=reqmapper;Password=${REQMAPPER_POSTGRES_PASSWORD:-reqmapper-dev-only}
+      Persistence__SeedSampleTeam: "true"
+      Ingestion__DataFolder: /app/data
+    # Optional language model settings (ADR 0017): copy docs/setup/llm.env.example to .env.llm.
+    env_file:
+      - path: .env.llm
+        required: false
+    volumes:
+      - reqmapper-api-data:/app/data
+    healthcheck:
+      # Liveness only: a down language model must not fail `--wait`.
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+  web:
+    profiles: [app]
+    build:
+      context: src/web
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      REQMAPPER_API_UPSTREAM: http://api:8080
+      # One step above Ingestion:MaxFileBytes (100 MB), so the API answers "too large" with ProblemDetails.
+      REQMAPPER_MAX_UPLOAD_SIZE: 101m
+    ports:
+      # Loopback only: the app is never reachable from the network.
+      - "127.0.0.1:${REQMAPPER_WEB_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
 volumes:
   reqmapper-postgres-data:
+  reqmapper-api-data:

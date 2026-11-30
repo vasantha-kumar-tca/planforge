@@ -17,6 +17,15 @@ Read in this order. Each entry is one place worth opening, with why.
 - [Infrastructure DependencyInjection.cs](../src/App/ReqMapper.Infrastructure/DependencyInjection.cs):
   where the agents library is plugged into this app.
 
+### Running it in Docker
+
+- [compose.yaml](../compose.yaml): starts PostgreSQL alone by default; the `app` profile adds the API and web containers.
+- [API Dockerfile](../src/App/ReqMapper.Api/Dockerfile): builds the API image that the `app` profile runs.
+- [Web Dockerfile](../src/web/Dockerfile): builds the Angular app and serves it from an nginx image.
+- [nginx template](../src/web/nginx/default.conf.template): the web server settings the web container starts with.
+- [Docker smoke test](../tests/Docker/Invoke-DockerSmokeTest.ps1): starts the demo stack and checks it answers; run it after changing a Dockerfile, the template or `compose.yaml`.
+- Decision: [ADR 0027](adr/0027-run-the-whole-app-from-docker-compose-for-demos.md) explains why the whole app can run from compose.
+
 ### The LLM provider
 
 - [LlmServiceCollectionExtensions.cs](../src/App/ReqMapper.Infrastructure/Ai/LlmServiceCollectionExtensions.cs): `AddReqMapperLlm()`, which registers one keyed `IChatClient` per agent from `Llm:` config.

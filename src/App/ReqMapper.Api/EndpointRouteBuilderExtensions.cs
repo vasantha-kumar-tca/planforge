@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using ReqMapper.Api.Endpoints.Documents;
 using ReqMapper.Api.Endpoints.Integrations;
 using ReqMapper.Api.Endpoints.Projects;
@@ -15,6 +16,8 @@ internal static class EndpointRouteBuilderExtensions
     public static IEndpointRouteBuilder MapApiEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapHealthChecks("/health");
+        // Liveness runs no checks, so an unreachable language model never marks the process unhealthy.
+        app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
         app.MapResourcePoolEndpoints();
         app.MapProjectEndpoints();
         app.MapDocumentEndpoints();
