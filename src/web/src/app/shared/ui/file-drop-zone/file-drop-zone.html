@@ -12,7 +12,7 @@
       rmButton
       type="button"
       variant="secondary"
-      [disabled]="disabled()"
+      [unavailable]="disabled()"
       [attr.aria-describedby]="messages().length > 0 ? zoneId() + '-messages' : null"
       (click)="openPicker()"
     >

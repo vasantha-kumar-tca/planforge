@@ -1,36 +1,59 @@
-<div class="row">
-  <div class="identity">
-    <p class="name">{{ row().fileName }}</p>
-    <p class="size">{{ size() }}</p>
+<ng-template #actions let-variant>
+  @for (button of buttons(); track button.action) {
+    <button
+      rmButton
+      type="button"
+      size="compact"
+      busyLabel="Refreshing…"
+      [attr.data-action]="button.action"
+      [attr.data-row-key]="row().key"
+      [attr.aria-label]="button.accessibleName"
+      [variant]="variant"
+      [busy]="button.action === 'refresh' && isRefreshing()"
+      (click)="request(button.action)"
+    >
+      {{ button.text }}
+    </button>
+  }
+</ng-template>
+
+<ng-template #stage>
+  <rm-processing-status
+    [kind]="status().kind"
+    [label]="status().label"
+    [percentage]="status().percentage"
+    [progressLabel]="status().progressLabel"
+    [detail]="status().detail"
+  />
+  @if (liveNote(); as note) {
+    <p class="live-note">{{ note }}</p>
+  }
+</ng-template>
+
+@if (layout() === 'table') {
+  <th scope="row" class="cell name-cell">{{ row().fileName }}</th>
+  <td class="cell numeric">{{ size() }}</td>
+  <td class="cell"><ng-container [ngTemplateOutlet]="stage" /></td>
+  <td class="cell actions-cell">
+    <div class="row-actions">
+      <ng-container
+        [ngTemplateOutlet]="actions"
+        [ngTemplateOutletContext]="{ $implicit: 'quiet' }"
+      />
+    </div>
+  </td>
+} @else {
+  <div class="row">
+    <div class="identity">
+      <p class="name">{{ row().fileName }}</p>
+      <p class="size">{{ size() }}</p>
+    </div>
+    <div class="status"><ng-container [ngTemplateOutlet]="stage" /></div>
+    <div class="actions">
+      <ng-container
+        [ngTemplateOutlet]="actions"
+        [ngTemplateOutletContext]="{ $implicit: 'secondary' }"
+      />
+    </div>
   </div>
-  <div class="status">
-    <rm-processing-status
-      [kind]="status().kind"
-      [label]="status().label"
-      [percentage]="status().percentage"
-      [progressLabel]="status().progressLabel"
-      [detail]="status().detail"
-    />
-    @if (liveNote(); as note) {
-      <p class="live-note">{{ note }}</p>
-    }
-  </div>
-  <div class="actions">
-    @for (button of buttons(); track button.action) {
-      <button
-        rmButton
-        type="button"
-        size="compact"
-        busyLabel="Refreshing…"
-        [attr.data-action]="button.action"
-        [attr.data-row-key]="row().key"
-        [attr.aria-label]="button.accessibleName"
-        [variant]="button.action === 'delete' ? 'danger' : 'secondary'"
-        [busy]="button.action === 'refresh' && isRefreshing()"
-        (click)="request(button.action)"
-      >
-        {{ button.text }}
-      </button>
-    }
-  </div>
-</div>
+}

@@ -110,6 +110,16 @@ describe('ResourcePoolPageComponent', () => {
     expect(region.textContent.trim()).toBe('Loading the resource pool…');
   });
 
+  it('shows no Team members heading while loading', () => {
+    api.listMembers.mockReturnValue(new Subject());
+    api.getRules.mockReturnValue(of(rules));
+    fixture = TestBed.createComponent(ResourcePoolPageComponent);
+    fixture.detectChanges();
+
+    expect(root().querySelector('#team-members-heading')).toBeNull();
+    expect(root().textContent).toContain('Loading the resource pool…');
+  });
+
   it('lists the members in the order the API sends them', async () => {
     await openPage(zoe, adam);
 

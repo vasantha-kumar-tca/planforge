@@ -21,12 +21,14 @@
     }
   }
   <span class="label">{{ label() }}</span>
-  @let percent = percentage();
-  @if (percent !== null) {
+</div>
+@let percent = percentage();
+@if (percent !== null) {
+  <div class="progress">
     <rm-progress-bar class="bar" [value]="percent" [label]="progressLabel()" />
     <span class="percentage">{{ percent }} %</span>
-  }
-</div>
+  </div>
+}
 @if (detail(); as text) {
   <p class="detail">{{ text }}</p>
 }

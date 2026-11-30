@@ -40,7 +40,7 @@ export function projectDeleteFailedMessage(name: string): string {
 }
 
 export function projectCreatedMessage(name: string): string {
-  return `Created ${name}. Add its requirements below.`;
+  return `Created ${name}. Next, add its requirements.`;
 }
 
 export function uploadTooLargeMessage(fileName: string, maxSize: string): string {

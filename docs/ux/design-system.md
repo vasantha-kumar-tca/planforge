@@ -1,6 +1,8 @@
 # Design system
 
-- **Status**: Approved (Gate 1, 2026-11-27)
+- **Status**: Approved (Gate 1, 2026-11-27). Visual refresh "Drafting Table" decided by the user
+  on 2026-11-30 (see [visual-direction.md](visual-direction.md) for the reasoning and the
+  preview; this file is the source of truth for values and patterns).
 
 The visual and interaction rules every ReqMapper screen follows. Token names are the CSS custom
 properties that `frontend-dev` declares on `:root` in
@@ -14,78 +16,118 @@ Principles:
   "overloaded" or "gap" is shown when an API field says so, never from a threshold in the UI.
 - **Colour is never the only signal.** Every status colour comes with text or an icon.
 - **Keyboard first.** Every pattern lists its keys and where focus goes.
-- **WCAG 2.2 AA.** Text 4.5:1, large text and UI parts 3:1, visible focus, targets at least
-  24 × 24 CSS px.
+- **WCAG 2.2 AA in light and in dark.** Text 4.5:1, large text and UI parts 3:1, visible focus,
+  targets at least 24 × 24 CSS px.
+- **Calm and information-first.** Tables with hairlines in soft-cornered panels, rows of 44 px,
+  generous air between sections, colour used for status only.
 
 ## Tokens
 
 ### Colour
 
+Light is the primary design. Dark ("paper at night": warm charcoal, cream ink, never pure
+black) follows `prefers-color-scheme: dark`; there is no manual switch. Light values are
+declared on `:root`; the dark values are declared once, in
+`@media (prefers-color-scheme: dark) { :root { ... } }`. Components use the token names only:
+they never name a mode, never use a `.dark` class and never change a token reference per
+mode. `:root` also sets `color-scheme: light dark` so scrollbars and native form controls follow.
+
 Contrast ratios use the WCAG 2.x relative-luminance formula and are **rounded down** to one
 decimal place. "Decorative" means the colour carries no information and has no contrast
-requirement.
+requirement. Each cell gives light, then dark.
 
-| Token | Value | Use | Contrast (against) |
+| Token | Light | Dark | Use | Contrast, light / dark (against) |
+|---|---|---|---|---|
+| `--color-background` | `#F7F5F0` | `#1A1815` | page canvas | n/a |
+| `--color-surface` | `#FFFDF8` | `#22201C` | panels, tables, dialogs, inputs | n/a |
+| `--color-surface-muted` | `#EFECE4` | `#2D2A25` | table header row, chips, progress track, current-nav fill, drag-over fill | n/a |
+| `--color-row-hover` | `#F7F5F0` | `#28251F` | table row hover fill (decorative: hover carries no information). Dark is set apart from `--color-surface-muted` (the header row) so a hovered row never looks like the header | decorative. Text on it in dark: `--color-text` 12.5:1, `--color-text-muted` and `--color-text-subtle` 6.7:1, `--color-primary` (quiet-button text) 7.2:1. The quiet-button hover fill (`--color-surface-muted`) on a hovered dark row is only 1.0:1 to 1.1:1 apart, which is fine: the fill is decoration, the text and the focus ring carry the state |
+| `--color-text` | `#1C1B19` | `#EDE8DE` | body text, headings, numbers, input text | 16.9:1 / 13.3:1 (`--color-surface`); 15.7:1 / 14.5:1 (`--color-background`); 14.5:1 / 11.7:1 (`--color-surface-muted`) |
+| `--color-text-muted` | `#5C5850` | `#B3AC9F` | hints, secondary text, counts, intro | 6.9:1 / 7.2:1 (`--color-surface`); 6.4:1 / 7.8:1 (`--color-background`); 5.9:1 / 6.3:1 (`--color-surface-muted`) |
+| `--color-text-subtle` | `#5C5850` | `#B3AC9F` | column headers, units, tertiary labels; only on `--color-surface` and `--color-surface-muted`. Same value as `--color-text-muted` today; kept as its own name so it can diverge | as `--color-text-muted` |
+| `--color-border` | `#E3DED3` | `#3A362F` | hairlines between rows, panel edges, chip edges | decorative (never the only edge of a control) |
+| `--color-border-strong` | `#7A7468` | `#8A8376` | input borders, secondary-button edge, progress outline, drop zone | 4.5:1 / 4.3:1 (`--color-surface`); 3.9:1 / 3.8:1 (`--color-surface-muted`); meets 3:1 for UI parts |
+| `--color-primary` | `#3B3FB6` (ink indigo) | `#A9ACF5` (periwinkle) | primary button fill, links, quiet-button text, secondary-button text, current-nav underline | 8.0:1 / 7.6:1 as text on `--color-surface`; 7.4:1 / 8.3:1 on `--color-background`; 6.9:1 / 6.7:1 on `--color-surface-muted` |
+| `--color-primary-hover` | `#2C2F8F` | `#C5C7FA` | primary fill on hover and active | 10.9:1 / 10.9:1 (`--color-on-primary` on it) |
+| `--color-on-primary` | `#FFFFFF` | `#1A1815` | text and icons on `--color-primary` | 8.1:1 / 8.3:1 (on `--color-primary`) |
+| `--color-focus-ring` | `#3B3FB6` | `#A9ACF5` | the focus outline of every focusable element | 8.0:1 / 7.6:1 (`--color-surface`); 7.4:1 / 8.3:1 (`--color-background`); 6.9:1 / 6.9:1 (`--color-danger-surface`); inside a heat cell: 6.5:1 / 6.2:1 (`--color-heat-available`), 4.9:1 / 4.3:1 (`--color-heat-at-capacity`), 5.8:1 / 5.5:1 (`--color-heat-overloaded`) |
+| `--color-danger` | `#B3261E` | `#F2988A` | error text, invalid-input border, danger fill, error icon | 6.4:1 / 7.4:1 (`--color-surface`); 5.5:1 / 6.5:1 (`--color-surface-muted`); 5.6:1 / 6.7:1 (`--color-danger-surface`) |
+| `--color-danger-hover` | `#8F1E18` | `#F7B3A8` | danger fill on hover and active | 8.8:1 / 10.0:1 (`--color-on-danger` on it) |
+| `--color-on-danger` | `#FFFFFF` | `#1A1815` | text on `--color-danger` | 6.5:1 / 8.1:1 (on `--color-danger`) |
+| `--color-danger-surface` | `#FBEAE5` | `#3B211C` | error summary and error state background | 14.7:1 / 12.1:1 (`--color-text` on it) |
+| `--color-success` | `#1E7A3C` | `#7CCB8F` | success icon, Ready, success-message border | 5.2:1 / 8.3:1 (`--color-surface`); 4.5:1 / 7.3:1 (`--color-surface-muted`); 4.8:1 / 7.3:1 (`--color-success-surface`) |
+| `--color-success-surface` | `#EAF5EE` | `#1F2E22` | success status message background | 15.4:1 / 11.6:1 (`--color-text` on it) |
+| `--color-backdrop` | `rgb(28 27 25 / 45%)` | `rgb(0 0 0 / 60%)` | modal dialog backdrop | decorative |
+
+**Status colours** (each always comes with text or an icon, see the pattern that uses it):
+
+| Token | Light | Dark | Use | Contrast, light / dark | Text or icon rule |
+|---|---|---|---|---|---|
+| `--color-status-running` | `#3B3FB6` | `#A9ACF5` | running-stage icon, progress fill | 8.0:1 / 7.6:1 (`--color-surface`); 6.9:1 / 6.7:1 (`--color-surface-muted`, the track) | stage label as text |
+| `--color-status-available` | `#1E7A3C` | `#7CCB8F` | available glyph (heatmap legend, utilisation bar) | as `--color-success` | the word "Available" |
+| `--color-status-at-capacity` | `#3B3FB6` | `#A9ACF5` | at-capacity glyph | as `--color-primary` | the words "At capacity" |
+| `--color-status-overloaded` | `#B3261E` | `#F2988A` | overloaded glyph, inset cell border, the word "Overloaded" | as `--color-danger`; 4.6:1 / 5.3:1 against `--color-heat-overloaded` | warning glyph and the word "Overloaded" |
+| `--color-status-warning` | `#9A5B00` | `#E5B567` | warnings such as "external tools unreachable" | 5.3:1 / 8.6:1 (`--color-surface`); 4.5:1 / 7.5:1 (`--color-surface-muted`) | warning icon and text |
+
+**Heatmap fills (proposal; final when the allocation dashboard is designed).** "None" uses
+`--color-surface`. Text is always `--color-text`.
+
+| Token | Light | Dark | Contrast of `--color-text` on it, light / dark |
 |---|---|---|---|
-| `--color-background` | `#F5F7FA` | page background behind the content | n/a (background) |
-| `--color-surface` | `#FFFFFF` | cards, list rows, dialogs, inputs | n/a (background) |
-| `--color-surface-muted` | `#EEF1F5` | skill chips, quiet panels | n/a (background) |
-| `--color-text` | `#1A2230` | body text, headings, input text | 15.5:1 (`--color-surface`), 14.5:1 (`--color-background`), 13.7:1 (`--color-surface-muted`) |
-| `--color-text-muted` | `#4A5566` | hints, secondary text, counts | 7.5:1 (`--color-surface`), 7.0:1 (`--color-background`), 6.6:1 (`--color-surface-muted`) |
-| `--color-border` | `#D3D9E0` | dividers between list rows | decorative (1.4:1 against `--color-surface`); never the only edge of a control |
-| `--color-border-strong` | `#6B7685` | input, select and secondary-button borders; chip outline | 4.6:1 (`--color-surface`), 4.2:1 (`--color-background`) — meets 3:1 for UI parts |
-| `--color-primary` | `#1F5FAD` | primary button fill, links, secondary-button text | 6.3:1 as text on `--color-surface`, 5.9:1 on `--color-background` |
-| `--color-primary-hover` | `#174A87` | primary button fill on hover and active | 8.8:1 (`--color-on-primary` on it) |
-| `--color-on-primary` | `#FFFFFF` | text and icons on `--color-primary` | 6.3:1 (`--color-primary`) |
-| `--color-focus-ring` | `#1F5FAD` | the focus outline of every focusable element | 6.3:1 (`--color-surface`), 5.9:1 (`--color-background`), 5.5:1 (`--color-danger-surface`) |
-| `--color-danger` | `#B3261E` | error text, invalid-input border, danger button fill | 6.5:1 as text on `--color-surface`, 6.0:1 on `--color-background`, 5.7:1 on `--color-danger-surface` |
-| `--color-danger-hover` | `#8F1E18` | danger button fill on hover and active | 8.8:1 (`--color-on-danger` on it) |
-| `--color-on-danger` | `#FFFFFF` | text on `--color-danger` | 6.5:1 (`--color-danger`) |
-| `--color-danger-surface` | `#FCEDEC` | error summary and error state background | 13.7:1 (`--color-text` on it) |
-| `--color-success` | `#1E7A3C` | success icon and success-message border | 5.3:1 (`--color-surface`), 4.8:1 (`--color-success-surface`) |
-| `--color-success-surface` | `#EAF5EE` | success status message background | 13.9:1 (`--color-text` on it) |
-| `--color-backdrop` | `rgb(26 34 48 / 60%)` | the modal dialog backdrop | decorative |
-| `--color-status-running` | `#1F5FAD` | icon of a running stage (Processing status), progress bar fill | 6.3:1 (`--color-surface`), 5.2:1 (`--color-surface-muted`, the bar track) — meets 3:1 for UI parts. Same value as `--color-primary`, separate name so status colours can change on their own. Day 3a, proposed |
+| `--color-heat-available` | `#E4E6F7` | `#2B2D4A` | 13.8:1 / 10.9:1 |
+| `--color-heat-at-capacity` | `#C3C7EE` | `#3D4180` | 10.4:1 / 7.5:1 |
+| `--color-heat-overloaded` | `#F6D2C8` | `#5A2A22` | 12.2:1 / 9.6:1 |
 
-**Reserved for later screens (named now, values set when the pattern is detailed).** These
-names are fixed so later features do not invent synonyms. Each one gets a value, a calculated
-contrast ratio and an icon or text rule before it is used:
-`--color-status-overloaded`, `--color-status-at-capacity`, `--color-status-available` (utilisation
-bar, Day 5–6), `--color-status-gap` (skill gap alert, Potential Gap badge), `--color-tag-mandated`,
-`--color-tag-preferred`, `--color-tag-pool-aligned`, `--color-tag-recommended` (origin tags,
-Day 4), `--color-status-warning` (warnings such as "external tools unreachable", Day 8).
-`--color-status-running` got its value on Day 3a (table above).
+**Reserved for later screens (names fixed, values set when the pattern is detailed):**
+`--color-status-gap` (skill gap alert, Potential Gap badge), `--color-tag-mandated`,
+`--color-tag-preferred`, `--color-tag-pool-aligned`, `--color-tag-recommended` (origin tags;
+each needs a value in both modes, a calculated ratio and an icon or text rule before use).
 
 ### Spacing
 
-One scale in 4 px steps. Use the token, never a raw value.
+One scale in 4 px steps plus a half step. Use the token, never a raw value. "More air" comes from
+using the larger steps in components.
 
-| Token | Value |
-|---|---|
-| `--space-1` | `0.25rem` (4 px) |
-| `--space-2` | `0.5rem` (8 px) |
-| `--space-3` | `0.75rem` (12 px) |
-| `--space-4` | `1rem` (16 px) |
-| `--space-5` | `1.5rem` (24 px) |
-| `--space-6` | `2rem` (32 px) |
-| `--space-7` | `3rem` (48 px) |
+| Token | Value | Main uses |
+|---|---|---|
+| `--space-half` | `0.125rem` (2 px) | icon-to-label gap, chip vertical padding |
+| `--space-1` | `0.25rem` (4 px) | hint and error distance from the control, stage detail line |
+| `--space-2` | `0.5rem` (8 px) | label above control, gap between chips, gap between buttons, input vertical padding |
+| `--space-3` | `0.75rem` (12 px) | table cell vertical padding, input horizontal padding, compact button padding, panel title bottom |
+| `--space-4` | `1rem` (16 px) | table cell horizontal padding, button padding, panel title top, narrow page and panel padding |
+| `--space-5` | `1.5rem` (24 px) | panel padding, first and last table cell inset, gap between fields, state padding, drop-zone padding |
+| `--space-6` | `2rem` (32 px) | gap between panels, page header to content, dialog padding, wide page padding |
+| `--space-7` | `3rem` (48 px) | gap between page sections |
+| `--space-8` | `4rem` (64 px) | page bottom padding, gap before a new page section on wide |
 
 ### Sizes
 
+Row heights are **minimums**, never fixed heights, so text still fits under user text spacing
+(WCAG 1.4.12) and zoom. On a `<tr>` CSS `height` already acts as a minimum; on every other
+element use `min-height`.
+
 | Token | Value | Use |
 |---|---|---|
-| `--size-content-max` | `72rem` | maximum width of the main content column |
-| `--size-control-height` | `2.5rem` (40 px) | height of inputs, selects and standard buttons |
+| `--size-header-height` | `3.5rem` (56 px) | the app bar |
+| `--size-content-max` | `80rem` | maximum width of the main content column |
+| `--size-control-height` | `2.5rem` (40 px) | inputs, selects and standard buttons |
 | `--size-control-height-compact` | `2rem` (32 px) | row-action buttons (Edit, Delete, Remove) |
+| `--size-row-height` | `2.75rem` (44 px) | minimum height of a table row that holds buttons |
+| `--size-row-height-compact` | `2.5rem` (40 px) | minimum height of a table row without buttons |
+| `--size-heat-cell` | `3.5rem` | minimum width of a heatmap cell (proposal) |
 | `--size-target-min` | `1.5rem` (24 px) | the smallest target allowed anywhere (WCAG 2.5.8) |
 | `--size-dialog-md` | `40rem` | width of a form dialog on medium and wide screens |
 | `--size-dialog-sm` | `28rem` | width of a confirm dialog on medium and wide screens |
 | `--size-focus-ring` | `2px` | focus outline width |
 | `--size-focus-offset` | `2px` | gap between the element and its focus outline |
+| `--size-focus-offset-inset` | `-2px` | focus ring drawn inside a cell where an outer ring would be clipped or overlap a neighbour |
 | `--size-border` | `1px` | standard border width |
 | `--size-border-invalid` | `2px` | border width of an input that has an error |
-| `--size-progress-height` | `0.5rem` (8 px) | height of a progress bar track (Day 3a, proposed) |
-| `--size-border-drop-zone` | `2px` | dashed border of a file drop zone (Day 3a, proposed) |
+| `--size-progress-height` | `0.375rem` (6 px) | height of a progress bar track |
+| `--size-border-drop-zone` | `1px` | dashed border of a file drop zone (was 2 px) |
+
+A row with buttons (44 px) leaves 6 px above and below a 32 px compact action, so buttons never
+touch the hairlines. On a 1080p screen all 9 seeded team members fit with the page header.
 
 **Breakpoints.** CSS custom properties cannot be used in media queries, so the breakpoints are
 Sass variables in one partial (location is frontend-dev's choice), used by every component:
@@ -97,43 +139,73 @@ Sass variables in one partial (location is frontend-dev's choice), used by every
 | wide | 1024 px and up | `$breakpoint-wide: 1024px` |
 
 Layouts must also reflow at 320 CSS px wide (400 % zoom, WCAG 1.4.10) without horizontal
-scrolling. The narrow layout covers this.
+scrolling. The narrow layout covers this; a table does not reflow at 320 px, so tables are used
+from 600 px up only (see *Data table*).
 
 ### Typography
 
+Two families, self-hosted from `@fontsource` packages ([ADR 0028](../adr/0028-self-hosted-web-fonts-from-fontsource-packages.md),
+[docs/dependencies/fonts.md](../dependencies/fonts.md)), latin subset, `font-display: swap`:
+
+| Family | Weights loaded | Files |
+|---|---|---|
+| Inter (`@fontsource/inter`) | 400, 500, 600 | `latin-400.css`, `latin-500.css`, `latin-600.css` |
+| Source Serif 4 (`@fontsource/source-serif-4`) | **600 only** | `latin-600.css` |
+
+**Source Serif 4 700 is not needed.** Headings use 600 (`--font-weight-semibold`); the design
+uses no weight that is not loaded, so the browser never fakes a bold.
+
 | Token | Value | Use |
 |---|---|---|
-| `--font-family-base` | `"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif` | all text |
-| `--font-size-sm` | `0.875rem` (14 px) | hints, chips, counts |
-| `--font-size-md` | `1rem` (16 px) | body text, inputs, buttons |
-| `--font-size-lg` | `1.25rem` (20 px) | dialog titles, list-row names |
-| `--font-size-xl` | `1.5rem` (24 px) | page title (`h1`) |
+| `--font-family-base` | `"Inter", "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif` | all text and all numbers |
+| `--font-family-display` | `"Source Serif 4", "Source Serif 4 Variable", "Source Serif Pro", Georgia, Cambria, "Times New Roman", serif`, with `font-optical-sizing: auto` | `h1`, `h2`, dialog titles, the wordmark |
+| `--font-family-mono` | `ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace` | file sizes or IDs where a monospace look is wanted (rarely; numbers stay in Inter) |
+| `--font-size-xs` | `0.75rem` (12 px) | column headers, hints, errors, chips, legend; **the smallest text allowed** |
+| `--font-size-sm` | `0.8125rem` (13 px) | labels, intro text, stage detail, breadcrumb, buttons |
+| `--font-size-md` | `0.875rem` (14 px) | body text, table cells, `h3` |
+| `--font-size-lg` | `1.125rem` (18 px) | `h2` and dialog titles (Source Serif 4) |
+| `--font-size-xl` | `1.75rem` (28 px) | `h1` page title (Source Serif 4) |
+| `--font-size-input` | `1rem` (16 px) below 600 px; `--font-size-md` (14 px) from 600 px | text inside inputs. Redefined in a media query on `:root` (the query itself cannot use a custom property). 16 px stops iOS zooming on focus |
 | `--line-height-tight` | `1.25` | headings, chips |
-| `--line-height-base` | `1.5` | body text, hints, messages |
+| `--line-height-base` | `1.57` (22 px on 14 px) | body text, hints, messages |
 | `--font-weight-regular` | `400` | body text |
-| `--font-weight-semibold` | `600` | headings, labels, buttons, list-row names |
+| `--font-weight-medium` | `500` | row names, nav links, buttons, labels, column headers |
+| `--font-weight-semibold` | `600` | `h1`, `h2`, `h3`, current nav link, proficiency badge |
+| `--font-numeric` | `tabular-nums` | the value of `font-variant-numeric` for every number in a table, count or progress label; numbers are right-aligned in their column |
 
-Inputs use `--font-size-md` or larger, so mobile browsers do not zoom on focus. Text must stay
-readable with user text spacing overrides (WCAG 1.4.12): no fixed heights on text containers.
+Where each face goes: Source Serif 4 semibold for `h1` (`--font-size-xl`), `h2` (`--font-size-lg`),
+dialog titles and the wordmark. Inter for everything else, including `h3`
+(`--font-size-md`, semibold), table headers (`--font-size-xs`, medium, sentence case) and all
+numbers. The fallback stacks keep tabular digits (Segoe UI, San Francisco) and a serif heading
+(Georgia), so layout holds before the fonts load.
 
-### Elevation
+**Condition for frontend-dev** (from the font evaluation): check in the first build that
+`font-variant-numeric: tabular-nums` makes "111" and "888" the same width in Inter. If not, stop
+and report to solution-architect.
 
-| Token | Value | Use |
-|---|---|---|
-| `--radius-sm` | `4px` | inputs, buttons |
-| `--radius-md` | `8px` | list rows on narrow screens, dialogs, state panels |
-| `--radius-pill` | `999px` | chips |
-| `--shadow-raised` | `0 1px 2px rgb(26 34 48 / 12%)` | list rows, panels |
-| `--shadow-dialog` | `0 8px 24px rgb(26 34 48 / 24%)` | dialogs |
+Body text is 14 px with a 22 px line. Text must stay readable with user text spacing overrides
+(WCAG 1.4.12): no fixed heights on text containers.
 
-Shadows are decorative. Every surface that needs an edge also has a border or a background
-change.
+### Elevation and shape
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--radius-xs` | `6px` | same | heatmap cells, legend swatches, nav-link hover fill, quiet-button hover fill |
+| `--radius-sm` | `8px` | same | buttons, inputs, chips, status message, error summary, drop zone |
+| `--radius-md` | `12px` | same | panels, table frames, state blocks, dialogs |
+| `--radius-pill` | `999px` | same | progress track and proficiency badge only |
+| `--shadow-raised` | `0 1px 2px rgb(28 27 25 / 6%)` | `none` | panels and table frames, always together with their 1 px `--color-border` edge |
+| `--shadow-dialog` | `0 16px 40px rgb(28 27 25 / 16%)` | `0 0 0 1px rgb(237 232 222 / 12%), 0 16px 40px rgb(0 0 0 / 55%)` | dialogs; in dark the first layer is a faint light ring because a dark shadow does not show on dark paper |
+
+Nested shapes use a smaller radius than their container (an 8 px chip inside a 12 px panel).
+Shadows are decorative. Every surface keeps its 1 px border, so nothing depends on a shadow, and
+forced-colours mode (which drops shadows) keeps the edges.
 
 ### Motion
 
 | Token | Value | Use |
 |---|---|---|
-| `--motion-duration-fast` | `120ms` | hover and focus colour changes |
+| `--motion-duration-fast` | `140ms` | hover and focus colour changes |
 | `--motion-duration-base` | `200ms` | dialog fade-in, status message appearing |
 | `--motion-easing-standard` | `cubic-bezier(0.2, 0, 0, 1)` | all transitions |
 
@@ -143,16 +215,39 @@ information is conveyed by motion alone.
 
 ### Global rules for `styles.scss`
 
+- `:root`: `color-scheme: light dark`; light token values; then one
+  `@media (prefers-color-scheme: dark) { :root { ... } }` block that redefines only colour and
+  shadow tokens.
 - `body`: `--font-family-base`, `--font-size-md`, `--line-height-base`, `--color-text` on
-  `--color-background`.
+  `--color-background`. `h1`, `h2`: `--font-family-display`, `--font-weight-semibold`.
 - **Focus**: every focusable element uses `:focus-visible { outline: var(--size-focus-ring)
   solid var(--color-focus-ring); outline-offset: var(--size-focus-offset); }`. Never
   `outline: none` without this replacement. An `outline` (not a `box-shadow`) is used so the
-  ring stays visible in Windows forced-colours mode.
+  ring survives Windows forced-colours mode and follows `border-radius`. Inside a table or
+  heatmap cell where the outer ring would be clipped or overlap a neighbour, use
+  `outline-offset: var(--size-focus-offset-inset)`.
+- **Numbers**: every number in a table, count or progress label uses `--font-numeric`.
 - **`.visually-hidden`**: the standard clip pattern, for text that screen readers need and
   sighted users do not (for example "Error:" before an error message).
-- **Forced colours**: chips, buttons and the error summary keep a `1px` border (transparent
-  where the design has none), so they stay visible under `forced-colors: active`.
+- **Forced colours** (`forced-colors: active`): chips, buttons, panels, table frames and the
+  error summary keep a `1px` border (transparent where the design has none); borders that carry
+  meaning use system colours. The browser replaces background and text colours, so anything
+  that is told apart only by a fill disappears. Inside `@media (forced-colors: active)` these
+  elements set explicit system colours (no token values, no `forced-color-adjust: none`):
+  | Element | Needs | Why |
+  |---|---|---|
+  | Current-page nav link | `border-bottom-color: Highlight` (underline kept at its normal width) and `color: Highlight`; keep `aria-current="page"` | the indicator is an underline and a `--color-surface-muted` fill; the fill is dropped |
+  | Focus ring | `outline-color: Highlight` (keep the width and offset) | keeps it visible on every surface |
+  | Primary and danger button | `border: 1px solid ButtonText`; text `ButtonText` on `ButtonFace` | fill is the only edge |
+  | Quiet button hover and focus | `border-color: Highlight` on hover | the hover fill is dropped |
+  | Table row hover | no rule needed (decoration only); header row keeps `border-bottom: 1px solid CanvasText` | header is set apart by fill |
+  | Panel, table frame, dialog | `border: 1px solid CanvasText` | shadow and fill are dropped |
+  | Chip | `border: 1px solid CanvasText` | the fill is dropped; the label text stays |
+  | Error summary, inline alert, status message | `border: 1px solid CanvasText`; the icon and text stay | `--color-danger-surface` is dropped; the icon and text already carry the meaning |
+  | Progress bar and utilisation heatmap cell | track and cell `border: 1px solid CanvasText`; fill `Highlight`; heat cells keep their text label | fills are dropped; the percentage text is the signal |
+  | File drop zone | dashed border `CanvasText`; `Highlight` while dragging over | fill is dropped |
+  | Links | leave to the browser (`LinkText`) | do not override |
+  A new screen that signals state with a fill, shadow or token colour adds its row here.
 
 ## Patterns
 
@@ -164,193 +259,238 @@ Components live in `src/web/src/app/shared/ui/<name>/` and take inputs and emit 
 
 - **Purpose**: the frame around every routed page.
 - **Anatomy**: a "Skip to main content" link (first focusable element, visible on focus), a
-  header with the product name "ReqMapper" (text, not a heading: each page owns its `h1`), a
-  `<nav aria-label="Main">` with one link per module, and `<main id="main-content"
-  tabindex="-1">` holding the router outlet.
-- **States**: the nav link of the current route has `aria-current="page"` and a visible
-  indicator that is not colour only (a 3 px bottom border in `--color-primary` plus
-  `--font-weight-semibold`).
+  56 px (`--size-header-height`) header on `--color-surface` with a `--color-border` hairline
+  below, holding the product name "ReqMapper" (text, not a heading: each page owns its `h1`) in
+  `--font-family-display`, then `<nav aria-label="Main">` with one link per module (links 36 px
+  high, `--font-weight-medium`, `--radius-xs` hover fill in `--color-surface-muted`), and
+  `<main id="main-content" tabindex="-1">` holding the router outlet. The content column is at
+  most `--size-content-max`.
+- **States**: the nav link of the current route has `aria-current="page"` and an indicator that
+  is not colour only: `--color-surface-muted` fill, `--font-weight-semibold` and a 2 px
+  `--color-primary` underline.
 - **Keyboard**: Tab order is skip link, nav links, then page content. The skip link moves focus
   to `<main>`.
 - **Document title**: each route sets `<page name> · ReqMapper` (Angular route `title`).
-- **Implementation**: `core/layout/` (an app singleton, not `shared/`). Day 1 has one nav link:
-  "Resource pool". Day 3a adds "Projects" after it; it is current on `/projects` and every
-  route below it.
+- **Implementation**: `core/layout/` (an app singleton, not `shared/`). Links: "Resource pool"
+  and "Projects"; Projects is current on `/projects` and every route below it.
+
+### Page header and panel
+
+- **Page header**: optional breadcrumb or back link (`--font-size-sm`), then one line with the
+  `h1` (Source Serif 4, `--font-size-xl`), the count beside it in `--color-text-muted`, and the
+  page actions right-aligned; then the intro in `--font-size-sm`, `--color-text-muted`, at most
+  `44rem` wide; `--space-6` before the content. Narrow: the header stacks and the primary action
+  is full width under the intro.
+- **Panel**: `--color-surface`, 1 px `--color-border`, `--radius-md`, `--shadow-raised`. Its title
+  (`h2`, Source Serif 4, `--font-size-lg`) sits inside with `--space-4` above, `--space-3` below
+  and `--space-5` from the left edge. Panel padding `--space-5` (narrow: `--space-4`). Gap
+  between panels, side by side or stacked: `--space-6`.
+- **Implementation**: styles in the page and feature components; no shared component.
 
 ### Button
 
 - **Purpose**: every action. Links (`<a>`) are for navigation only.
 - **Anatomy**: a native `<button>` with visible text; an optional leading icon is decorative
-  (`aria-hidden="true"`).
+  (`aria-hidden="true"`) with `--space-2` between icon and label.
+- **Type**: `--font-size-sm`, `--font-weight-medium`, radius `--radius-sm`. Gap between buttons
+  in a group: `--space-2`.
 - **Variants**:
   | Variant | Fill | Text | Border | Use |
   |---|---|---|---|---|
   | primary | `--color-primary` (hover `--color-primary-hover`) | `--color-on-primary` | none (transparent 1 px for forced colours) | the one main action of a page or dialog |
-  | secondary | `--color-surface` | `--color-primary` | `--color-border-strong` | Cancel, Edit, Add skill, Try again |
+  | secondary | `--color-surface` | `--color-primary` | 1 px `--color-border-strong` | Cancel, Edit (page header), Add skill, Try again |
   | danger | `--color-danger` (hover `--color-danger-hover`) | `--color-on-danger` | none (transparent 1 px) | the confirm button of a destructive action only |
-  | quiet | transparent | `--color-primary`, underlined on hover | none | low-emphasis row actions such as Remove |
-- **Sizes**: standard height `--size-control-height`; compact `--size-control-height-compact`
-  for row actions. Horizontal padding `--space-4` (standard) or `--space-3` (compact). Never
-  smaller than `--size-target-min` in either direction.
+  | quiet | transparent; hover fill `--color-surface-muted`, radius `--radius-xs` | `--color-primary` | none | **row actions inside a table** (Edit, Delete, Cancel upload, Retry upload, Remove, Refresh status), so a row does not turn into a wall of boxes |
+- **Sizes**: standard height `--size-control-height` (40 px), padding `0 --space-4`; compact
+  `--size-control-height-compact` (32 px), padding `0 --space-3`, for row actions. Never smaller
+  than `--size-target-min` in either direction. Confirm buttons in dialogs keep their fills.
 - **States**: default, hover, focus-visible (focus ring), active, **busy**. Busy: the text
   changes to the busy label (for example "Saving…"), a decorative spinner appears before it,
   and the button gets `aria-disabled="true"` and ignores activation. Do not use the `disabled`
   attribute for busy buttons: it drops focus to `<body>`.
-- **Accessible name**: the visible text. When the visible text needs context ("Edit" in a list
+- **Accessible name**: the visible text. When the visible text needs context ("Edit" in a table
   row), use `aria-label` that **starts with the visible text** ("Edit Rahul Mehta"), so voice
   control still works (WCAG 2.5.3).
+- **Contrast**: primary text 8.1:1 / 8.3:1 (light / dark); quiet text 8.0:1 / 7.6:1 on
+  `--color-surface` and 6.9:1 / 6.7:1 on its hover fill; secondary edge 4.5:1 / 4.3:1.
 - **Copy**: a verb, sentence case, no full stop: "Add team member", "Save", "Delete".
 - **Implementation**: `shared/ui/button/`, an attribute component on the native element
   (`button[rmButton]`) with inputs `variant` (`primary | secondary | danger | quiet`), `size`
-  (`standard | compact`), `busy` (boolean) and `busyLabel` (text). Not built yet.
+  (`standard | compact`), `busy` (boolean) and `busyLabel` (text). **Changed**: sizes,
+  type, radius and the quiet variant's use in tables.
 
-### Form field (text, number, select)
+### Form field (text, number, select, text area)
 
 - **Purpose**: one labelled input with its hint and its error.
-- **Anatomy** (top to bottom): label (`--font-weight-semibold`), hint (`--color-text-muted`,
-  `--font-size-sm`, optional), error message (`--color-danger`, `--font-size-sm`, only when
-  there is an error), then the control (height `--size-control-height`, border
-  `--size-border` `--color-border-strong`, radius `--radius-sm`). The error sits above the
-  control so it is not hidden by the on-screen keyboard or an autocomplete popup.
+- **Anatomy** (top to bottom): label (`--font-size-sm`, `--font-weight-medium`, `--space-2`
+  above the control), error message (`--color-danger`, `--font-size-xs`, only when there is an
+  error), hint (`--color-text-muted`, `--font-size-xs`, optional), then the control (min height
+  `--size-control-height`, 1 px `--color-border-strong` border, `--radius-sm`, padding
+  `--space-2 --space-3`, text `--font-size-input`). Hint and error sit `--space-1` from the
+  control. `--space-5` between fields. The error sits above the control so it is not hidden by
+  the on-screen keyboard or an autocomplete popup.
 - **Kinds**:
   - **Text field**: `<input type="text">`.
   - **Number field**: `<input type="text" inputmode="decimal">`. Not `type="number"`: that
-    changes values on mouse-wheel scroll and reads badly in screen readers. The field accepts
-    the text; the owning form converts it. No `step`, `min` or `max` attributes (invalid on a
-    text input); limits such as a maximum or a number of decimal places are stated in the hint,
-    from API values, and enforced by the API. A pre-filled value is shown in its shortest form
-    (40, 37.5; never 40.00 or 37.50) with a dot as the decimal separator.
-    The `inputMode` input is `decimal` (default) or `numeric` (whole numbers such as weeks,
-    Day 3a); both stay `type="text"`.
+    changes values on mouse-wheel scroll and reads badly in screen readers. The text is
+    **right-aligned** and uses `--font-numeric`. The field accepts the text; the owning form
+    converts it. No `step`, `min` or `max` attributes (invalid on a text input); limits are
+    stated in the hint, from API values, and enforced by the API. A pre-filled value is shown in
+    its shortest form (40, 37.5; never 40.00) with a dot as the decimal separator. `inputMode`
+    is `decimal` (default) or `numeric` (whole numbers such as weeks); both stay `type="text"`.
   - **Select field**: native `<select>`, with a first option "Select" (empty value) when the
     field has no default.
-  - **Text area** (Day 3a, proposed): native `<textarea>` with a `rows` input (default 8),
-    `resize: vertical`, no `maxlength`; Enter adds a line and never submits. Same label, hint,
-    error and ARIA rules. `shared/ui/text-area-field/`. Not built yet.
+  - **Text area**: native `<textarea>` with a `rows` input (default 8), `resize: vertical`, no
+    `maxlength`; Enter adds a line and never submits.
 - **States**: default; focus (focus ring); **invalid**: border `--size-border-invalid`
   `--color-danger`, `aria-invalid="true"`, and the error text visible with a leading
-  visually hidden "Error:". The border change is never the only signal: the message is always
-  shown.
+  visually hidden "Error:". The border change is never the only signal.
 - **ARIA**: `<label for>` linked to the control's `id`. `aria-describedby` lists the hint id,
   then the error id when present. Fields are not marked with an asterisk: when every field of a
   form is required, the form says so once at the top.
 - **Copy**: label is a noun in sentence case ("Name", "Weekly capacity (hours)"). Hints state a
   fact the user needs before typing. Error messages from the API are shown **verbatim**; the UI
-  writes its own text only for problems the API never sees (input that is not a number, a
-  select left on "Select", a failed request).
-- **Implementation**: `shared/ui/text-field/`, `shared/ui/number-field/`,
-  `shared/ui/select-field/`. Common inputs: `label`, `hint` (optional), `errors` (`string[]`,
-  each shown on its own line), `fieldId`; the value is bound two-way (`model()` or
-  ControlValueAccessor, frontend-dev's choice). Select field also takes `options`
-  (`{ value, label }[]`) and `placeholder`. Each exposes `focus()` so an error summary or a
-  form can move focus to it. Not built yet.
+  writes its own text only for problems the API never sees.
+- **Implementation**: `shared/ui/field-shell/`, `text-field/`, `number-field/`, `select-field/`,
+  `text-area-field/`. **Changed**: control height, text size token, padding, radius, label and
+  hint type, spacing, right-aligned numbers.
 
 ### Error summary
 
 - **Purpose**: after a failed submit, one place that says the form was not saved and lists
   every problem.
-- **Anatomy**: a panel at the top of the form (`--color-danger-surface`, border
-  `--size-border` `--color-danger`, radius `--radius-sm`) with an error icon (decorative), a
-  heading, and a list. Each list item that belongs to a field is a link-styled button (text
-  `--color-danger`, underlined) that moves focus to that field. Items with no field (a failed
-  request) are plain text.
+- **Anatomy**: a panel at the top of the form (`--color-danger-surface`, 1 px `--color-danger`
+  border, `--radius-sm`, padding `--space-4`, text `--font-size-sm`) with an error icon
+  (decorative), a heading, and a list. Each list item that belongs to a field is a link-styled
+  button (text `--color-danger`, underlined) that moves focus to that field. Items with no field
+  are plain text.
 - **States**: hidden when there are no errors. Shown after a failed submit; it then receives
-  focus (`tabindex="-1"`, `aria-labelledby` its heading) so a screen reader reads it at once.
-  It disappears once the user submits again successfully or closes the form.
+  focus (`tabindex="-1"`, `aria-labelledby` its heading). It disappears once the user submits
+  again successfully or closes the form.
 - **Keyboard**: Tab moves through the items; Enter or Space on an item focuses its field.
-- **ARIA**: not a live region (it is focused instead; both would read it twice).
+- **ARIA**: not a live region (it is focused instead).
 - **Copy**: heading names the outcome ("The team member was not saved"); items are the field
   messages, prefixed with the row when the field repeats ("Skill 2: Enter a skill name.").
-- **Implementation**: `shared/ui/error-summary/`, inputs `heading` and `items`
-  (`{ message: string; targetId: string | null }[]`); it focuses the target element by id
-  itself. Exposes `focus()`. Not built yet.
+- **Implementation**: `shared/ui/error-summary/`. **Changed**: padding, radius, text size.
+
+### Data table
+
+New (2026-11-30). Used on medium and wide screens (600 px and up) for team members
+([resource-pool.md §5.1](resource-pool.md#51-resource-pool-resource-pool-pagesresource-pool-page))
+and documents ([projects.md §5.2](projects.md#52-project-detail-projectsprojectid-pagesproject-detail-page)).
+
+- **Purpose**: records with the same few values, compared across rows, with row actions. No
+  sorting, filtering or row selection: those would be new features.
+- **Anatomy**: a native `<table>` in a *panel* (rounded 12 px frame, `overflow: hidden` so the
+  header row follows the corners). A visually hidden `<caption>` that adds to the section
+  heading rather than repeating it (for example "Team members with weekly hours and skills").
+  `<thead>` row on `--color-surface-muted`: `<th scope="col">` in `--font-size-xs`,
+  `--font-weight-medium`, `--color-text-subtle`, sentence case, with the **unit in the header**
+  ("Hours per week"), so cells hold the bare number. Body rows: `<th scope="row">` holds the
+  record name (`--font-weight-medium`, `--color-text`); other cells are `<td>`. A 1 px
+  `--color-border` hairline between rows. Cell padding `--space-3` vertical, `--space-4`
+  horizontal; the first and last cell are inset `--space-5` from the panel edge. Row minimum
+  height `--size-row-height` (a row with buttons) or `--size-row-height-compact` (without).
+  Numbers are right-aligned with `--font-numeric`; the header over a number column is
+  right-aligned too. A final action column has an empty visual header, but a visually hidden
+  `<th scope="col">` text "Actions" so the column is named.
+- **States**: row hover fills `--color-row-hover` (decoration only: nothing appears on hover and
+  every action is always visible). Focus is on the buttons inside the row; the row itself is not
+  focusable. Where a button's outer ring would be clipped by `overflow: hidden`, use the inset
+  ring.
+- **Second line in a cell**: detail text (chips wrapping, a stage detail, a failure reason) sits
+  in the same cell, `--space-1` below the first line, in `--font-size-sm`. It stays in the row
+  (no second `<tr>`), so a row is still one record.
+- **Keyboard**: Tab reaches the buttons in the table in reading order. Screen readers use table
+  navigation: "Rahul Mehta, Hours per week, 40".
+- **ARIA**: native table semantics only; no `role="grid"`. Status shown in a cell is text
+  (and an icon), never colour alone.
+- **Narrow (< 600 px)**: a table does not reflow at 320 px, so the *Record list* pattern is used
+  instead. Render **one structure at a time** (chosen with a media-query signal, e.g.
+  `matchMedia`), never both with one hidden by CSS only, so assistive technology reads the
+  records once.
+- **Empty, loading and error**: shown inside the panel in place of the table (see the state
+  patterns), not as an empty table.
+- **Implementation**: no shared component yet (two lists use it); each list component applies the
+  pattern. Extract `shared/ui/data-table/` when a third table appears or when the
+  heatmap is built.
 
 ### Record list
 
-- **Purpose**: a short list of records (Day 1: team members) where each record has a few
-  values and row actions. For many columns that need sorting and comparison (the allocation
-  board, Day 5–6) a **data table** pattern will be added; it is not specified yet.
+- **Purpose**: the narrow-screen form of the data table, and short lists that are not tables
+  (the projects list). Compact variant for long lists of short records.
 - **Anatomy**: a `<ul>` (with `role="list"`, so list semantics survive `list-style: none` in
-  Safari); each `<li>` is one record with its name as a heading (one level below the page
-  heading), its values with visible text units (no column header to explain them), and its
-  actions at the end. Rows are `--color-surface` with a `--color-border` divider between rows
-  (wide and medium) or separate cards with `--radius-md` and `--shadow-raised` (narrow).
-- **Layout**: CSS grid. Wide: one line per record, columns aligned across rows. Medium: name,
-  values and actions on the first line, long values (chips) on the second. Narrow: everything
-  stacked; actions in one row at the bottom of the card.
-- **Keyboard**: the row itself is not focusable; its actions are, in reading order. Screen
-  reader users can jump between records with heading navigation.
-- **Implementation**: no shared component; each feature's list component applies the pattern.
-- **Compact variant** (Day 2, Approved (Gate 1, 2026-11-28); first use: the skills panel, [resource-pool.md
-  §8](resource-pool.md#8-skills-panel-and-alias-suggestions-day-2)): for long lists of short
-  records (30+ skills) where a heading per record would flood heading navigation. The record
-  name is `--font-weight-semibold` text, **not a heading**; the list itself is labelled by the
-  heading above it (`aria-labelledby`). One grid line per record on wide and medium
+  Safari); each `<li>` is one record with its name as a heading (one level below the section
+  heading; the compact variant uses semibold text, not a heading, with the list labelled by the
+  heading above via `aria-labelledby`), its values **with visible text units** (there is no
+  column header to explain them: "40 h per week"), and its actions at the end.
+- **Look**: separate cards on narrow (`--radius-md`, 1 px `--color-border`, `--shadow-raised`,
+  padding `--space-4`, gap `--space-4`); on medium and wide the projects list is a panel with
+  `--color-border` dividers between rows, row minimum height `--size-row-height`.
+- **Layout**: narrow stacks everything; actions in one row at the bottom of the card, equal
+  width. Compact variant (skills list): one grid line per record on wide and medium
   (`minmax(0, 1fr) auto auto`: name with a secondary line in `--color-text-muted`
-  `--font-size-sm`, a value such as "3 holders", then actions); narrow stacks the actions in one
-  row at equal width. `--color-border` dividers, no cards. Records without actions are plain
-  text. Values carry their unit in visible text.
+  `--font-size-sm`, a value such as "3 holders", then actions); narrow stacks the actions at
+  equal width.
+- **Keyboard**: the row itself is not focusable; its actions are, in reading order.
+- **Implementation**: no shared component; each feature's list component applies the pattern.
 
 ### Inline alert
 
 - **Purpose**: an error that belongs to one record or card in a list (for example a confirm that
-  the API refused), shown next to it, without a dialog or an error summary. Approved (Gate 1, 2026-11-28);
-  first use [resource-pool.md §8](resource-pool.md#8-skills-panel-and-alias-suggestions-day-2).
-- **Anatomy**: one line or short paragraph in `--color-danger` (6.5:1 on `--color-surface`),
-  `--font-size-sm`, starting with a visually hidden "Error:", placed directly under the
-  record's buttons. Same look as the confirm dialog's error slot.
-- **ARIA**: the element has `role="alert"` and is rendered only when there is a message, so its
-  appearance is announced; focus stays on the button that was pressed.
+  the API refused), shown next to it, without a dialog or an error summary.
+- **Anatomy**: one line or short paragraph in `--color-danger` (6.4:1 / 7.4:1 on
+  `--color-surface`), `--font-size-sm`, starting with a visually hidden "Error:", placed
+  directly under the record's buttons.
+- **ARIA**: `role="alert"`, rendered only when there is a message; focus stays on the button
+  that was pressed.
 - **Lifetime**: cleared when the user acts on that record again or the list reloads.
 - **Copy**: the API's message verbatim when it names the problem (409), otherwise "Could not
   {verb} {thing}. Try again."
-- **Implementation**: no shared component on Day 2 (one use); the feature component renders it.
-  Extract to `shared/ui/` when a second feature needs it.
+- **Implementation**: no shared component (one use); the feature component renders it.
 
 ### Skill chip
 
-- **Purpose**: shows one skill and its proficiency. Used for members on Day 1, and later on
-  tasks and blueprint choices.
-- **Anatomy**: a pill (`--radius-pill`, `--color-surface-muted` fill, `--size-border`
-  `--color-border-strong` outline, `--font-size-sm`, `--line-height-tight`, padding
-  `--space-1` `--space-2`) holding the skill name, then the proficiency number in a small
-  inner badge (`--font-weight-semibold`, separated by a `--color-border-strong` left border).
-  Visible: `C#  5`.
+- **Purpose**: shows one skill and its proficiency. Used for members, and later on tasks and
+  blueprint choices.
+- **Anatomy**: an 8 px **soft rectangle** (`--radius-sm`, not a pill) on `--color-surface-muted`
+  with a 1 px `--color-border` edge, `--font-size-xs`, `--line-height-tight`, minimum height
+  24 px, padding `--space-half --space-1 --space-half --space-2`. It holds the skill name, then
+  the proficiency number in a small `--radius-pill` badge (`--color-surface` fill, `--font-weight-semibold`,
+  `--font-numeric`). Visible: `C#  5`. Chips in a list have a gap of `--space-2` both ways.
+- **Contrast**: name and badge text 14.5:1 / 11.7:1 on the chip fill (light / dark). The edge is
+  decorative; the text is what identifies a chip.
 - **Accessible text**: "C#, proficiency 5". The words ", proficiency" are visually hidden. The
   screen that uses chips explains the scale once in visible text ("{min} is the lowest, {max}
-  the highest"), with both ends taken from the API (on Day 1, `TeamMemberRules`), never written
-  as literals.
-- **States**: display only on Day 1 (not focusable, no hover). An interactive chip variant
-  would need its own keyboard rules first.
+  the highest"), with both ends taken from the API, never written as literals.
+- **States**: display only (not focusable, no hover). An interactive chip would need its own
+  keyboard rules first.
 - **Rules**: chips wrap; they are never truncated. A chip list is a `<ul role="list">` with a
   visually hidden label ("Skills").
-- **Implementation**: `shared/ui/skill-chip/`, inputs `name` (`string`) and `proficiency`
-  (`number`). Not built yet.
+- **Implementation**: `shared/ui/skill-chip/`. **Changed**: shape, size, edge, badge.
 
 ### Dialog
 
 - **Purpose**: a short, focused task over the current page (add or edit a record) without
   leaving it.
 - **Anatomy**: a native `<dialog>` opened with `showModal()` (the page behind becomes inert and
-  the backdrop is `--color-backdrop`). Three parts: **header** with the title (`h2`,
-  `--font-size-lg`), **body** (the only part that scrolls), **footer** with the buttons,
-  right-aligned, secondary first and primary last in both DOM and visual order. Surface
-  `--color-surface`, radius `--radius-md`, shadow `--shadow-dialog`, padding `--space-5`.
-  Width: `--size-dialog-md` (form) or `--size-dialog-sm` (confirm), at most
-  `100vw - 2 × --space-4`; height at most `90dvh`. Narrow: full screen (`100vw × 100dvh`,
-  no radius).
+  the backdrop is `--color-backdrop`). Three parts: **header** with the title (`h2`, Source
+  Serif 4, `--font-size-lg`), **body** (the only part that scrolls), **footer** with the
+  buttons, right-aligned, secondary first and primary last in both DOM and visual order. Surface
+  `--color-surface`, 1 px `--color-border` edge, radius `--radius-md`, `--shadow-dialog`,
+  padding `--space-6`, `--space-5` between title, body and footer. Width: `--size-dialog-md`
+  (form) or `--size-dialog-sm` (confirm), at most `100vw - 2 × --space-4`; height at most
+  `90dvh`. Narrow: full screen (`100vw × 100dvh`, no radius, padding `--space-5`).
 - **Focus not obscured**: header and footer are outside the scroll container, so they never
   cover a focused field (WCAG 2.4.11).
 - **Keyboard**: focus is trapped by `showModal()`. On open, focus goes to the element the
   screen spec names (first field for a form, the safe button for a confirm). Escape fires
   `cancel`: the component prevents the native close and emits `cancelRequested`; the owner
   decides. While the owner reports busy, Escape is ignored. On close, the **owner** moves focus
-  to the element the screen spec names (normally the trigger). Do not rely on the browser's
-  automatic focus return: the trigger may no longer exist.
+  to the element the screen spec names (normally the trigger).
 - **ARIA**: `aria-labelledby` the title; `aria-describedby` the intro text when there is one.
-- **Implementation**: `shared/ui/dialog/`, inputs `open` (boolean), `heading`, `size`
-  (`md | sm`), `busy` (boolean); output `cancelRequested`; body and footer projected
-  (`<ng-content select="[rmDialogFooter]">`). Not built yet.
+- **Implementation**: `shared/ui/dialog/`. **Changed**: padding, title face, radius, shadow,
+  edge.
 
 ### Confirm dialog
 
@@ -358,131 +498,141 @@ Components live in `src/web/src/app/shared/ui/<name>/` and take inputs and emit 
 - **Anatomy**: the dialog pattern at `sm` size: title as a question naming the thing ("Delete
   Rahul Mehta?"), one sentence on the consequence, an error message slot, and two buttons:
   Cancel (secondary) and the action (danger), named with the verb ("Delete"), never "OK" or
-  "Yes".
+  "Yes". Confirm buttons keep their fills even though row actions are quiet.
 - **States**: open; busy (action button busy, Cancel and Escape ignored); error (message in
   `--color-danger` with a visually hidden "Error:", in a `role="alert"` element; both buttons
   active again).
 - **Keyboard**: initial focus on **Cancel**, the safe choice. Tab moves between Cancel and the
   action. Enter or Space activates the focused button. Escape is Cancel.
-- **Implementation**: `shared/ui/confirm-dialog/`, inputs `open`, `heading`, `message`,
-  `confirmLabel`, `busyLabel`, `busy`, `error` (`string | null`); outputs `confirmed`,
-  `cancelled`. Built on the dialog component. Not built yet.
+- **Implementation**: `shared/ui/confirm-dialog/`. Built on the dialog component.
 
 ### Status message
 
 - **Purpose**: tells the user an action succeeded ("Added Rahul Mehta to the resource pool."),
   without moving focus.
-- **Anatomy**: a panel above the content it is about: `--color-success-surface`, a `4px` left
-  border in `--color-success`, a check icon in `--color-success` (decorative), text in
-  `--color-text`. The text says what happened, so the icon and colour are not the only signal.
+- **Anatomy**: **one line** above the content it is about: check icon (decorative, in
+  `--color-success`) + text in `--color-text`, on `--color-success-surface`, padding
+  `--space-3 --space-4`, radius `--radius-sm`, 1 px `--color-success` border (the 4 px left
+  border is gone). The text says what happened, so the icon and colour are not the only signal.
 - **ARIA**: the page renders one **persistent** `role="status"` container (polite live region)
-  that exists from the first render, empty; the message text is placed inside it. A live region
-  inserted at the same time as its text is often not announced.
-- **Lifetime**: stays until the next user action that starts something new (opening a dialog,
-  Retry), then it is cleared. It does not time out, so nobody misses it (WCAG 2.2.1).
-- **Implementation**: `shared/ui/status-message/`, input `message` (`string | null`). Not built
-  yet.
+  that exists from the first render, empty; the message text is placed inside it.
+- **Lifetime**: stays until the next user action that starts something new, then it is cleared.
+  It does not time out (WCAG 2.2.1).
+- **Implementation**: `shared/ui/status-message/`. **Changed**: one-line anatomy, border.
 
 ### Progress bar
-
-Day 3a, proposed; first use [projects.md §5.2](projects.md#52-project-detail-projectsprojectid-pagesproject-detail-page).
 
 - **Purpose**: shows a percentage that the API (or, for uploads, the browser) measured. Only
   for measurable progress: a stage with no percentage shows no bar, never an indeterminate or
   fake one.
-- **Anatomy**: a track (`--color-surface-muted`, `--size-border` `--color-border-strong`,
-  radius `--radius-pill`, height `--size-progress-height`, full width of its container) with a
-  fill in `--color-status-running` (5.2:1 against the track); the number "{n} %" is always shown
-  as text next to or above the bar, so the bar is never the only signal.
+- **Anatomy**: a track (`--color-surface-muted`, 1 px `--color-border-strong` outline so the
+  empty track meets 3:1, radius `--radius-pill`, height `--size-progress-height`) with a fill in
+  `--color-status-running` (6.9:1 / 6.7:1 against the track); the number "{n} %" is always shown
+  as text next to the bar (`--font-numeric`), so the bar is never the only signal. In a table
+  row the bar is `10rem` wide.
 - **ARIA**: native `<progress max="100" value="n">` (or `role="progressbar"` with
   `aria-valuenow`, `aria-valuemin="0"`, `aria-valuemax="100"`), with an accessible name from the
-  `label` input ("Upload progress for scope-v2.md"). Not a live region: value changes are not
-  announced; the owning screen announces outcomes.
+  `label` input. Not a live region.
 - **Motion**: the fill width may transition with `--motion-duration-base`; none under reduced
   motion.
 - **Forced colours**: the track border and fill use system colours (`CanvasText`, `Highlight`).
-- **Implementation**: `shared/ui/progress-bar/`, inputs `value` (0–100) and `label`. Not built
-  yet.
+- **Implementation**: `shared/ui/progress-bar/`. **Changed**: height, outline, numeric label.
 
 ### Processing status
 
-Day 3a, proposed; first use projects.md §5.2. Will also serve the step states of *Streaming
-agent progress*.
-
 - **Purpose**: one line that says which stage a long-running item is in, with a percentage
   when one is measured, and a detail line (a result such as "42 chunks" or a failure reason).
-- **Anatomy**: icon (decorative, `aria-hidden`) + stage label (`--font-weight-semibold`) +
-  "{n} %" when present; then a progress bar when there is a percentage; then the detail text
-  (`--font-size-sm`; `--color-text` for results, `--color-danger` for a failure reason).
+  Will also serve the step states of *Streaming agent progress*.
+- **Anatomy**: first line: icon (decorative, `aria-hidden`) + stage label
+  (`--font-weight-medium`) + "{n} %" when present. Second line, `--space-1` below, in
+  `--font-size-sm`: the progress bar when there is a percentage, or the detail text
+  (`--color-text` for results, `--color-danger` for a failure reason).
 - **Stages and signals** (the label is always text; icon and colour repeat it):
-  | Kind | Icon | Colour | Example labels |
+  | Kind | Icon | Colour (light / dark contrast on `--color-surface`) | Example labels |
   |---|---|---|---|
-  | waiting | clock | `--color-text-muted` (7.5:1 on `--color-surface`) | Queued |
-  | running | spinner, or an arrow for uploads | `--color-status-running` | Uploading, Checking, Extracting, Chunking |
-  | done | check | `--color-success` | Ready |
-  | failed | error (exclamation) | `--color-danger` | Failed |
+  | waiting | clock | `--color-text-muted` (6.9:1 / 7.2:1) | Queued |
+  | running | spinner, or an arrow for uploads | `--color-status-running` (8.0:1 / 7.6:1) | Uploading, Checking, Extracting, Chunking |
+  | done | check | `--color-success` (5.2:1 / 8.3:1) | Ready |
+  | failed | error (exclamation) | `--color-danger` (6.4:1 / 7.4:1) | Failed |
   The screen names the stages; the component only knows the four kinds and the text it is
   given. Which stage applies comes from an API field, never from a UI rule.
-- **ARIA**: no live region in the component (several rows update at once). The page's polite
-  status region announces only outcomes the screen spec lists.
+- **ARIA**: no live region in the component (several rows update at once).
 - **Motion**: the spinner stops under reduced motion; the label still says the stage.
-- **Implementation**: `shared/ui/processing-status/`, inputs `kind` (`waiting | running |
-  done | failed`), `label`, `percentage` (`number | null`), `progressLabel`, `detail` (`string |
-  null`). Not built yet.
+- **Implementation**: `shared/ui/processing-status/`. **Changed**: two-line anatomy.
 
 ### File drop zone
 
-Day 3a, proposed; first use projects.md §5.2.
-
 - **Purpose**: choose files with a button or by dragging them in.
-- **Anatomy**: a panel (`--color-surface`, dashed `--size-border-drop-zone`
-  `--color-border-strong` (4.6:1), radius `--radius-md`, padding `--space-5`) holding the text
-  "Drag files here, or" (medium and wide only), a secondary **button** (the only focusable
-  element), and a hint (`--color-text-muted`, `--font-size-sm`) naming the accepted types and
-  size limit from API values. A visually hidden `<input type="file">` with `tabindex="-1"` and
-  `aria-hidden="true"` is opened by the button.
+- **Anatomy**: a panel on `--color-background` with a 1 px dashed `--size-border-drop-zone`
+  `--color-border-strong` edge (4.5:1 / 4.3:1 on `--color-surface`), radius `--radius-sm`,
+  padding `--space-5`, holding the text "Drag files here, or" (medium and wide only), a secondary
+  **button** (the only focusable element), and a hint (`--color-text-muted`, `--font-size-xs`)
+  naming the accepted types and size limit from API values. A visually hidden
+  `<input type="file">` with `tabindex="-1"` and `aria-hidden="true"` is opened by the button.
+  It sits in the *Add requirements* panel (side column on wide).
 - **States**: default; **drag-over** (border `--color-primary`, background
-  `--color-surface-muted` (text 13.7:1), the text changes to "Drop to upload": the text change is
-  the signal, not the colour); disabled (button `aria-disabled`).
+  `--color-surface-muted` (text 14.5:1 / 11.7:1), the text changes to "Drop to upload": the text
+  change is the signal, not the colour); disabled (button `aria-disabled`).
 - **Keyboard**: Tab reaches the button; Enter or Space opens the picker. Dragging is never the
   only way (WCAG 2.5.7).
 - **Behaviour**: a drop emits the same output as the picker. The zone does not check types or
   sizes; the owner decides. Dropping outside the zone must not open the file in the browser (the
   owning page prevents the default on `dragover`/`drop`).
-- **Implementation**: `shared/ui/file-drop-zone/`, inputs `accept` (string), `multiple`,
-  `buttonLabel`, `hint`, `disabled`; output `filesSelected` (`File[]`). Not built yet.
+- **Implementation**: `shared/ui/file-drop-zone/`. **Changed**: border width, radius, padding,
+  fill.
 
 ### Empty, loading and error states
 
-Page-level states for any screen that shows data. Each occupies the content area below the page
-header, in a panel (`--color-surface`, `--radius-md`, padding `--space-6`, centred text on
-medium and wide, left-aligned on narrow).
+Page-level states for any screen that shows data. Each sits in the content area below the page
+header, **inside a panel** (`--color-surface`, `--radius-md`, 1 px `--color-border`, padding
+`--space-5`), **left-aligned** at every width, and replaces the table or list.
 
 | State | Anatomy | ARIA | Implementation |
 |---|---|---|---|
-| **Loading** | a spinner (decorative, `aria-hidden`, stops under reduced motion) and a text label saying what is loading ("Loading the resource pool…"). No skeleton rows on Day 1. | the label is inside the page's persistent `role="status"` region | `shared/ui/loading-state/`, input `label` |
-| **Empty** | a heading saying there is nothing yet, one or two sentences on what belongs here, and the primary action that fixes it | none (static content) | `shared/ui/empty-state/`, inputs `heading`, `message`; the action is projected |
-| **Error** | `--color-danger-surface` panel with an error icon (decorative), a heading saying what failed, a sentence on what to check, and a "Try again" secondary button | the panel has `role="alert"` so its appearance is announced | `shared/ui/error-state/`, inputs `heading`, `message`, `retryLabel`; output `retry` |
+| **Loading** | a spinner (decorative, `aria-hidden`, stops under reduced motion) and a text label saying what is loading ("Loading the resource pool…") | the label is inside the page's persistent `role="status"` region | `shared/ui/loading-state/` |
+| **Empty** | a heading saying there is nothing yet, one or two sentences on what belongs here, and the primary action that fixes it | none (static content) | `shared/ui/empty-state/` |
+| **Error** | `--color-danger-surface` panel with an error icon (decorative), a heading saying what failed, a sentence on what to check, and a "Try again" secondary button | the panel has `role="alert"` | `shared/ui/error-state/` |
 
 Copy rules: say what happened in the domain's words, then what to do. No error codes, stack
 traces, IDs or raw ProblemDetails text on screen.
 
+### Utilisation heatmap (proposal, for the allocation dashboard)
+
+Named now so the visual direction can show it. Band names, colours and field names are
+**proposals** until the allocation dashboard is designed; no allocation contract exists yet.
+
+- **Anatomy**: a `<table>` with one row per person (row header: name; next column: weekly
+  capacity) and one column per plan week ("W1" …, the week's start date as a visually hidden
+  addition). Each cell shows the utilisation number from the API (placeholder
+  `utilisationPercent`) as text with `--font-numeric`. The cell fill comes from the API's band
+  field (placeholder `utilisationBand`: none, available, at capacity, overloaded) mapped to a
+  `--color-heat-*` token (none: `--color-surface`); the UI never compares a percentage with a
+  threshold. Cells have `--radius-xs` corners with 2 px of surface between them and a minimum
+  width `--size-heat-cell`. An overloaded cell also shows a warning glyph (decorative), a 2 px
+  inset border in `--color-status-overloaded`, and "overloaded" in its accessible name.
+  A legend above the grid explains each band in words and glyphs.
+- **Keyboard**: one tab stop for the grid; arrow keys move the focused cell (roving
+  `tabindex`), Home and End go to the first and last week; the focus ring is inset
+  (`--size-focus-offset-inset`). Accessible name of a cell: "Rahul Mehta, week 3, 115 %,
+  overloaded".
+- **Responsive**: medium widths scroll the week columns inside the panel (the scroll region is
+  focusable and labelled); narrow shows one person per block with a week list.
+- **Implementation**: not built yet.
+
 ### Later patterns (outline only, detailed when their feature is designed)
 
-These are named now so the system is ready; none is built on Day 1.
-
-- **Origin tag chip** (Day 4): exactly one of *Mandated*, *Preferred*, *Pool-Aligned*,
+- **Origin tag chip**: exactly one of *Mandated*, *Preferred*, *Pool-Aligned*,
   *Recommended*, shown from the API's tag field, always as visible text with its own
   `--color-tag-*` token and icon. **Potential Gap** is a separate badge shown when the API marks
   the choice, with text "Potential gap" and a warning icon, never colour alone.
-- **Utilisation bar** (Day 5–6): shows the API's utilisation value as a bar plus the number as
-  text ("212 of 256 h, 83 %", all values from API fields). State colours
+- **Utilisation bar**: shows the API's utilisation value as a bar plus the number as text
+  ("212 of 256 h, 83 %", all values from API fields). State colours
   (`--color-status-available`, `--color-status-at-capacity`, `--color-status-overloaded`) follow
   an API flag such as `isOverloaded`, never a threshold in the UI; the overloaded state also
   shows the word "Overloaded" and an icon.
-- **Skill gap alert** (Day 6): an alert panel naming the task and the missing skill, with the
+- **Skill gap alert**: an alert panel naming the task and the missing skill, with the
   API's hire or upskill recommendation as text and `--color-status-gap` plus an icon.
-- **Streaming agent progress** (Day 3–7): an ordered list of steps with a text state per step
+- **Streaming agent progress**: an ordered list of steps with a text state per step
   (Waiting, Running, Done, Failed) and an icon; a polite live region announces step changes,
   not every streamed token; the user can leave and come back when the API supports resuming.
 
@@ -496,3 +646,5 @@ These are named now so the system is ready; none is built on Day 1.
 | 2026-11-28 | Approved (Gate 1, 2026-11-28): Record list compact variant (no heading per record) and Inline alert pattern. No new tokens. | [Resource pool §8](resource-pool.md#8-skills-panel-and-alias-suggestions-day-2) (Day 2) |
 | 2026-11-30 | Gate 1 approved the Day 3a additions below. Processing status gains the kind `waiting` (clock icon, `--color-text-muted`) for the `Queued` stage (D8). | [Projects](projects.md) (Day 3a) |
 | 2026-11-28 | Proposed for Gate 1: value for `--color-status-running`; new tokens `--size-progress-height`, `--size-border-drop-zone`; patterns Progress bar, Processing status, File drop zone; form field Text area kind and number field `inputMode`; app shell nav link "Projects". | [Projects](projects.md) (Day 3a) |
+| 2026-11-30 | **Visual refresh, Direction C "Drafting Table"** (approved by the user). New colour values for light, and a dark variant that follows `prefers-color-scheme`; values for the reserved status colours (`available`, `at-capacity`, `overloaded`, `warning`) and a proposal for `--color-heat-*`; new tokens `--color-text-subtle`, `--color-row-hover`, `--color-danger-hover` dark value, `--space-half`, `--space-8`, `--size-header-height`, `--size-row-height`, `--size-row-height-compact`, `--size-heat-cell`, `--size-focus-offset-inset`, `--radius-xs`, `--font-family-display`, `--font-family-mono`, `--font-size-xs`, `--font-size-input`, `--font-weight-medium`, `--font-numeric`; changed values for `--font-size-*` (12/13/14/18/28 px), `--line-height-base` (1.57), `--radius-sm/md` (8/12 px), `--shadow-*`, `--motion-duration-fast` (140 ms), `--size-content-max` (80 rem), `--size-control-height*` unchanged (40/32 px), `--size-progress-height` (6 px), `--size-border-drop-zone` (1 px). Fonts: Inter 400/500/600 and Source Serif 4 600 (no 700), self-hosted. New patterns: Data table, Page header and panel, Utilisation heatmap (proposal). Changed patterns: app shell, button (quiet variant for table row actions), form field, error summary, record list (narrow form), skill chip (8 px rectangle), dialog, status message (one line), progress bar, processing status (two lines), file drop zone, empty/loading/error states (left-aligned in a panel). Behaviour, copy and ARIA are unchanged except as listed in the Data table pattern. | [Visual direction](visual-direction.md); [Resource pool](resource-pool.md) §5.1, [Projects](projects.md) §5.2 |
+| 2026-11-30 | From the UX review: dark `--color-row-hover` changes from `#2D2A25` to `#28251F` (contrast of muted text and quiet-button text stated); new global Forced colours list under Global rules. | [Visual direction](visual-direction.md) |

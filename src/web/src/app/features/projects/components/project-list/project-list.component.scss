@@ -7,7 +7,7 @@
 .projects {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -18,12 +18,11 @@
   display: grid;
   grid-template-areas:
     'name'
-    'weeks'
-    'documents'
-    'updated'
+    'facts'
     'actions';
   gap: var(--space-2);
   padding: var(--space-4);
+  border: var(--size-border) solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: var(--shadow-raised);
@@ -32,7 +31,6 @@
 .name {
   grid-area: name;
   margin: 0;
-  font-size: var(--font-size-lg);
   overflow-wrap: anywhere;
 }
 
@@ -40,11 +38,13 @@
   color: var(--color-primary);
 }
 
-.weeks,
-.documents,
-.updated {
+// The facts read "12 weeks · 2 documents · Updated …" joined with " · " (narrow and medium; the
+// line may wrap at the separators), or as separate columns (wide, where the separators are hidden).
+.facts {
+  grid-area: facts;
   margin: 0;
   color: var(--color-text-muted);
+  font-variant-numeric: var(--font-numeric);
 }
 
 .weeks {
@@ -63,18 +63,37 @@
   grid-area: actions;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin-top: var(--space-2);
 }
 
+// From 600px the list is one panel with dividers between the rows.
 @media (min-width: bp.$breakpoint-medium) {
+  .projects {
+    gap: 0;
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-raised);
+    overflow: hidden;
+  }
+
   .project {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      'name weeks actions'
-      'documents updated actions';
+      'name actions'
+      'facts actions';
     align-items: center;
     column-gap: var(--space-5);
+    min-height: var(--size-row-height);
+    padding: var(--space-3) var(--space-5);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+
+    & + & {
+      border-top: var(--size-border) solid var(--color-border);
+    }
   }
 
   .actions {
@@ -85,22 +104,17 @@
 }
 
 @media (min-width: bp.$breakpoint-wide) {
-  .projects {
-    gap: 0;
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-raised);
-    overflow: hidden;
+  .project {
+    grid-template-columns: minmax(12rem, 2fr) 7rem 9rem minmax(9rem, 1fr) auto;
+    grid-template-areas: 'name weeks documents updated actions';
   }
 
-  .project {
-    grid-template-columns: minmax(12rem, 3fr) 6rem 9rem 10rem auto;
-    grid-template-areas: 'name weeks documents updated actions';
-    border-radius: 0;
-    box-shadow: none;
+  // The facts become grid items of the row, one column each, so the separators are not needed.
+  .facts {
+    display: contents;
+  }
 
-    & + & {
-      border-top: var(--size-border) solid var(--color-border);
-    }
+  .separator {
+    display: none;
   }
 }

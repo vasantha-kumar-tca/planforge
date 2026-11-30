@@ -1,37 +1,85 @@
-<ul class="members" role="list">
-  @for (row of rows(); track row.id) {
-    <li class="member">
-      <h3 class="name">{{ row.name }}</h3>
-      <p class="hours">{{ row.hoursLabel }}</p>
-      <ul class="skills" role="list" aria-label="Skills">
-        @for (skill of row.skills; track $index) {
-          <li><rm-skill-chip [name]="skill.name" [proficiency]="skill.proficiency" /></li>
-        }
-      </ul>
-      <div class="actions">
-        <button
-          rmButton
-          type="button"
-          size="compact"
-          data-action="edit"
-          [attr.data-member-id]="row.id"
-          [attr.aria-label]="row.editLabel"
-          (click)="editRequested.emit(row.id)"
-        >
-          Edit
-        </button>
-        <button
-          rmButton
-          type="button"
-          size="compact"
-          data-action="delete"
-          [attr.data-member-id]="row.id"
-          [attr.aria-label]="row.deleteLabel"
-          (click)="deleteRequested.emit(row.id)"
-        >
-          Delete
-        </button>
-      </div>
-    </li>
-  }
-</ul>
+<ng-template #actions let-row let-variant="variant">
+  <button
+    rmButton
+    type="button"
+    size="compact"
+    data-action="edit"
+    [variant]="variant"
+    [attr.data-member-id]="row.id"
+    [attr.aria-label]="row.editLabel"
+    (click)="editRequested.emit(row.id)"
+  >
+    Edit
+  </button>
+  <button
+    rmButton
+    type="button"
+    size="compact"
+    data-action="delete"
+    [variant]="variant"
+    [attr.data-member-id]="row.id"
+    [attr.aria-label]="row.deleteLabel"
+    (click)="deleteRequested.emit(row.id)"
+  >
+    Delete
+  </button>
+</ng-template>
+
+@if (isTable()) {
+  <table class="table">
+    <caption class="visually-hidden">
+      Team members with weekly hours and skills
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">Name</th>
+        <th scope="col" class="numeric hours-column">Hours per week</th>
+        <th scope="col">Skills</th>
+        <th scope="col"><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.id) {
+        <tr class="member-row">
+          <th scope="row" class="cell name-cell">{{ row.name }}</th>
+          <td class="cell numeric">{{ row.hours }}</td>
+          <td class="cell">
+            <ul class="skills" role="list" aria-label="Skills">
+              @for (skill of row.skills; track $index) {
+                <li><rm-skill-chip [name]="skill.name" [proficiency]="skill.proficiency" /></li>
+              }
+            </ul>
+          </td>
+          <td class="cell actions-cell">
+            <div class="row-actions">
+              <ng-container
+                [ngTemplateOutlet]="actions"
+                [ngTemplateOutletContext]="{ $implicit: row, variant: 'quiet' }"
+              />
+            </div>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+} @else {
+  <ul class="members" role="list">
+    @for (row of rows(); track row.id) {
+      <li class="member">
+        <h3 class="name">{{ row.name }}</h3>
+        <p class="hours">{{ row.hoursLabel }}</p>
+        <ul class="skills" role="list" aria-label="Skills">
+          @for (skill of row.skills; track $index) {
+            <li><rm-skill-chip [name]="skill.name" [proficiency]="skill.proficiency" /></li>
+          }
+        </ul>
+        <div class="actions">
+          <ng-container
+            [ngTemplateOutlet]="actions"
+            [ngTemplateOutletContext]="{ $implicit: row, variant: 'secondary' }"
+          />
+        </div>
+      </li>
+    }
+  </ul>
+}

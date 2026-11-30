@@ -2,16 +2,19 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border: var(--size-border) solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
+  min-height: var(--size-target-min);
+  padding: var(--space-half) var(--space-1) var(--space-half) var(--space-2);
+  border: var(--size-border) solid var(--color-border);
+  border-radius: var(--radius-sm);
   background: var(--color-surface-muted);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-xs);
   line-height: var(--line-height-tight);
 }
 
 .level {
-  padding-left: var(--space-2);
-  border-left: var(--size-border) solid var(--color-border-strong);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
   font-weight: var(--font-weight-semibold);
+  font-variant-numeric: var(--font-numeric);
 }

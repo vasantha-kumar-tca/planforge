@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { setViewport } from '../../../../shared/ui/testing/viewport.testing';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
 import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { EVENT_SOURCE_FACTORY } from '../../data-access/document-events.service';
@@ -48,6 +49,7 @@ describe('ProjectDetailPageComponent', () => {
   afterEach(() => {
     http.verify();
     document.body.replaceChildren();
+    setViewport('narrow');
   });
 
   /** Lets the stores' promises finish (a few microtask hops), then the view update. */
@@ -119,6 +121,41 @@ describe('ProjectDetailPageComponent', () => {
     expect(root.textContent).toContain('Add requirements');
     expect(root.textContent).toContain('Documents (1)');
     expect(root.textContent).toContain('scope.md');
+  });
+
+  it('puts the documents before the Add requirements panel', async () => {
+    await open([makeDocument({ fileName: 'scope.md' })]);
+
+    const documents = requireElement(root, '#documents-heading', HTMLElement);
+    const addRequirements = requireElement(root, '#add-heading', HTMLElement);
+
+    expect(
+      documents.compareDocumentPosition(addRequirements) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  describe.each(['wide', 'narrow'] as const)('at a %s viewport', (viewport) => {
+    beforeEach(() => {
+      setViewport(viewport);
+    });
+
+    it('reaches the document actions before the Add requirements controls by keyboard', async () => {
+      await open([makeDocument({ id: 'a', fileName: 'scope.md' })]);
+
+      const focusable = Array.from(
+        root.querySelectorAll<HTMLElement>('button, a[href], input, textarea'),
+      );
+      const deleteAction = requireElement(root, 'button[data-action="delete"]', HTMLButtonElement);
+      const pasteField = requireElement(root, 'textarea', HTMLTextAreaElement);
+
+      expect(focusable.indexOf(deleteAction)).toBeLessThan(focusable.indexOf(pasteField));
+    });
+
+    it('renders documents as a table only on a wide viewport', async () => {
+      await open([makeDocument({ fileName: 'scope.md' })]);
+
+      expect(root.querySelector('table') !== null).toBe(viewport === 'wide');
+    });
   });
 
   it('titles the browser tab with the project name', async () => {

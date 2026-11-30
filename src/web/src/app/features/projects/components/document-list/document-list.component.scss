@@ -1,3 +1,6 @@
+@use 'breakpoints' as bp;
+@use 'data-table';
+
 :host {
   display: block;
 }
@@ -6,8 +9,15 @@
   margin: 0 0 var(--space-3);
 }
 
+// Narrow: the line sits in a card under the heading, like the documents would. From 600px the
+// host is the panel and the line only needs padding.
 .empty {
   margin: 0;
+  padding: var(--space-4);
+  border: var(--size-border) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
   color: var(--color-text-muted);
 }
 
@@ -20,8 +30,38 @@
   list-style: none;
 }
 
-.document {
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
+// From 600px: the section is a framed panel holding the heading and the data table.
+@media (min-width: bp.$breakpoint-medium) {
+  :host {
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-raised);
+    overflow: hidden;
+  }
+
+  .title {
+    margin: 0;
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .empty {
+    padding: 0 var(--space-5) var(--space-5);
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+}
+
+.table {
+  @include data-table.table;
+
+  th[scope='col'] {
+    @include data-table.head-cell;
+  }
+
+  .size-column {
+    width: 6rem;
+  }
 }

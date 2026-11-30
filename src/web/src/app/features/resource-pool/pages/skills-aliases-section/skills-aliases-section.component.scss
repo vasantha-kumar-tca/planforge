@@ -45,6 +45,11 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: var(--shadow-raised);
+
+  // The shadow and fill are dropped in forced colours, and this panel has no border of its own.
+  @media (forced-colors: active) {
+    border: var(--size-border) solid CanvasText;
+  }
 }
 
 @media (min-width: bp.$breakpoint-medium) {

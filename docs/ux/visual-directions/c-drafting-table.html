@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction C: Drafting Table (refined) · ReqMapper visual preview</title>
+<style>
+/* Direction C: Drafting Table, refined (more air, softer corners, dark variant).
+   Static design preview, not app code. Token names and values match docs/ux/visual-direction.md §6.
+   The main preview follows the OS setting (prefers-color-scheme). The "Both modes" section at the end
+   always shows light and dark side by side. Inter and Source Serif 4 render only if installed on this
+   machine; the app will self-host them. Fallbacks: Segoe UI / system sans, Georgia. */
+
+/* Colour and shadow tokens, light (primary design). .theme-light forces light inside the comparison. */
+:root, .theme-light {
+  color-scheme: light;
+  --color-background: #f7f5f0;
+  --color-surface: #fffdf8;
+  --color-surface-muted: #efece4;
+  --color-row-hover: #f7f5f0;
+  --color-text: #1c1b19;
+  --color-text-muted: #5c5850;
+  --color-text-subtle: #5c5850;
+  --color-border: #e3ded3;
+  --color-border-strong: #7a7468;
+  --color-primary: #3b3fb6;
+  --color-primary-hover: #2c2f8f;
+  --color-on-primary: #ffffff;
+  --color-focus-ring: #3b3fb6;
+  --color-danger: #b3261e;
+  --color-on-danger: #ffffff;
+  --color-danger-surface: #fbeae5;
+  --color-success: #1e7a3c;
+  --color-success-surface: #eaf5ee;
+  --color-status-running: #3b3fb6;
+  --color-status-warning: #9a5b00;
+  --color-status-available: #1e7a3c;
+  --color-status-at-capacity: #3b3fb6;
+  --color-status-overloaded: #b3261e;
+  --color-heat-available: #e4e6f7;
+  --color-heat-at-capacity: #c3c7ee;
+  --color-heat-overloaded: #f6d2c8;
+  --color-backdrop: rgb(28 27 25 / 45%);
+  --shadow-raised: 0 1px 2px rgb(28 27 25 / 6%);
+  --shadow-dialog: 0 16px 40px rgb(28 27 25 / 16%);
+}
+:root { color-scheme: light dark; }
+
+/* Colour and shadow tokens, dark: "paper at night". Same names, other values. */
+.theme-dark {
+  color-scheme: dark;
+  --color-background: #1a1815;
+  --color-surface: #22201c;
+  --color-surface-muted: #2d2a25;
+  --color-row-hover: #28251f;
+  --color-text: #ede8de;
+  --color-text-muted: #b3ac9f;
+  --color-text-subtle: #b3ac9f;
+  --color-border: #3a362f;
+  --color-border-strong: #8a8376;
+  --color-primary: #a9acf5;
+  --color-primary-hover: #c5c7fa;
+  --color-on-primary: #1a1815;
+  --color-focus-ring: #a9acf5;
+  --color-danger: #f2988a;
+  --color-on-danger: #1a1815;
+  --color-danger-surface: #3b211c;
+  --color-success: #7ccb8f;
+  --color-success-surface: #1f2e22;
+  --color-status-running: #a9acf5;
+  --color-status-warning: #e5b567;
+  --color-status-available: #7ccb8f;
+  --color-status-at-capacity: #a9acf5;
+  --color-status-overloaded: #f2988a;
+  --color-heat-available: #2b2d4a;
+  --color-heat-at-capacity: #3d4180;
+  --color-heat-overloaded: #5a2a22;
+  --color-backdrop: rgb(0 0 0 / 60%);
+  --shadow-raised: none;
+  --shadow-dialog: 0 0 0 1px rgb(237 232 222 / 12%), 0 16px 40px rgb(0 0 0 / 55%);
+}
+/* In the app this is the only dark block: the same values, on :root, when the OS asks for dark. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #1a1815;
+    --color-surface: #22201c;
+    --color-surface-muted: #2d2a25;
+    --color-row-hover: #28251f;
+    --color-text: #ede8de;
+    --color-text-muted: #b3ac9f;
+    --color-text-subtle: #b3ac9f;
+    --color-border: #3a362f;
+    --color-border-strong: #8a8376;
+    --color-primary: #a9acf5;
+    --color-primary-hover: #c5c7fa;
+    --color-on-primary: #1a1815;
+    --color-focus-ring: #a9acf5;
+    --color-danger: #f2988a;
+    --color-on-danger: #1a1815;
+    --color-danger-surface: #3b211c;
+    --color-success: #7ccb8f;
+    --color-success-surface: #1f2e22;
+    --color-status-running: #a9acf5;
+    --color-status-warning: #e5b567;
+    --color-status-available: #7ccb8f;
+    --color-status-at-capacity: #a9acf5;
+    --color-status-overloaded: #f2988a;
+    --color-heat-available: #2b2d4a;
+    --color-heat-at-capacity: #3d4180;
+    --color-heat-overloaded: #5a2a22;
+    --color-backdrop: rgb(0 0 0 / 60%);
+    --shadow-raised: none;
+    --shadow-dialog: 0 0 0 1px rgb(237 232 222 / 12%), 0 16px 40px rgb(0 0 0 / 55%);
+  }
+}
+
+/* Mode-independent tokens. */
+:root {
+  --space-half: 0.125rem;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+  --space-5: 1.5rem; --space-6: 2rem; --space-7: 3rem; --space-8: 4rem;
+
+  --size-content-max: 80rem;
+  --size-header-height: 3.5rem;
+  --size-control-height: 2.5rem;
+  --size-control-height-compact: 2rem;
+  --size-row-height: 2.75rem;
+  --size-row-height-compact: 2.5rem;
+  --size-heat-cell: 3.5rem;
+  --size-progress-height: 0.375rem;
+  --size-target-min: 1.5rem;
+  --size-focus-ring: 2px;
+  --size-focus-offset: 2px;
+  --size-focus-offset-inset: -2px;
+
+  --font-family-base: "Inter", "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-family-display: "Source Serif 4", "Source Serif 4 Variable", "Source Serif Pro", Georgia, Cambria, "Times New Roman", serif;
+  --font-family-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+  --font-size-xs: 0.75rem; --font-size-sm: 0.8125rem; --font-size-md: 0.875rem;
+  --font-size-lg: 1.125rem; --font-size-xl: 1.75rem;
+  --font-size-input: var(--font-size-md);
+  --line-height-tight: 1.25; --line-height-base: 1.57;
+  --font-weight-regular: 400; --font-weight-medium: 500; --font-weight-semibold: 600;
+  --font-numeric: tabular-nums;
+
+  --radius-xs: 6px; --radius-sm: 8px; --radius-md: 12px; --radius-pill: 999px;
+
+  --motion-duration-fast: 140ms; --motion-duration-base: 200ms;
+  --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+@media (max-width: 599px) { :root { --font-size-input: 1rem; } }
+@media (prefers-reduced-motion: reduce) { :root { --motion-duration-fast: 0ms; --motion-duration-base: 0ms; } }
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--color-background); color: var(--color-text); font-family: var(--font-family-base); font-size: var(--font-size-md); line-height: var(--line-height-base); }
+:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus-ring); outline-offset: var(--size-focus-offset); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.num { font-variant-numeric: var(--font-numeric); text-align: right; white-space: nowrap; }
+h1, h2, h3, h4 { line-height: var(--line-height-tight); margin: 0; }
+.serif { font-family: var(--font-family-display); font-optical-sizing: auto; font-weight: var(--font-weight-semibold); }
+
+.skip { position: absolute; left: var(--space-3); top: -4rem; z-index: 5; background: var(--color-surface); color: var(--color-primary); padding: var(--space-2) var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); }
+.skip:focus { top: var(--space-3); }
+
+/* App shell */
+.topbar { background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
+.topbar-inner { max-width: var(--size-content-max); margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); min-height: var(--size-header-height); padding: 0 var(--space-6); }
+.brand { font-size: var(--font-size-lg); }
+.topbar nav { display: flex; gap: var(--space-2); }
+.topbar nav a { display: flex; align-items: center; min-height: 2.25rem; padding: 0 var(--space-3); border-radius: var(--radius-xs); color: var(--color-text-muted); text-decoration: none; font-weight: var(--font-weight-medium); }
+.topbar nav a:hover { color: var(--color-text); background: var(--color-surface-muted); }
+.topbar nav a[aria-current="page"] { color: var(--color-text); background: var(--color-surface-muted); font-weight: var(--font-weight-semibold); box-shadow: inset 0 -2px 0 var(--color-primary); }
+.mode-note { margin-left: auto; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+
+main { max-width: var(--size-content-max); margin: 0 auto; padding: var(--space-6) var(--space-6) var(--space-8); }
+.preview-title { font-size: var(--font-size-sm); font-weight: var(--font-weight-regular); color: var(--color-text-muted); margin: 0 0 var(--space-6); max-width: 60rem; }
+.preview-title strong { color: var(--color-text); }
+.screen { margin-bottom: var(--space-8); }
+.screen-label { font-size: var(--font-size-xs); color: var(--color-text-subtle); margin: 0 0 var(--space-5); padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-border); }
+
+/* Page header */
+.crumb { font-size: var(--font-size-sm); color: var(--color-text-muted); margin-bottom: var(--space-2); }
+.crumb a { color: var(--color-primary); }
+.page-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-2); }
+.page-head .title { font-size: var(--font-size-xl); letter-spacing: -0.01em; }
+.page-head .meta { color: var(--color-text-muted); font-size: var(--font-size-sm); font-variant-numeric: var(--font-numeric); }
+.page-head .actions { margin-left: auto; display: flex; gap: var(--space-2); align-self: center; }
+.intro { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); max-width: 44rem; }
+.page-body { margin-top: var(--space-6); }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--size-control-height); padding: 0 var(--space-4); font: inherit; font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); border-radius: var(--radius-sm); border: 1px solid transparent; cursor: pointer; transition: background-color var(--motion-duration-fast) var(--motion-easing-standard); }
+.btn-primary { background: var(--color-primary); color: var(--color-on-primary); }
+.btn-primary:hover { background: var(--color-primary-hover); }
+.btn-secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-strong); }
+.btn-secondary:hover { background: var(--color-surface-muted); }
+.btn-danger { background: var(--color-danger); color: var(--color-on-danger); }
+.btn-quiet { min-height: var(--size-control-height-compact); min-width: var(--size-target-min); padding: 0 var(--space-3); background: transparent; color: var(--color-primary); border-radius: var(--radius-xs); }
+.btn-quiet:hover { background: var(--color-surface-muted); }
+.btn-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* Panels and data table */
+.panel { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-raised); overflow: hidden; }
+.panel-h { display: flex; align-items: baseline; gap: var(--space-3); padding: var(--space-4) var(--space-5) var(--space-3); font-size: var(--font-size-lg); }
+.panel-h .count { font-family: var(--font-family-base); font-size: var(--font-size-sm); font-weight: var(--font-weight-regular); color: var(--color-text-muted); font-variant-numeric: var(--font-numeric); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: var(--space-3) var(--space-4); text-align: left; vertical-align: top; border-top: 1px solid var(--color-border); }
+th:first-child, td:first-child { padding-left: var(--space-5); }
+th:last-child, td:last-child { padding-right: var(--space-5); }
+thead th { background: var(--color-surface-muted); color: var(--color-text-subtle); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); white-space: nowrap; border-top: 0; }
+/* On a table row, height acts as a minimum: rows grow to fit wrapped chips or zoomed text. */
+tbody tr { height: var(--size-row-height); }
+tbody tr.compact { height: var(--size-row-height-compact); }
+tbody tr:hover { background: var(--color-row-hover); }
+tbody th { font-weight: var(--font-weight-medium); white-space: nowrap; }
+td.actions { white-space: nowrap; text-align: right; padding-top: var(--space-1); padding-bottom: var(--space-1); vertical-align: middle; }
+th.num, td.num { text-align: right; }
+
+/* Skill chips */
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.chip { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 1.5rem; font-size: var(--font-size-xs); line-height: 1.4; background: var(--color-surface-muted); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-half) var(--space-1) var(--space-half) var(--space-2); }
+.chip .prof { display: inline-grid; place-items: center; min-width: 1.125rem; height: 1.125rem; padding: 0 var(--space-1); border-radius: var(--radius-pill); background: var(--color-surface); border: 1px solid var(--color-border-strong); font-variant-numeric: var(--font-numeric); font-weight: var(--font-weight-semibold); }
+
+/* Project detail */
+.split { display: grid; gap: var(--space-6); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1024px) { .split { grid-template-columns: minmax(0, 1fr) 20rem; } .split .side-col { order: 2; } }
+.side { padding: 0 var(--space-5) var(--space-5); }
+.side .sub { font-family: var(--font-family-base); font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); margin: var(--space-2) 0 var(--space-3); }
+.side .group + .group { margin-top: var(--space-5); }
+.drop { border: 1px dashed var(--color-border-strong); border-radius: var(--radius-sm); padding: var(--space-5) var(--space-4); text-align: center; background: var(--color-background); }
+.drop p { margin: 0 0 var(--space-3); }
+.hint { font-size: var(--font-size-xs); color: var(--color-text-muted); margin: var(--space-2) 0 0; }
+.field + .field { margin-top: var(--space-5); }
+label.field-label { display: block; font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); margin-bottom: var(--space-2); }
+textarea, input[type="text"] { width: 100%; font: inherit; font-size: var(--font-size-input); color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); }
+input[type="text"] { min-height: var(--size-control-height); }
+textarea { resize: vertical; }
+.right { display: flex; justify-content: flex-end; margin-top: var(--space-4); }
+
+.doc-name { font-weight: var(--font-weight-medium); }
+.stage { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; font-weight: var(--font-weight-medium); }
+.stage .icon { display: inline-grid; place-items: center; width: 1rem; height: 1rem; font-size: var(--font-size-xs); }
+.k-done { color: var(--color-success); }
+.k-running { color: var(--color-status-running); }
+.k-waiting { color: var(--color-text-muted); }
+.k-failed { color: var(--color-danger); }
+.spin { display: inline-block; animation: spin 1.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+.second { display: block; margin-top: var(--space-1); font-size: var(--font-size-sm); color: var(--color-text-muted); font-variant-numeric: var(--font-numeric); white-space: normal; max-width: 34rem; }
+.second.reason { color: var(--color-danger); }
+.progress { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-2); }
+progress { width: 10rem; height: var(--size-progress-height); appearance: none; border: 0; border-radius: var(--radius-pill); outline: 1px solid var(--color-border-strong); background: var(--color-surface-muted); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--color-surface-muted); border-radius: var(--radius-pill); }
+progress::-webkit-progress-value { background: var(--color-status-running); border-radius: var(--radius-pill); }
+progress::-moz-progress-bar { background: var(--color-status-running); border-radius: var(--radius-pill); }
+.pct { font-variant-numeric: var(--font-numeric); font-size: var(--font-size-sm); }
+
+/* Heatmap (proposal) */
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); list-style: none; padding: 0 var(--space-5) var(--space-4); margin: 0; font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.legend li { display: flex; align-items: center; gap: var(--space-2); }
+.sw { width: 1.5rem; height: 1.125rem; border-radius: var(--radius-xs); border: 1px solid var(--color-border-strong); display: inline-grid; place-items: center; font-size: 0.625rem; color: var(--color-text); background: var(--color-surface); }
+.heat { border-collapse: separate; border-spacing: 0; }
+.heat tbody th, .heat tbody td { border-top: 1px solid var(--color-border); }
+.heat td.cell { min-width: var(--size-heat-cell); text-align: right; font-variant-numeric: var(--font-numeric); border: 2px solid var(--color-surface); border-radius: var(--radius-xs); padding: var(--space-2) var(--space-3); vertical-align: middle; }
+.heat td.cell:focus-visible { outline-offset: var(--size-focus-offset-inset); }
+.b-none { color: var(--color-text-subtle); }
+.b-available { background: var(--color-heat-available); }
+.b-at-capacity { background: var(--color-heat-at-capacity); }
+.b-overloaded { background: var(--color-heat-overloaded); box-shadow: inset 0 0 0 2px var(--color-status-overloaded); font-weight: var(--font-weight-semibold); }
+.b-overloaded .glyph { color: var(--color-status-overloaded); margin-right: var(--space-1); }
+.heat tbody tr:hover { background: transparent; }
+
+/* States, status message, dialog */
+.states { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.state { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-raised); padding: var(--space-5); }
+.state h3 { font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); margin-bottom: var(--space-2); }
+.state p { margin: 0 0 var(--space-4); color: var(--color-text-muted); }
+.state.error { background: var(--color-danger-surface); border-color: var(--color-danger); }
+.state.error p { color: var(--color-text); }
+.state.error h3 .icon { color: var(--color-danger); }
+.status { display: flex; gap: var(--space-2); align-items: center; padding: var(--space-3) var(--space-4); background: var(--color-success-surface); border: 1px solid var(--color-success); border-radius: var(--radius-sm); margin-bottom: var(--space-5); }
+.status .icon { color: var(--color-success); font-weight: var(--font-weight-semibold); }
+.dialog-stage { background: var(--color-backdrop); border-radius: var(--radius-md); padding: var(--space-6); display: grid; place-items: center; }
+.dialog-sample { width: 100%; max-width: 28rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-dialog); padding: var(--space-6); }
+.dialog-sample h3 { font-size: var(--font-size-lg); margin-bottom: var(--space-5); }
+.dialog-sample p { margin: 0 0 var(--space-5); color: var(--color-text-muted); }
+.dialog-sample .btn-row { justify-content: flex-end; }
+
+/* Both modes side by side */
+.compare { display: grid; gap: var(--space-6); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1100px) { .compare { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mode { background: var(--color-background); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-6); }
+.mode > h3 { font-size: var(--font-size-lg); margin-bottom: var(--space-1); }
+.mode > p.mode-desc { margin: 0 0 var(--space-5); font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.mode .stack > * + * { margin-top: var(--space-5); }
+.mode .heat td.cell { min-width: 2.75rem; }
+
+@media (max-width: 599px) {
+  .topbar-inner, main { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .mode-note { margin-left: 0; width: 100%; padding-bottom: var(--space-2); }
+  .page-head .actions { margin-left: 0; width: 100%; }
+  .page-head .actions .btn { flex: 1; }
+  .side, .panel-h, .legend { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .mode { padding: var(--space-4); }
+  .dialog-stage { padding: var(--space-4); }
+  .dialog-sample { padding: var(--space-5); }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <span class="brand serif">ReqMapper</span>
+    <nav aria-label="Main">
+      <a href="#pool" aria-current="page">Resource pool</a>
+      <a href="#project">Projects</a>
+    </nav>
+    <span class="mode-note">Follows your OS light or dark setting. Both modes side by side at the end.</span>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <h1 class="preview-title"><strong>Direction C: Drafting Table, refined</strong> · light primary, dark follows the OS · Inter text, Source Serif 4 headings (fallback: system sans, Georgia) · 14 px body, 44 px rows, 8 / 12 px corners. Static preview with sample data.</h1>
+
+  <section class="screen" id="pool" aria-labelledby="pool-title">
+    <p class="screen-label">Screen: Resource pool (/resource-pool), wide layout</p>
+    <div class="status" role="status"><span class="icon" aria-hidden="true">✓</span> Added Mei Lin to the resource pool.</div>
+    <div class="page-head">
+      <h2 class="title serif" id="pool-title">Resource pool</h2>
+      <span class="meta">9 team members</span>
+      <div class="actions"><button class="btn btn-primary" type="button">Add team member</button></div>
+    </div>
+    <p class="intro">The people, skills and weekly hours that planning assigns work to. Proficiency: 1 is the lowest, 5 the highest.</p>
+    <div class="page-body panel scroll" role="region" aria-label="Team members table" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Team members</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col" class="num">Hours per week</th><th scope="col">Skills</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Rahul Mehta</th><td class="num">40</td><td><ul class="chips" aria-label="Skills"><li class="chip">C#<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">ASP.NET Core<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">SQL Server<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">Angular<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li><li class="chip">Azure<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Rahul Mehta">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Rahul Mehta">Delete</button></td></tr>
+          <tr><th scope="row">Sofia Rossi</th><td class="num">40</td><td><ul class="chips" aria-label="Skills"><li class="chip">Angular<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">TypeScript<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">RxJS<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">CSS<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Sofia Rossi">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Sofia Rossi">Delete</button></td></tr>
+          <tr><th scope="row">Daniel Okafor</th><td class="num">40</td><td><ul class="chips" aria-label="Skills"><li class="chip">Java<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">Spring Boot<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">PostgreSQL<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">Kafka<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Daniel Okafor">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Daniel Okafor">Delete</button></td></tr>
+          <tr><th scope="row">Mei Lin</th><td class="num">32</td><td><ul class="chips" aria-label="Skills"><li class="chip">Python<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">PostgreSQL<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li><li class="chip">Docker<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li><li class="chip">Machine Learning<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Mei Lin">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Mei Lin">Delete</button></td></tr>
+          <tr><th scope="row">Lukas Weber</th><td class="num">40</td><td><ul class="chips" aria-label="Skills"><li class="chip">Kubernetes<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">Docker<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">Terraform<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">Azure<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">GitHub Actions<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Lukas Weber">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Lukas Weber">Delete</button></td></tr>
+          <tr><th scope="row">Aisha Khan</th><td class="num">40</td><td><ul class="chips" aria-label="Skills"><li class="chip">React<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">TypeScript<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">Node.js<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">MongoDB<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li><li class="chip">Angular<span class="prof"><span class="visually-hidden">, proficiency </span>2</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Aisha Khan">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Aisha Khan">Delete</button></td></tr>
+          <tr><th scope="row">Tomás García</th><td class="num">24</td><td><ul class="chips" aria-label="Skills"><li class="chip">Test Automation<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">Playwright<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">Selenium<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">C#<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Tomás García">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Tomás García">Delete</button></td></tr>
+          <tr><th scope="row">Priya Nair</th><td class="num">40</td><td><ul class="chips" aria-label="Skills"><li class="chip">.NET<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">C#<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">Azure<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li><li class="chip">SQL Server<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li><li class="chip">Power BI<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Priya Nair">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Priya Nair">Delete</button></td></tr>
+          <tr><th scope="row">Emma Johansson</th><td class="num">36</td><td><ul class="chips" aria-label="Skills"><li class="chip">Business Analysis<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">Scrum<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">SQL<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li><li class="chip">Power BI<span class="prof"><span class="visually-hidden">, proficiency </span>2</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Emma Johansson">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Emma Johansson">Delete</button></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="screen" id="project" aria-labelledby="project-title">
+    <p class="screen-label">Screen: Project detail (/projects/:projectId); the side column stacks above the documents below 1024 px</p>
+    <div class="crumb"><a href="#project">Projects</a> / Billing portal</div>
+    <div class="page-head">
+      <h2 class="title serif" id="project-title">Billing portal</h2>
+      <span class="meta">12 weeks</span>
+      <div class="actions"><button class="btn btn-secondary" type="button">Edit</button></div>
+    </div>
+    <div class="page-body split">
+      <section class="panel side-col" aria-labelledby="add-h">
+        <h3 class="panel-h serif" id="add-h">Add requirements</h3>
+        <div class="side">
+          <div class="group">
+            <h4 class="sub">Upload files</h4>
+            <div class="drop"><p>Drag files here, or</p><button class="btn btn-secondary" type="button">Choose files</button><p class="hint">Accepted: .txt, .md, .markdown. Up to 100 MB per file.</p></div>
+          </div>
+          <div class="group">
+            <h4 class="sub">Paste text</h4>
+            <div class="field">
+              <label class="field-label" for="paste-c">Requirements text</label>
+              <textarea id="paste-c" rows="5" aria-describedby="paste-c-hint"></textarea>
+              <p class="hint" id="paste-c-hint">Paste plain text or Markdown.</p>
+            </div>
+            <div class="right"><button class="btn btn-primary" type="button">Add text</button></div>
+          </div>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="docs-h">
+        <h3 class="panel-h serif" id="docs-h">Documents <span class="count">5</span></h3>
+        <div class="scroll" role="region" aria-label="Documents table" tabindex="0">
+          <table>
+            <caption class="visually-hidden">Documents</caption>
+            <thead><tr><th scope="col">Name</th><th scope="col" class="num">Size</th><th scope="col">Stage</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+              <tr><th scope="row" class="doc-name">scope-v2.md</th><td class="num">2.4 MB</td><td><span class="stage k-done"><span class="icon" aria-hidden="true">✓</span>Ready</span><span class="second">42 chunks</span></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Delete scope-v2.md">Delete</button></td></tr>
+              <tr><th scope="row" class="doc-name">billing-rules.md</th><td class="num">640 KB</td><td><span class="stage k-running"><span class="icon spin" aria-hidden="true">◌</span>Chunking</span></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Delete billing-rules.md">Delete</button></td></tr>
+              <tr><th scope="row" class="doc-name">Pasted text</th><td class="num">18.3 KB</td><td><span class="stage k-waiting"><span class="icon" aria-hidden="true">◷</span>Queued</span></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Delete Pasted text">Delete</button></td></tr>
+              <tr><th scope="row" class="doc-name">old-brief.doc</th><td class="num">412 KB</td><td><span class="stage k-failed"><span class="icon" aria-hidden="true">!</span>Failed</span><span class="second reason">This file type is not supported. Paste the text instead, or save it as .txt, .md or .markdown.</span></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Delete old-brief.doc">Delete</button></td></tr>
+              <tr><th scope="row" class="doc-name">big-spec.txt</th><td class="num">88 MB</td><td><span class="stage k-running"><span class="icon" aria-hidden="true">↑</span>Uploading</span><span class="progress"><progress max="100" value="20" aria-label="Upload progress for big-spec.txt">20 %</progress><span class="pct">20 %</span></span></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Cancel upload of big-spec.txt">Cancel upload</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <section class="screen" aria-labelledby="heat-title">
+    <p class="screen-label">Future screen: Allocation dashboard, utilisation heatmap (proposal; sample values; the band comes from an API field)</p>
+    <div class="panel">
+      <h2 class="panel-h serif" id="heat-title">Utilisation by week <span class="count">Plan version 1</span></h2>
+      <ul class="legend" aria-label="Legend">
+        <li><span class="sw b-none" aria-hidden="true">—</span>No work</li>
+        <li><span class="sw b-available" aria-hidden="true"></span>Available</li>
+        <li><span class="sw b-at-capacity" aria-hidden="true"></span>At capacity</li>
+        <li><span class="sw b-overloaded" aria-hidden="true">▲</span>Overloaded</li>
+      </ul>
+      <div class="scroll" role="region" aria-label="Utilisation table" tabindex="0">
+        <table class="heat">
+          <caption class="visually-hidden">Utilisation in percent by person and week</caption>
+          <thead><tr><th scope="col">Person</th><th scope="col" class="num">Hours per week</th><th scope="col" class="num">W1</th><th scope="col" class="num">W2</th><th scope="col" class="num">W3</th><th scope="col" class="num">W4</th><th scope="col" class="num">W5</th><th scope="col" class="num">W6</th><th scope="col" class="num">W7</th><th scope="col" class="num">W8</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Rahul Mehta</th><td class="num">40</td><td class="cell b-available" tabindex="0">85</td><td class="cell b-at-capacity">100</td><td class="cell b-overloaded"><span class="glyph" aria-hidden="true">▲</span>115<span class="visually-hidden"> overloaded</span></td><td class="cell b-overloaded"><span class="glyph" aria-hidden="true">▲</span>120<span class="visually-hidden"> overloaded</span></td><td class="cell b-at-capacity">95</td><td class="cell b-available">60</td><td class="cell b-available">40</td><td class="cell b-available">30</td></tr>
+            <tr><th scope="row">Sofia Rossi</th><td class="num">40</td><td class="cell b-at-capacity">90</td><td class="cell b-at-capacity">95</td><td class="cell b-at-capacity">100</td><td class="cell b-at-capacity">100</td><td class="cell b-available">80</td><td class="cell b-available">70</td><td class="cell b-available">50</td><td class="cell b-available">20</td></tr>
+            <tr><th scope="row">Daniel Okafor</th><td class="num">40</td><td class="cell b-available">60</td><td class="cell b-available">75</td><td class="cell b-available">75</td><td class="cell b-at-capacity">90</td><td class="cell b-overloaded"><span class="glyph" aria-hidden="true">▲</span>105<span class="visually-hidden"> overloaded</span></td><td class="cell b-overloaded"><span class="glyph" aria-hidden="true">▲</span>110<span class="visually-hidden"> overloaded</span></td><td class="cell b-available">80</td><td class="cell b-available">40</td></tr>
+            <tr><th scope="row">Mei Lin</th><td class="num">32</td><td class="cell b-available">50</td><td class="cell b-available">50</td><td class="cell b-available">75</td><td class="cell b-at-capacity">100</td><td class="cell b-at-capacity">100</td><td class="cell b-available">75</td><td class="cell b-available">25</td><td class="cell b-none">—</td></tr>
+            <tr><th scope="row">Lukas Weber</th><td class="num">40</td><td class="cell b-at-capacity">100</td><td class="cell b-at-capacity">100</td><td class="cell b-at-capacity">100</td><td class="cell b-overloaded"><span class="glyph" aria-hidden="true">▲</span>110<span class="visually-hidden"> overloaded</span></td><td class="cell b-overloaded"><span class="glyph" aria-hidden="true">▲</span>125<span class="visually-hidden"> overloaded</span></td><td class="cell b-at-capacity">100</td><td class="cell b-available">60</td><td class="cell b-available">30</td></tr>
+            <tr><th scope="row">Emma Johansson</th><td class="num">36</td><td class="cell b-at-capacity">100</td><td class="cell b-at-capacity">100</td><td class="cell b-available">89</td><td class="cell b-available">67</td><td class="cell b-available">56</td><td class="cell b-available">44</td><td class="cell b-available">33</td><td class="cell b-available">22</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" aria-labelledby="states-title">
+    <p class="screen-label">Shared components: states, buttons, field, dialog</p>
+    <h2 class="visually-hidden" id="states-title">States and components</h2>
+    <div class="states">
+      <div class="state"><h3>No team members yet</h3><p>Add the people planning can assign work to.</p><button class="btn btn-primary" type="button">Add team member</button></div>
+      <div class="state"><h3><span class="spin" aria-hidden="true">◌</span> Loading the resource pool…</h3><p>The spinner stops under reduced motion; the text stays.</p></div>
+      <div class="state error"><h3><span class="icon" aria-hidden="true">!</span> Could not load the resource pool</h3><p>Check your connection, then try again.</p><button class="btn btn-secondary" type="button">Try again</button></div>
+      <div class="state"><h3>Buttons and field</h3><div class="btn-row"><button class="btn btn-primary" type="button">Save</button><button class="btn btn-secondary" type="button">Cancel</button><button class="btn btn-danger" type="button">Delete</button></div><div class="field" style="margin-top: var(--space-5)"><label class="field-label" for="name-c">Name</label><input id="name-c" type="text" value="Rahul Mehta"></div></div>
+    </div>
+    <div class="dialog-stage" style="margin-top: var(--space-6)">
+      <div class="dialog-sample">
+        <h3 class="serif">Delete Rahul Mehta?</h3>
+        <p>Rahul Mehta and his skills are removed from the resource pool. This cannot be undone.</p>
+        <div class="btn-row"><button class="btn btn-secondary" type="button">Cancel</button><button class="btn btn-danger" type="button">Delete team member</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" aria-labelledby="compare-title">
+    <p class="screen-label">Both modes side by side (always shown, whatever the OS setting)</p>
+    <h2 class="visually-hidden" id="compare-title">Light and dark side by side</h2>
+    <div class="compare">
+      <div class="mode theme-light" role="group" aria-labelledby="light-h">
+        <h3 class="serif" id="light-h">Light (primary)</h3>
+        <p class="mode-desc">Warm paper, ink-indigo accent.</p>
+        <div class="stack">
+          <div class="status"><span class="icon" aria-hidden="true">✓</span> Added Mei Lin to the resource pool.</div>
+          <div class="panel">
+            <table>
+              <caption class="visually-hidden">Team members, light sample</caption>
+              <thead><tr><th scope="col">Name</th><th scope="col" class="num">Hours per week</th><th scope="col">Skills</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Rahul Mehta</th><td class="num">40</td><td><ul class="chips" aria-label="Skills"><li class="chip">C#<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">SQL Server<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Rahul Mehta, light sample">Edit</button></td></tr>
+                <tr><th scope="row">Mei Lin</th><td class="num">32</td><td><ul class="chips" aria-label="Skills"><li class="chip">Python<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">Docker<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Mei Lin, light sample">Edit</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="panel">
+            <table>
+              <caption class="visually-hidden">Documents, light sample</caption>
+              <thead><tr><th scope="col">Name</th><th scope="col">Stage</th></tr></thead>
+              <tbody>
+                <tr class="compact"><th scope="row" class="doc-name">scope-v2.md</th><td><span class="stage k-done"><span class="icon" aria-hidden="true">✓</span>Ready</span></td></tr>
+                <tr class="compact"><th scope="row" class="doc-name">big-spec.txt</th><td><span class="stage k-running"><span class="icon" aria-hidden="true">↑</span>Uploading</span><span class="progress"><progress max="100" value="60" aria-label="Upload progress, light sample">60 %</progress><span class="pct">60 %</span></span></td></tr>
+                <tr class="compact"><th scope="row" class="doc-name">old-brief.doc</th><td><span class="stage k-failed"><span class="icon" aria-hidden="true">!</span>Failed</span><span class="second reason">This file type is not supported.</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="panel">
+            <table class="heat">
+              <caption class="visually-hidden">Utilisation, light sample</caption>
+              <thead><tr><th scope="col">Person</th><th scope="col" class="num">W1</th><th scope="col" class="num">W2</th><th scope="col" class="num">W3</th><th scope="col" class="num">W4</th></tr></thead>
+              <tbody><tr><th scope="row">Rahul Mehta</th><td class="cell b-available">85</td><td class="cell b-at-capacity">100</td><td class="cell b-overloaded"><span class="glyph" aria-hidden="true">▲</span>115<span class="visually-hidden"> overloaded</span></td><td class="cell b-none">—</td></tr></tbody>
+            </table>
+          </div>
+          <div class="btn-row"><button class="btn btn-primary" type="button">Save</button><button class="btn btn-secondary" type="button">Cancel</button><button class="btn btn-danger" type="button">Delete</button></div>
+          <div class="field"><label class="field-label" for="name-light">Name</label><input id="name-light" type="text" value="Rahul Mehta"></div>
+          <div class="state error"><h3><span class="icon" aria-hidden="true">!</span> Could not load the resource pool</h3><p>Check your connection, then try again.</p><button class="btn btn-secondary" type="button">Try again</button></div>
+        </div>
+      </div>
+
+      <div class="mode theme-dark" role="group" aria-labelledby="dark-h">
+        <h3 class="serif" id="dark-h">Dark: paper at night</h3>
+        <p class="mode-desc">Warm charcoal, cream ink, periwinkle accent. Follows the OS setting.</p>
+        <div class="stack">
+          <div class="status"><span class="icon" aria-hidden="true">✓</span> Added Mei Lin to the resource pool.</div>
+          <div class="panel">
+            <table>
+              <caption class="visually-hidden">Team members, dark sample</caption>
+              <thead><tr><th scope="col">Name</th><th scope="col" class="num">Hours per week</th><th scope="col">Skills</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Rahul Mehta</th><td class="num">40</td><td><ul class="chips" aria-label="Skills"><li class="chip">C#<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">SQL Server<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Rahul Mehta, dark sample">Edit</button></td></tr>
+                <tr><th scope="row">Mei Lin</th><td class="num">32</td><td><ul class="chips" aria-label="Skills"><li class="chip">Python<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">Docker<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Mei Lin, dark sample">Edit</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="panel">
+            <table>
+              <caption class="visually-hidden">Documents, dark sample</caption>
+              <thead><tr><th scope="col">Name</th><th scope="col">Stage</th></tr></thead>
+              <tbody>
+                <tr class="compact"><th scope="row" class="doc-name">scope-v2.md</th><td><span class="stage k-done"><span class="icon" aria-hidden="true">✓</span>Ready</span></td></tr>
+                <tr class="compact"><th scope="row" class="doc-name">big-spec.txt</th><td><span class="stage k-running"><span class="icon" aria-hidden="true">↑</span>Uploading</span><span class="progress"><progress max="100" value="60" aria-label="Upload progress, dark sample">60 %</progress><span class="pct">60 %</span></span></td></tr>
+                <tr class="compact"><th scope="row" class="doc-name">old-brief.doc</th><td><span class="stage k-failed"><span class="icon" aria-hidden="true">!</span>Failed</span><span class="second reason">This file type is not supported.</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="panel">
+            <table class="heat">
+              <caption class="visually-hidden">Utilisation, dark sample</caption>
+              <thead><tr><th scope="col">Person</th><th scope="col" class="num">W1</th><th scope="col" class="num">W2</th><th scope="col" class="num">W3</th><th scope="col" class="num">W4</th></tr></thead>
+              <tbody><tr><th scope="row">Rahul Mehta</th><td class="cell b-available">85</td><td class="cell b-at-capacity">100</td><td class="cell b-overloaded"><span class="glyph" aria-hidden="true">▲</span>115<span class="visually-hidden"> overloaded</span></td><td class="cell b-none">—</td></tr></tbody>
+            </table>
+          </div>
+          <div class="btn-row"><button class="btn btn-primary" type="button">Save</button><button class="btn btn-secondary" type="button">Cancel</button><button class="btn btn-danger" type="button">Delete</button></div>
+          <div class="field"><label class="field-label" for="name-dark">Name</label><input id="name-dark" type="text" value="Rahul Mehta"></div>
+          <div class="state error"><h3><span class="icon" aria-hidden="true">!</span> Could not load the resource pool</h3><p>Check your connection, then try again.</p><button class="btn btn-secondary" type="button">Try again</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

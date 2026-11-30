@@ -1,10 +1,38 @@
-<h2 class="title" [id]="headingId()">{{ heading() }}</h2>
+<h2 #titleElement class="title" tabindex="-1" [id]="headingId()">{{ heading() }}</h2>
 @if (rows().length === 0) {
-  <p class="empty">No documents yet. Upload a file or paste text above.</p>
+  <p class="empty">No documents yet. Use Add requirements to upload a file or paste text.</p>
+} @else if (isTable()) {
+  <table class="table">
+    <caption class="visually-hidden">
+      Documents with size and processing stage
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">Name</th>
+        <th scope="col" class="numeric size-column">Size</th>
+        <th scope="col">Stage</th>
+        <th scope="col"><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.key) {
+        <tr
+          rmDocumentRow
+          layout="table"
+          [row]="row"
+          (deleteRequested)="deleteRequested.emit($event)"
+          (cancelUploadRequested)="cancelUploadRequested.emit($event)"
+          (retryUploadRequested)="retryUploadRequested.emit($event)"
+          (removeRequested)="removeRequested.emit($event)"
+          (refreshStatusRequested)="refreshStatusRequested.emit($event)"
+        ></tr>
+      }
+    </tbody>
+  </table>
 } @else {
   <ul class="documents" role="list" [attr.aria-labelledby]="headingId()">
     @for (row of rows(); track row.key) {
-      <li class="document">
+      <li>
         <rm-document-row
           [row]="row"
           (deleteRequested)="deleteRequested.emit($event)"

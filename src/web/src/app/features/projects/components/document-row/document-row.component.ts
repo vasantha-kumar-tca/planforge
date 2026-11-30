@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { Button } from '../../../../shared/ui/button/button';
 import { ProcessingStatus } from '../../../../shared/ui/processing-status/processing-status';
@@ -33,19 +34,24 @@ function liveNoteOf(row: DocumentRow): string | null {
   }
 }
 
+/** `table`: the row is a `tr` of the documents table. `card`: the row is a card in a list. */
+export type DocumentRowLayout = 'card' | 'table';
+
 /**
  * One document: its name, its stage and the buttons that apply to that stage. It shows the row
- * and reports which button was pressed; every decision is the page's or a store's.
+ * and reports which button was pressed; every decision is the page's or a store's. The list
+ * picks the layout: a card (`rm-document-row`) or a table row (`tr[rmDocumentRow]`).
  */
 @Component({
-  selector: 'rm-document-row',
-  imports: [Button, ProcessingStatus],
+  selector: 'rm-document-row, tr[rmDocumentRow]',
+  imports: [Button, ProcessingStatus, NgTemplateOutlet],
   templateUrl: './document-row.component.html',
   styleUrl: './document-row.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DocumentRowComponent {
   readonly row = input.required<DocumentRow>();
+  readonly layout = input<DocumentRowLayout>('card');
   readonly deleteRequested = output<string>();
   readonly cancelUploadRequested = output<string>();
   readonly retryUploadRequested = output<string>();

@@ -105,6 +105,11 @@ Read the domain first, then the library facade, then the request path.
 
 - [app.config.ts](../src/web/src/app/app.config.ts) and [app.routes.ts](../src/web/src/app/app.routes.ts):
   providers and lazy-loaded feature routes.
+- [Design system](ux/design-system.md): the visual source of truth for colours, type, spacing and components, in light and dark.
+- [styles.scss](../src/web/src/styles.scss): the design tokens as CSS custom properties, for light and dark themes.
+- [_data-table.scss](../src/web/src/styles/_data-table.scss) and [_control.scss](../src/web/src/styles/_control.scss): the shared table and form control styles that components reuse.
+- [media-query.ts](../src/web/src/app/shared/ui/media-query.ts): `matchesMedia`, which switches a component between a table and a card list.
+- [viewport.testing.ts](../src/web/src/app/shared/ui/testing/viewport.testing.ts): `setViewport` for specs, which picks the narrow or wide layout; [test-setup.ts](../src/web/src/test-setup.ts) starts every spec on a narrow viewport.
 - [SkillsAliasesSection](../src/web/src/app/features/resource-pool/pages/skills-aliases-section/skills-aliases-section.component.ts): the resource pool page section where users review and confirm skill alias groups.
 - [SkillsPanel](../src/web/src/app/features/resource-pool/components/skills-panel/skills-panel.component.ts): lists the pool's skills beside the alias groups.
 - [AliasSuggestions](../src/web/src/app/features/resource-pool/components/alias-suggestions/alias-suggestions.component.ts): shows the model's proposed groups for the user to confirm or reject.
@@ -115,6 +120,8 @@ Read the domain first, then the library facade, then the request path.
 ## 8. Decisions
 
 - [ADR index](adr/README.md): why things are the way they are.
+- [Visual direction](ux/visual-direction.md): the record of the chosen "Drafting Table" look, with its previews in [visual-directions](ux/visual-directions/).
+- [Font evaluation](dependencies/fonts.md): why the web fonts come from Fontsource packages ([ADR 0028](adr/0028-self-hosted-web-fonts-from-fontsource-packages.md)).
 - Dependency evaluations: why each third-party package was chosen, and where it may be used:
   - [document text extraction](dependencies/document-text-extraction.md)
   - [OpenAI-compatible chat client](dependencies/openai-compatible-client.md)

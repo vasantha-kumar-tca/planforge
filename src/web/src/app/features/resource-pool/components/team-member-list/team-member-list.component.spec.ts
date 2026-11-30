@@ -1,4 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { setViewport } from '../../../../shared/ui/testing/viewport.testing';
 import { type TeamMember } from '../../data-access/models/team-member.model';
 import { TeamMemberListComponent } from './team-member-list.component';
 
@@ -165,6 +166,61 @@ describe('TeamMemberListComponent', () => {
       fixture.componentInstance.focusAction('id-unknown', 'edit');
 
       expect(document.activeElement).toBe(before);
+    });
+  });
+
+  describe('at 600px and wider', () => {
+    beforeEach(() => {
+      setViewport('wide');
+    });
+
+    afterEach(() => {
+      setViewport('narrow');
+    });
+
+    it('renders a data table instead of the list, with caption and column headers', async () => {
+      await render([rahul, mei]);
+
+      expect(root().querySelector('ul.members')).toBeNull();
+      expect(root().querySelector('caption')?.textContent.trim()).toBe(
+        'Team members with weekly hours and skills',
+      );
+      expect(
+        Array.from(root().querySelectorAll('thead th')).map((cell) => cell.textContent.trim()),
+      ).toEqual(['Name', 'Hours per week', 'Skills', 'Actions']);
+    });
+
+    it('names each row in a row header and shows bare, right-aligned hours', async () => {
+      await render([rahul, mei]);
+
+      expect(
+        Array.from(root().querySelectorAll('tbody th[scope="row"]')).map((cell) =>
+          cell.textContent.trim(),
+        ),
+      ).toEqual(['Rahul Mehta', 'Mei Lin']);
+      expect(
+        Array.from(root().querySelectorAll('td.numeric')).map((cell) => cell.textContent.trim()),
+      ).toEqual(['40', '37.5']);
+    });
+
+    it('keeps Edit and Delete together in one actions wrapper so they can be spaced', async () => {
+      await render([rahul]);
+
+      const wrapper = root().querySelector('td .row-actions');
+
+      expect(wrapper?.querySelectorAll('button')).toHaveLength(2);
+    });
+
+    it('uses quiet buttons in tab order Edit then Delete, and focusAction still works', async () => {
+      await render([rahul]);
+
+      const buttons = Array.from(root().querySelectorAll('button'));
+      expect(buttons.map((button) => button.dataset['action'])).toEqual(['edit', 'delete']);
+      expect(buttons.every((button) => button.classList.contains('quiet'))).toBe(true);
+
+      fixture.componentInstance.focusAction('id-rahul', 'delete');
+
+      expect(document.activeElement).toBe(buttonNamed('Delete Rahul Mehta'));
     });
   });
 });

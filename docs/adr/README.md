@@ -32,3 +32,4 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0025 | [Agents report their own checks; no workflow gate hooks](0025-agents-report-their-own-checks-instead-of-gate-hooks.md) (supersedes 0022 and 0007 in part) | Accepted |
 | 0026 | [Ingestion job state lives on the document row, with one cross-owner recovery query](0026-ingestion-job-state-on-the-document-row.md) (extends 0011, 0012, 0019) | Accepted |
 | 0027 | [Run the whole app from Docker Compose for demos, behind a same-origin nginx proxy](0027-run-the-whole-app-from-docker-compose-for-demos.md) (extends 0017, 0019) | Accepted |
+| 0028 | [Self-hosted web fonts come from Fontsource npm packages](0028-self-hosted-web-fonts-from-fontsource-packages.md) (extends 0027) | Accepted |

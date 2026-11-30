@@ -10,9 +10,13 @@
           >{{ row.name }}</a
         >
       </h3>
-      <p class="weeks">{{ row.weeksLabel }}</p>
-      <p class="documents">{{ row.documentsLabel }}</p>
-      <p class="updated">Updated {{ row.updatedAt | date: 'd MMM y' }}</p>
+      <p class="facts">
+        <span class="weeks">{{ row.weeksLabel }}</span>
+        <span class="separator separator-documents" aria-hidden="true"> · </span>
+        <span class="documents">{{ row.documentsLabel }}</span>
+        <span class="separator separator-updated" aria-hidden="true"> · </span>
+        <span class="updated">Updated {{ row.updatedAt | date: 'd MMM y' }}</span>
+      </p>
       <div class="actions">
         <button
           rmButton

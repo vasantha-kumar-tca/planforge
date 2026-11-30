@@ -2,4 +2,7 @@
 
 .control {
   @include control.field-control;
+
+  font-variant-numeric: var(--font-numeric);
+  text-align: right;
 }

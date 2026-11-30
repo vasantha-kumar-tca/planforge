@@ -12,6 +12,14 @@
   *Progress bar*, *File drop zone* and *Processing status*, the token value for
   `--color-status-running`, and a text-area kind of form field; see its change log)
 
+- **Visual refresh (2026-11-30)**: Direction C "Drafting Table", approved by the user; token
+  values in [design-system.md](design-system.md). §5.2 changed: documents first, a data table
+  from 600 px, Add requirements in a right side column on wide screens and below the documents
+  otherwise, and two copy strings lose the word "above" or "below". §5.1 (the projects list)
+  stays a record list (not part of the approved data-table scope) and takes the new look
+  through the shared tokens and the one-line page header. §5.3 to §5.5 (dialogs) change only
+  through the shared styles.
+
 Out of scope for these screens: analysis and planning steps, plan versions, sample documents,
 and `.pdf`, `.docx` and `.pptx` files (a separate backlog item). The copy and the accepted-type
 list are built so those formats can be added without changing the screens (§5.2 "Accepted
@@ -246,7 +254,7 @@ shown.
 | Page opens | loading, then populated, empty or error | `loadProjects()` |
 | Try again | loading, then the result; focus on `h1` | `loadProjects()` |
 | Create project (header or empty state) | create dialog opens; status cleared | `clearSaveErrors()` |
-| Save succeeds (create) | dialog closes; the browser goes to `/projects/{id}` of the new project; its persistent, visually hidden status region reads "Created {name}. Add its requirements below." (the store holds the message; it is not passed in router state) | `createProject(...)` → `201` → navigate |
+| Save succeeds (create) | dialog closes; the browser goes to `/projects/{id}` of the new project; its persistent, visually hidden status region reads "Created {name}. Next, add its requirements." (the store holds the message; it is not passed in router state) | `createProject(...)` → `201` → navigate |
 | Project name link | goes to `/projects/{id}` | `routerLink` |
 | Edit (row) | edit dialog with the project's values | `editRequested(id)` |
 | Save succeeds (edit) | dialog closes; status "Saved changes to {name}."; the list is refreshed quietly (no loading state), because the `200` returns a `ProjectDetail` without `documentCount` and the order is by name | `updateProject(...)` → `200`, then `GET /api/projects` |
@@ -269,8 +277,10 @@ shown.
 
 **Responsive**
 
-- **Wide**: content column at most `--size-content-max`, padding `--space-6`. Each project is one
-  grid row: name (`minmax(12rem, 2fr)`), weeks (`7rem`), documents (`9rem`), updated
+- **Wide** (visual refresh: header with `h1` and the count beside it, Create project on the same
+  line): content column at most `--size-content-max`, padding `--space-6`. The list stays a
+  record list in a panel (`--radius-md`, `--shadow-raised`), rows at least `--size-row-height`.
+  Each project is one grid row: name (`minmax(12rem, 2fr)`), weeks (`7rem`), documents (`9rem`), updated
   (`minmax(9rem, 1fr)`), actions (`auto`, compact buttons). `--color-border` dividers on a
   `--color-surface` panel.
 - **Medium**: name and actions on the first line; weeks, documents and updated on the second,
@@ -297,56 +307,59 @@ shown.
 
 ### 5.2 Project detail (`/projects/:projectId`, `pages/project-detail-page/`)
 
+**Visual refresh and layout decision (2026-11-30, approved).** The **documents list comes
+first**, in reading order and in keyboard order; the *Add requirements* panel is a **side column
+on the right on wide screens** and sits **below the list** on medium and narrow screens. The
+documents are a **Data table** ([design-system.md](design-system.md#data-table)) from 600 px up
+(columns Name, Size, Stage, Actions); below 600 px they stay stacked cards. The project header
+puts `h1`, the weeks and Edit on one line under the back link. Behaviour, stages, announcements
+and copy not named here are unchanged. In the DOM the Documents section comes before Add
+requirements, so the visual order, reading order and tab order agree at every width.
+
 **Wide (≥ 1024 px), populated**
 
 ```
-+------------------------------------------------------------------------------+
-| ReqMapper        Nav: [Resource pool] [Projects]                              |
-+------------------------------------------------------------------------------+
-| < Back to projects                                                            |
-| h1 Billing portal                                              [Edit]         |
-| 12 weeks                                                                      |
-|                                                                               |
-| (status region, visually hidden when empty)                                   |
-|                                                                               |
-| h2 Add requirements                                                           |
-| Add the requirements as text files or paste them. Each file or paste becomes |
-| one document.                                                                 |
-| +----------------------------------+  +-----------------------------------+  |
-| | h3 Upload files                  |  | h3 Paste text                     |  |
-| | +------------------------------+ |  | Requirements text                 |  |
-| | |  Drag files here, or         | |  | Paste plain text or Markdown.     |  |
-| | |  [Choose files]              | |  | (error: Paste the requirements    |  |
-| | |  Accepted: .txt, .md,        | |  |  text first.)                     |  |
-| |  .markdown.                  | |  |                                   |  |
-| | |  Up to 100 MB per file.      | |  | [                               ] |  |
-| | +------------------------------+ |  | [                               ] |  |
-| |                                  |  | [                     ] (8 rows)  |  |
-| | (upload message, role=alert)     |  |                        [Add text] |  |
-| +----------------------------------+  +-----------------------------------+  |
-|                                                                               |
-| h2 Documents (3)                                                              |
-| +--------------------------------------------------------------------------+ |
-| | scope-v2.md          (o) Extracting   [#######-------] 45 %     [Delete] | |
-| | 2.4 MB                                                                    | |
-| +--------------------------------------------------------------------------+ |
-| | Pasted text          (v) Ready · 42 chunks                      [Delete] | |
-| | 18.3 KB                                                                   | |
-| +--------------------------------------------------------------------------+ |
-| | old-brief.doc        (!) Failed                                 [Delete] | |
-| | 412.0 KB             This file type is not supported. Accepted types:    | |
-| |                      .txt, .md or .markdown. Paste the text instead, or  | |
-| |                      save it as .txt, .md or .markdown.                  | |
-| +--------------------------------------------------------------------------+ |
-| | big-spec.txt         (^) Uploading    [###-----------] 20 %  [Cancel upload]|
-| | 88.0 MB                                                                   | |
-| +--------------------------------------------------------------------------+ |
-+------------------------------------------------------------------------------+
++------------------------------------------------------------------------------------------+
+| ReqMapper        [Resource pool]  Projects                                    56 px bar   |
++------------------------------------------------------------------------------------------+
+|   < Back to projects                                      (--space-6 page padding)       |
+|   h1 Billing portal (serif)   12 weeks                                          [Edit]   |
+|   (status region: hidden when empty; success = one line)         (--space-6)             |
+|                                                                                          |
+|   .------------------------------------------------------.    .----------------------.   |
+|   |  h2 Documents (5)                                    |    |  h2 Add requirements |   |
+|   |  Name              Size    Stage              (Actions) | 32 | Add the requirements |   |
+|   |------------------------------------------------------| px | as files or paste    |   |
+|   |  scope-v2.md      2.4 MB   (v) Ready        Delete   |    | them. Each file or   |   |
+|   |                            42 chunks                 |    | paste becomes one    |   |
+|   |  billing-rules.md  640 KB  (o) Chunking     Delete   |    | document.            |   |
+|   |  Pasted text     18.3 KB   (c) Queued       Delete   |    |                      |   |
+|   |  old-brief.doc    412 KB   (!) Failed       Delete   |    |  h3 Upload files     |   |
+|   |                            This file type is not     |    |  .- - - - - - - - -. |   |
+|   |                            supported. Accepted ...   |    |  ¦ Drag files here, ¦ |   |
+|   |  big-spec.txt      88 MB   (^) Uploading 20 %        |    |  ¦ or [Choose files]¦ |   |
+|   |                            [###-----------]          |    |  '- - - - - - - - -' |   |
+|   |                                       Cancel upload  |    |  Accepted: .txt, ... |   |
+|   '------------------------------------------------------'    |  Up to 100 MB each.  |   |
+|                                                               |  (upload message,    |   |
+|        document table: 1fr                                    |   role=alert)        |   |
+|                                                               |  h3 Paste text       |   |
+|                                                               |  Requirements text   |   |
+|                                                               |  [                 ] |   |
+|                                                               |          [Add text]  |   |
+|                                                               '----------------------'   |
+|                                                                   side column: 20rem     |
++------------------------------------------------------------------------------------------+
 ```
 
-`(o)`, `(^)`, `(v)`, `(!)` stand for the stage icons of the *Processing status* pattern (a
-`Queued` row shows a clock). Stored documents are listed oldest first, as the API sends them;
-uploads in progress sit below them.
+`(o)`, `(^)`, `(v)`, `(!)`, `(c)` stand for the stage icons of the *Processing status* pattern
+(`Queued` is the clock). The stage detail (chunks, the failure reason, the bar with its
+percentage) sits on a second line **inside the Stage cell**, not in a second table row. Stored
+documents are listed oldest first, as the API sends them; uploads in progress sit below them.
+The side column is `20rem` wide; the table takes the rest.
+
+**Medium (600–1023 px)**: one column. The Documents table (full width) comes first, then the
+Add requirements panel below it (Upload files, then Paste text, stacked).
 
 **Narrow (< 600 px)**
 
@@ -356,6 +369,14 @@ uploads in progress sit below them.
 | h1 Billing portal            |
 | 12 weeks                     |
 | [          Edit            ] |
+| h2 Documents (3)             |
+| +--------------------------+ |
+| | scope-v2.md              | |
+| | 2.4 MB                   | |
+| | (o) Extracting 45 %      | |
+| | [##########-----------]  | |
+| | [        Delete        ] | |
+| +--------------------------+ |
 | h2 Add requirements          |
 | Add the requirements ...     |
 | h3 Upload files              |
@@ -369,14 +390,6 @@ uploads in progress sit below them.
 | Requirements text            |
 | [                          ] |
 | [         Add text         ] |
-| h2 Documents (3)             |
-| +--------------------------+ |
-| | scope-v2.md              | |
-| | 2.4 MB                   | |
-| | (o) Extracting 45 %      | |
-| | [##########-----------]  | |
-| | [        Delete        ] | |
-| +--------------------------+ |
 +------------------------------+
 ```
 
@@ -388,23 +401,27 @@ On narrow screens the drop zone keeps its border but drops the "Drag files here,
 1. **App shell**, Projects current.
 2. **Back link**: "Back to projects" (`<a routerLink="/projects">`, a link because it navigates).
 3. **Project header**: `h1` with `ProjectDetail.name` (`tabindex="-1"`, focus target on arrival and
-   after reloads), "{n} weeks", **Edit** secondary button (opens §5.3 in edit mode).
+   after reloads) with "{n} weeks" beside it, and the **Edit** secondary button right-aligned on
+   the same line (narrow: Edit full width under the weeks) (opens §5.3 in edit mode).
 4. **Status region**: the page's persistent, visually hidden `role="status"` region, present
    before anything is written to it. It carries the loading label, the created-project message
    and the processing announcements below. The created-project message is held by the store
    when the create succeeds and written into this region by the page; it does not travel in
    router state. Failure messages are announced only in this hidden region. The visible
-   *Status message* panel above the Documents heading is used only for success messages; the
+   *Status message* line above the Documents section is used only for success messages; the
    success text is placed in the hidden region as well.
-5. **Add requirements** (`section`, `h2`): one intro sentence, then two panels side by side on
-   wide, stacked on medium and narrow:
+5. **Documents** (`section`, panel with `h2` "Documents ({n})"; **first in reading and keyboard
+   order**): from 600 px up a *Data table* with columns Name (row header, with the size in its own
+   column), Size, Stage and Actions; below 600 px stacked cards (*Record list*, compact variant:
+   no heading per document; the list is labelled by the `h2`). Stored documents come first in the
+   API's order (oldest first), then uploads in progress and local failures in the order they
+   were added.
+6. **Add requirements** (`section`, panel with `h2`; **after the documents in the DOM**): one
+   intro sentence, then the two blocks stacked inside one panel (the side column on wide;
+   below the documents on medium and narrow):
    - **Upload files** (`h3`): the *File drop zone* pattern with the Choose files button, the
      accepted-types hint and a message line for rejected files (D7).
    - **Paste text** (`h3`): a text-area field and the **Add text** button, in a native `<form>`.
-6. **Documents** (`section`, `h2` "Documents ({n})"): the documents list (*Record list*, compact
-   variant: no heading per document; the list is labelled by the `h2`). Stored documents
-   come first in the API's order (oldest first), then uploads in progress and local failures in
-   the order they were added.
 7. **Dialogs**: edit project (§5.3), delete document confirm (§5.5), leave-during-upload
    confirm (below).
 
@@ -455,7 +472,7 @@ so this rule and the API's messages agree.
 | `project-header` | presentational, `features/projects/components/project-header/` | name, duration weeks | `editRequested` |
 | `file-drop-zone` | presentational, `shared/ui/file-drop-zone/` (new pattern) | accepted extensions (`ProjectRules.acceptedFileExtensions`), hint text, messages (`string[]`), button label, disabled | `filesSelected` (`File[]`, from the picker or a drop) |
 | `paste-text-form` | presentational, `features/projects/components/paste-text-form/` | error (`string \| null`), submitting (boolean), cleared signal after success | `submitted` (the text, as pasted), `edited` (to clear the error) |
-| `document-list` | presentational, `features/projects/components/document-list/` | rows (`DocumentRow[]`; each row's reason is text from the API or §4) | `deleteRequested` (document `id`), `cancelUploadRequested` (row key), `retryUploadRequested` (row key), `removeRequested` (row key), `refreshStatusRequested` (document `id`); exposes `focusRowAction(rowKey)` |
+| `document-list` | presentational, `features/projects/components/document-list/` | rows (`DocumentRow[]`; each row's reason is text from the API or §4). Renders a data table at 600 px and up and stacked cards below, one structure at a time | `deleteRequested` (document `id`), `cancelUploadRequested` (row key), `retryUploadRequested` (row key), `removeRequested` (row key), `refreshStatusRequested` (document `id`); exposes `focusRowAction(rowKey)` |
 | `rm-processing-status` | presentational, `shared/ui/processing-status/` (new pattern) | kind (`running` for uploading, checking, extracting, chunking; `done` for ready; `failed`), label (the stage label from the stage table), percentage (`number \| null`), detail (chunk count text or reason), progress label (accessible name). `document-list` maps the row's UI stage to these inputs | none |
 | `rm-progress-bar` | presentational, `shared/ui/progress-bar/` (new pattern) | value (0–100), label | none |
 | `rm-text-area-field` | presentational, `shared/ui/text-area-field/` (new form-field kind) | label, hint, errors, fieldId, rows | value (`model()`) |
@@ -473,7 +490,7 @@ enforces.
 | Loading | `GET project` (its response holds the documents) and `GET rules` in flight | back link and a visually hidden `h1` "Project"; loading state "Loading the project…" (label in the status region) |
 | Error | either request failed | back link; error state "Could not load this project", message, Try again |
 | Not found | `GET project` returned `404` | back link; panel `h1` "This project no longer exists", "It may have been deleted.", link "Back to projects" |
-| Populated, no documents | loaded, zero documents | header, Add requirements, then under "Documents (0)" the text "No documents yet. Upload a file or paste text above." (plain text, no button: the actions are just above) |
+| Populated, no documents | loaded, zero documents | header, then the Documents panel with "Documents (0)" and the text "No documents yet. Use Add requirements to upload a file or paste text." (plain text inside the panel, no table, no button: Add requirements is beside or below it) |
 | Populated | loaded, one or more documents | the wireframe |
 | Processing | at least one row is uploading, queued, checking, extracting or chunking | rows show their stage; the rest of the page stays usable (more uploads, paste, edit) |
 | Processing, after a reload | the page was opened or reloaded while a row is `Extracting` | that row shows the label "Extracting" with no bar and no number; the bar and "{n} %" appear when the next `progress` event brings a percent (it stays text only while `percent` is `null`). This is expected, not an error, and nothing is announced |
@@ -576,10 +593,13 @@ enforces.
 
 **Keyboard and focus**
 
-- **Tab order**: skip link → nav → Back to projects → Edit → Choose files → Requirements text →
-  Add text → per document row, in list order: its action buttons (Cancel upload; or Retry
-  upload, Remove; or Refresh status, Delete; or Delete). Rows themselves, progress bars and
-  status text are not focusable; screen reader users read them in the list.
+- **Tab order** (documents first, 2026-11-30): skip link → nav → Back to projects → Edit → per
+  document row, in list order: its action buttons (Cancel upload; or Retry upload, Remove; or
+  Refresh status, Delete; or Delete) → Choose files → Requirements text → Add text. Rows
+  themselves, progress bars and status text are not focusable; screen reader users read them in
+  the table (name as row header, then Size, Stage) or list. With many documents the Add
+  requirements controls are far down the tab order; the skip link does not help here, so the
+  page does not add one.
 - **Keys**: Enter or Space on Choose files opens the picker; Enter in the text area adds a new
   line (it does not submit; Add text submits). No custom shortcuts; drag and drop is never the
   only way (WCAG 2.5.7).
@@ -621,18 +641,23 @@ enforces.
 
 **Responsive**
 
-- **Wide (≥ 1024 px)**: header as in the wireframe, Edit on the `h1` line. Add requirements is a
-  two-column grid (`1fr 1fr`, gap `--space-5`): Upload files left, Paste text right. Each
-  document row is a grid `minmax(12rem, 2fr) minmax(14rem, 3fr) auto`: name with size under it;
-  processing status (label, bar and percentage on one line, reason text wrapping below); actions.
-- **Medium (600–1023 px)**: Add requirements panels stack (Upload files first). Document rows:
-  name and size on the first line with the actions; processing status spans the full width on
-  the second line.
-- **Narrow (< 600 px)**: padding `--space-4`; Edit full width under the weeks; drop zone shows
-  only the button and hint; Add text full width. Each document is a card: name, size, status
-  label and percentage, the bar on its own full-width line, the reason, then the actions at equal
-  width. Long file names wrap (`overflow-wrap: anywhere`), never truncate. No sideways scrolling
-  at 320 px.
+- **Wide (≥ 1024 px)**: content column at most `--size-content-max`, padding `--space-6`,
+  bottom padding `--space-8`. Header: `h1` with the weeks beside it and Edit on the same line.
+  The page body is a two-column grid: the Documents panel (`minmax(0, 1fr)`) first, the Add
+  requirements panel (`20rem`) second, gap `--space-6`, top-aligned. The documents table has
+  columns Name (`minmax(12rem, 2fr)`, row header, wraps long names with `overflow-wrap:
+  anywhere`), Size (`6rem`, right-aligned, `--font-numeric`), Stage (`minmax(14rem, 3fr)`: icon
+  and label on the first line; chunk count, failure reason or a `10rem` bar with "{n} %" on the
+  second line) and Actions (`auto`, quiet compact buttons). Row minimum height
+  `--size-row-height`; rows grow with their second line.
+- **Medium (600–1023 px)**: padding `--space-5`; one column, the Documents table (same columns)
+  first, then the Add requirements panel below it with `--space-6` between them.
+- **Narrow (< 600 px)**: padding `--space-4`; Edit full width under the weeks; no table. The Documents
+  panel holds stacked cards (name, size, status label and percentage, the bar on its own
+  full-width line, the reason, then the actions at equal width as secondary compact buttons),
+  followed by the Add requirements panel; the drop zone shows only the button and hint; Add
+  text is full width. Long file names wrap (`overflow-wrap: anywhere`), never truncate. No
+  sideways scrolling at 320 px.
 
 **Copy**
 
@@ -655,7 +680,9 @@ enforces.
 | Paste button | Add text · busy: Adding… |
 | Empty paste | Paste the requirements text first. |
 | Documents heading | Documents ({n}) |
-| No documents | No documents yet. Upload a file or paste text above. |
+| No documents | No documents yet. Use Add requirements to upload a file or paste text. |
+| Documents table columns | Name · Size · Stage · (visually hidden) Actions |
+| Documents table caption (visually hidden) | Documents with size and processing stage |
 | Stage labels | Uploading {n} % · Queued · Checking · Extracting {n} % (or Extracting) · Chunking · Ready · {n} chunks (1 chunk) · Failed |
 | Row buttons | Cancel upload · Retry upload · Remove · Refresh status · Delete (accessible names "{label} {fileName}", e.g. "Delete scope-v2.md", "Delete Pasted text") |
 | Stream lost | Live progress lost. The document may still be processing. |
@@ -666,7 +693,7 @@ enforces.
 | Loading | Loading the project… |
 | Load error | Could not load this project · The ReqMapper API did not respond. Check that it is running, then try again. · Try again |
 | Not found | This project no longer exists · It may have been deleted. · Back to projects |
-| Status after create (arriving from §5.1) | Created {name}. Add its requirements below. |
+| Status after create (arriving from §5.1) | Created {name}. Next, add its requirements. ("below" is dropped: the Add requirements panel is on the right on wide screens) |
 | Status after edit | Saved changes to {name}. |
 | Status after cancel upload | Stopped uploading {fileName}. |
 | Leave confirm | Stop uploading? · {n} files are still uploading. If you leave, those uploads stop and the files are not added. Documents already being processed carry on. · Stay · Leave and stop uploads |
@@ -827,10 +854,18 @@ same as deleted.
 - **Status by more than colour** (1.4.1): every stage is a word; icons and colours repeat it.
 - **Progress** (4.1.2, 4.1.3): bars have a name and a value; stage outcomes are announced once
   through the polite status region; percentages are not announced.
-- **Contrast**: stage colours are `--color-status-running` (6.3:1 on `--color-surface`),
-  `--color-success` (5.3:1), `--color-danger` (6.5:1); the bar fill is 5.2:1 against its track
-  and the track border 4.6:1 against the surface (design system).
-- **Target size** (2.5.8): Choose files and Add text 40 px high; row actions 32 px.
+- **Contrast** (light / dark, on `--color-surface`): stage colours are `--color-status-running`
+  (8.0:1 / 7.6:1), `--color-success` (5.2:1 / 8.3:1), `--color-danger` (6.4:1 / 7.4:1),
+  `--color-text-muted` for Queued (6.9:1 / 7.2:1); the bar fill is 6.9:1 / 6.7:1 against its track
+  and the track outline 4.5:1 / 4.3:1 against the surface (design system).
+- **Table structure** (1.3.1): at 600 px and up the documents are a native `<table>` with a
+  visually hidden caption, `<th scope="col">` headers, the file name as `<th scope="row">` and a
+  hidden "Actions" header; the Stage cell holds its detail on a second line inside the cell.
+  Below 600 px a list is rendered instead; only one is in the DOM.
+- **Reading and focus order** (1.3.2, 2.4.3): the DOM order is header, Documents, Add
+  requirements, so the right-hand side column on wide screens does not break the order.
+- **Target size** (2.5.8): Choose files and Add text 40 px high; row actions 32 px in 44 px rows.
+  Smallest text 12 px.
 - **Focus** (2.4.7, 2.4.11): the global focus ring; focus never moves on a background update;
   dialogs as in the design system.
 - **Untrusted text**: file names and pasted text are rendered as text only.
@@ -864,7 +899,7 @@ DOM-level test (test-engineer). Layout items are judged from code, not a rendere
 - [ ] Edit and Delete have accessible names "Edit {name}" and "Delete {name}"; tab order is name
       link, Edit, Delete per row.
 - [ ] Create: `201` navigates to `/projects/{id}`, whose persistent hidden status region reads
-      "Created {name}. Add its requirements below." (from the store, not router state) and whose
+      "Created {name}. Next, add its requirements." (from the store, not router state) and whose
       `h1` receives focus.
 - [ ] The delete confirm message names the document count from `documentCount`, says uploaded
       files are removed and (for 1 or more documents) that documents still being processed stop
@@ -932,8 +967,22 @@ DOM-level test (test-engineer). Layout items are judged from code, not a rendere
       Markdown rendering).
 - [ ] Focus never moves on a stage change; when Cancel upload disappears at `202`, a focused
       Cancel upload hands focus to that row's Delete.
-- [ ] Layout: SCSS has the two-column Add requirements grid at wide and stacked panels below
-      1024 px; document rows as specified at each width; long names use `overflow-wrap: anywhere`.
+- [ ] Order (2026-11-30): in the template the Documents section comes before the Add
+      requirements section; the tab order is Back, Edit, document row actions, Choose files,
+      Requirements text, Add text.
+- [ ] Documents table at 600 px and up: a `<table>` with a visually hidden caption, headers
+      "Name", "Size", "Stage" and a hidden "Actions"; the file name is `<th scope="row">`; Size is
+      right-aligned with `--font-numeric`; the Stage cell holds the processing status with its
+      detail or bar on a second line; row actions are the quiet compact variant. Below 600 px
+      stacked cards render instead, and only one of the two is in the DOM.
+- [ ] Layout: SCSS has the wide grid (documents `minmax(0, 1fr)`, Add requirements `20rem`,
+      gap `--space-6`) from 1024 px, one column (documents, then Add requirements) below it, the
+      header on one line (`h1`, weeks, Edit) on wide and medium, full-width Edit on narrow;
+      long names use `overflow-wrap: anywhere`.
+- [ ] The empty documents text reads "No documents yet. Use Add requirements to upload a file or
+      paste text." and appears inside the Documents panel with no table.
+- [ ] Both colour modes: only colour tokens are used; stage icons and labels keep their text in
+      light and dark; the focus ring is visible on every surface in both.
 
 **Delete document**
 

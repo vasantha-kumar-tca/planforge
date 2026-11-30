@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction A: Ledger · ReqMapper visual preview</title>
+<style>
+/* Direction A: Ledger. Static design preview, not app code. Token names match docs/ux/visual-direction.md. */
+:root {
+  color-scheme: light;
+  --color-background: #fafafa;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f0f0f0;
+  --color-row-hover: #f5f5f5;
+  --color-text: #171717;
+  --color-text-muted: #555555;
+  --color-text-subtle: #696969;
+  --color-border: #e2e2e2;
+  --color-border-strong: #747474;
+  --color-primary: #2456d6;
+  --color-primary-hover: #1a44b0;
+  --color-on-primary: #ffffff;
+  --color-focus-ring: #2456d6;
+  --color-danger: #b3261e;
+  --color-on-danger: #ffffff;
+  --color-danger-surface: #fcedec;
+  --color-success: #1e7a3c;
+  --color-success-surface: #eaf5ee;
+  --color-status-running: #2456d6;
+  --color-status-warning: #8a5a00;
+  --color-status-available: #1e7a3c;
+  --color-status-at-capacity: #2456d6;
+  --color-status-overloaded: #b3261e;
+  --color-heat-available: #dce7fb;
+  --color-heat-at-capacity: #b9ccf5;
+  --color-heat-overloaded: #fad4d1;
+  --shadow-dialog: 0 4px 16px rgb(0 0 0 / 12%);
+
+  --space-half: 0.125rem;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+  --space-5: 1.5rem; --space-6: 2rem; --space-7: 3rem;
+
+  --size-control-height: 2rem;
+  --size-control-height-compact: 1.5rem;
+  --size-row-height: 2rem;
+  --size-row-height-compact: 1.75rem;
+  --size-header-height: 2.5rem;
+  --size-heat-cell: 3rem;
+  --size-content-max: 90rem;
+  --size-progress-height: 0.375rem;
+  --size-target-min: 1.5rem;
+  --size-focus-ring: 2px;
+  --size-focus-offset: 2px;
+  --size-focus-offset-inset: -2px;
+
+  --font-family-base: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-family-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+  --font-family-display: var(--font-family-base);
+  --font-size-xs: 0.75rem; --font-size-sm: 0.8125rem; --font-size-md: 0.875rem;
+  --font-size-lg: 1rem; --font-size-xl: 1.25rem;
+  --font-size-input: 0.875rem;
+  --line-height-tight: 1.25; --line-height-base: 1.43;
+  --font-weight-regular: 400; --font-weight-medium: 500; --font-weight-semibold: 600;
+  --font-numeric: tabular-nums;
+
+  --radius-sm: 4px; --radius-md: 6px; --radius-pill: 4px;
+  --motion-duration-fast: 100ms; --motion-duration-base: 160ms;
+  --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+:root:has(#mode:checked) {
+  color-scheme: dark;
+  --color-background: #171717;
+  --color-surface: #1f1f1f;
+  --color-surface-muted: #2a2a2a;
+  --color-row-hover: #2a2a2a;
+  --color-text: #ededed;
+  --color-text-muted: #a3a3a3;
+  --color-text-subtle: #949494;
+  --color-border: #333333;
+  --color-border-strong: #7a7a7a;
+  --color-primary: #7ea2ff;
+  --color-primary-hover: #a5beff;
+  --color-on-primary: #171717;
+  --color-focus-ring: #7ea2ff;
+  --color-danger: #ff8a80;
+  --color-on-danger: #171717;
+  --color-danger-surface: #3a1d1b;
+  --color-success: #5fd08a;
+  --color-success-surface: #2a2a2a;
+  --color-status-running: #7ea2ff;
+  --color-status-warning: #f0b952;
+  --color-status-available: #5fd08a;
+  --color-status-at-capacity: #7ea2ff;
+  --color-status-overloaded: #ff8a80;
+  --color-heat-available: #1e3460;
+  --color-heat-at-capacity: #2b4c99;
+  --color-heat-overloaded: #6b1f1a;
+  --shadow-dialog: none;
+}
+@media (max-width: 599px) { :root { --font-size-input: 1rem; } }
+@media (prefers-reduced-motion: reduce) { :root { --motion-duration-fast: 0ms; --motion-duration-base: 0ms; } }
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--color-background); color: var(--color-text); font-family: var(--font-family-base); font-size: var(--font-size-md); line-height: var(--line-height-base); }
+:focus-visible { outline: var(--size-focus-ring) solid var(--color-focus-ring); outline-offset: var(--size-focus-offset); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.num { font-variant-numeric: var(--font-numeric); text-align: right; white-space: nowrap; }
+h1, h2, h3 { line-height: var(--line-height-tight); margin: 0; }
+
+.skip { position: absolute; left: var(--space-2); top: -3rem; background: var(--color-surface); color: var(--color-primary); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-strong); }
+.skip:focus { top: var(--space-2); }
+
+.bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: stretch; gap: var(--space-5); min-height: var(--size-header-height); padding: 0 var(--space-4); background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
+.brand { align-self: center; font-weight: var(--font-weight-semibold); letter-spacing: -0.01em; }
+.bar nav { display: flex; gap: var(--space-4); }
+.bar nav a { display: flex; align-items: center; min-height: var(--size-target-min); color: var(--color-text-muted); text-decoration: none; font-weight: var(--font-weight-medium); border-bottom: 2px solid transparent; }
+.bar nav a:hover { color: var(--color-text); }
+.bar nav a[aria-current="page"] { color: var(--color-text); font-weight: var(--font-weight-semibold); border-bottom-color: var(--color-primary); }
+.mode { margin-left: auto; align-self: center; display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.mode input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--color-primary); }
+
+main { max-width: var(--size-content-max); margin: 0 auto; padding: var(--space-4) var(--space-4) var(--space-7); }
+.preview-title { font-size: var(--font-size-sm); color: var(--color-text-muted); margin: 0 0 var(--space-4); }
+.preview-title strong { color: var(--color-text); }
+.screen { margin-bottom: var(--space-7); }
+.screen-label { font-size: var(--font-size-xs); color: var(--color-text-subtle); font-weight: var(--font-weight-semibold); margin: 0 0 var(--space-2); border-bottom: 1px dashed var(--color-border); padding-bottom: var(--space-1); }
+
+.page-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-1); }
+.page-head h2.title { font-family: var(--font-family-display); font-size: var(--font-size-xl); font-weight: var(--font-weight-semibold); }
+.page-head .meta { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.page-head .actions { margin-left: auto; display: flex; gap: var(--space-2); }
+.intro { margin: 0 0 var(--space-3); color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.crumb { font-size: var(--font-size-sm); margin-bottom: var(--space-1); color: var(--color-text-muted); }
+.crumb a { color: var(--color-primary); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: var(--size-control-height); padding: 0 var(--space-3); font: inherit; font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); border-radius: var(--radius-sm); border: 1px solid transparent; cursor: pointer; transition: background-color var(--motion-duration-fast) var(--motion-easing-standard); }
+.btn-primary { background: var(--color-primary); color: var(--color-on-primary); }
+.btn-primary:hover { background: var(--color-primary-hover); }
+.btn-secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-strong); }
+.btn-secondary:hover { background: var(--color-row-hover); }
+.btn-danger { background: var(--color-danger); color: var(--color-on-danger); }
+.btn-quiet { min-height: var(--size-control-height-compact); min-width: var(--size-target-min); padding: 0 var(--space-1); background: transparent; color: var(--color-primary); }
+.btn-quiet:hover { text-decoration: underline; }
+
+.frame { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
+table { width: 100%; border-collapse: collapse; }
+caption { text-align: left; }
+th, td { padding: var(--space-1) var(--space-2); text-align: left; vertical-align: top; border-bottom: 1px solid var(--color-border); }
+thead th { background: var(--color-surface-muted); color: var(--color-text-subtle); font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); white-space: nowrap; padding-top: var(--space-1); padding-bottom: var(--space-1); }
+tbody tr { height: var(--size-row-height); }
+tbody tr:hover { background: var(--color-row-hover); }
+tbody tr:last-child > * { border-bottom: 0; }
+tbody th { font-weight: var(--font-weight-medium); white-space: nowrap; }
+td.actions { white-space: nowrap; text-align: right; }
+th.num, td.num { text-align: right; }
+
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-1); list-style: none; margin: 0; padding: 0; }
+.chip { display: inline-flex; align-items: center; font-size: var(--font-size-xs); line-height: var(--line-height-tight); background: var(--color-surface-muted); border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); padding: var(--space-half) 0 var(--space-half) var(--space-1); }
+.chip .prof { margin-left: var(--space-1); padding: 0 var(--space-1); border-left: 1px solid var(--color-border-strong); font-weight: var(--font-weight-semibold); font-variant-numeric: var(--font-numeric); }
+
+.split { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1024px) { .split { grid-template-columns: minmax(0, 1fr) 18rem; } }
+.panel-h { font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); padding: var(--space-2); border-bottom: 1px solid var(--color-border); display: flex; gap: var(--space-2); align-items: baseline; }
+.panel-h .count { color: var(--color-text-muted); font-weight: var(--font-weight-regular); font-variant-numeric: var(--font-numeric); }
+.side { padding: 0 var(--space-3) var(--space-3); }
+.side h3 { font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); margin: var(--space-3) 0 var(--space-2); }
+.drop { border: 1px dashed var(--color-border-strong); border-radius: var(--radius-md); padding: var(--space-4) var(--space-3); text-align: center; font-size: var(--font-size-sm); }
+.drop p { margin: 0 0 var(--space-2); }
+.hint { font-size: var(--font-size-xs); color: var(--color-text-muted); margin: var(--space-2) 0 0; }
+label.field-label { display: block; font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); margin-bottom: var(--space-1); }
+textarea, input[type="text"] { width: 100%; font: inherit; font-size: var(--font-size-input); color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); padding: var(--space-1) var(--space-2); }
+input[type="text"] { min-height: var(--size-control-height); }
+textarea { resize: vertical; }
+.right { display: flex; justify-content: flex-end; margin-top: var(--space-2); }
+
+.stage { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; font-weight: var(--font-weight-medium); }
+.stage .icon { display: inline-grid; place-items: center; width: 1rem; height: 1rem; font-size: var(--font-size-xs); }
+.k-done { color: var(--color-success); }
+.k-running { color: var(--color-status-running); }
+.k-waiting { color: var(--color-text-muted); }
+.k-failed { color: var(--color-danger); }
+.spin { animation: spin 1.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+.reason { display: block; color: var(--color-danger); font-size: var(--font-size-xs); white-space: normal; max-width: 34rem; margin-top: var(--space-half); }
+.detail { color: var(--color-text-muted); font-variant-numeric: var(--font-numeric); }
+.progress { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: var(--space-2); }
+progress { width: 6rem; height: var(--size-progress-height); appearance: none; border: 1px solid var(--color-border-strong); border-radius: 0; background: var(--color-surface-muted); }
+progress::-webkit-progress-bar { background: var(--color-surface-muted); }
+progress::-webkit-progress-value { background: var(--color-status-running); }
+progress::-moz-progress-bar { background: var(--color-status-running); }
+.pct { font-variant-numeric: var(--font-numeric); font-size: var(--font-size-sm); }
+
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-4); list-style: none; padding: 0; margin: 0 0 var(--space-2); font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.legend li { display: flex; align-items: center; gap: var(--space-1); }
+.sw { width: 1.25rem; height: 0.875rem; border: 1px solid var(--color-border-strong); display: inline-grid; place-items: center; font-size: 0.625rem; color: var(--color-text); }
+.heat-wrap { overflow-x: auto; }
+.heat td.cell { min-width: var(--size-heat-cell); text-align: right; font-variant-numeric: var(--font-numeric); border-left: 1px solid var(--color-border); }
+.heat td.cell:focus-visible { outline-offset: var(--size-focus-offset-inset); }
+.b-none { color: var(--color-text-subtle); }
+.b-available { background: var(--color-heat-available); }
+.b-at-capacity { background: var(--color-heat-at-capacity); }
+.b-overloaded { background: var(--color-heat-overloaded); box-shadow: inset 0 0 0 2px var(--color-status-overloaded); font-weight: var(--font-weight-semibold); }
+.b-overloaded .glyph { color: var(--color-status-overloaded); margin-right: var(--space-half); }
+.heat tbody tr:hover { background: transparent; }
+
+.states { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.state { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3); font-size: var(--font-size-sm); }
+.state h3 { font-size: var(--font-size-md); margin-bottom: var(--space-1); }
+.state p { margin: 0 0 var(--space-2); color: var(--color-text-muted); }
+.state.error { background: var(--color-danger-surface); border-color: var(--color-danger); }
+.state.error p { color: var(--color-text); }
+.status { display: flex; gap: var(--space-2); align-items: center; padding: var(--space-2) var(--space-3); background: var(--color-success-surface); border-left: 3px solid var(--color-success); font-size: var(--font-size-sm); margin-bottom: var(--space-3); }
+.status .icon { color: var(--color-success); }
+
+@media (max-width: 599px) {
+  .bar { flex-wrap: wrap; gap: var(--space-2); padding: var(--space-1) var(--space-3); }
+  .page-head .actions { margin-left: 0; width: 100%; }
+  .page-head .actions .btn { flex: 1; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="bar">
+  <span class="brand">ReqMapper</span>
+  <nav aria-label="Main">
+    <a href="#pool" aria-current="page">Resource pool</a>
+    <a href="#project">Projects</a>
+  </nav>
+  <label class="mode"><input type="checkbox" id="mode"> Dark mode</label>
+</header>
+
+<main id="main" tabindex="-1">
+  <h1 class="preview-title"><strong>Direction A: Ledger</strong> · light default, dark supported · system fonts · 14 px body, 32 px rows. Static preview with sample data.</h1>
+
+  <!-- Screen 1: Resource pool -->
+  <section class="screen" id="pool" aria-labelledby="pool-title">
+    <p class="screen-label">Screen: Resource pool (/resource-pool)</p>
+    <div class="status" role="status"><span class="icon" aria-hidden="true">✓</span> Added Mei Lin to the resource pool.</div>
+    <div class="page-head">
+      <h2 class="title" id="pool-title">Resource pool</h2>
+      <span class="meta">9 team members</span>
+      <div class="actions"><button class="btn btn-primary" type="button">Add team member</button></div>
+    </div>
+    <p class="intro">The people, skills and weekly hours that planning assigns work to. Skill chips show proficiency: 1 is the lowest, 5 the highest.</p>
+    <div class="frame">
+      <table>
+        <caption class="visually-hidden">Team members</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col" class="num">Capacity (h/week)</th><th scope="col">Skills</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Rahul Mehta</th><td class="num">40</td><td><ul class="chips" aria-label="Skills"><li class="chip">C#<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">ASP.NET Core<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">SQL Server<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">Angular<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li><li class="chip">Azure<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Rahul Mehta">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Rahul Mehta">Delete</button></td></tr>
+          <tr><th scope="row">Sofia Rossi</th><td class="num">40</td><td><ul class="chips" aria-label="Skills"><li class="chip">Angular<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">TypeScript<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">RxJS<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">CSS<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Sofia Rossi">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Sofia Rossi">Delete</button></td></tr>
+          <tr><th scope="row">Daniel Okafor</th><td class="num">40</td><td><ul class="chips" aria-label="Skills"><li class="chip">Java<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">Spring Boot<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">PostgreSQL<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">Kafka<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Daniel Okafor">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Daniel Okafor">Delete</button></td></tr>
+          <tr><th scope="row">Mei Lin</th><td class="num">32</td><td><ul class="chips" aria-label="Skills"><li class="chip">Python<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">PostgreSQL<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li><li class="chip">Docker<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li><li class="chip">Machine Learning<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Mei Lin">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Mei Lin">Delete</button></td></tr>
+          <tr><th scope="row">Lukas Weber</th><td class="num">40</td><td><ul class="chips" aria-label="Skills"><li class="chip">Kubernetes<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">Docker<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">Terraform<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">Azure<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">GitHub Actions<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Lukas Weber">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Lukas Weber">Delete</button></td></tr>
+          <tr><th scope="row">Aisha Khan</th><td class="num">40</td><td><ul class="chips" aria-label="Skills"><li class="chip">React<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">TypeScript<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">Node.js<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">MongoDB<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li><li class="chip">Angular<span class="prof"><span class="visually-hidden">, proficiency </span>2</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Aisha Khan">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Aisha Khan">Delete</button></td></tr>
+          <tr><th scope="row">Tomás García</th><td class="num">24</td><td><ul class="chips" aria-label="Skills"><li class="chip">Test Automation<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">Playwright<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">Selenium<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">C#<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Tomás García">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Tomás García">Delete</button></td></tr>
+          <tr><th scope="row">Priya Nair</th><td class="num">40</td><td><ul class="chips" aria-label="Skills"><li class="chip">.NET<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">C#<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">Azure<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li><li class="chip">SQL Server<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li><li class="chip">Power BI<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Priya Nair">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Priya Nair">Delete</button></td></tr>
+          <tr><th scope="row">Emma Johansson</th><td class="num">36</td><td><ul class="chips" aria-label="Skills"><li class="chip">Business Analysis<span class="prof"><span class="visually-hidden">, proficiency </span>5</span></li><li class="chip">Scrum<span class="prof"><span class="visually-hidden">, proficiency </span>4</span></li><li class="chip">SQL<span class="prof"><span class="visually-hidden">, proficiency </span>3</span></li><li class="chip">Power BI<span class="prof"><span class="visually-hidden">, proficiency </span>2</span></li></ul></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Edit Emma Johansson">Edit</button><button class="btn btn-quiet" type="button" aria-label="Delete Emma Johansson">Delete</button></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Screen 2: Project detail -->
+  <section class="screen" id="project" aria-labelledby="project-title">
+    <p class="screen-label">Screen: Project detail (/projects/:projectId)</p>
+    <div class="crumb"><a href="#project">Projects</a> / Billing portal</div>
+    <div class="page-head">
+      <h2 class="title" id="project-title">Billing portal</h2>
+      <span class="meta">12 weeks</span>
+      <div class="actions"><button class="btn btn-secondary" type="button">Edit</button></div>
+    </div>
+    <div class="split">
+      <section class="frame" aria-labelledby="docs-h">
+        <h3 class="panel-h" id="docs-h">Documents <span class="count">(5)</span></h3>
+        <table>
+          <thead><tr><th scope="col">Name</th><th scope="col" class="num">Size</th><th scope="col">Stage</th><th scope="col">Detail</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+          <tbody>
+            <tr><th scope="row">scope-v2.md</th><td class="num">2.4 MB</td><td><span class="stage k-done"><span class="icon" aria-hidden="true">✓</span>Ready</span></td><td class="detail">42 chunks</td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Delete scope-v2.md">Delete</button></td></tr>
+            <tr><th scope="row">billing-rules.md</th><td class="num">640 KB</td><td><span class="stage k-running"><span class="icon spin" aria-hidden="true">◌</span>Chunking</span></td><td class="detail"></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Delete billing-rules.md">Delete</button></td></tr>
+            <tr><th scope="row">Pasted text</th><td class="num">18.3 KB</td><td><span class="stage k-waiting"><span class="icon" aria-hidden="true">◷</span>Queued</span></td><td class="detail"></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Delete Pasted text">Delete</button></td></tr>
+            <tr><th scope="row">old-brief.doc</th><td class="num">412 KB</td><td colspan="2"><span class="stage k-failed"><span class="icon" aria-hidden="true">!</span>Failed</span><span class="reason">This file type is not supported. Accepted types: .txt, .md or .markdown. Paste the text instead, or save it as .txt, .md or .markdown.</span></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Delete old-brief.doc">Delete</button></td></tr>
+            <tr><th scope="row">big-spec.txt</th><td class="num">88 MB</td><td colspan="2"><span class="stage k-running"><span class="icon" aria-hidden="true">↑</span>Uploading</span><span class="progress"><progress max="100" value="20" aria-label="Upload progress for big-spec.txt">20 %</progress><span class="pct">20 %</span></span></td><td class="actions"><button class="btn btn-quiet" type="button" aria-label="Cancel upload of big-spec.txt">Cancel upload</button></td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="frame" aria-labelledby="add-h">
+        <h3 class="panel-h" id="add-h">Add requirements</h3>
+        <div class="side">
+          <h3>Upload files</h3>
+          <div class="drop"><p>Drag files here, or</p><button class="btn btn-secondary" type="button">Choose files</button><p class="hint">Accepted: .txt, .md, .markdown. Up to 100 MB per file.</p></div>
+          <h3>Paste text</h3>
+          <label class="field-label" for="paste-a">Requirements text</label>
+          <textarea id="paste-a" rows="5" aria-describedby="paste-a-hint"></textarea>
+          <p class="hint" id="paste-a-hint">Paste plain text or Markdown.</p>
+          <div class="right"><button class="btn btn-primary" type="button">Add text</button></div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- Screen 3: Allocation heatmap (future) -->
+  <section class="screen" aria-labelledby="heat-title">
+    <p class="screen-label">Future screen: Allocation dashboard, utilisation heatmap (sample values; the band comes from an API field)</p>
+    <div class="page-head"><h2 class="title" id="heat-title">Utilisation by week</h2><span class="meta">Plan version 1 · 8 of 12 weeks shown</span></div>
+    <ul class="legend" aria-label="Legend">
+      <li><span class="sw b-none" aria-hidden="true">—</span>No work</li>
+      <li><span class="sw b-available" aria-hidden="true"></span>Available</li>
+      <li><span class="sw b-at-capacity" aria-hidden="true"></span>At capacity</li>
+      <li><span class="sw b-overloaded" aria-hidden="true">▲</span>Overloaded</li>
+    </ul>
+    <div class="frame heat-wrap">
+      <table class="heat">
+        <caption class="visually-hidden">Utilisation in percent by person and week</caption>
+        <thead><tr><th scope="col">Person</th><th scope="col" class="num">h/week</th><th scope="col" class="num">W1</th><th scope="col" class="num">W2</th><th scope="col" class="num">W3</th><th scope="col" class="num">W4</th><th scope="col" class="num">W5</th><th scope="col" class="num">W6</th><th scope="col" class="num">W7</th><th scope="col" class="num">W8</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Rahul Mehta</th><td class="num">40</td><td class="cell b-available" tabindex="0">85</td><td class="cell b-at-capacity">100</td><td class="cell b-overloaded"><span class="glyph" aria-hidden="true">▲</span>115<span class="visually-hidden"> overloaded</span></td><td class="cell b-overloaded"><span class="glyph" aria-hidden="true">▲</span>120<span class="visually-hidden"> overloaded</span></td><td class="cell b-at-capacity">95</td><td class="cell b-available">60</td><td class="cell b-available">40</td><td class="cell b-none">—</td></tr>
+          <tr><th scope="row">Sofia Rossi</th><td class="num">40</td><td class="cell b-at-capacity">90</td><td class="cell b-at-capacity">95</td><td class="cell b-at-capacity">100</td><td class="cell b-at-capacity">100</td><td class="cell b-available">80</td><td class="cell b-available">70</td><td class="cell b-available">50</td><td class="cell b-available">20</td></tr>
+          <tr><th scope="row">Daniel Okafor</th><td class="num">40</td><td class="cell b-available">60</td><td class="cell b-available">75</td><td class="cell b-available">75</td><td class="cell b-at-capacity">90</td><td class="cell b-overloaded"><span class="glyph" aria-hidden="true">▲</span>105<span class="visually-hidden"> overloaded</span></td><td class="cell b-overloaded"><span class="glyph" aria-hidden="true">▲</span>110<span class="visually-hidden"> overloaded</span></td><td class="cell b-available">80</td><td class="cell b-available">40</td></tr>
+          <tr><th scope="row">Mei Lin</th><td class="num">32</td><td class="cell b-available">50</td><td class="cell b-available">50</td><td class="cell b-available">75</td><td class="cell b-at-capacity">100</td><td class="cell b-at-capacity">100</td><td class="cell b-available">75</td><td class="cell b-available">25</td><td class="cell b-none">—</td></tr>
+          <tr><th scope="row">Lukas Weber</th><td class="num">40</td><td class="cell b-at-capacity">100</td><td class="cell b-at-capacity">100</td><td class="cell b-at-capacity">100</td><td class="cell b-overloaded"><span class="glyph" aria-hidden="true">▲</span>110<span class="visually-hidden"> overloaded</span></td><td class="cell b-overloaded"><span class="glyph" aria-hidden="true">▲</span>125<span class="visually-hidden"> overloaded</span></td><td class="cell b-at-capacity">100</td><td class="cell b-available">60</td><td class="cell b-available">30</td></tr>
+          <tr><th scope="row">Aisha Khan</th><td class="num">40</td><td class="cell b-available">70</td><td class="cell b-available">80</td><td class="cell b-available">85</td><td class="cell b-available">85</td><td class="cell b-available">70</td><td class="cell b-available">40</td><td class="cell b-available">20</td><td class="cell b-none">—</td></tr>
+          <tr><th scope="row">Tomás García</th><td class="num">24</td><td class="cell b-available">33</td><td class="cell b-available">67</td><td class="cell b-at-capacity">100</td><td class="cell b-at-capacity">100</td><td class="cell b-available">83</td><td class="cell b-available">50</td><td class="cell b-none">—</td><td class="cell b-none">—</td></tr>
+          <tr><th scope="row">Priya Nair</th><td class="num">40</td><td class="cell b-available">80</td><td class="cell b-at-capacity">90</td><td class="cell b-at-capacity">100</td><td class="cell b-at-capacity">95</td><td class="cell b-available">85</td><td class="cell b-available">60</td><td class="cell b-available">40</td><td class="cell b-available">20</td></tr>
+          <tr><th scope="row">Emma Johansson</th><td class="num">36</td><td class="cell b-at-capacity">100</td><td class="cell b-at-capacity">100</td><td class="cell b-available">89</td><td class="cell b-available">67</td><td class="cell b-available">56</td><td class="cell b-available">44</td><td class="cell b-available">33</td><td class="cell b-available">22</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Shared states -->
+  <section class="screen" aria-labelledby="states-title">
+    <p class="screen-label">Shared components: states, buttons, field</p>
+    <h2 class="visually-hidden" id="states-title">States and components</h2>
+    <div class="states">
+      <div class="state"><h3>No team members yet</h3><p>Add the people planning can assign work to.</p><button class="btn btn-primary" type="button">Add team member</button></div>
+      <div class="state"><h3><span class="spin" aria-hidden="true" style="display:inline-block">◌</span> Loading the resource pool…</h3><p>Spinner stops under reduced motion; the text stays.</p></div>
+      <div class="state error"><h3><span aria-hidden="true">!</span> Could not load the resource pool</h3><p>Check your connection, then try again.</p><button class="btn btn-secondary" type="button">Try again</button></div>
+      <div class="state"><h3>Buttons and field</h3><p><button class="btn btn-primary" type="button">Save</button> <button class="btn btn-secondary" type="button">Cancel</button> <button class="btn btn-danger" type="button">Delete</button></p><label class="field-label" for="name-a">Name</label><input id="name-a" type="text" value="Rahul Mehta"></div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

@@ -47,6 +47,16 @@ describe('ProjectListComponent', () => {
     expect(root.textContent).toContain(documentsText);
   });
 
+  it('joins weeks, documents and the update date with a middle dot', async () => {
+    const { root } = await render(
+      summary({ durationWeeks: 12, documentCount: 2, updatedAt: '2026-11-28T10:00:00Z' }),
+    );
+
+    const facts = root.querySelector('.facts')?.textContent.replace(/\s+/g, ' ').trim();
+
+    expect(facts).toBe('12 weeks · 2 documents · Updated 28 Nov 2026');
+  });
+
   it('names the project on each Edit and Delete button', async () => {
     const { root } = await render(summary({ name: 'Alpha' }));
 

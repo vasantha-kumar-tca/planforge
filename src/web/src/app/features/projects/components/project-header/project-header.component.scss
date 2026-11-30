@@ -10,16 +10,25 @@
   gap: var(--space-3);
 }
 
+.titles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
 .title {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
 .weeks {
-  margin: var(--space-1) 0 0;
+  margin: 0;
   color: var(--color-text-muted);
+  font-variant-numeric: var(--font-numeric);
 }
 
+// From 600px: h1, weeks and Edit on one line.
 @media (min-width: bp.$breakpoint-medium) {
   .header {
     flex-direction: row;

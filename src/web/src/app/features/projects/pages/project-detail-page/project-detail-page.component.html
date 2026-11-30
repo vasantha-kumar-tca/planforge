@@ -32,47 +32,49 @@
 
         <rm-status-message [announce]="false" [message]="announcer.successMessage()" />
 
-        <section class="add" aria-labelledby="add-heading">
-          <h2 id="add-heading" class="section-title">Add requirements</h2>
-          <p class="intro">
-            Add the requirements as files or paste them as text. Each file or paste becomes one
-            document.
-          </p>
-          <div class="panels">
-            <section class="panel" aria-labelledby="upload-heading">
-              <h3 id="upload-heading" class="panel-title">Upload files</h3>
-              <rm-file-drop-zone
-                zoneId="project-upload"
-                [accept]="acceptedExtensions()"
-                [hint]="uploadHint()"
-                [messages]="intake.fileMessages()"
-                (filesSelected)="addFiles($event)"
-              />
-            </section>
-            <section class="panel" aria-labelledby="paste-heading">
-              <h3 id="paste-heading" class="panel-title">Paste text</h3>
-              <rm-paste-text-form
-                [error]="intake.pasteMessage()"
-                [submitting]="intake.isPasting()"
-                [clearSignal]="clearPaste()"
-                (submitted)="addPastedText($event)"
-                (edited)="intake.clearPasteMessage()"
-              />
-            </section>
-          </div>
-        </section>
+        <div class="content">
+          <section class="documents" aria-labelledby="documents-heading">
+            <rm-document-list
+              headingId="documents-heading"
+              [rows]="rows.rows()"
+              (deleteRequested)="openDeleteDialog($event)"
+              (cancelUploadRequested)="cancelUpload($event)"
+              (retryUploadRequested)="retryUpload($event)"
+              (removeRequested)="removeRow($event)"
+              (refreshStatusRequested)="refreshStatus($event)"
+            />
+          </section>
 
-        <section class="documents" aria-labelledby="documents-heading">
-          <rm-document-list
-            headingId="documents-heading"
-            [rows]="rows.rows()"
-            (deleteRequested)="openDeleteDialog($event)"
-            (cancelUploadRequested)="cancelUpload($event)"
-            (retryUploadRequested)="retryUpload($event)"
-            (removeRequested)="removeRow($event)"
-            (refreshStatusRequested)="refreshStatus($event)"
-          />
-        </section>
+          <section class="add-requirements" aria-labelledby="add-heading">
+            <h2 id="add-heading" class="section-title">Add requirements</h2>
+            <p class="intro">
+              Add the requirements as files or paste them as text. Each file or paste becomes one
+              document.
+            </p>
+            <div class="blocks">
+              <section class="block" aria-labelledby="upload-heading">
+                <h3 id="upload-heading" class="block-title">Upload files</h3>
+                <rm-file-drop-zone
+                  zoneId="project-upload"
+                  [accept]="acceptedExtensions()"
+                  [hint]="uploadHint()"
+                  [messages]="intake.fileMessages()"
+                  (filesSelected)="addFiles($event)"
+                />
+              </section>
+              <section class="block" aria-labelledby="paste-heading">
+                <h3 id="paste-heading" class="block-title">Paste text</h3>
+                <rm-paste-text-form
+                  [error]="intake.pasteMessage()"
+                  [submitting]="intake.isPasting()"
+                  [clearSignal]="clearPaste()"
+                  (submitted)="addPastedText($event)"
+                  (edited)="intake.clearPasteMessage()"
+                />
+              </section>
+            </div>
+          </section>
+        </div>
       }
     }
     @default {

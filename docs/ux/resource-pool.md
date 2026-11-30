@@ -8,6 +8,15 @@
 - **Day 2 extension**: [§8 Skills panel and alias suggestions](#8-skills-panel-and-alias-suggestions-day-2),
   Status: Approved (Gate 1, 2026-11-28), plan [skill-aliases.md](../plans/skill-aliases.md)
 
+- **Visual refresh (2026-11-30)**: Direction C "Drafting Table", approved by the user; token
+  values, light and dark, are in [design-system.md](design-system.md). §5.1 and its checklist
+  items changed: the member list is a data table at 600 px and up (names are row headers, not
+  `h3`; below 600 px the `h3` cards of S1 remain). §5.2 and §5.3 (dialogs, forms) and §8
+  (skills panel, alias suggestions) change only through the shared component styles and tokens:
+  panels, buttons, fields, chips, dialogs, status message and states look as the design system
+  now says. The skills list in §8 keeps the compact record-list pattern. Behaviour, copy,
+  focus rules and ARIA there are unchanged.
+
 Out of scope for this screen: the LLM endpoint status (API and logs only on Day 1) and
 projects. Skill aliases were added on Day 2 (§8).
 
@@ -130,32 +139,47 @@ No ProblemDetails `title`, `detail`, status code or member ID is shown on screen
 
 ### 5.1 Resource pool (`/resource-pool`, `pages/resource-pool-page/`)
 
+**Visual refresh (2026-11-30, Direction C "Drafting Table", approved).** From 600 px up the
+member list is a **Data table** ([design-system.md](design-system.md#data-table)); below 600 px
+it stays a stacked list. The page header puts `h1`, count and the Add button on one line. Values,
+copy (except the hours cell, see "Copy"), states, focus rules and ARIA not named here are
+unchanged. Token values come from the design system, in light and in dark.
+
 **Wide (≥ 1024 px), populated**
 
 ```
-+------------------------------------------------------------------------------+
-| [Skip to main content]                                                        |
-| ReqMapper        Nav: [Resource pool]                                         |
-+------------------------------------------------------------------------------+
-| h1 Resource pool                                         [Add team member]   |
-| 9 team members                                                                |
-| The people, skills and weekly hours that planning assigns work to.           |
-| Skill chips show proficiency: {min} is the lowest, {max} the highest.        |
-|                                                                               |
-| (status region: "Added Mei Lin to the resource pool."  - only after an action)|
-|                                                                               |
-| +--------------------------------------------------------------------------+ |
-| | h3 Aisha Khan      40 h per week   [React 4][TypeScript 4][Node.js 4]    | |
-| |                                    [MongoDB 3][Angular 2]   [Edit][Delete]| |
-| +--------------------------------------------------------------------------+ |
-| | h3 Daniel Okafor   40 h per week   [Java 5][Spring Boot 4] ...  [Edit][Delete]|
-| +--------------------------------------------------------------------------+ |
-| | ... one row per member, in the order the API returns ...                 | |
-| +--------------------------------------------------------------------------+ |
-+------------------------------------------------------------------------------+
++------------------------------------------------------------------------------------------+
+| [Skip to main content]                                                                    |
+| ReqMapper (serif)     [Resource pool]  Projects                          56 px bar        |
++------------------------------------------------------------------------------------------+
+|                                                              (--space-6 page padding)    |
+| h1 Resource pool (serif)  9 team members                           [Add team member]     |
+| The people, skills and weekly hours that planning assigns work to.                       |
+| Skill chips show proficiency: {min} is the lowest, {max} the highest.                    |
+|                                                              (--space-6)                 |
+| (status region: one line, "Added Mei Lin to the resource pool." - only after an action)  |
+|                                                              (--space-6)                 |
+| .--------------------------------------------------------------------------------.      |
+| | h2 Team members                                                                |      |
+| |--------------------------------------------------------------------------------|      |
+| | Name            Hours per week   Skills                                  (hdr) |      | muted header, 12 px
+| |--------------------------------------------------------------------------------|      |
+| | Aisha Khan                  40   [React 4][TypeScript 4][Node.js 4]            |      | min 44 px
+| |                                  [MongoDB 3][Angular 2]            Edit Delete |      |
+| |--------------------------------------------------------------------------------|      |
+| | Daniel Okafor               40   [Java 5][Spring Boot 4] ...       Edit Delete |      |
+| | ... one row per member, in the order the API returns; 9 fit on a 1080p screen  |      |
+| '--------------------------------------------------------------------------------'      |
++------------------------------------------------------------------------------------------+
 ```
 
-**Narrow (< 600 px), populated**
+The `h2` "Team members" is the Day 2 heading (§8). The table frame has 12 px corners; first and
+last cell are inset `--space-5`; "Edit" and "Delete" are quiet compact buttons.
+
+**Medium (600–1023 px)**: the same table with narrower columns; the Skills cell wraps its
+chips onto more lines.
+
+**Narrow (< 600 px), populated** (stacked list; no table)
 
 ```
 +------------------------------+
@@ -167,6 +191,7 @@ No ProblemDetails `title`, `detail`, status code or member ID is shown on screen
 | Skill chips show ...         |
 | [      Add team member     ] |
 | (status region)              |
+| h2 Team members              |
 | +--------------------------+ |
 | | h3 Aisha Khan            | |
 | | 40 h per week            | |
@@ -184,13 +209,16 @@ No ProblemDetails `title`, `detail`, status code or member ID is shown on screen
 
 1. **App shell** (design system "App shell"): skip link, product name, nav with "Resource
    pool" as the current page.
-2. **Page header**: `h1` "Resource pool" (`tabindex="-1"`, focus target after a reload); the
-   member count; two intro lines (purpose, proficiency scale); the **Add team member** primary
-   button. The count, intro and button are shown only in the populated state (the empty state
+2. **Page header**: `h1` "Resource pool" (`tabindex="-1"`, focus target after a reload) with the
+   member count beside it and the **Add team member** primary button right-aligned on the same
+   line (narrow: stacked, button full width); then two intro lines (purpose, proficiency scale).
+   The count, intro and button are shown only in the populated state (the empty state
    has its own button; loading and error show none).
 3. **Status region**: the page's persistent `role="status"` live region (design system "Status
    message"). It always exists; it holds the loading label or a success message, or is empty.
-4. **Content**: one of loading, error, empty or the member list.
+4. **Content**: one of loading, error, empty or the member list. Loading, error and empty are
+   panels with left-aligned content (design system); the list is a data table at 600 px and up
+   and a stacked list below.
 5. **Dialogs**: the add/edit dialog (§5.2) and the delete confirm dialog (§5.3), rendered by the
    page, closed by default.
 
@@ -198,8 +226,8 @@ No ProblemDetails `title`, `detail`, status code or member ID is shown on screen
 
 | On screen | Source |
 |---|---|
-| Member name (row heading, dialog titles, messages) | `TeamMember.name` |
-| "40 h per week" | `TeamMember.weeklyCapacityHours`, formatted by the hours display rule below, followed by " h per week" |
+| Member name (table row header, narrow `h3`, dialog titles, messages) | `TeamMember.name` |
+| Hours: "40" in the table (column header "Hours per week"); "40 h per week" in the narrow list | `TeamMember.weeklyCapacityHours`, formatted by the hours display rule below, with " h per week" added only in the narrow list |
 | Skill chips, in entry order | `TeamMember.skills[]`: `MemberSkill.name` and `MemberSkill.proficiency` |
 | "9 team members" | the number of members in the list the API returned (store `computed`, a list length; "1 team member" for one) |
 | Row order | the order of `GET /api/resource-pool/members` (the API orders by name, case-insensitive, then ID). A member added in this session is appended at the end and an edited member stays in place (D12); the next load shows the server's order. |
@@ -229,7 +257,7 @@ on Save is the number the user typed.
 | Component | Kind | Inputs (UX terms, DTO field) | Outputs (user intent) |
 |---|---|---|---|
 | `resource-pool-page` | page (smart), `pages/resource-pool-page/` | store: members (`TeamMember[]`), member count, member rules (`TeamMemberRules`), load status (`loading / loaded / failed`), save status and field errors (`ValidationProblem.errors`), form error, delete status and error, status message | none (no navigation); calls store methods `loadPool()`, `addMember(AddTeamMemberRequest)`, `updateMember(id, UpdateTeamMemberRequest)`, `deleteMember(id)`, `clearSaveErrors()` |
-| `team-member-list` | presentational, `features/resource-pool/components/team-member-list/` | members (`TeamMember[]`) | `editRequested` (member `id`), `deleteRequested` (member `id`); exposes `focusAction(memberId, 'edit' \| 'delete')` so the page can return focus |
+| `team-member-list` | presentational, `features/resource-pool/components/team-member-list/` | members (`TeamMember[]`). Renders a data table at 600 px and up and a stacked list below, **one structure at a time** (never both in the DOM) | `editRequested` (member `id`), `deleteRequested` (member `id`); exposes `focusAction(memberId, 'edit' \| 'delete')` so the page can return focus, in either structure |
 | `team-member-form` | presentational, `features/resource-pool/components/team-member-form/` | mode (`add \| edit`), member (`TeamMember \| null`, the values to start from in edit mode), member rules (`TeamMemberRules`), field errors (`Record<string, string[]>`, the API's `errors`), form error (`string \| null`), saving (boolean) | `submitted` (`AddTeamMemberRequest` in add mode, `UpdateTeamMemberRequest` in edit mode), `cancelled`, `fieldEdited` (the error key whose field changed, e.g. `skills[1].name`, so the page can clear that error) |
 | `skill-rows-editor` | presentational, `features/resource-pool/components/skill-rows-editor/` | rows (two-way `model()`, each `{ name: string; proficiency: number \| null }`), proficiency range (`TeamMemberRules.minimumProficiency`, `maximumProficiency`, for the options), group errors (`errors.skills`), row errors (`errors["skills[i].name"]`, `errors["skills[i].proficiency"]`), local shape errors per row | `rowsChange` (via `model()`), `rowRemoved` (index), `rowAdded` |
 | `rm-skill-chip` | presentational, `shared/ui/skill-chip/` | name (`MemberSkill.name`), proficiency (`MemberSkill.proficiency`) | none |
@@ -288,16 +316,20 @@ the name of the member as it was listed.
 **Responsive**
 
 - **Wide (≥ 1024 px)**: content column centred, at most `--size-content-max`, padding
-  `--space-6`. Header: `h1`, count and intro on the left, Add team member right-aligned on the
-  `h1` line. Each member is one grid row: name (`minmax(12rem, 1fr)`), hours (`8rem`), skills
-  (`3fr`, chips wrap), actions (`auto`, Edit and Delete side by side, compact buttons). Rows
-  separated by `--color-border` dividers on a `--color-surface` panel.
-- **Medium (600–1023 px)**: same header. Each member uses two grid lines: name, hours and actions
-  on the first; the chip list spans the full width on the second.
+  `--space-6`, bottom padding `--space-8`. Header: `h1` with the count beside it and Add team
+  member right-aligned on the same line; the intro under it. The list is a `<table>` in a
+  panel (`--radius-md`, `--shadow-raised`, 1 px `--color-border`) under the `h2` "Team members".
+  Columns: Name (`minmax(12rem, 1fr)`, row header), Hours per week (`8rem`, right-aligned,
+  `--font-numeric`), Skills (`3fr`, chips wrap with `--space-2` gaps), Actions (`auto`, quiet
+  compact Edit and Delete side by side). Row minimum height `--size-row-height`; header row on
+  `--color-surface-muted`.
+- **Medium (600–1023 px)**: same header and table; padding `--space-5`; the Hours column
+  narrows to `6rem` and the Skills column takes the rest, wrapping chips onto more lines.
 - **Narrow (< 600 px)**: padding `--space-4`. Header stacks; Add team member is full width under
-  the intro. Each member is a card (`--radius-md`, `--shadow-raised`, gap `--space-3`): name,
-  hours, chips, then Edit and Delete sharing one row at equal width. Nothing scrolls sideways at
-  320 px.
+  the intro. No table: each member is a card (`--radius-md`, `--shadow-raised`, padding
+  `--space-4`, `--space-4` between cards): `h3` name, "40 h per week", chips, then Edit and
+  Delete (secondary compact buttons) sharing one row at equal width. Nothing scrolls sideways
+  at 320 px.
 
 **Copy**
 
@@ -310,7 +342,10 @@ the name of the member as it was listed.
 | Intro, line 1 | The people, skills and weekly hours that planning assigns work to. |
 | Intro, line 2 | Skill chips show proficiency: {minimumProficiency} is the lowest, {maximumProficiency} the highest. |
 | Primary button | Add team member |
-| Row hours | {weeklyCapacityHours} h per week (hours display rule: "37.5 h per week", "40 h per week") |
+| Table columns | Name · Hours per week · Skills · (visually hidden) Actions |
+| Table caption (visually hidden) | Team members with weekly hours and skills |
+| Row hours, table (medium and wide) | {weeklyCapacityHours}, shortest form: "40", "37.5" (unit is in the column header) |
+| Row hours, narrow list | {weeklyCapacityHours} h per week (hours display rule: "37.5 h per week", "40 h per week") |
 | Row chip list label (visually hidden) | Skills |
 | Chip accessible text | {skill}, proficiency {n} |
 | Row buttons | Edit · Delete (accessible names "Edit {name}", "Delete {name}") |
@@ -575,21 +610,27 @@ activates; Escape cancels. After a failure, focus stays on Delete. After close, 
 
 ### 5.4 Accessibility notes (WCAG 2.2 AA)
 
-- **Structure**: one `h1` per page; the member list sits under the `h2` "Team members" and each member name is an `h3` (S1); dialogs have `h2` titles.
-  Landmarks: `header`, `nav aria-label="Main"`, `main`. The member list is a
-  `<ul role="list">`; each chip list is a `<ul role="list">` labelled "Skills".
+- **Structure**: one `h1` per page; the member list sits under the `h2` "Team members"; dialogs
+  have `h2` titles. At 600 px and up the members are a native `<table>` (visually hidden
+  caption, `<th scope="col">` headers, member name as `<th scope="row">`, so a screen reader
+  says "Aisha Khan, Hours per week, 40"); there is no per-member heading there. Below 600 px each
+  member name is an `h3` (S1) in a `<ul role="list">`. Only one of the two is in the DOM.
+  Landmarks: `header`, `nav aria-label="Main"`, `main`. Each chip list is a `<ul role="list">`
+  labelled "Skills".
 - **Labels**: every control has a visible `<label>`. Repeated labels in skill rows get context
   from the row's `<fieldset>` legend "Skill {n}" inside the "Skills" fieldset. Row buttons'
   accessible names start with their visible text (2.5.3).
 - **Errors** (3.3.1, 3.3.3): each error is text next to its field, linked with
   `aria-describedby`, the field has `aria-invalid="true"`, and the summary lists all of them.
   The red border is never the only signal (1.4.1).
-- **Contrast**: all pairs are from the design system's token table (text at least 6.3:1 here;
-  borders of inputs 4.6:1).
+- **Contrast**: all pairs are from the design system's token table, in light and dark (body
+  text 16.9:1 / 13.3:1; muted text and column headers 6.9:1 / 7.2:1 on `--color-surface`, 5.9:1 /
+  6.3:1 on the header row; quiet-button text 8.0:1 / 7.6:1; input borders 4.5:1 / 4.3:1).
 - **Focus** (2.4.7, 2.4.11): the global `:focus-visible` ring on every control; dialog header and
   footer sit outside the scroll area, so no focused field is covered.
-- **Target size** (2.5.8): standard buttons and inputs are 40 px high, row actions 32 px; the
-  smallest target (Remove) is at least 32 × 32 px.
+- **Target size** (2.5.8): standard buttons and inputs are 40 px high, row actions 32 px (in a
+  44 px row, so they never touch the hairlines); the smallest target (Remove) is at least
+  32 × 32 px. Smallest text is 12 px (`--font-size-xs`).
 - **No hover-only content**: nothing appears on hover; chips are not interactive.
 - **Status messages** (4.1.3): loading and success through the persistent `role="status"`
   region; load and delete failures through `role="alert"`; form failures by moving focus to the
@@ -622,29 +663,45 @@ DOM-level test (test-engineer). Layout items are judged from code, not a rendere
       `loadPool()` again for both requests.
 - [ ] Empty: with zero members, "No team members yet", the message and an "Add team member"
       button render; the header count and header button do not.
-- [ ] Populated (AC 1): with the 9 seeded members, 9 list items render, each with an `h3` name
-      (changed from `h2` on Day 2, S1: the list sits under the `h2` "Team members"),
-      "{hours} h per week" from `weeklyCapacityHours`, and one chip per skill in entry order whose
-      text includes ", proficiency {n}"; the count reads "9 team members".
+- [ ] Populated (AC 1), 600 px and up: with the 9 seeded members, a `<table>` renders with a
+      visually hidden caption, `<th scope="col">` headers "Name", "Hours per week", "Skills" and
+      a hidden "Actions", and 9 body rows; each row has the name as `<th scope="row">`, the
+      `weeklyCapacityHours` value in its shortest form (no unit) in a right-aligned
+      `--font-numeric` cell, and one chip per skill in entry order whose text includes ",
+      proficiency {n}"; the count reads "9 team members". There is no per-member heading.
+- [ ] Populated (AC 1), below 600 px: 9 list items render, each with an `h3` name (S1: the list
+      sits under the `h2` "Team members"), "{hours} h per week" and the chips. Only one of table
+      and list is in the DOM at a time.
 - [ ] Every displayed value comes from `TeamMember`, `MemberSkill` or `TeamMemberRules` fields;
       no template or component computes hours, capacity limits or matches.
 - [ ] The capacity hint shows `defaultWeeklyCapacityHours`, `maximumWeeklyCapacityHours` and
       `maximumWeeklyCapacityDecimalPlaces` from the member-rules response (D16); no TypeScript or
       template file under `features/resource-pool/` (outside specs) contains a literal default
       or maximum hours value, a literal decimal-places limit, or a literal step such as 0.01.
-- [ ] Hours display (D16): a member with `weeklyCapacityHours` `40.00` shows "40 h per week" and
-      one with `37.50` shows "37.5 h per week"; the edit dialog pre-fills "40" and "37.5". No
+- [ ] Hours display (D16): a member with `weeklyCapacityHours` `40.00` shows "40" in the table
+      cell ("40 h per week" in the narrow list) and one with `37.50` shows "37.5" ("37.5 h per
+      week"); the edit dialog pre-fills "40" and "37.5". No
       hours value is formatted with a fixed number of fraction digits or the browser locale.
 - [ ] Intro line 2 shows `minimumProficiency` and `maximumProficiency` from the member-rules
       response; no TypeScript or template file under `features/resource-pool/` (outside specs)
       contains a literal proficiency scale end.
-- [ ] Two members with the same name (A1) render as two list items, each with its own `h3`,
-      chips and Edit and Delete buttons.
-- [ ] A member with `weeklyCapacityHours` 37.5 (A2) shows "37.5 h per week".
+- [ ] Two members with the same name (A1) render as two table rows (two list items with their own
+      `h3` below 600 px), each with its own chips and Edit and Delete buttons.
+- [ ] A member with `weeklyCapacityHours` 37.5 (A2) shows "37.5" in the table ("37.5 h per
+      week" in the narrow list).
 - [ ] Each row's Edit and Delete buttons have accessible names "Edit {name}" and "Delete {name}".
 - [ ] Tab order on the page is skip link, nav, Add team member, then Edit and Delete per row.
-- [ ] Layout: SCSS has the wide grid (name, hours, skills, actions), the medium two-line row, and
-      the narrow stacked card below 600 px, with the header button full width on narrow.
+- [ ] Layout: SCSS and template implement the table in a `--radius-md` panel with columns name,
+      hours, skills, actions at 600 px and up (medium: narrower hours column, chips wrap), the
+      stacked cards below 600 px, `h1`, count and the Add button on one line on wide and medium,
+      and the header button full width on narrow. Row heights use `min-height` or `height` on
+      `<tr>` with `--size-row-height`, never a fixed height on a text container.
+- [ ] Row actions in the table are the quiet compact variant (32 px, inside a 44 px row); in the
+      narrow cards they are secondary compact buttons.
+- [ ] Numbers in the table are right-aligned and use `--font-numeric`; the smallest text on the
+      page is `--font-size-xs` (12 px).
+- [ ] Both colour modes: the page uses only colour tokens, with no `.dark` class and no per-mode
+      references in components; focus rings stay visible on every surface in light and dark.
 
 **Add and edit dialog**
 

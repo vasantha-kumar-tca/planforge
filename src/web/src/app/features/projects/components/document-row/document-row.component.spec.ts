@@ -24,6 +24,17 @@ describe('DocumentRowComponent', () => {
     );
   }
 
+  it('wraps the table row actions in one element so the buttons can be spaced', async () => {
+    const fixture = TestBed.createComponent(DocumentRowComponent);
+    fixture.componentRef.setInput('row', rowFromDocument(document({ id: 'a' })));
+    fixture.componentRef.setInput('layout', 'table');
+    await fixture.whenStable();
+
+    const wrapper = (fixture.nativeElement as HTMLElement).querySelector('td .row-actions');
+
+    expect(wrapper?.querySelector('button[data-action="delete"]')).not.toBeNull();
+  });
+
   it('shows an upload with Cancel only', async () => {
     const { root } = await render(uploadingRow('u1', 'big.txt', 10));
 

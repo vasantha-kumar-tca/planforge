@@ -13,7 +13,8 @@
   border: var(--size-border) solid transparent;
   border-radius: var(--radius-sm);
   font: inherit;
-  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
   line-height: var(--line-height-tight);
   cursor: pointer;
   transition:
@@ -58,16 +59,31 @@
 }
 
 :host(.quiet) {
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--color-primary);
 }
 
-:host(.quiet:hover) {
-  text-decoration: underline;
+:host(.quiet:hover),
+:host(.quiet:active) {
+  background: var(--color-surface-muted);
+}
+
+// Inside a table cell (overflow hidden) an outer ring would be clipped.
+:host(.quiet:focus-visible) {
+  outline-offset: var(--size-focus-offset-inset);
 }
 
 :host([aria-disabled='true']) {
   cursor: progress;
+}
+
+// Not available (no spinner): a flat, muted button. The label still reads as text.
+:host(.unavailable) {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
 }
 
 .spinner {

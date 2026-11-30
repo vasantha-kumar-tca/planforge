@@ -1,0 +1,78 @@
+// Shared look of the Data table pattern (docs/ux/design-system.md, "Data table"), used by the
+// team member and document lists. A list's own stylesheet calls these mixins on its elements.
+// Use: @use 'data-table'; then @include data-table.table; ... head-cell; ... body-cell.
+
+@mixin table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-md);
+  text-align: left;
+}
+
+@mixin head-cell {
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface-muted);
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  text-align: left;
+
+  &:first-child {
+    padding-left: var(--space-5);
+  }
+
+  &:last-child {
+    padding-right: var(--space-5);
+  }
+
+  &.numeric {
+    text-align: right;
+  }
+
+  // The header is set apart by its fill, which forced colours drop.
+  @media (forced-colors: active) {
+    border-bottom: var(--size-border) solid CanvasText;
+  }
+}
+
+// The hairline above each body cell separates the rows (and the first row from the header).
+@mixin body-cell {
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--size-border) solid var(--color-border);
+  color: var(--color-text);
+  font-weight: var(--font-weight-regular);
+  text-align: left;
+  vertical-align: middle;
+
+  &:first-child {
+    padding-left: var(--space-5);
+  }
+
+  &:last-child {
+    padding-right: var(--space-5);
+  }
+
+  &.numeric {
+    font-variant-numeric: var(--font-numeric);
+    text-align: right;
+  }
+
+  // Buttons are 32px high in a 44px row: little padding so the row stays at its minimum height.
+  &.actions-cell {
+    padding-block: var(--space-1);
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+// The buttons of a row's actions cell: right-aligned, with a gap so they never touch.
+@mixin row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@mixin row-name {
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}

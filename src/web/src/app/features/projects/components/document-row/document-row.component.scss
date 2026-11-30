@@ -1,10 +1,32 @@
-@use 'breakpoints' as bp;
+@use 'data-table';
 
 :host {
   display: block;
 }
 
-// Narrow: a card; name, status (with its bar and reason), then the actions at equal width.
+// Table layout: the host is a `tr` of the documents table.
+:host(tr) {
+  display: table-row;
+  height: var(--size-row-height);
+
+  &:hover {
+    background: var(--color-row-hover);
+  }
+}
+
+.cell {
+  @include data-table.body-cell;
+}
+
+.row-actions {
+  @include data-table.row-actions;
+}
+
+.name-cell {
+  @include data-table.row-name;
+}
+
+// Card layout (narrow): name and size, status (with its bar and reason), then the actions.
 .row {
   display: grid;
   grid-template-areas:
@@ -13,6 +35,10 @@
     'actions';
   gap: var(--space-2);
   padding: var(--space-4);
+  border: var(--size-border) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
 }
 
 .identity {
@@ -39,6 +65,7 @@
 .live-note {
   margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
 
 .actions {
@@ -49,26 +76,5 @@
 
   > * {
     flex: 1 1 8rem;
-  }
-}
-
-@media (min-width: bp.$breakpoint-medium) {
-  .row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'name actions'
-      'status status';
-    align-items: start;
-  }
-
-  .actions > * {
-    flex: 0 0 auto;
-  }
-}
-
-@media (min-width: bp.$breakpoint-wide) {
-  .row {
-    grid-template-columns: minmax(12rem, 2fr) minmax(14rem, 3fr) auto;
-    grid-template-areas: 'name status actions';
   }
 }

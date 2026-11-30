@@ -94,6 +94,26 @@ describe('FileDropZone', () => {
     expect(selected).toEqual([[file]]);
   });
 
+  it('marks the button aria-disabled, not disabled, so it keeps focus', async () => {
+    await render({ disabled: true });
+
+    const button = requireElement(root(), 'button', HTMLButtonElement);
+
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.disabled).toBe(false);
+  });
+
+  it('shows no spinner while disabled and does not open the picker', async () => {
+    await render({ disabled: true });
+    const open = vi.spyOn(picker(), 'click');
+    const button = requireElement(root(), 'button', HTMLButtonElement);
+
+    button.click();
+
+    expect(button.querySelector('.spinner')).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it('ignores a drop while disabled', async () => {
     await render({ disabled: true });
 

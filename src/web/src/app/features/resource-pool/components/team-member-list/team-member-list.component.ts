@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,6 +9,7 @@ import {
   output,
 } from '@angular/core';
 import { Button } from '../../../../shared/ui/button/button';
+import { MEDIUM_AND_UP_QUERY, matchesMedia } from '../../../../shared/ui/media-query';
 import { SkillChip } from '../../../../shared/ui/skill-chip/skill-chip';
 import { type MemberSkill, type TeamMember } from '../../data-access/models/team-member.model';
 import { formatHours } from '../../hours-format';
@@ -17,6 +19,9 @@ export type MemberRowAction = 'edit' | 'delete';
 interface MemberRow {
   readonly id: string;
   readonly name: string;
+  /** The bare number, for the table column whose header names the unit. */
+  readonly hours: string;
+  /** The number with its unit, for the stacked list that has no column header. */
   readonly hoursLabel: string;
   readonly skills: readonly MemberSkill[];
   readonly editLabel: string;
@@ -27,6 +32,7 @@ function toRow(member: TeamMember): MemberRow {
   return {
     id: member.id,
     name: member.name,
+    hours: formatHours(member.weeklyCapacityHours),
     hoursLabel: `${formatHours(member.weeklyCapacityHours)} h per week`,
     skills: member.skills,
     editLabel: `Edit ${member.name}`,
@@ -35,13 +41,14 @@ function toRow(member: TeamMember): MemberRow {
 }
 
 /**
- * The team members, one row each, in the order given. It shows what the API sent and asks for
- * Edit or Delete by member `id`; it decides nothing. The page can return focus to a row button
- * with `focusAction`.
+ * The team members, one row each, in the order given: a data table from 600px, a stacked list
+ * below (one structure at a time, never both). It shows what the API sent and asks for Edit or
+ * Delete by member `id`; it decides nothing. The page can return focus to a row button with
+ * `focusAction`.
  */
 @Component({
   selector: 'rm-team-member-list',
-  imports: [Button, SkillChip],
+  imports: [Button, NgTemplateOutlet, SkillChip],
   templateUrl: './team-member-list.component.html',
   styleUrl: './team-member-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,6 +58,7 @@ export class TeamMemberListComponent {
   readonly editRequested = output<string>();
   readonly deleteRequested = output<string>();
 
+  protected readonly isTable = matchesMedia(MEDIUM_AND_UP_QUERY);
   protected readonly rows = computed(() => this.members().map(toRow));
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

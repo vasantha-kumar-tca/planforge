@@ -24,21 +24,22 @@
 
 .app-header {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-6);
+  row-gap: var(--space-1);
+  min-height: var(--size-header-height);
+  padding: var(--space-2) var(--space-4);
   border-bottom: var(--size-border) solid var(--color-border);
   background: var(--color-surface);
 
   @media (min-width: bp.$breakpoint-medium) {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-6);
     padding-inline: var(--space-5);
   }
 }
 
 .product-name {
+  font-family: var(--font-family-display);
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
 }
@@ -46,41 +47,47 @@
 .nav-list {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .nav-link {
-  display: inline-block;
-  min-height: var(--size-target-min);
-  padding: var(--space-1) 0;
-  border-bottom: 3px solid transparent;
-  color: var(--color-primary);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-control-height-compact);
+  padding: 0 var(--space-3);
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-xs);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
   text-decoration: none;
+  transition: background-color var(--motion-duration-fast) var(--motion-easing-standard);
 
   &:hover {
-    text-decoration: underline;
+    background: var(--color-surface-muted);
   }
 }
 
+// The current page is shown by fill, weight and underline, not by colour alone.
 .nav-link--current {
   border-bottom-color: var(--color-primary);
+  background: var(--color-surface-muted);
   font-weight: var(--font-weight-semibold);
 }
 
 .app-content {
   max-width: var(--size-content-max);
   margin: 0 auto;
-  padding: var(--space-4);
+  padding: var(--space-4) var(--space-4) var(--space-7);
 
   @media (min-width: bp.$breakpoint-medium) {
-    padding: var(--space-5);
+    padding: var(--space-5) var(--space-5) var(--space-7);
   }
 
-  // Programmatic focus target of the skip link only; not a tab stop, so no ring is needed.
-  &:focus {
-    outline: none;
+  @media (min-width: bp.$breakpoint-wide) {
+    padding: var(--space-6) var(--space-6) var(--space-8);
   }
 }

@@ -13,6 +13,7 @@ import { Button, type ButtonVariant } from './button';
         [variant]="variant()"
         [busy]="busy()"
         [busyLabel]="'Saving…'"
+        [unavailable]="unavailable()"
         (click)="clicks.set(clicks() + 1)"
       >
         Save
@@ -23,6 +24,7 @@ import { Button, type ButtonVariant } from './button';
 class Host {
   readonly variant = signal<ButtonVariant>('primary');
   readonly busy = signal(false);
+  readonly unavailable = signal(false);
   readonly clicks = signal(0);
   readonly submitted = signal(0);
 }
@@ -54,6 +56,13 @@ describe('Button', () => {
 
     expect(button.classList.contains('danger')).toBe(true);
     expect(button.classList.contains('primary')).toBe(false);
+  });
+
+  it('supports the quiet variant for row actions', async () => {
+    fixture.componentInstance.variant.set('quiet');
+    await fixture.whenStable();
+
+    expect(button.classList.contains('quiet')).toBe(true);
   });
 
   it('emits click when idle', () => {
@@ -93,6 +102,41 @@ describe('Button', () => {
       button.click();
 
       expect(button.textContent.trim()).toBe('Save');
+      expect(fixture.componentInstance.clicks()).toBe(1);
+    });
+  });
+
+  describe('when unavailable', () => {
+    beforeEach(async () => {
+      fixture.componentInstance.unavailable.set(true);
+      await fixture.whenStable();
+    });
+
+    it('is aria-disabled and still focusable, without a spinner', () => {
+      button.focus();
+
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.disabled).toBe(false);
+      expect(document.activeElement).toBe(button);
+      expect(button.querySelector('.spinner')).toBeNull();
+      expect(button.textContent.trim()).toBe('Save');
+      expect(button.classList.contains('unavailable')).toBe(true);
+    });
+
+    it('ignores activation: no click for the owner and no form submit', () => {
+      button.click();
+
+      expect(fixture.componentInstance.clicks()).toBe(0);
+      expect(fixture.componentInstance.submitted()).toBe(0);
+    });
+
+    it('works again once it is available', async () => {
+      fixture.componentInstance.unavailable.set(false);
+      await fixture.whenStable();
+
+      button.click();
+
+      expect(button.hasAttribute('aria-disabled')).toBe(false);
       expect(fixture.componentInstance.clicks()).toBe(1);
     });
   });

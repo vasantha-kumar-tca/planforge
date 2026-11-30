@@ -38,6 +38,13 @@ describe('ProcessingStatus', () => {
     expect(root().querySelector('.percentage')?.textContent).toBe('40 %');
   });
 
+  it('puts the bar on a second line under the label', async () => {
+    await render({ kind: 'running', label: 'Uploading', percentage: 5, progressLabel: 'x' });
+
+    expect(root().querySelector('.line progress')).toBeNull();
+    expect(root().querySelector('.progress progress')).not.toBeNull();
+  });
+
   it('shows the bar at 0 %', async () => {
     await render({ kind: 'running', label: 'Uploading', percentage: 0, progressLabel: 'x' });
 

@@ -1,9 +1,13 @@
 <div class="page">
   <header class="header">
     <div class="titles">
-      <h1 #heading class="title" tabindex="-1">Resource pool</h1>
+      <div class="title-line">
+        <h1 #heading class="title" tabindex="-1">Resource pool</h1>
+        @if (isPopulated()) {
+          <p class="count">{{ countLabel() }}</p>
+        }
+      </div>
       @if (isPopulated()) {
-        <p class="count">{{ countLabel() }}</p>
         <p class="intro">The people, skills and weekly hours that planning assigns work to.</p>
         @if (store.rules(); as rules) {
           <p class="intro">
@@ -28,46 +32,51 @@
   </header>
 
   <div class="visually-hidden" role="status">{{ loadingAnnouncement() }}</div>
-  @if (isLoading()) {
-    <rm-loading-state [label]="loadingLabel" />
-  }
   <rm-status-message [message]="store.statusMessage()" />
 
   <rm-skills-aliases-section />
 
-  <section class="team-members" aria-labelledby="team-members-heading">
-    <h2 id="team-members-heading" class="team-members-title">Team members</h2>
+  @if (isLoading()) {
+    <rm-loading-state [label]="loadingLabel" />
+  } @else {
+    <section
+      class="team-members"
+      [class.team-members-panel]="isPopulated()"
+      aria-labelledby="team-members-heading"
+    >
+      <h2 id="team-members-heading" class="team-members-title">Team members</h2>
 
-    @switch (store.loadStatus()) {
-      @case ('failed') {
-        <rm-error-state
-          [headingLevel]="3"
-          heading="Could not load the resource pool"
-          message="The ReqMapper API did not respond. Check that it is running, then try again."
-          (retry)="retryLoad()"
-        />
-      }
-      @case ('loaded') {
-        @if (isPopulated()) {
-          <rm-team-member-list
-            [members]="store.members()"
-            (editRequested)="openEditForm($event)"
-            (deleteRequested)="openDeleteDialog($event)"
-          />
-        } @else {
-          <rm-empty-state
+      @switch (store.loadStatus()) {
+        @case ('failed') {
+          <rm-error-state
             [headingLevel]="3"
-            heading="No team members yet"
-            message="Add the people you plan with, with their skills and weekly hours."
-          >
-            <button #emptyAdd rmButton type="button" variant="primary" (click)="openAddForm()">
-              Add team member
-            </button>
-          </rm-empty-state>
+            heading="Could not load the resource pool"
+            message="The ReqMapper API did not respond. Check that it is running, then try again."
+            (retry)="retryLoad()"
+          />
+        }
+        @case ('loaded') {
+          @if (isPopulated()) {
+            <rm-team-member-list
+              [members]="store.members()"
+              (editRequested)="openEditForm($event)"
+              (deleteRequested)="openDeleteDialog($event)"
+            />
+          } @else {
+            <rm-empty-state
+              [headingLevel]="3"
+              heading="No team members yet"
+              message="Add the people you plan with, with their skills and weekly hours."
+            >
+              <button #emptyAdd rmButton type="button" variant="primary" (click)="openAddForm()">
+                Add team member
+              </button>
+            </rm-empty-state>
+          }
         }
       }
-    }
-  </section>
+    </section>
+  }
 
   @if (formTarget(); as target) {
     @if (store.rules(); as rules) {
