@@ -18,7 +18,7 @@ namespace ReqMapper.Infrastructure.Ai;
 /// on the same endpoint; moving to the next profile is the job of <c>FallbackChatClient</c> alone.
 /// OpenTelemetry and logging wrap the per-agent chain once, never a profile client.
 /// </remarks>
-internal sealed class LlmEndpointRegistry(IOptions<LlmOptions> options, IHttpClientFactory httpClientFactory)
+internal sealed class LlmEndpointRegistry(IOptions<LlmOptions> options, IHttpClientFactory httpClientFactory, TimeProvider timeProvider)
 {
     private const string NotValidatedMessage = "Llm options are validated at startup; this value cannot be missing.";
 
@@ -49,7 +49,7 @@ internal sealed class LlmEndpointRegistry(IOptions<LlmOptions> options, IHttpCli
         var clientOptions = new OpenAIClientOptions
         {
             Endpoint = endpoint.BaseUrl ?? throw new InvalidOperationException(NotValidatedMessage),
-            RetryPolicy = new ClientRetryPolicy(maxRetries),
+            RetryPolicy = new LlmRetryPolicy(maxRetries, timeProvider),
             NetworkTimeout = attemptTimeout,
 
             // The HttpClient never times out by itself (the "Llm" client sets an infinite timeout) so the

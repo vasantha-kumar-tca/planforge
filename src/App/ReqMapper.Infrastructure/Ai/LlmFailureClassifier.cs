@@ -24,12 +24,20 @@ internal static class LlmFailureClassifier
         {
             // The SDK's NetworkTimeout (or the probe's deadline) fired while the caller is still waiting.
             OperationCanceledException or TimeoutException => new LlmFailure(LlmProbeFailureKind.Timeout, null),
+            AggregateException aggregate => ClassifyLastAttempt(aggregate, callerToken),
             ClientResultException { Status: 0 } failed => ClassifyWithoutResponse(failed),
             ClientResultException failed => ClassifyStatus(failed.Status),
             HttpRequestException => new LlmFailure(LlmProbeFailureKind.ConnectionFailed, null),
             _ => new LlmFailure(LlmProbeFailureKind.Unexpected, null),
         };
     }
+
+    // The SDK's retry policy throws an AggregateException of every attempt's exception once its retries are
+    // used up (the SDK offers no switch for that). The last attempt is the endpoint's current state, so it decides.
+    private static LlmFailure? ClassifyLastAttempt(AggregateException aggregate, CancellationToken callerToken) =>
+        aggregate.Flatten().InnerExceptions.LastOrDefault() is { } lastAttempt
+            ? Classify(lastAttempt, callerToken)
+            : new LlmFailure(LlmProbeFailureKind.Unexpected, null);
 
     // Status 0: the SDK wraps a transport error, so the cause is the inner exception.
     private static LlmFailure ClassifyWithoutResponse(ClientResultException failed) => failed.InnerException switch

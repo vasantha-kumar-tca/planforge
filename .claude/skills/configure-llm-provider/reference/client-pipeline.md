@@ -64,7 +64,9 @@ with its profile and endpoint name, model id and `ToolCalling` capability.
 `NetworkTimeout` expired while the caller's token is not cancelled), HTTP 408, 429, 500, 502,
 503 and 504, and blank content. **Not transient**: 401, 403 and every other 4xx (400, 404,
 422 ...), and caller cancellation. Not-transient failures propagate at once: no retry, no
-fallback, so a wrong key or a bad request is fixed, not hidden.
+fallback, so a wrong key or a bad request is fixed, not hidden. After the SDK's retries are
+exhausted, transport failures arrive as an `AggregateException`; `LlmFailureClassifier` checks
+caller cancellation first, then classifies the aggregate by its last attempt.
 
 For each entry in order:
 

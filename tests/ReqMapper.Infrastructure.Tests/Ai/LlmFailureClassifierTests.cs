@@ -81,6 +81,45 @@ public sealed class LlmFailureClassifierTests
     }
 
     [Fact]
+    public void An_aggregate_of_retry_attempts_is_classified_by_its_last_attempt()
+    {
+        var unreachable = new AggregateException(
+            new ClientResultException("down", null, new HttpRequestException("down")),
+            new HttpRequestException("down"));
+        var timedOut = new AggregateException(new TaskCanceledException(), new TaskCanceledException());
+        var empty = new AggregateException();
+
+        ClassifyWithoutCaller(unreachable).ShouldBe(new LlmFailure(LlmProbeFailureKind.ConnectionFailed, null));
+        ClassifyWithoutCaller(timedOut).ShouldBe(new LlmFailure(LlmProbeFailureKind.Timeout, null));
+        ClassifyWithoutCaller(empty).ShouldBe(new LlmFailure(LlmProbeFailureKind.Unexpected, null));
+    }
+
+    [Fact]
+    public void An_aggregate_ending_in_a_client_error_is_not_transient()
+    {
+        var aggregate = new AggregateException(new HttpRequestException("down"), new ClientResultException(new FakeResponse(401)));
+
+        LlmFailure? failure = ClassifyWithoutCaller(aggregate);
+
+        failure.ShouldNotBeNull();
+        failure.Kind.ShouldBe(LlmProbeFailureKind.Unauthorized);
+        failure.IsTransient.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_caller_cancellation_wrapped_in_an_aggregate_is_not_a_failure_of_the_endpoint()
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+
+        LlmFailure? failure = LlmFailureClassifier.Classify(new AggregateException(new OperationCanceledException(source.Token)), source.Token);
+
+        failure.ShouldBeNull();
+    }
+
+    private static LlmFailure? ClassifyWithoutCaller(Exception exception) => LlmFailureClassifier.Classify(exception, CancellationToken.None);
+
+    [Fact]
     public void A_caller_cancellation_is_not_a_failure_of_the_endpoint()
     {
         using var source = new CancellationTokenSource();

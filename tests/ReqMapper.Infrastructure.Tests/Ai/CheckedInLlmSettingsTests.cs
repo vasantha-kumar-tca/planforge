@@ -88,7 +88,7 @@ public sealed class CheckedInLlmSettingsTests
     public void Each_agent_chain_resolves_to_its_own_model_ids_through_the_registry()
     {
         LlmOptions options = CheckedInWithKey();
-        var registry = new LlmEndpointRegistry(Options.Create(options), new StubHttpClientFactory(new StubHttpHandler(_ => new HttpResponseMessage())));
+        var registry = new LlmEndpointRegistry(Options.Create(options), new StubHttpClientFactory(new StubHttpHandler(_ => new HttpResponseMessage())), TimeProvider.System);
 
         IReadOnlyList<LlmChainEntry> solutionArchitect = registry.BuildChain(options.Agents[AgentNames.SolutionArchitect]);
         IReadOnlyList<LlmChainEntry> defaultChain = registry.BuildChain(options.Default.ShouldNotBeNull());

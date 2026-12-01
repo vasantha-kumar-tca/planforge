@@ -47,6 +47,10 @@ internal sealed class FallbackChatClient(
                 {
                     response = await entry.Client.GetResponseAsync(messages, options, cancellationToken);
                 }
+                catch (AggregateException error) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw CallerCancelled(error, cancellationToken);
+                }
                 catch (Exception error) when (TransientFailure(error, cancellationToken) is { } failure)
                 {
                     LogTransientFailure(entry, failure, attempt);
@@ -94,6 +98,10 @@ internal sealed class FallbackChatClient(
                         held.Add(updates.Current);
                         meaningful = IsMeaningful(updates.Current);
                     }
+                }
+                catch (AggregateException error) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw CallerCancelled(error, cancellationToken);
                 }
                 catch (Exception error) when (TransientFailure(error, cancellationToken) is { } failure)
                 {
@@ -163,6 +171,11 @@ internal sealed class FallbackChatClient(
 
         return entries;
     }
+
+    // The SDK wraps every attempt's exception in an AggregateException once its retries are used up. When the caller
+    // cancelled, the caller must see a cancellation, with the SDK's exception kept as the cause.
+    private static OperationCanceledException CallerCancelled(AggregateException error, CancellationToken cancellationToken) =>
+        new("The caller cancelled the request.", error, cancellationToken);
 
     private static LlmFailure? TransientFailure(Exception error, CancellationToken cancellationToken) =>
         LlmFailureClassifier.Classify(error, cancellationToken) is { IsTransient: true } failure ? failure : null;
