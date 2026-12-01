@@ -1,0 +1,124 @@
+// The panel is only a box in column mode; in sheet mode the <dialog> sits in the top layer.
+:host {
+  display: contents;
+}
+
+:host(.column) {
+  // The panel column of `rm-view`; ignored anywhere else.
+  grid-area: panel;
+  display: flex;
+  flex-direction: column;
+  width: var(--size-panel-width);
+  min-height: 0;
+}
+
+// An opaque flex column: fixed head, scrolling body, fixed footer.
+.panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: inset 1px 0 0 var(--color-divider);
+
+  @media (forced-colors: active) {
+    border-inline-start: var(--size-border) solid CanvasText;
+  }
+}
+
+.sheet {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: var(--shadow-dialog);
+
+  &:not([open]) {
+    display: none;
+  }
+
+  &::backdrop {
+    background: var(--color-backdrop);
+  }
+
+  &.right {
+    inset: 0 0 0 auto;
+    width: min(var(--size-panel-sheet-width), 100vw);
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: var(--radius-md) 0 0 var(--radius-md);
+    animation: rm-sheet-from-right var(--motion-duration-base) var(--motion-easing-standard);
+  }
+
+  &.bottom {
+    inset: auto 0 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: auto;
+    max-height: var(--size-panel-sheet-max-height);
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    animation: rm-sheet-from-bottom var(--motion-duration-base) var(--motion-easing-standard);
+  }
+}
+
+.head,
+.footer {
+  flex: none;
+  padding: var(--space-3) var(--space-5);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  box-shadow: inset 0 -1px 0 var(--color-divider);
+}
+
+.title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--font-size-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--space-4) var(--space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  // The panel clips, so the ring is drawn inside the body.
+  &:focus-visible {
+    outline-offset: var(--size-focus-offset-inset);
+  }
+}
+
+// Opaque, with its divider on top, so the actions are never covered or clipped.
+.footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  background: var(--color-surface);
+  box-shadow: inset 0 1px 0 var(--color-divider);
+
+  &:empty {
+    display: none;
+  }
+}
+
+@keyframes rm-sheet-from-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes rm-sheet-from-bottom {
+  from {
+    transform: translateY(100%);
+  }
+}

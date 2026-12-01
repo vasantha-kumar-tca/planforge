@@ -7,6 +7,15 @@ import { DestroyRef, type Signal, inject, signal } from '@angular/core';
  */
 export const MEDIUM_AND_UP_QUERY = '(min-width: 600px)';
 
+/** `$breakpoint-wide-panel`: from here the details panel is a column instead of a sheet. */
+export const WIDE_PANEL_QUERY = '(min-width: 1200px)';
+
+/** `$breakpoint-source`: from here the source pane sits beside the table. */
+export const SOURCE_QUERY = '(min-width: 1440px)';
+
+/** `$breakpoint-ultrawide`: from here ultra-wide spacing applies. */
+export const ULTRAWIDE_QUERY = '(min-width: 1920px)';
+
 /**
  * A signal that is true while the media query matches. Lists use it to render one structure at a
  * time (a table from 600px, a record list below) instead of rendering both and hiding one with

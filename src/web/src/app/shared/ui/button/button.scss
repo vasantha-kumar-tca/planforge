@@ -11,10 +11,10 @@
   // Always a border, transparent where the design has none, so buttons stay visible in
   // forced-colors mode.
   border: var(--size-border) solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   font: inherit;
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
   cursor: pointer;
   transition:

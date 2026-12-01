@@ -1,0 +1,11 @@
+<div role="status">
+  <span class="visually-hidden">{{ label() }}</span>
+</div>
+<div class="rows" aria-hidden="true">
+  @for (row of rows(); track row) {
+    <div class="row">
+      <span class="bar name"></span>
+      <span class="bar detail"></span>
+    </div>
+  }
+</div>

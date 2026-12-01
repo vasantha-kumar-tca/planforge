@@ -8,32 +8,44 @@
   color-scheme: light dark;
 
   // Colour (light). The dark values are redefined once, below.
-  --color-background: #f7f5f0;
-  --color-surface: #fffdf8;
-  --color-surface-muted: #efece4;
-  --color-row-hover: #f7f5f0;
-  --color-text: #1c1b19;
-  --color-text-muted: #5c5850;
-  --color-text-subtle: #5c5850;
-  --color-border: #e3ded3;
-  --color-border-strong: #7a7468;
-  --color-primary: #3b3fb6;
-  --color-primary-hover: #2c2f8f;
+  --color-background: #f5f3ff;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f8f7fd;
+  --color-row-hover: #faf9fe;
+  --color-row-selected: #ede9fe;
+  --color-tab-selected: #ede9fe;
+  --color-text: #1a1530;
+  --color-text-muted: #57536b;
+  --color-text-subtle: #57536b;
+  --color-border: #e6e3f2;
+  --color-divider: #d4cfe8;
+  --color-border-strong: #77718c;
+  --color-primary: #7c3aed;
+  --color-primary-hover: #6d28d9;
   --color-on-primary: #ffffff;
-  --color-focus-ring: #3b3fb6;
+  --color-link: #7c3aed;
+  --color-focus-ring: #7c3aed;
   --color-danger: #b3261e;
   --color-danger-hover: #8f1e18;
   --color-on-danger: #ffffff;
   --color-danger-surface: #fbeae5;
-  --color-success: #1e7a3c;
+  --color-success: #15803d;
   --color-success-surface: #eaf5ee;
-  --color-backdrop: rgb(28 27 25 / 45%);
-  --color-status-running: #3b3fb6;
+  --color-tooltip: #1a1530;
+  --color-on-tooltip: #ffffff;
+  --color-sidebar: #f5f3ff;
+  --color-sidebar-text: #1a1530;
+  --color-sidebar-muted: #57536b;
+  --color-sidebar-current: #ffffff;
+  --color-sidebar-divider: #d4cfe8;
+  --color-backdrop: rgb(15 13 23 / 55%);
+  --color-status-running: #7c3aed;
   --color-status-available: #1e7a3c;
-  --color-status-at-capacity: #3b3fb6;
+  --color-status-at-capacity: #7c3aed;
   --color-status-overloaded: #b3261e;
   --color-status-warning: #9a5b00;
-  --color-status-gap: var(--color-status-warning);
+  --color-status-gap: #9a3412;
+  --color-status-gap-surface: #ffedd5;
   --color-tag-mandated: var(--color-primary);
   --color-tag-preferred: var(--color-primary);
   --color-tag-pool-aligned: var(--color-success);
@@ -52,14 +64,17 @@
   --space-6: 2rem;
   --space-7: 3rem;
   --space-8: 4rem;
+  // Gap between an icon and its label (links, buttons, chips, menu items).
+  --space-icon-gap: 0.5rem;
 
   // Sizes. Row heights are minimums, never fixed heights.
   --size-header-height: 3.5rem;
   --size-content-max: 80rem;
   --size-control-height: 2.5rem;
   --size-control-height-compact: 2rem;
-  --size-row-height: 2.75rem;
+  --size-row-height: 3.5rem;
   --size-row-height-compact: 2.5rem;
+  --size-table-head-height: 2.5rem;
   --size-heat-cell: 3.5rem;
   --size-target-min: 1.5rem;
   --size-dialog-md: 40rem;
@@ -74,6 +89,14 @@
   // Fit-to-screen mode: the smallest panel row, and the room a sticky table header takes.
   --size-fit-content-min: 16rem;
   --size-sticky-head-offset: 3rem;
+  // Icon buttons are 32px so the target clears the 24px minimum (WCAG 2.5.8).
+  --size-icon-button: 2rem;
+  --size-icon: 1rem;
+  // Details panel: a column at 1200px and up (19.5rem, 21rem from 1440px, 28rem from 1920px), a sheet below.
+  --size-panel-width: 19.5rem;
+  --size-panel-sheet-width: 24rem;
+  --size-panel-sheet-max-height: 85dvh;
+  --size-menu-width: 12rem;
 
   // Typography
   --font-family-base:
@@ -83,27 +106,32 @@
     'Source Serif 4', 'Source Serif 4 Variable', 'Source Serif Pro', Georgia, Cambria,
     'Times New Roman', serif;
   --font-family-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, monospace;
-  --font-size-xs: 0.75rem;
+  // Four sizes: 13, 15, 18, 22 px. Below 600px h1 uses 18 and inputs 16 (see the media query).
   --font-size-sm: 0.8125rem;
-  --font-size-md: 0.875rem;
+  --font-size-md: 0.9375rem;
   --font-size-lg: 1.125rem;
-  --font-size-xl: 1.75rem;
+  --font-size-xl: 1.375rem;
   // 16px below 600px stops iOS zooming on focus; redefined from 600px (see the media query below).
   --font-size-input: 1rem;
+  --font-size-h1: var(--font-size-lg);
   --line-height-tight: 1.25;
-  --line-height-base: 1.57;
+  --line-height-base: 1.5;
+  // Two weights: 400 and 600.
   --font-weight-regular: 400;
-  --font-weight-medium: 500;
   --font-weight-semibold: 600;
+  // Aliases of the old scale, removed in step 20 of docs/plans/ux-redesign.md.
+  --font-size-xs: var(--font-size-sm);
+  --font-weight-medium: var(--font-weight-semibold);
   --font-numeric: tabular-nums;
 
   // Elevation and shape
   --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
+  // Controls 10px, surfaces (sheet, panel, dialog, menu) 14px, buttons and chips are pills.
+  --radius-sm: 10px;
+  --radius-md: 14px;
   --radius-pill: 999px;
-  --shadow-raised: 0 1px 2px rgb(28 27 25 / 6%);
-  --shadow-dialog: 0 16px 40px rgb(28 27 25 / 16%);
+  --shadow-raised: 0 1px 2px rgb(15 13 23 / 6%);
+  --shadow-dialog: 0 16px 40px rgb(15 13 23 / 30%);
 
   // Motion
   --motion-duration-fast: 140ms;
@@ -115,42 +143,68 @@
 // shadow tokens change.
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-background: #1a1815;
-    --color-surface: #22201c;
-    --color-surface-muted: #2d2a25;
-    --color-row-hover: #28251f;
-    --color-text: #ede8de;
-    --color-text-muted: #b3ac9f;
-    --color-text-subtle: #b3ac9f;
-    --color-border: #3a362f;
-    --color-border-strong: #8a8376;
-    --color-primary: #a9acf5;
-    --color-primary-hover: #c5c7fa;
-    --color-on-primary: #1a1815;
-    --color-focus-ring: #a9acf5;
+    --color-background: #0f0d17;
+    --color-surface: #16131f;
+    --color-surface-muted: #1e1a2b;
+    --color-row-hover: #1b1726;
+    --color-row-selected: #2a2245;
+    --color-tab-selected: #2a2245;
+    --color-text: #eeebf8;
+    --color-text-muted: #a9a3bf;
+    --color-text-subtle: #a9a3bf;
+    --color-border: #2a2539;
+    --color-divider: #3a3450;
+    --color-border-strong: #7a7390;
+    --color-primary: #c4b5fd;
+    --color-primary-hover: #ddd6fe;
+    --color-on-primary: #16131f;
+    --color-link: #c4b5fd;
+    --color-focus-ring: #c4b5fd;
     --color-danger: #f2988a;
     --color-danger-hover: #f7b3a8;
     --color-on-danger: #1a1815;
     --color-danger-surface: #3b211c;
-    --color-success: #7ccb8f;
+    --color-success: #4ade80;
     --color-success-surface: #1f2e22;
+    --color-tooltip: #eeebf8;
+    --color-on-tooltip: #0f0d17;
+    --color-sidebar: #0f0d17;
+    --color-sidebar-text: #eeebf8;
+    --color-sidebar-muted: #a9a3bf;
+    --color-sidebar-current: #1e1a2b;
+    --color-sidebar-divider: #2a2539;
     --color-backdrop: rgb(0 0 0 / 60%);
-    --color-status-running: #a9acf5;
+    --color-status-running: #c4b5fd;
     --color-status-available: #7ccb8f;
-    --color-status-at-capacity: #a9acf5;
+    --color-status-at-capacity: #c4b5fd;
     --color-status-overloaded: #f2988a;
     --color-status-warning: #e5b567;
+    --color-status-gap: #fdba74;
+    --color-status-gap-surface: #431407;
     --color-heat-available: #2b2d4a;
     --color-heat-at-capacity: #3d4180;
     --color-heat-overloaded: #5a2a22;
     --shadow-raised: none;
-    --shadow-dialog: 0 0 0 1px rgb(237 232 222 / 12%), 0 16px 40px rgb(0 0 0 / 55%);
+    --shadow-dialog: 0 0 0 1px rgb(238 235 248 / 12%), 0 16px 40px rgb(0 0 0 / 55%);
+  }
+}
+
+@media (min-width: bp.$breakpoint-source) {
+  :root {
+    --size-panel-width: 21rem;
+  }
+}
+
+@media (min-width: bp.$breakpoint-ultrawide) {
+  :root {
+    --size-panel-width: 28rem;
   }
 }
 
 @media (min-width: bp.$breakpoint-medium) {
   :root {
     --font-size-input: var(--font-size-md);
+    --font-size-h1: var(--font-size-xl);
   }
 }
 
@@ -191,7 +245,7 @@ h2 {
 }
 
 h1 {
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-h1);
 }
 
 h2 {
@@ -200,6 +254,29 @@ h2 {
 
 h3 {
   font-size: var(--font-size-md);
+}
+
+// One scroll root per view (marked `data-scroll-root`, provided by the shell from step 5 of
+// docs/plans/ux-redesign.md). Until then <main> scrolls only in fit-to-screen mode, so the page
+// is locked only there; elsewhere the document still scrolls and nothing becomes unreachable.
+@include bp.fit-to-screen {
+  html,
+  body {
+    overflow: hidden;
+  }
+}
+
+// Links are quiet at rest; hover and keyboard focus underline them (not colour alone).
+a {
+  color: var(--color-link);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  text-underline-offset: 3px;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
 }
 
 :focus-visible {

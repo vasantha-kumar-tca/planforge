@@ -1,21 +1,36 @@
-// Shared look of the Data table pattern (docs/ux/design-system.md, "Data table"), used by the
-// team member and document lists. A list's own stylesheet calls these mixins on its elements.
+// Shared look of the Data table pattern (docs/ux/design-system.md, "Data table"). A list's own
+// stylesheet calls these mixins on its elements.
 // Use: @use 'data-table'; then @include data-table.table; ... head-cell; ... body-cell.
+//
+// Rows are 56px (a minimum, never a fixed height), borders are separate so the sticky header keeps
+// its edge while rows scroll beneath it, and every cell is vertically centred.
+
+@use 'breakpoints' as bp;
 
 @mixin table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: var(--font-size-md);
   text-align: left;
 }
 
+// The header sticks to the top of its scroll root. It is opaque (rows never show through) and its
+// bottom edge is an inset shadow, because a border does not travel with a sticky cell.
 @mixin head-cell {
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-surface-muted);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: var(--size-table-head-height);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  background-clip: padding-box;
+  box-shadow: inset 0 -1px 0 var(--color-divider);
   color: var(--color-text-subtle);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
   text-align: left;
+  vertical-align: middle;
 
   &:first-child {
     padding-left: var(--space-5);
@@ -29,16 +44,17 @@
     text-align: right;
   }
 
-  // The header is set apart by its fill, which forced colours drop.
+  // The shadow is a box-shadow, which forced colours drop.
   @media (forced-colors: active) {
     border-bottom: var(--size-border) solid CanvasText;
   }
 }
 
-// The hairline above each body cell separates the rows (and the first row from the header).
+// The hairline under each body cell separates the rows.
 @mixin body-cell {
-  padding: var(--space-3) var(--space-4);
-  border-top: var(--size-border) solid var(--color-border);
+  height: var(--size-row-height);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--size-border) solid var(--color-border);
   color: var(--color-text);
   font-weight: var(--font-weight-regular);
   text-align: left;
@@ -57,22 +73,100 @@
     text-align: right;
   }
 
-  // Buttons are 32px high in a 44px row: little padding so the row stays at its minimum height.
   &.actions-cell {
-    padding-block: var(--space-1);
     text-align: right;
     white-space: nowrap;
   }
 }
 
-// The buttons of a row's actions cell: right-aligned, with a gap so they never touch.
+// The buttons of a row's actions cell: right-aligned, with a gap so they never touch. They sit
+// above the stretched link of a clickable row so they stay separately clickable.
 @mixin row-actions {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
 }
 
 @mixin row-name {
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight-semibold);
   overflow-wrap: anywhere;
+}
+
+// Row states, applied to the cells so the fill also covers sticky and positioned cells.
+// A selected row is also marked by a 3px accent bar on its first cell, not by the fill alone.
+@mixin row-states {
+  &:hover > * {
+    background: var(--color-row-hover);
+  }
+
+  &.is-selected > * {
+    background: var(--color-row-selected);
+  }
+
+  &.is-selected > :first-child {
+    box-shadow: inset 3px 0 0 var(--color-primary);
+  }
+}
+
+// Clickable rows use the stretched link pattern: the row name is the one real link or button, and
+// its ::after covers the whole row, so there is no click handler on the <tr> and the row is one tab
+// stop. Put the mixin on the <tr> (`row-clickable`) and on the name's link (`row-link`).
+@mixin row-clickable {
+  position: relative;
+  cursor: pointer;
+}
+
+@mixin row-link {
+  color: var(--color-text);
+  text-decoration: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  // The ring is drawn inside so the next row cannot cover it.
+  &:focus-visible {
+    outline-offset: var(--size-focus-offset-inset);
+  }
+}
+
+// Below 600px a table cannot reflow, so each row becomes a grid of its cells. `display: grid` on
+// table parts removes their table semantics, so the template must restore them explicitly:
+// `role="table"` on the <table>, `role="rowgroup"` on <thead>/<tbody>, `role="row"` on every <tr>,
+// `role="columnheader"` on <th scope="col"> and `role="cell"` on every <td>. The column headers
+// are hidden visually (`.visually-hidden`) because each cell then carries its own label.
+// `columns` is the grid-template-columns of one row.
+@mixin grid-rows($columns: 1fr auto) {
+  @media (max-width: bp.$breakpoint-medium - 1px) {
+    display: block;
+
+    thead,
+    tbody {
+      display: block;
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: $columns;
+      align-items: center;
+      border-bottom: var(--size-border) solid var(--color-border);
+    }
+
+    th,
+    td {
+      min-width: 0;
+      height: auto;
+      border-bottom: 0;
+    }
+  }
 }

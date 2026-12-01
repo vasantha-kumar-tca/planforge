@@ -1,0 +1,16 @@
+<nav [attr.aria-label]="label()">
+  <ul class="track">
+    @for (tab of tabs(); track tab.link) {
+      <li>
+        <a
+          class="tab"
+          [routerLink]="tab.link"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+        >
+          {{ tab.label }}
+        </a>
+      </li>
+    }
+  </ul>
+</nav>

@@ -1,0 +1,33 @@
+<ng-template #panelContent>
+  <header class="head">
+    <h2 class="title" [id]="titleId">{{ heading() }}</h2>
+    <button rmIconButton type="button" label="Close details" (click)="closed.emit()">
+      <rm-icon name="close" />
+    </button>
+  </header>
+  <div class="body" tabindex="0" role="region" [attr.aria-labelledby]="titleId">
+    <ng-content />
+  </div>
+  <footer class="footer">
+    <ng-content select="[rmPanelFooter]" />
+  </footer>
+</ng-template>
+
+@if (isColumn()) {
+  @if (open()) {
+    <aside class="panel" [attr.aria-labelledby]="titleId">
+      <ng-container [ngTemplateOutlet]="panelContent" />
+    </aside>
+  }
+} @else {
+  <dialog
+    #dialog
+    class="panel sheet"
+    [class.right]="sheetEdge() === 'right'"
+    [class.bottom]="sheetEdge() === 'bottom'"
+    [attr.aria-labelledby]="titleId"
+    (cancel)="onCancel($event)"
+  >
+    <ng-container [ngTemplateOutlet]="panelContent" />
+  </dialog>
+}

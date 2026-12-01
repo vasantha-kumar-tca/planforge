@@ -1,7 +1,7 @@
-import { MEDIUM_AND_UP_QUERY } from '../media-query';
+import { MEDIUM_AND_UP_QUERY, WIDE_PANEL_QUERY } from '../media-query';
 
 type Listener = (event: MediaQueryListEvent) => void;
-type Viewport = 'narrow' | 'wide';
+type Viewport = 'narrow' | 'wide' | 'column';
 
 interface StubbedQuery {
   readonly query: string;
@@ -11,13 +11,17 @@ interface StubbedQuery {
 let currentViewport: Viewport = 'narrow';
 const stubbedQueries = new Set<StubbedQuery>();
 
-function matchesQuery(query: string): boolean {
-  return query === MEDIUM_AND_UP_QUERY && currentViewport === 'wide';
+function matchesQuery(query: string, viewport: Viewport = currentViewport): boolean {
+  if (query === MEDIUM_AND_UP_QUERY) {
+    return viewport !== 'narrow';
+  }
+  return query === WIDE_PANEL_QUERY && viewport === 'column';
 }
 
 /**
  * Spec helper (excluded from the application build). jsdom has no `matchMedia`, so this installs a
- * stand-in that answers the medium breakpoint query only: `'wide'` matches it, `'narrow'` does not.
+ * stand-in that answers two breakpoint queries: `'narrow'` matches neither, `'wide'` (600 to 1199px)
+ * matches the medium query, `'column'` (1200px and up) matches the medium and the wide-panel query.
  * Call it before the component under test is created. `src/test-setup.ts` installs `'narrow'`.
  *
  * Calling it again after a query list was created behaves like resizing the window: every
@@ -25,7 +29,7 @@ function matchesQuery(query: string): boolean {
  */
 export function setViewport(viewport: Viewport): void {
   const changed = [...stubbedQueries].filter(
-    ({ query }) => matchesQuery(query) !== (viewport === 'wide' && query === MEDIUM_AND_UP_QUERY),
+    ({ query }) => matchesQuery(query) !== matchesQuery(query, viewport),
   );
   currentViewport = viewport;
 
