@@ -40,7 +40,7 @@ Read in this order. Each entry is one place worth opening, with why.
 - [LlmModelProfileOptions.cs](../src/App/ReqMapper.Infrastructure/Ai/Options/LlmModelProfileOptions.cs): the named model profiles (such as Fast and Reasoning) that each agent's chain refers to (ADR 0030).
 - [appsettings.json](../src/App/ReqMapper.Api/appsettings.json): the checked-in `Llm` section, with endpoints, profiles and chains; only the `ApiKey` is secret, set in user secrets or `.env.llm`.
 - [LlmRegistrationTests.cs](../tests/ReqMapper.Infrastructure.Tests/Ai/LlmRegistrationTests.cs): the tests that show how the per-agent clients are wired.
-- Decisions: [ADR 0010](adr/0010-openai-compatible-endpoints-with-per-agent-models.md) and [ADR 0017](adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md).
+- Decisions: [ADR 0010](adr/0010-openai-compatible-endpoints-with-per-agent-models.md), [ADR 0017](adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md) and [ADR 0030](adr/0030-named-model-profiles-and-checked-in-llm-settings.md).
 
 ## 3. The reusable agents library
 

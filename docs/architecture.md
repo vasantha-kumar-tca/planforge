@@ -115,11 +115,11 @@ capabilities, fallback) and [ADR 0030](adr/0030-named-model-profiles-and-checked
 keys), the model profiles, `Llm:Default`, `Llm:Agents`, `Llm:Resilience` and
 `Llm:StartupProbe`. Today it has one endpoint, `LiteLlm` (the LiteLLM proxy at
 `http://127.0.0.1:4000/v1`), and two profiles on it: `Fast` (`planner-fast`) and `Reasoning`
-(`planner-reasoning`). The default chain is Fast → Reasoning; only `SolutionArchitect` uses
-Reasoning → Fast. `compose.yaml` overrides just the base URL for the API container
+(`planner-reasoning`). The default chain is Fast → Reasoning; `SolutionArchitect`,
+`TaskDecomposer`, `ResourceMatcher` and `GapRiskReviewer` use Reasoning → Fast. `compose.yaml` overrides just the base URL for the API container
 (`http://litellm:4000/v1`). The one secret is `Llm:Endpoints:LiteLlm:ApiKey`: user secrets on
-the host, `.env.llm` in compose. The capability values of both profiles are provisional until
-the [provider spike](plans/day4-spikes.md) measures them; each is one line in that file.
+the host, `.env.llm` in compose. The [provider spike](plans/day4-spikes.md#8-findings) measured
+both profiles as `StructuredOutput: JsonObject` and `ToolCalling: true`.
 
 | Situation | What happens |
 |---|---|

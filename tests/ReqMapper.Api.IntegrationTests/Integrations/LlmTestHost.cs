@@ -18,7 +18,8 @@ internal static class LlmTestHost
     public const string PrimaryHost = "primary.example.test";
     public const string SecondaryHost = "secondary.example.test";
 
-    /// <summary>Two endpoints with one profile each (Fast, Reasoning), a default chain Fast then Reasoning, and one agent route.</summary>
+    /// <summary>Two endpoints with one profile each (Fast, Reasoning), a default chain Fast then Reasoning, and an explicit RequirementsAnalyst route.
+    /// Layered over the checked-in <c>Llm:Agents</c> in appsettings.json, which also routes SolutionArchitect, TaskDecomposer, ResourceMatcher and GapRiskReviewer.</summary>
     public static Dictionary<string, string?> ValidSettings() => new()
     {
         ["Llm:Endpoints:Primary:BaseUrl"] = $"https://{PrimaryHost}/v1/",

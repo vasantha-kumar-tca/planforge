@@ -10,6 +10,9 @@ namespace ReqMapper.Api.IntegrationTests.Integrations;
 
 public sealed class LlmEndpointStatusEndpointTests(ReqMapperApiFactory factory) : IClassFixture<ReqMapperApiFactory>
 {
+    /// <summary>An agent with no <c>Llm:Agents</c> route in appsettings.json, so it gets no keyed chat client.</summary>
+    private const string UnroutedAgent = AgentNames.WhatIfParser;
+
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     private static async Task<(HttpStatusCode Status, string Body)> GetAsync(WebApplicationFactory<Program> host, string path)
@@ -140,7 +143,9 @@ public sealed class LlmEndpointStatusEndpointTests(ReqMapperApiFactory factory) 
 
         host.Services.GetService<IChatClient>().ShouldNotBeNull();
         host.Services.GetKeyedService<IChatClient>(AgentNames.RequirementsAnalyst).ShouldNotBeNull();
-        host.Services.GetKeyedService<IChatClient>(AgentNames.TaskDecomposer).ShouldBeNull();
+        // WhatIfParser is deliberately unrouted in appsettings.json (it uses only the default chain).
+        // If a route is added for it there, pick another unrouted agent here.
+        host.Services.GetKeyedService<IChatClient>(UnroutedAgent).ShouldBeNull();
         await LlmTestHost.WaitForProbeAsync(host);
     }
 }

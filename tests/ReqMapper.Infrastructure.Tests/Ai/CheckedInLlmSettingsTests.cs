@@ -61,25 +61,30 @@ public sealed class CheckedInLlmSettingsTests
     }
 
     [Fact]
-    public void The_default_chain_is_fast_then_reasoning_and_the_solution_architect_reverses_it()
+    public void The_default_chain_is_fast_then_reasoning_and_the_four_reasoning_agents_reverse_it()
     {
         LlmOptions options = CheckedInWithKey();
+        string[] reasoningAgents = [AgentNames.SolutionArchitect, AgentNames.TaskDecomposer, AgentNames.ResourceMatcher, AgentNames.GapRiskReviewer];
 
         options.Default.ShouldNotBeNull();
         LlmUsage.ProfilesOf(options.Default).ShouldBe(["Fast", "Reasoning"]);
-        LlmUsage.ProfilesOf(options.Agents[AgentNames.SolutionArchitect]).ShouldBe(["Reasoning", "Fast"]);
-        options.Agents.Keys.ShouldBe([AgentNames.SolutionArchitect]);
+        foreach (string agent in reasoningAgents)
+        {
+            LlmUsage.ProfilesOf(options.Agents[agent]).ShouldBe(["Reasoning", "Fast"], agent);
+        }
+
+        options.Agents.Keys.ShouldBe(reasoningAgents, ignoreOrder: true);
     }
 
     [Fact]
-    public void Both_profiles_sit_on_the_one_endpoint_and_only_fast_may_be_given_tools()
+    public void Both_profiles_sit_on_the_one_endpoint_and_both_accept_tools_and_json_object_output()
     {
         LlmOptions options = CheckedInWithKey();
 
         options.Models["Fast"].Endpoint.ShouldBe("LiteLlm");
         options.Models["Fast"].ToolCalling.ShouldBeTrue();
         options.Models["Reasoning"].Endpoint.ShouldBe("LiteLlm");
-        options.Models["Reasoning"].ToolCalling.ShouldBeFalse();
+        options.Models["Reasoning"].ToolCalling.ShouldBeTrue();
         LlmUsage.UsedProfiles(options).ShouldBe(["Fast", "Reasoning"]);
         LlmUsage.UsedEndpoints(options).ShouldBe(["LiteLlm"]);
     }

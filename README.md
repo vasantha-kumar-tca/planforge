@@ -108,12 +108,14 @@ Everything else is checked in, in [appsettings.json](src/App/ReqMapper.Api/appse
 - the endpoint base URL (`Llm:Endpoints:LiteLlm:BaseUrl`);
 - two model profiles: `Fast` (`planner-fast`) and `Reasoning` (`planner-reasoning`);
 - the default chain (`Fast`, then `Reasoning`);
-- the profile per agent: only `SolutionArchitect` uses `Reasoning`.
+- the profile per agent: `SolutionArchitect`, `TaskDecomposer`, `ResourceMatcher` and `GapRiskReviewer` use `Reasoning`
+  (fallback `Fast`); every other agent uses the default (`Fast`, fallback `Reasoning`).
 
 `compose.yaml` overrides only the base URL (`http://litellm:4000/v1`). Any OpenAI-compatible endpoint works
 ([ADR 0010](docs/adr/0010-openai-compatible-endpoints-with-per-agent-models.md)).
 
-The capability values (`StructuredOutput`, `ToolCalling`) are provisional until the provider spike measures them.
+The provider spike measured the capabilities: `Fast` and `Reasoning` both use `StructuredOutput: JsonObject` and
+`ToolCalling: true` ([findings](docs/plans/day4-spikes.md#8-findings)).
 Change them in `appsettings.json` under `Llm:Models:<profile>`.
 
 Coming from the old shape? Run `dotnet user-secrets clear --project src/App/ReqMapper.Api`, then set the key again.
