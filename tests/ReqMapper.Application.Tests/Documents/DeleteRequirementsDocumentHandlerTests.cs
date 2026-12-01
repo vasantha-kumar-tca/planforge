@@ -1,7 +1,9 @@
 using ReqMapper.Application.Documents;
 using ReqMapper.Application.Documents.DeleteRequirementsDocument;
+using ReqMapper.Application.Planning;
 using ReqMapper.Application.Tests.TestData;
 using ReqMapper.Domain.Documents;
+using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
 using ReqMapper.Domain.Results;
 
@@ -10,6 +12,7 @@ namespace ReqMapper.Application.Tests.Documents;
 public sealed class DeleteRequirementsDocumentHandlerTests
 {
     private readonly IRequirementsDocumentRepository _documents = Substitute.For<IRequirementsDocumentRepository>();
+    private readonly IPlanningRunRepository _planningRuns = Substitute.For<IPlanningRunRepository>();
     private readonly IIngestionCancellation _cancellation = Substitute.For<IIngestionCancellation>();
     private readonly IDocumentFileStore _fileStore = Substitute.For<IDocumentFileStore>();
     private readonly IIngestionProgressPublisher _publisher = Substitute.For<IIngestionProgressPublisher>();
@@ -17,7 +20,7 @@ public sealed class DeleteRequirementsDocumentHandlerTests
     private readonly DeleteRequirementsDocumentHandler _handler;
 
     public DeleteRequirementsDocumentHandlerTests() =>
-        _handler = new DeleteRequirementsDocumentHandler(_documents, _cancellation, _fileStore, _publisher);
+        _handler = new DeleteRequirementsDocumentHandler(_documents, _planningRuns, _cancellation, _fileStore, _publisher);
 
     [Theory]
     [InlineData(DocumentStatus.Ready)]
@@ -55,6 +58,19 @@ public sealed class DeleteRequirementsDocumentHandlerTests
             _documents.SaveChangesAsync(Arg.Any<CancellationToken>());
             _fileStore.DeleteAsync(document.Id, Arg.Any<CancellationToken>());
         });
+    }
+
+    [Fact]
+    public async Task A_document_is_not_deleted_while_its_project_has_a_running_planning_run()
+    {
+        RequirementsDocument document = Given(DocumentStatus.Ready);
+        _planningRuns.HasRunningRunAsync(_projectId, Arg.Any<CancellationToken>()).Returns(true);
+
+        Result result = await DeleteAsync(document);
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(PlanningRunErrors.DocumentInActiveRun);
+        _documents.DidNotReceiveWithAnyArgs().Remove(default!);
+        await _fileStore.DidNotReceiveWithAnyArgs().DeleteAsync(default, TestContext.Current.CancellationToken);
     }
 
     [Fact]

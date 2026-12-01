@@ -1,0 +1,90 @@
+<article class="choice" [attr.aria-label]="choice().layer + ': ' + headlineTechnology()">
+  <header class="header">
+    <h4 class="layer">{{ choice().layer }}</h4>
+    <span class="technology">{{ headlineTechnology() }}</span>
+    @if (pendingSwap()) {
+      <strong class="yours">Your choice</strong>
+    } @else {
+      <rm-origin-tag [origin]="choice().origin" />
+      @if (choice().potentialGap) {
+        <rm-potential-gap-badge />
+      }
+    }
+  </header>
+
+  @if (pendingSwap(); as pending) {
+    <p class="facts">
+      <span>Skill: {{ pending.skillName }}</span>
+    </p>
+    <p class="note">Holder count and gap are known after you approve.</p>
+    <p class="replaced">replaces {{ choice().technology }} ({{ originName() }})</p>
+    <div class="actions">
+      <button
+        rmButton
+        type="button"
+        variant="secondary"
+        size="compact"
+        data-primary-action
+        [unavailable]="busy()"
+        (click)="swapRequested.emit(choice().layer)"
+      >
+        Edit swap
+      </button>
+      <button
+        rmButton
+        type="button"
+        variant="quiet"
+        size="compact"
+        [unavailable]="busy()"
+        (click)="swapUndone.emit(choice().layer)"
+      >
+        Undo swap
+      </button>
+    </div>
+  } @else {
+    <p class="facts">
+      <span>Skill: {{ choice().skillName }}</span>
+      <span>{{ holders() }}</span>
+    </p>
+    <p class="rationale">{{ choice().rationale }}</p>
+
+    @if (choice().evidence.length > 0) {
+      <details class="evidence">
+        <summary>{{ evidenceLabel() }}</summary>
+        <ul class="quotes">
+          @for (item of choice().evidence; track item.evidenceId) {
+            <li>
+              <blockquote class="quote">{{ item.quote }}</blockquote>
+              <p class="source">{{ item.documentName }}, {{ item.location }}</p>
+            </li>
+          }
+        </ul>
+      </details>
+    }
+
+    @if (readOnly()) {
+      @if (replacedText(); as replaced) {
+        <p class="replaced">
+          {{ replaced }}
+          @if (choice().replaces?.mandatedSwapConfirmed) {
+            <span class="confirmed">Mandated swap confirmed</span>
+          }
+        </p>
+      }
+    } @else {
+      <div class="actions">
+        <button
+          rmButton
+          type="button"
+          variant="secondary"
+          size="compact"
+          data-primary-action
+          [unavailable]="busy()"
+          (click)="swapRequested.emit(choice().layer)"
+        >
+          Swap {{ choice().layer }}
+        </button>
+      </div>
+    }
+  }
+</article>

@@ -22,6 +22,62 @@ services:
       retries: 15
       start_period: 5s
   # Everything below runs only with --profile app, so plain `docker compose up` still starts PostgreSQL alone.
+  # LiteLLM proxy (ADR 0029): provider keys and models are entered once in its admin UI at http://localhost:4000/ui.
+  # Keys come from .env.litellm (copy docs/setup/litellm.env.example); REQMAPPER_LITELLM_ENV_FILE points elsewhere.
+  # required: false, so a missing file is reported by litellm-setup as a missing key, and plain `up` never needs it.
+  litellm-setup:
+    profiles: [app]
+    # Same image as postgres, so nothing new is pulled. Creates the litellm role and database; also works on an existing volume.
+    image: postgres:18
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - path: ${REQMAPPER_LITELLM_ENV_FILE:-.env.litellm}
+        required: false
+    environment:
+      PGHOST: postgres
+      PGUSER: reqmapper
+      PGPASSWORD: ${REQMAPPER_POSTGRES_PASSWORD:-reqmapper-dev-only}
+      PGDATABASE: reqmapper
+      LITELLM_POSTGRES_PASSWORD: ${REQMAPPER_LITELLM_POSTGRES_PASSWORD:-litellm-dev-only}
+    volumes:
+      - ./docker/litellm/setup.sh:/setup.sh:ro
+    entrypoint: ["sh", "/setup.sh"]
+  litellm:
+    profiles: [app]
+    # v1.108.15 (LTS line, published 2026-11-21), digest checked with the keyless cosign command from
+    # https://docs.litellm.ai/docs/proxy/docker_image_security on 2026-11-30. Upgrades repeat the check (docs/dependencies/litellm-proxy-image.md).
+    image: ghcr.io/berriai/litellm:v1.108.15@sha256:431c1cc770b6b324cc7458ca842fd0c02c28ba86838ac3e2d013c6cf421696cf
+    depends_on:
+      litellm-setup:
+        condition: service_completed_successfully
+    env_file:
+      - path: ${REQMAPPER_LITELLM_ENV_FILE:-.env.litellm}
+        required: false
+    environment:
+      DATABASE_URL: postgresql://litellm:${REQMAPPER_LITELLM_POSTGRES_PASSWORD:-litellm-dev-only}@postgres:5432/litellm
+      STORE_MODEL_IN_DB: "True"
+      LITELLM_MIGRATION_DIR: /tmp/litellm-migrations
+    ports:
+      # Loopback only: the admin UI and the API are never reachable from the network.
+      - "127.0.0.1:${REQMAPPER_LITELLM_PORT:-4000}:4000"
+    # Hardening as in LiteLLM's own compose example. The image runs as root; `nobody` works with the read-only root.
+    user: "65534:65534"
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,noexec
+      - /app/.cache:size=64m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      # The first start runs LiteLLM's database migrations.
+      start_period: 60s
   api:
     profiles: [app]
     build:
@@ -29,6 +85,9 @@ services:
       dockerfile: src/App/ReqMapper.Api/Dockerfile
     depends_on:
       postgres:
+        condition: service_healthy
+      # So the one-time endpoint probe (ADR 0010) sees a running proxy.
+      litellm:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Production
@@ -38,7 +97,9 @@ services:
       Persistence__ConnectionString: Host=postgres;Port=5432;Database=reqmapper_demo;Username=reqmapper;Password=${REQMAPPER_POSTGRES_PASSWORD:-reqmapper-dev-only}
       Persistence__SeedSampleTeam: "true"
       Ingestion__DataFolder: /app/data
-    # Optional language model settings (ADR 0017): copy docs/setup/llm.env.example to .env.llm.
+      # Inside the compose network the proxy is reached by service name (ADR 0030).
+      Llm__Endpoints__LiteLlm__BaseUrl: http://litellm:4000/v1
+    # The one language model secret, the LiteLLM virtual key (ADR 0030): copy docs/setup/llm.env.example to .env.llm.
     env_file:
       - path: .env.llm
         required: false

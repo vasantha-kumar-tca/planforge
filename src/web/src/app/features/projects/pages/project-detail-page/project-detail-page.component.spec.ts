@@ -29,6 +29,7 @@ type ScrollSpy = MockInstance<Element['scrollIntoView']>;
 
 const PROJECT_URL = `/api/projects/${PROJECT_ID}`;
 const RULES_URL = '/api/projects/rules';
+const LATEST_RUN_URL = `${PROJECT_URL}/planning-runs/latest`;
 const SERVER_ERROR = { status: 500, statusText: 'Error' };
 
 describe('ProjectDetailPageComponent', () => {
@@ -51,13 +52,27 @@ describe('ProjectDetailPageComponent', () => {
   });
 
   afterEach(() => {
+    answerPlanning();
     http.verify();
     document.body.replaceChildren();
     setViewport('narrow');
   });
 
+  /** The planning section asks for the latest run once the project shows; these specs have none. */
+  function answerPlanning(): void {
+    for (const request of http.match(LATEST_RUN_URL)) {
+      request.flush(null, { status: 404, statusText: 'Not Found' });
+    }
+  }
+
   /** Lets the stores' promises finish (a few microtask hops), then the view update. */
   async function settle(): Promise<void> {
+    await settleOnce();
+    answerPlanning();
+    await settleOnce();
+  }
+
+  async function settleOnce(): Promise<void> {
     for (let hop = 0; hop < 10; hop++) {
       await Promise.resolve();
     }
@@ -116,6 +131,26 @@ describe('ProjectDetailPageComponent', () => {
     expect(root.textContent).toContain('Loading the project…');
     http.expectOne(PROJECT_URL).flush(detail());
     http.expectOne(RULES_URL).flush(rules);
+  });
+
+  it('shows planning between the header and the documents, ready once a document is ready', async () => {
+    await open([makeDocument({ fileName: 'scope.md', status: 'Ready' })]);
+
+    const planning = requireElement(root, 'rm-planning-section', HTMLElement);
+    const documents = requireElement(root, 'rm-document-list', HTMLElement);
+    expect(planning.compareDocumentPosition(documents) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(
+      0,
+    );
+    expect(requireElement(planning, 'h2', HTMLElement).textContent).toBe('Planning');
+    expect(planning.textContent).not.toContain('Planning needs at least one ready document.');
+  });
+
+  it('tells planning there is no ready document yet', async () => {
+    await open([makeDocument({ fileName: 'scope.md', status: 'Queued' })]);
+
+    expect(requireElement(root, 'rm-planning-section', HTMLElement).textContent).toContain(
+      'Planning needs at least one ready document.',
+    );
   });
 
   it('shows the project, how to add requirements and its documents', async () => {

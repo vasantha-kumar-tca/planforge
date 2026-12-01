@@ -48,9 +48,11 @@ public sealed class ReqMapperApiFactory : WebApplicationFactory<Program>, IAsync
             ?? throw new InvalidOperationException("The test database is created in InitializeAsync, before the host starts.");
 
         // Not "Development": that environment loads the developer's user secrets, which may hold real LLM
-        // endpoints and keys. Llm__* environment variables on a developer machine still load, so the tests
-        // rely on no test calling an LLM. The one Development setting the tests need, the sample team, is set explicitly.
+        // endpoints and keys. An Llm__Endpoints__LiteLlm__ApiKey environment variable would still switch the
+        // LLM on, so the key is blanked here; LlmTestHost.With runs later and may set its own test key.
+        // The one Development setting the tests need, the sample team, is set explicitly.
         builder.UseEnvironment(TestEnvironment);
+        builder.UseSetting("Llm:Endpoints:LiteLlm:ApiKey", string.Empty);
         builder.UseSetting("Persistence:SeedSampleTeam", "true");
         builder.UseSetting("Ingestion:DataFolder", _dataFolder);
 

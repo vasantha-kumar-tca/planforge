@@ -5,8 +5,7 @@ technology stack (mandated tech first, then the team's skills), breaks the work 
 tasks, assigns them to a multi-skilled resource pool within capacity, flags skill gaps, and can
 export a PowerPoint deck. Product vision and roadmap: [docs/product/blueprint.md](docs/product/blueprint.md).
 
-This codebase is also a **showcase**: people will read it to learn how it works. Clarity beats
-cleverness, and every shortcut has to be justified in writing.
+This codebase is also a **showcase**: clarity beats cleverness; justify every shortcut in writing.
 
 ## Repository map
 
@@ -21,12 +20,13 @@ cleverness, and every shortcut has to be justified in writing.
 | `src/App/ReqMapper.Infrastructure` | EF Core + PostgreSQL, LLM provider, adapters for the agents library's ports |
 | `src/App/ReqMapper.Api` | ASP.NET Core minimal API endpoints; the composition root |
 | `src/web/` | Angular frontend |
-| `tests/` | One test project per source project, plus `ReqMapper.ArchitectureTests` |
+| `compose.yaml`, `docker/` | Compose stack and container helper scripts (`docker/litellm/setup.sh`) |
+| `samples/` | Synthetic demo requirements documents (PDFs) for trying the planning workflow; the app does not load them |
+| `tests/` | One test project per source project, plus `ReqMapper.ArchitectureTests`, `tests/Docker/` smoke script |
 | `docs/` | Architecture, ADRs, UX specs (`docs/ux/`), codebase tour, product blueprint |
 | `tools/agent-board/` | Developer tool to watch the agent team. **Not part of the application**: never reference it from app code or change it unless asked. Three deny rules in `.claude/settings.json` block Claude; remove them or run Claude from that folder to work on it. |
 
-Dependency direction: [docs/architecture.md](docs/architecture.md).
-`ReqMapper.ArchitectureTests` fails the build if a layer references something it must not.
+Dependency direction: [docs/architecture.md](docs/architecture.md); `ReqMapper.ArchitectureTests` fails the build on violations.
 
 ## Commands
 
@@ -75,7 +75,7 @@ commit when the user says so. Only the scrum-master starts agents. Each skill ha
 | `scrum-master` (Opus) | user contact, backlog, gates | refine-backlog-item, feature-workflow, sprint-review |
 | `solution-architect` (Opus) | design, plans, ADRs | design-feature-plan, write-adr, evaluate-dependency |
 | `ux-designer` (Opus; Sonnet for `UX re-check:`) | UX specs in `docs/ux/`; read-only UX review | design-user-flow, create-wireframe, define-design-system, ux-review, craft-visual-design |
-| `backend-dev` (Sonnet) | Domain, Application, Infrastructure, Api | add-domain-model, add-persistence, add-use-case, add-api-endpoint |
+| `backend-dev` (Sonnet) | Domain, Application, Infrastructure, Api, `compose.yaml`, `docker/**` | add-domain-model, add-persistence, add-use-case, add-api-endpoint |
 | `ai-agent-engineer` (Sonnet) | `src/Agents/**`, prompts, tools, workflow, LLM provider | add-maf-agent, add-agent-tool, write-agent-prompt, configure-llm-provider, add-workflow-checkpoint, author-maf-skill |
 | `frontend-dev` (Sonnet) | `src/web/**` | add-angular-feature, build-ui-component, add-signal-store, consume-agent-stream |
 | `test-engineer` (Sonnet) | tests | write-backend-tests, write-frontend-tests, create-test-data-builders, test-agents-with-fake-llm |

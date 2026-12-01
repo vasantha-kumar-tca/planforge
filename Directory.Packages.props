@@ -30,6 +30,7 @@
 
   <ItemGroup Label="Agent Framework (ADR 0014; evaluated in docs/dependencies/agent-framework-workflows.md)">
     <PackageVersion Include="Microsoft.Agents.AI" Version="1.28.0" />
+    <PackageVersion Include="Microsoft.Agents.AI.Workflows" Version="1.28.0" />
   </ItemGroup>
 
   <ItemGroup Label="Persistence">

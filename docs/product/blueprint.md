@@ -182,16 +182,17 @@ Requirements are numbered so plans, tests and reviews can refer to them.
 - **FR-15 Plan versions.** Every applied change set creates a new, immutable plan version. The
   user can list versions, compare two (tasks moved, hours per person, gaps added/removed), and
   undo back to an earlier version.
-- **FR-16 Model per agent, with fallback.** Endpoints are named OpenAI-compatible base URLs in
-  configuration. Every LLM endpoint has an API key (required), a default model and its
-  capabilities: structured-output mode and tool calling (`ToolCalling: true|false`). The
-  endpoint, model and an ordered list of fallback endpoints (each with an optional model) are
-  configurable per agent, with a default for agents that have no setting.
+- **FR-16 Model per agent, with fallback.** Endpoints are named OpenAI-compatible base URLs
+  with an API key. Named model profiles (for example `Fast`, `Reasoning`) each pick an endpoint,
+  a model id and its capabilities: structured-output mode and tool calling
+  (`ToolCalling: true|false`). A primary profile and an ordered list of fallback profiles are
+  configurable per agent, with a default for agents that have no setting. Everything except the
+  API key is checked in; without a key the app starts and reports the LLM as not configured.
   - A fallback is used when the primary fails transiently (connection error, timeout, HTTP 408,
-    429, 500, 502, 503, 504, or blank content) after a bounded number of retries, and when an
-    endpoint lacks a capability the call needs (calls with tools skip endpoints without tool
+    429, 500, 502, 503, 504, or blank content) after a bounded number of retries, and when a
+    profile lacks a capability the call needs (calls with tools skip profiles without tool
     calling). Other 4xx errors are neither retried nor sent to a fallback.
-  - Startup fails if an agent that needs tools has no endpoint with tool calling in its chain.
+  - Startup fails if an agent that needs tools has no profile with tool calling in its chain.
     This includes an agent that is granted external tools (FR-18).
   - An MCP server key is optional (Microsoft Learn needs none). When a server needs one
     (`ApiKeyHeader`), the key comes from user secrets or environment variables and is never
@@ -316,12 +317,12 @@ Checks that do not block the requirements but must be done before the day that d
 
 | Follow-up | Before | Record |
 |---|---|---|
-| Provider spike: structured output and Agent Framework tool calling on each configured endpoint and model; the error types surfaced to the fallback client; choose default models and confirm the chunk cap | Day 4 | [ADR 0010](../adr/0010-openai-compatible-endpoints-with-per-agent-models.md) |
+| Done (Day 4). Provider spike: structured output and Agent Framework tool calling on each configured endpoint and model; the error types surfaced to the fallback client; default models and the chunk cap, see [results](../plans/day4-spikes.md#8-findings) | Day 4 | [ADR 0010](../adr/0010-openai-compatible-endpoints-with-per-agent-models.md) |
 | PdfPig memory spike with a 100 MB PDF. Done (Day 3b): within the thresholds, see [results](../plans/pdf-office-extraction.md#7-risks-and-decisions) | Day 3 | [ADR 0011](../adr/0011-large-document-ingestion-pipeline.md) |
-| Agent Framework API spike: the fan-in edge method, the JSON checkpoint store type, the `ResumeStreamingAsync` signature, and that a `RequestPort` request survives a JSON checkpoint | Day 4 | [ADR 0014](../adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
+| Done (Day 4). Agent Framework API spike: the fan-in edge method, the JSON checkpoint store type, the `ResumeStreamingAsync` signature, and that a `RequestPort` request survives a JSON checkpoint, see [results](../plans/day4-spikes.md#b-maf-api-spike-all-six-pass) | Day 4 | [ADR 0014](../adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
 | Terms review of the Microsoft Learn MCP server (use, rate limits), and confirm that `microsoft_docs_fetch` only fetches learn.microsoft.com URLs | Day 8 | [ADR 0015](../adr/0015-external-mcp-tools-through-a-host-port.md) |
 | LiteLLM embeddings: confirm that LiteLLM routes embeddings over the OpenAI-compatible `/v1/embeddings` path with the OpenAI .NET SDK | Knowledge base work (next release) | [ADR 0016](../adr/0016-knowledge-base-of-reference-projects.md) |
-| LiteLLM proxy: confirm the `/v1` base path works with the OpenAI .NET SDK | First use of LiteLLM | [ADR 0010](../adr/0010-openai-compatible-endpoints-with-per-agent-models.md) |
+| LiteLLM proxy: confirm the `/v1` base path works with the OpenAI .NET SDK. Done (Day 4), see [results](../plans/day4-spikes.md#8-findings). LiteLLM runs in the `app` compose profile and `/v1` is reachable with a virtual key from the api container ([ADR 0029](../adr/0029-litellm-proxy-in-the-app-compose-profile.md)). | First use of LiteLLM | [ADR 0010](../adr/0010-openai-compatible-endpoints-with-per-agent-models.md) |
 | Data review of each provider's terms (retention, training use, region) before any real client document is processed | Use with client data | NFR-6 |
 
 ## Roadmap

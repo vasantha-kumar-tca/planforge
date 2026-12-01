@@ -2,16 +2,16 @@ namespace ReqMapper.ArchitectureTests;
 
 /// <summary>
 /// ADR 0012 and ADR 0026: the owner query filter protects every owned table, so ignoring it is
-/// allowed in exactly two places.
+/// allowed in the recovery-query files and the migrations only.
 /// </summary>
 public sealed class QueryFilterTests
 {
     private const string IgnoreCall = "IgnoreQueryFilters";
-    private const string RecoveryQueriesFile = "IngestionRecoveryQueries.cs";
+    private static readonly string[] _recoveryQueriesFiles = ["IngestionRecoveryQueries.cs", "PlanningRecoveryQueries.cs"];
     private static readonly string _migrationsFolder = Path.Combine("Persistence", "Migrations") + Path.DirectorySeparatorChar;
 
     [Fact]
-    public void Only_the_ingestion_recovery_queries_and_the_migrations_ignore_the_owner_filter()
+    public void Only_the_recovery_queries_and_the_migrations_ignore_the_owner_filter()
     {
         string sourceFolder = Path.Combine(FindRepositoryRoot(), "src");
 
@@ -25,26 +25,31 @@ public sealed class QueryFilterTests
         ];
 
         offenders.ShouldBeEmpty(
-            $"{IgnoreCall} may only appear in {RecoveryQueriesFile} and in {_migrationsFolder} (ADR 0026). Found in: {string.Join(", ", offenders)}");
+            $"{IgnoreCall} may only appear in {string.Join(", ", _recoveryQueriesFiles)} and in {_migrationsFolder} (ADR 0026). Found in: {string.Join(", ", offenders)}");
     }
 
     [Fact]
-    public void The_ingestion_recovery_queries_really_use_the_exception_they_are_allowed()
+    public void The_recovery_queries_really_use_the_exception_they_are_allowed()
     {
         string sourceFolder = Path.Combine(FindRepositoryRoot(), "src");
 
         string[] users =
         [
-            .. Directory.EnumerateFiles(sourceFolder, RecoveryQueriesFile, SearchOption.AllDirectories)
+            .. Directory.EnumerateFiles(sourceFolder, "*.cs", SearchOption.AllDirectories)
                 .Where(path => !IsBuildOutput(path))
-                .Where(path => File.ReadAllText(path).Contains(IgnoreCall, StringComparison.Ordinal)),
+                .Where(path => _recoveryQueriesFiles.Contains(Path.GetFileName(path)))
+                .Where(path => File.ReadAllText(path).Contains(IgnoreCall, StringComparison.Ordinal))
+                .Select(path => Path.GetFileName(path)),
         ];
 
-        users.ShouldHaveSingleItem("the allow-list names one file; if it no longer needs the exception, remove it from the list (ADR 0026).");
+        users.ShouldBe(
+            _recoveryQueriesFiles,
+            ignoreOrder: true,
+            "every allow-listed file must use the exception; if one no longer needs it, remove it from the list (ADR 0026).");
     }
 
     private static bool IsAllowed(string path) =>
-        Path.GetFileName(path) == RecoveryQueriesFile
+        _recoveryQueriesFiles.Contains(Path.GetFileName(path))
         || path.Contains(_migrationsFolder, StringComparison.Ordinal);
 
     private static bool IsBuildOutput(string path) =>

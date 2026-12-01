@@ -23,8 +23,10 @@ Read in this order. Each entry is one place worth opening, with why.
 - [API Dockerfile](../src/App/ReqMapper.Api/Dockerfile): builds the API image that the `app` profile runs.
 - [Web Dockerfile](../src/web/Dockerfile): builds the Angular app and serves it from an nginx image.
 - [nginx template](../src/web/nginx/default.conf.template): the web server settings the web container starts with.
+- [LiteLLM setup script](../docker/litellm/setup.sh): the one-shot job that checks the LiteLLM keys and creates its database role before the proxy starts.
+- [README LiteLLM section](../README.md#litellm-proxy): how to fill in the LiteLLM settings and point the app at the proxy.
 - [Docker smoke test](../tests/Docker/Invoke-DockerSmokeTest.ps1): starts the demo stack and checks it answers; run it after changing a Dockerfile, the template or `compose.yaml`.
-- Decision: [ADR 0027](adr/0027-run-the-whole-app-from-docker-compose-for-demos.md) explains why the whole app can run from compose.
+- Decisions: [ADR 0027](adr/0027-run-the-whole-app-from-docker-compose-for-demos.md) explains why the whole app can run from compose; [ADR 0029](adr/0029-litellm-proxy-in-the-app-compose-profile.md) explains the LiteLLM proxy in the `app` profile.
 
 ### The LLM provider
 
@@ -35,9 +37,10 @@ Read in this order. Each entry is one place worth opening, with why.
 - [StructuredOutputChatClient.cs](../src/App/ReqMapper.Infrastructure/Ai/Middleware/StructuredOutputChatClient.cs): adapts each agent's structured-output request to what the endpoint supports.
 - [LlmEndpointProbe.cs](../src/App/ReqMapper.Infrastructure/Ai/LlmEndpointProbe.cs) and [LlmEndpointHealthCheck.cs](../src/App/ReqMapper.Infrastructure/Ai/LlmEndpointHealthCheck.cs): the startup probe of each endpoint and its health check.
 - [LlmOptions.cs](../src/App/ReqMapper.Infrastructure/Ai/Options/LlmOptions.cs) and [LlmOptionsValidator.cs](../src/App/ReqMapper.Infrastructure/Ai/Options/LlmOptionsValidator.cs): the typed `Llm:` settings and the checks that fail startup on bad values.
-- [LLM user secrets example](setup/llm-user-secrets.example.json): how to put endpoint keys in user secrets, not in checked-in settings. The [README](../README.md) has the matching section.
+- [LlmModelProfileOptions.cs](../src/App/ReqMapper.Infrastructure/Ai/Options/LlmModelProfileOptions.cs): the named model profiles (such as Fast and Reasoning) that each agent's chain refers to (ADR 0030).
+- [appsettings.json](../src/App/ReqMapper.Api/appsettings.json): the checked-in `Llm` section, with endpoints, profiles and chains; only the `ApiKey` is secret, set in user secrets or `.env.llm`.
 - [LlmRegistrationTests.cs](../tests/ReqMapper.Infrastructure.Tests/Ai/LlmRegistrationTests.cs): the tests that show how the per-agent clients are wired.
-- Decisions: [ADR 0010](adr/0010-openai-compatible-endpoints-with-per-agent-models.md) and [ADR 0017](adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md).
+- Decisions: [ADR 0010](adr/0010-openai-compatible-endpoints-with-per-agent-models.md), [ADR 0017](adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md) and [ADR 0030](adr/0030-named-model-profiles-and-checked-in-llm-settings.md).
 
 ## 3. The reusable agents library
 
@@ -45,6 +48,20 @@ Read in this order. Each entry is one place worth opening, with why.
 - [ReqMapper.Agents README](../src/Agents/ReqMapper.Agents/README.md): how any host registers it.
 - [ServiceCollectionExtensions.cs](../src/Agents/ReqMapper.Agents/ServiceCollectionExtensions.cs):
   `AddReqMapperAgents()`.
+- [IPlanningWorkflow.cs](../src/Agents/ReqMapper.Agents.Abstractions/Planning/IPlanningWorkflow.cs): the planning contract the host calls to start, resume and retry a run.
+- [IRequirementsDocumentSource.cs](../src/Agents/ReqMapper.Agents.Abstractions/Planning/IRequirementsDocumentSource.cs): the port that pages a project's requirements chunks into the workflow.
+- [IPlanningCheckpointStore.cs](../src/Agents/ReqMapper.Agents.Abstractions/Planning/IPlanningCheckpointStore.cs): the port that saves and loads workflow checkpoints.
+- [PlanningWorkflowFacade.cs](../src/Agents/ReqMapper.Agents/Workflow/PlanningWorkflowFacade.cs): implements the planning contract and maps workflow events to `PlanningUpdate`.
+- [PlanningWorkflowFactory.cs](../src/Agents/ReqMapper.Agents/Workflow/PlanningWorkflowFactory.cs): builds the fixed graph of executors that one planning run follows.
+- [RequirementsAnalystStep.cs](../src/Agents/ReqMapper.Agents/Agents/RequirementsAnalyst/RequirementsAnalystStep.cs): the one agent step that reads a batch of requirements chunks.
+- [RequirementsAnalyst prompt](../src/Agents/ReqMapper.Agents/Prompts/RequirementsAnalyst.md): the instructions the analyst follows when it reads a batch.
+- [QuoteVerifier.cs](../src/Agents/ReqMapper.Agents/Analysis/QuoteVerifier.cs): checks in C# that each quote the model returned appears in the source text.
+- [EvidenceReducer.cs](../src/Agents/ReqMapper.Agents/Analysis/EvidenceReducer.cs): merges verified findings from all batches into one `RequirementsDigest`.
+- [SolutionArchitectStep.cs](../src/Agents/ReqMapper.Agents/Agents/SolutionArchitect/SolutionArchitectStep.cs): the agent step that proposes the technology blueprint for the user to review.
+- [SolutionArchitect prompt](../src/Agents/ReqMapper.Agents/Prompts/SolutionArchitect.md): the instructions the architect follows when it proposes the blueprint.
+- [Blueprint checks](../src/Agents/ReqMapper.Agents/Blueprint/): the C# code that verifies each proposed technology and applies the user's decision.
+- [Tools](../src/Agents/ReqMapper.Agents/Tools/): the in-process functions the architect may call, such as listing pool skills and counting skill holders.
+- [PlanningRunStream.cs](../src/Agents/ReqMapper.Agents/Workflow/PlanningRunStream.cs): the stream of progress updates that one planning run produces.
 
 ## 4. Projects and document ingestion
 
@@ -55,6 +72,7 @@ is also its ingestion job (ADR 0026). Read the domain first, then the use cases,
 - [ProjectLimits.cs](../src/App/ReqMapper.Domain/Projects/ProjectLimits.cs): the bounds a project's values must stay within.
 - [RequirementsDocument.cs](../src/App/ReqMapper.Domain/Documents/RequirementsDocument.cs): the status machine that a document moves through from Queued to Ready or Failed.
 - [DocumentChunk.cs](../src/App/ReqMapper.Domain/Documents/DocumentChunk.cs): one chunk of text, with the source location it came from.
+- [ChunkSection.cs](../src/App/ReqMapper.Domain/Documents/ChunkSection.cs): the section heading a chunk belongs to; planning evidence cites it.
 - [UploadRequirementsDocumentHandler.cs](../src/App/ReqMapper.Application/Documents/UploadRequirementsDocument/UploadRequirementsDocumentHandler.cs): stores the file first, then saves the row as Queued and schedules the job.
 - [ProcessRequirementsDocumentHandler.cs](../src/App/ReqMapper.Application/Documents/ProcessRequirementsDocument/ProcessRequirementsDocumentHandler.cs): the use case that checks, extracts and chunks one document.
 - [DocumentContentInspector.cs](../src/App/ReqMapper.Application/Documents/DocumentContentInspector.cs): the Checking stage; it reads the file's first bytes and rejects old Office (OLE) files before any parser runs.
@@ -77,7 +95,40 @@ is also its ingestion job (ADR 0026). Read the domain first, then the use cases,
 - [DocumentLiveProgressStore](../src/web/src/app/features/projects/data-access/document-live-progress.store.ts): the signal store that applies progress events to the document list.
 - Decisions and plans: [ADR 0011](adr/0011-large-document-ingestion-pipeline.md), [ADR 0012](adr/0012-single-user-v1-with-ownership-seam.md), [ADR 0026](adr/0026-ingestion-job-state-on-the-document-row.md) and the [projects ingestion plan](plans/projects-ingestion.md) with its [UX spec](ux/projects.md).
 
-## 5. Skill aliases
+## 5. Planning runs
+
+A planning run reads a project's documents with the Requirements Analyst and stores the cited
+evidence. Read the domain first, then the use cases, then the worker and the endpoints.
+
+- [PlanningRun.cs](../src/App/ReqMapper.Domain/Planning/PlanningRun.cs): the run aggregate, with its status and stage.
+- [StartPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/StartPlanningRun/StartPlanningRunHandler.cs): creates the run and queues its planning job.
+- [RunPlanningJobHandler.cs](../src/App/ReqMapper.Application/Planning/RunPlanningJob/RunPlanningJobHandler.cs): runs the planning workflow for one queued job.
+- [RecoverInterruptedPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/RecoverInterruptedPlanningRun/RecoverInterruptedPlanningRunHandler.cs): resumes a run that a restart interrupted.
+- [FailPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/FailPlanningRun/FailPlanningRunHandler.cs): marks a run as failed, with the reason.
+- [GetPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/GetPlanningRun/GetPlanningRunHandler.cs): returns a run and its status for the owner.
+- [GetPlanningRunEvidenceHandler.cs](../src/App/ReqMapper.Application/Planning/GetPlanningRunEvidence/GetPlanningRunEvidenceHandler.cs): returns the evidence a run cited, with its sections.
+- [DecideBlueprintHandler.cs](../src/App/ReqMapper.Application/Planning/DecideBlueprint/DecideBlueprintHandler.cs): validates the user's approval or override of the blueprint and queues the resume job.
+- [RetryPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/RetryPlanningRun/RetryPlanningRunHandler.cs): queues a retry for a failed run.
+- [GetLatestPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/GetLatestPlanningRun/GetLatestPlanningRunHandler.cs): returns the owner's latest run for a project.
+- [GetPlanningRunBlueprintHandler.cs](../src/App/ReqMapper.Application/Planning/GetPlanningRunBlueprint/GetPlanningRunBlueprintHandler.cs): returns the blueprint a run is waiting on or has produced.
+- [WatchPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/WatchPlanningRun/WatchPlanningRunHandler.cs): streams one run's live progress to the API.
+- [ProgressHub.cs](../src/App/ReqMapper.Application/Progress/ProgressHub.cs): the generic hub that sends progress events to subscribers; planning and document ingestion both use it.
+- [EfRequirementsDocumentSource.cs](../src/App/ReqMapper.Infrastructure/Agents/EfRequirementsDocumentSource.cs): the adapter that pages a project's chunks into the workflow.
+- [EfResourcePoolSource.cs](../src/App/ReqMapper.Infrastructure/Agents/EfResourcePoolSource.cs): the adapter that gives the workflow the owner's resource pool.
+- [EfSkillAliasSource.cs](../src/App/ReqMapper.Infrastructure/Agents/EfSkillAliasSource.cs): the adapter that gives the workflow the owner's confirmed skill alias groups.
+- [EfPlanningCheckpointStore.cs](../src/App/ReqMapper.Infrastructure/Agents/EfPlanningCheckpointStore.cs): the adapter that saves workflow checkpoints to PostgreSQL.
+- [ChannelPlanningJobScheduler.cs](../src/App/ReqMapper.Infrastructure/Planning/ChannelPlanningJobScheduler.cs): the in-memory queue that wakes the planning worker.
+- [PlanningJobWorker.cs](../src/App/ReqMapper.Infrastructure/Planning/PlanningJobWorker.cs): runs one planning job at a time as the run's owner.
+- [PlanningRecoveryService.cs](../src/App/ReqMapper.Infrastructure/Planning/PlanningRecoveryService.cs): at startup, re-queues the planning runs that were interrupted.
+- [PlanningRecoveryQueries.cs](../src/App/ReqMapper.Infrastructure/Planning/PlanningRecoveryQueries.cs): the one query that finds interrupted runs across owners, used only by recovery.
+- [PlanningRunEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Planning/PlanningRunEndpoints.cs): the routes that start a run, read a run, its evidence and its blueprint, decide the blueprint, retry a run and watch it live.
+- [PlanningSectionComponent](../src/web/src/app/features/projects/pages/planning-section/planning-section.component.ts): the project's planning page, which switches between starting a run, watching it and reviewing the blueprint.
+- [PlanningRunPanel](../src/web/src/app/features/projects/components/planning-run-panel/planning-run-panel.component.ts): shows a run's status and live progress.
+- [BlueprintReview](../src/web/src/app/features/projects/components/blueprint-review/blueprint-review.component.ts): where the user approves or overrides the proposed technology blueprint.
+- [Demo requirements](../samples/requirements/README.md): a synthetic PDF with an implicit Azure mandate on page 2, to try the analyst on.
+- Decisions and plans: [ADR 0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md), [ADR 0032](adr/0032-evidence-cites-the-section-where-the-quote-starts.md), the [day 4 workflow analyst plan](plans/day4-workflow-analyst.md), the [day 4 architect checkpoint plan](plans/day4-architect-checkpoint.md) and its [planning run UX spec](ux/planning-run.md).
+
+## 6. Skill aliases
 
 Free-text skills count as one skill only when the user has confirmed an alias group (ADR 0013).
 Read the domain first, then the library facade, then the request path.
@@ -98,7 +149,7 @@ Read the domain first, then the library facade, then the request path.
 - [SkillAliasEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/SkillAliases/SkillAliasEndpoints.cs): the HTTP routes for skill aliases.
 - Decisions: [ADR 0013](adr/0013-confirmed-skill-aliases-for-matching.md), [ADR 0023](adr/0023-application-calls-on-demand-library-facades.md) and [ADR 0024](adr/0024-serialise-confirmed-alias-group-changes-per-owner.md).
 
-## 6. The rules that keep it clean
+## 7. The rules that keep it clean
 
 - [DependencyRuleTests.cs](../tests/ReqMapper.ArchitectureTests/DependencyRuleTests.cs): the
   layer rules, as executable tests.
@@ -107,7 +158,7 @@ Read the domain first, then the library facade, then the request path.
 - [.editorconfig](../.editorconfig) and [Directory.Build.props](../Directory.Build.props): style
   and analyzer rules; warnings fail the build.
 
-## 7. The frontend
+## 8. The frontend
 
 - [app.config.ts](../src/web/src/app/app.config.ts) and [app.routes.ts](../src/web/src/app/app.routes.ts):
   providers and lazy-loaded feature routes.
@@ -127,7 +178,7 @@ Read the domain first, then the library facade, then the request path.
 - [SkillAliasStore](../src/web/src/app/features/resource-pool/data-access/skill-alias.store.ts): the signal store that holds alias state and calls the API.
 - [eslint.config.js](../src/web/eslint.config.js): the frontend coding rules.
 
-## 8. Decisions
+## 9. Decisions
 
 - [ADR index](adr/README.md): why things are the way they are.
 - [Visual direction](ux/visual-direction.md): the record of the chosen "Drafting Table" look, with its previews in [visual-directions](ux/visual-directions/).
@@ -139,7 +190,7 @@ Read the domain first, then the library facade, then the request path.
   - [MCP client](dependencies/mcp-client.md)
   - [vector search](dependencies/vector-search.md) (next release)
 
-## 9. The Claude workspace
+## 10. The Claude workspace
 
 How the Claude agent team is run. Start with the agents and rules, then the few hooks that remain.
 

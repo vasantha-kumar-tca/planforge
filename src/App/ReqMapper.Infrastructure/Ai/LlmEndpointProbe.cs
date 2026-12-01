@@ -10,8 +10,8 @@ namespace ReqMapper.Infrastructure.Ai;
 
 /// <summary>
 /// The only code that calls a model without a user asking (plan D7): once per start, in the background, one tiny
-/// chat completion per configured endpoint, all endpoints in parallel inside <c>Llm:StartupProbe:Timeout</c>.
-/// It verifies base URL, key and model together. Any HTTP success counts as reachable; the content is not judged.
+/// chat completion per profile that a chain uses, all in parallel inside <c>Llm:StartupProbe:Timeout</c>.
+/// It verifies base URL, key and model alias together. Any HTTP success counts as reachable; the content is not judged.
 /// It never blocks startup and never throws out of <see cref="ExecuteAsync"/>.
 /// </summary>
 internal sealed class LlmEndpointProbe(
@@ -32,7 +32,7 @@ internal sealed class LlmEndpointProbe(
         LlmOptions llm = options.Value;
         if (!llm.IsConfigured)
         {
-            LlmLog.NotConfigured(logger);
+            LlmLog.NotConfigured(logger, LlmKeyHint.HowToSetAll(LlmUsage.UsedEndpoints(llm)));
             return;
         }
 
@@ -41,7 +41,7 @@ internal sealed class LlmEndpointProbe(
             using var deadline = new CancellationTokenSource(llm.StartupProbe.Timeout, timeProvider);
             using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, deadline.Token);
 
-            await Task.WhenAll(llm.Endpoints.Select(endpoint => ProbeAsync(endpoint.Key, endpoint.Value, linked.Token, stoppingToken)));
+            await Task.WhenAll(LlmUsage.UsedProfiles(llm).Select(profile => ProbeAsync(profile, llm.Models[profile], linked.Token, stoppingToken)));
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -52,45 +52,46 @@ internal sealed class LlmEndpointProbe(
         results.Complete();
     }
 
-    private async Task ProbeAsync(string name, LlmEndpointOptions endpoint, CancellationToken probeToken, CancellationToken stoppingToken)
+    private async Task ProbeAsync(string profileName, LlmModelProfileOptions profile, CancellationToken probeToken, CancellationToken stoppingToken)
     {
         long started = timeProvider.GetTimestamp();
         LlmFailure? failure = null;
 
         try
         {
-            IChatClient client = registry.CreateProbeClient(name);
+            IChatClient client = registry.CreateProbeClient(profileName);
             await client.GetResponseAsync(ProbeMessage, new ChatOptions { MaxOutputTokens = ProbeMaxOutputTokens }, probeToken);
         }
         catch (Exception error) when (IsEndpointFailure(error, stoppingToken, out failure))
         {
-            // Recorded below: an endpoint that fails the probe is reported, never fatal.
+            // Recorded below: a profile that fails the probe is reported, never fatal.
         }
 
-        Record(name, endpoint, failure, timeProvider.GetElapsedTime(started));
+        Record(profileName, profile, failure, timeProvider.GetElapsedTime(started));
     }
 
-    // The probe is a boundary: whatever one endpoint throws becomes its failure kind, except the host stopping.
+    // The probe is a boundary: whatever one profile throws becomes its failure kind, except the host stopping.
     private static bool IsEndpointFailure(Exception error, CancellationToken stoppingToken, [NotNullWhen(true)] out LlmFailure? failure)
     {
         failure = LlmFailureClassifier.Classify(error, stoppingToken);
         return failure is not null;
     }
 
-    private void Record(string name, LlmEndpointOptions endpoint, LlmFailure? failure, TimeSpan duration)
+    private void Record(string profileName, LlmModelProfileOptions profile, LlmFailure? failure, TimeSpan duration)
     {
-        string model = endpoint.Model ?? string.Empty;
+        string endpointName = profile.Endpoint ?? string.Empty;
+        string model = profile.ModelId ?? string.Empty;
         DateTimeOffset checkedAt = timeProvider.GetUtcNow();
 
         if (failure is null)
         {
-            results.Record(new LlmEndpointProbeResult(name, model, LlmEndpointReachability.Reachable, null, null, checkedAt, duration));
-            LlmLog.EndpointReachable(logger, name, (long)duration.TotalMilliseconds);
+            results.Record(new LlmEndpointProbeResult(profileName, endpointName, model, LlmEndpointReachability.Reachable, null, null, checkedAt, duration));
+            LlmLog.EndpointReachable(logger, profileName, endpointName, (long)duration.TotalMilliseconds);
             return;
         }
 
         results.Record(new LlmEndpointProbeResult(
-            name, model, LlmEndpointReachability.Unreachable, failure.Kind, failure.HttpStatusCode, checkedAt, duration));
-        LlmLog.EndpointUnreachable(logger, name, failure.Kind, failure.HttpStatusCode);
+            profileName, endpointName, model, LlmEndpointReachability.Unreachable, failure.Kind, failure.HttpStatusCode, checkedAt, duration));
+        LlmLog.EndpointUnreachable(logger, profileName, endpointName, failure.Kind, failure.HttpStatusCode);
     }
 }

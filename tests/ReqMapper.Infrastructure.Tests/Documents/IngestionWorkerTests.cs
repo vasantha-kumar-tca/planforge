@@ -1,3 +1,4 @@
+using ReqMapper.Application.Progress;
 using ReqMapper.Application.Documents;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Ownership;
@@ -46,7 +47,7 @@ public sealed class IngestionWorkerTests(PostgresDatabaseFixture database) : ICl
         RequirementsDocument document = await host.AddDocumentAsync(_owner, "spec.md", Specification, timeout.Token);
         using IngestionWorker worker = host.CreateWorker();
         await worker.StartAsync(timeout.Token);
-        await using IngestionProgressSubscription subscription = host.Feed.Subscribe(document.Id);
+        await using ProgressSubscription<DocumentProgress> subscription = host.Feed.Subscribe(document.Id);
 
         await host.Scheduler.ScheduleAsync(new IngestionJob(document.Id, _owner), timeout.Token);
         await foreach (DocumentProgress progress in subscription.ReadAllAsync(timeout.Token))

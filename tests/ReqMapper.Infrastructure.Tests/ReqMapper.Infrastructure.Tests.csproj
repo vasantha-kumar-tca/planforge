@@ -7,6 +7,12 @@
     <ProjectReference Include="..\ReqMapper.Testing.Documents\ReqMapper.Testing.Documents.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The files that ship, so CheckedInLlmSettingsTests checks them and not a copy (ADR 0030). -->
+    <None Include="..\..\src\App\ReqMapper.Api\appsettings.json" Link="CheckedIn\appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\docs\setup\llm.env.example" Link="CheckedIn\llm.env.example" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\compose.yaml" Link="CheckedIn\compose.yaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="NSubstitute" />

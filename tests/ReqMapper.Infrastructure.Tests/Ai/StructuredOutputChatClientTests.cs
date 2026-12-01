@@ -69,7 +69,7 @@ public sealed class StructuredOutputChatClientTests
     }
 
     [Fact]
-    public async Task An_endpoint_without_structured_output_gets_no_response_format()
+    public async Task A_profile_without_structured_output_gets_no_response_format()
     {
         RecordingChatClient inner = await SendAsync(StructuredOutputSupport.None, Conversation(), SchemaRequest());
 
@@ -78,7 +78,7 @@ public sealed class StructuredOutputChatClientTests
     }
 
     [Fact]
-    public async Task An_endpoint_without_structured_output_gets_the_schema_in_the_system_message()
+    public async Task A_profile_without_structured_output_gets_the_schema_in_the_system_message()
     {
         RecordingChatClient inner = await SendAsync(StructuredOutputSupport.None, Conversation(), SchemaRequest());
 
@@ -208,9 +208,9 @@ public sealed class StructuredOutputChatClientTests
     [Theory]
     [InlineData(StructuredOutputSupport.JsonSchema, "\"response_format\":{\"type\":\"json_schema\"")]
     [InlineData(StructuredOutputSupport.JsonObject, "\"response_format\":{\"type\":\"json_object\"}")]
-    public async Task Each_endpoint_sends_the_format_its_capability_allows(StructuredOutputSupport support, string expectedOnTheWire)
+    public async Task Each_profile_sends_the_format_its_capability_allows(StructuredOutputSupport support, string expectedOnTheWire)
     {
-        LlmSettings settings = LlmSettings.Valid().With("Llm:Endpoints:Primary:StructuredOutput", support.ToString());
+        LlmSettings settings = LlmSettings.Valid().With("Llm:Models:Fast:StructuredOutput", support.ToString());
         var network = new StubHttpHandler(_ => Reply.Chat("{}"));
         LlmChainEntry primary = LlmTestKit.Registry(settings, network).BuildChain(settings.Bind().Default ?? throw new InvalidOperationException())[0];
 
@@ -220,9 +220,9 @@ public sealed class StructuredOutputChatClientTests
     }
 
     [Fact]
-    public async Task An_endpoint_without_structured_output_sends_no_response_format_and_the_schema_in_the_system_message()
+    public async Task A_profile_without_structured_output_sends_no_response_format_and_the_schema_in_the_system_message()
     {
-        LlmSettings settings = LlmSettings.Valid().With("Llm:Endpoints:Primary:StructuredOutput", nameof(StructuredOutputSupport.None));
+        LlmSettings settings = LlmSettings.Valid().With("Llm:Models:Fast:StructuredOutput", nameof(StructuredOutputSupport.None));
         var network = new StubHttpHandler(_ => Reply.Chat("{}"));
         LlmChainEntry primary = LlmTestKit.Registry(settings, network).BuildChain(settings.Bind().Default ?? throw new InvalidOperationException())[0];
 

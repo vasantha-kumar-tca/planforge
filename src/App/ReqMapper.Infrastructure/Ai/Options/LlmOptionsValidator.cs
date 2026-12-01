@@ -4,18 +4,19 @@ using ReqMapper.Agents.Abstractions;
 namespace ReqMapper.Infrastructure.Ai.Options;
 
 /// <summary>
-/// Checks the <c>Llm</c> section at startup (ADR 0010, ADR 0017). Every message names the setting path
-/// and never contains a key. An empty configuration is valid (not configured); anything present is checked in full.
+/// Checks the <c>Llm</c> section at startup (ADR 0030). Every message names the setting path and never contains a
+/// key. The shape rules apply as soon as anything but the checked-in <c>Resilience</c> and <c>StartupProbe</c> is
+/// present; the key rule applies once any endpoint has a key (a missing key everywhere means "not configured").
 /// </summary>
 public sealed class LlmOptionsValidator : IValidateOptions<LlmOptions>
 {
     private const string Section = LlmOptions.SectionName;
     private const string EndpointsPath = $"{Section}:{nameof(LlmOptions.Endpoints)}";
+    private const string ModelsPath = $"{Section}:{nameof(LlmOptions.Models)}";
     private const string DefaultPath = $"{Section}:{nameof(LlmOptions.Default)}";
     private const string AgentsPath = $"{Section}:{nameof(LlmOptions.Agents)}";
     private const string ResiliencePath = $"{Section}:{nameof(LlmOptions.Resilience)}";
     private const string StartupProbePath = $"{Section}:{nameof(LlmOptions.StartupProbe)}";
-    private const string ApiProjectPath = "src/App/ReqMapper.Api";
 
     public ValidateOptionsResult Validate(string? name, LlmOptions options)
     {
@@ -26,13 +27,19 @@ public sealed class LlmOptionsValidator : IValidateOptions<LlmOptions>
         ValidateResilience(options.Resilience, failures);
         ValidateStartupProbe(options.StartupProbe, failures);
 
-        if (options.IsConfigured)
+        if (options.HasShape)
         {
-            ValidateCompleteness(options, failures);
+            ValidateDefaultExists(options, failures);
             ValidateEndpoints(options, failures);
+            ValidateProfiles(options, failures);
             ValidateRoutes(options, failures);
             ValidateAgentNames(options, failures);
             ValidateToolCallingChains(options, failures);
+        }
+
+        if (options.IsConfigured)
+        {
+            ValidateKeysOfUsedEndpoints(options, failures);
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
@@ -70,53 +77,59 @@ public sealed class LlmOptionsValidator : IValidateOptions<LlmOptions>
         }
     }
 
-    private static void ValidateCompleteness(LlmOptions options, List<string> failures)
+    private static void ValidateDefaultExists(LlmOptions options, List<string> failures)
     {
-        if (options.Default is null)
+        if (options.Default is not null)
         {
-            string present = options.Endpoints.Count > 0 ? EndpointsPath : AgentsPath;
-            failures.Add($"{DefaultPath} is required when {present} has entries.");
+            return;
         }
 
-        if (options.Endpoints.Count == 0)
-        {
-            string present = options.Default is not null ? DefaultPath : AgentsPath;
-            failures.Add($"{EndpointsPath} is required when {present} is set: every route names an endpoint.");
-        }
+        string present = options.Endpoints.Count > 0 ? EndpointsPath : options.Models.Count > 0 ? ModelsPath : AgentsPath;
+        failures.Add($"{DefaultPath} is required when {present} has entries.");
     }
 
     private static void ValidateEndpoints(LlmOptions options, List<string> failures)
     {
         foreach ((string endpointName, LlmEndpointOptions endpoint) in options.Endpoints)
         {
-            string path = $"{EndpointsPath}:{endpointName}";
+            string path = $"{EndpointsPath}:{endpointName}:{nameof(LlmEndpointOptions.BaseUrl)}";
 
             if (endpoint.BaseUrl is null)
             {
-                failures.Add($"{path}:{nameof(LlmEndpointOptions.BaseUrl)} is required.");
+                failures.Add($"{path} is required.");
             }
             else if (!IsAbsoluteHttpUrl(endpoint.BaseUrl))
             {
-                failures.Add($"{path}:{nameof(LlmEndpointOptions.BaseUrl)} must be an absolute http or https URL.");
-            }
-
-            if (string.IsNullOrWhiteSpace(endpoint.ApiKey))
-            {
-                string keyPath = $"{path}:{nameof(LlmEndpointOptions.ApiKey)}";
-                failures.Add(
-                    $"{keyPath} is required. Set it with dotnet user-secrets set \"{keyPath}\" \"<key>\" --project {ApiProjectPath}, " +
-                    $"or the {keyPath.Replace(":", "__", StringComparison.Ordinal)} environment variable.");
-            }
-
-            if (string.IsNullOrWhiteSpace(endpoint.Model))
-            {
-                failures.Add($"{path}:{nameof(LlmEndpointOptions.Model)} is required: it is the model of every route that names none.");
+                failures.Add($"{path} must be an absolute http or https URL.");
             }
         }
     }
 
     private static bool IsAbsoluteHttpUrl(Uri url) =>
         url.IsAbsoluteUri && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps);
+
+    private static void ValidateProfiles(LlmOptions options, List<string> failures)
+    {
+        foreach ((string profileName, LlmModelProfileOptions profile) in options.Models)
+        {
+            string path = $"{ModelsPath}:{profileName}";
+            string endpointPath = $"{path}:{nameof(LlmModelProfileOptions.Endpoint)}";
+
+            if (string.IsNullOrWhiteSpace(profile.Endpoint))
+            {
+                failures.Add($"{endpointPath} is required.");
+            }
+            else if (!options.Endpoints.ContainsKey(profile.Endpoint))
+            {
+                failures.Add($"{endpointPath} names '{profile.Endpoint}', which is not in {EndpointsPath} (known: {Known(options.Endpoints.Keys)}).");
+            }
+
+            if (string.IsNullOrWhiteSpace(profile.ModelId))
+            {
+                failures.Add($"{path}:{nameof(LlmModelProfileOptions.ModelId)} is required: it is the model name the endpoint knows.");
+            }
+        }
+    }
 
     private static void ValidateRoutes(LlmOptions options, List<string> failures)
     {
@@ -133,37 +146,32 @@ public sealed class LlmOptionsValidator : IValidateOptions<LlmOptions>
 
     private static void ValidateRoute(string path, LlmRouteOptions route, LlmOptions options, List<string> failures)
     {
-        ValidateChainEntry(path, route.Endpoint, route.Model, options, failures);
+        ValidateProfileName($"{path}:{nameof(LlmRouteOptions.Model)}", route.Model, options, failures);
 
         for (int position = 0; position < route.Fallbacks.Count; position++)
         {
-            LlmFallbackOptions fallback = route.Fallbacks[position];
-            ValidateChainEntry($"{path}:{nameof(LlmRouteOptions.Fallbacks)}:{position}", fallback.Endpoint, fallback.Model, options, failures);
+            ValidateProfileName($"{path}:{nameof(LlmRouteOptions.Fallbacks)}:{position}", route.Fallbacks[position], options, failures);
         }
     }
 
-    private static void ValidateChainEntry(string path, string? endpointName, string? model, LlmOptions options, List<string> failures)
+    private static void ValidateProfileName(string path, string? profileName, LlmOptions options, List<string> failures)
     {
-        string endpointPath = $"{path}:{nameof(LlmRouteOptions.Endpoint)}";
-
-        if (string.IsNullOrWhiteSpace(endpointName))
+        if (string.IsNullOrWhiteSpace(profileName))
         {
-            failures.Add($"{endpointPath} is required.");
+            failures.Add($"{path} is required: name a profile of {ModelsPath} (known: {Known(options.Models.Keys)}).");
         }
-        else if (!options.Endpoints.ContainsKey(endpointName))
+        else if (!options.Models.ContainsKey(profileName))
         {
-            failures.Add($"{endpointPath} names '{endpointName}', which is not in {EndpointsPath} (known: {KnownEndpoints(options)}).");
-        }
-
-        // An absent Model means "the endpoint's Model"; a blank one is a typo, not a choice.
-        if (model is not null && string.IsNullOrWhiteSpace(model))
-        {
-            failures.Add($"{path}:{nameof(LlmRouteOptions.Model)} is blank. Remove it to use the endpoint's Model, or name a model.");
+            failures.Add($"{path} names '{profileName}', which is not in {ModelsPath} (known: {Known(options.Models.Keys)}).");
         }
     }
 
-    private static string KnownEndpoints(LlmOptions options) =>
-        options.Endpoints.Count == 0 ? "none" : string.Join(", ", options.Endpoints.Keys.Order(StringComparer.OrdinalIgnoreCase));
+    private static string Known(IEnumerable<string> names)
+    {
+        string[] sorted = [.. names.Order(StringComparer.OrdinalIgnoreCase)];
+
+        return sorted.Length == 0 ? "none" : string.Join(", ", sorted);
+    }
 
     private static void ValidateAgentNames(LlmOptions options, List<string> failures)
     {
@@ -199,17 +207,25 @@ public sealed class LlmOptionsValidator : IValidateOptions<LlmOptions>
 
     private static void AddToolCallingFailure(string path, LlmRouteOptions route, LlmOptions options, string reason, List<string> failures)
     {
-        IEnumerable<string?> chain = [route.Endpoint, .. route.Fallbacks.Select(fallback => fallback.Endpoint)];
-        bool hasToolCallingEndpoint = chain.Any(endpointName =>
-            endpointName is not null
-            && options.Endpoints.TryGetValue(endpointName, out LlmEndpointOptions? endpoint)
-            && endpoint.ToolCalling);
+        bool hasToolCallingProfile = LlmUsage.ProfilesOf(route).Any(profileName =>
+            options.Models.TryGetValue(profileName, out LlmModelProfileOptions? profile) && profile.ToolCalling);
 
-        if (!hasToolCallingEndpoint)
+        if (!hasToolCallingProfile)
         {
             failures.Add(
-                $"{path} has no endpoint with {nameof(LlmEndpointOptions.ToolCalling)}: true in its chain, but {reason}. " +
-                $"Add such an endpoint to the chain, or set {nameof(LlmEndpointOptions.ToolCalling)}: true on an endpoint that supports it.");
+                $"{path} has no profile with {nameof(LlmModelProfileOptions.ToolCalling)}: true in its chain, but {reason}. " +
+                $"Add such a profile to the chain, or set {nameof(LlmModelProfileOptions.ToolCalling)}: true on a profile whose model supports it.");
+        }
+    }
+
+    private static void ValidateKeysOfUsedEndpoints(LlmOptions options, List<string> failures)
+    {
+        foreach (string endpointName in LlmUsage.UsedEndpoints(options))
+        {
+            if (string.IsNullOrWhiteSpace(options.Endpoints[endpointName].ApiKey))
+            {
+                failures.Add($"{LlmKeyHint.KeyPath(endpointName)} is required, because a profile in a chain uses endpoint '{endpointName}'. {LlmKeyHint.HowToSet(endpointName)}");
+            }
         }
     }
 }

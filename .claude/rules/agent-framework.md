@@ -91,8 +91,9 @@ ADR 0010 (endpoints and models), ADR 0014 (workflow, C# decides) and ADR 0015 (e
   - `Knowledge/` comes with the knowledge base (next release, ADR 0016); do not add it in v1.
 - Public surface: `AddReqMapperAgents`, its options, and the facade implementations behind the
   Abstractions interfaces. Everything else is `internal`, including LLM-shaped agent outputs
-  (`BlueprintProposal`, `AllocationCommentary`) and executor messages (`ChunkBatchRequest`,
-  `RequirementsDigest`). Internal records live in `Agents/<AgentName>/` or `Workflow/`. They
+  (`BlueprintProposal`, `AllocationCommentary`) and executor messages (`ChunkBatchRequest`).
+  `RequirementsDigest` is the exception: it is public, as the evidence payload and a `PlanningUpdate`
+  member. Internal records live in `Agents/<AgentName>/` or `Workflow/`. They
   serialise into checkpoints through an internal source-generated `JsonSerializerContext`, and
   tests reach them through `InternalsVisibleTo`.
 - **Presentation**: the optional deck generator, its MAF skill (`SKILL.md`) and template.

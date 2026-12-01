@@ -1,0 +1,8 @@
+namespace ReqMapper.Agents.Abstractions.Planning;
+
+/// <summary>Asks the workflow to start a run.</summary>
+/// <param name="RunId">The run's identifier.</param>
+/// <param name="Project">The project and the documents to read.</param>
+/// <param name="ProjectWeeks">The project's length in weeks.</param>
+/// <param name="MapParallelism">How many chunks may be analysed at the same time. It is fixed for the run.</param>
+public sealed record StartPlanning(PlanningRunId RunId, ProjectRef Project, int ProjectWeeks, int MapParallelism);

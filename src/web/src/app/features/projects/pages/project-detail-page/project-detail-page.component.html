@@ -32,6 +32,8 @@
 
         <rm-status-message [announce]="false" [message]="announcer.successMessage()" />
 
+        <rm-planning-section [projectId]="projectId()" [hasReadyDocuments]="hasReadyDocuments()" />
+
         <div class="content">
           <rm-document-list
             headingId="documents-heading"

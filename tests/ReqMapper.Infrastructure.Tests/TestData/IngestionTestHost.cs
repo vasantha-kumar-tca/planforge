@@ -1,3 +1,4 @@
+using ReqMapper.Application.Progress;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -123,7 +124,7 @@ internal sealed class IngestionTestHost : IAsyncDisposable
     }
 
     private static async Task<IReadOnlyList<DocumentProgress>> CollectAsync(
-        IngestionProgressSubscription subscription, CancellationToken cancellationToken)
+        ProgressSubscription<DocumentProgress> subscription, CancellationToken cancellationToken)
     {
         List<DocumentProgress> seen = [];
         await using (subscription)

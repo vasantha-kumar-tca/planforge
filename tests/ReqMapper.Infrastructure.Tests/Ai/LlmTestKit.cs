@@ -15,19 +15,19 @@ internal static class LlmTestKit
 
     public static IOptions<LlmOptions> OptionsOf(LlmSettings settings) => Microsoft.Extensions.Options.Options.Create(settings.Bind());
 
-    public static LlmEndpointRegistry Registry(LlmSettings settings, HttpMessageHandler handler, StubHttpClientFactory? factory = null) =>
-        new(OptionsOf(settings), factory ?? new StubHttpClientFactory(handler));
+    public static LlmEndpointRegistry Registry(LlmSettings settings, HttpMessageHandler handler, StubHttpClientFactory? factory = null, TimeProvider? time = null) =>
+        new(OptionsOf(settings), factory ?? new StubHttpClientFactory(handler), time ?? TimeProvider.System);
 
     /// <summary>The default chain of the settings (primary, then secondary) as a fallback client over the fake network.</summary>
     public static FallbackChatClient DefaultChain(
-        LlmSettings settings, HttpMessageHandler handler, CapturingLogger<FallbackChatClient>? logger = null)
+        LlmSettings settings, HttpMessageHandler handler, CapturingLogger<FallbackChatClient>? logger = null, TimeProvider? time = null)
     {
         LlmOptions options = settings.Bind();
         LlmRouteOptions route = options.Default ?? throw new InvalidOperationException("The settings have no default route.");
 
         return new FallbackChatClient(
             AgentName,
-            Registry(settings, handler).BuildChain(route),
+            Registry(settings, handler, time: time).BuildChain(route),
             options.Resilience.MaxRetriesPerEndpoint,
             logger is null ? NullLogger<FallbackChatClient>.Instance : logger);
     }

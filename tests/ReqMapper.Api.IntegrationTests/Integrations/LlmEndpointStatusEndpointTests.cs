@@ -10,6 +10,9 @@ namespace ReqMapper.Api.IntegrationTests.Integrations;
 
 public sealed class LlmEndpointStatusEndpointTests(ReqMapperApiFactory factory) : IClassFixture<ReqMapperApiFactory>
 {
+    /// <summary>An agent with no <c>Llm:Agents</c> route in appsettings.json, so it gets no keyed chat client.</summary>
+    private const string UnroutedAgent = AgentNames.WhatIfParser;
+
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     private static async Task<(HttpStatusCode Status, string Body)> GetAsync(WebApplicationFactory<Program> host, string path)
@@ -27,11 +30,11 @@ public sealed class LlmEndpointStatusEndpointTests(ReqMapperApiFactory factory) 
         return await client.GetFromJsonAsync<JsonElement>(new Uri("/api/integrations/llm-endpoints", UriKind.Relative), Cancellation);
     }
 
-    private static JsonElement Endpoint(JsonElement status, string name) =>
-        status.GetProperty("endpoints").EnumerateArray().Single(endpoint => endpoint.GetProperty("name").GetString() == name);
+    private static JsonElement Profile(JsonElement status, string name) =>
+        status.GetProperty("endpoints").EnumerateArray().Single(item => item.GetProperty("profile").GetString() == name);
 
     [Fact]
-    public async Task Without_any_llm_configuration_the_app_starts_and_reports_not_configured()
+    public async Task With_the_checked_in_settings_and_no_key_the_app_starts_and_reports_not_configured()
     {
         using WebApplicationFactory<Program> host = LlmTestHost.With(factory, []);
 
@@ -43,7 +46,7 @@ public sealed class LlmEndpointStatusEndpointTests(ReqMapperApiFactory factory) 
     }
 
     [Fact]
-    public async Task One_endpoint_answering_and_one_failing_start_the_app_and_are_each_reported_with_their_reason()
+    public async Task One_profile_answering_and_one_failing_start_the_app_and_are_each_reported_with_their_reason()
     {
         var network = new FakeLlmNetwork(host => host == LlmTestHost.PrimaryHost ? HttpStatusCode.OK : HttpStatusCode.ServiceUnavailable);
         using WebApplicationFactory<Program> host = LlmTestHost.With(factory, LlmTestHost.ValidSettings(), network);
@@ -56,14 +59,15 @@ public sealed class LlmEndpointStatusEndpointTests(ReqMapperApiFactory factory) 
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         status.GetProperty("probe").GetString().ShouldBe("Completed");
-        JsonElement primary = Endpoint(status, "Primary");
+        JsonElement primary = Profile(status, "Fast");
+        primary.GetProperty("endpoint").GetString().ShouldBe("Primary");
         primary.GetProperty("status").GetString().ShouldBe("Reachable");
         primary.GetProperty("model").GetString().ShouldBe("primary-model");
-        JsonElement secondary = Endpoint(status, "Secondary");
+        JsonElement secondary = Profile(status, "Reasoning");
         secondary.GetProperty("status").GetString().ShouldBe("Unreachable");
         secondary.GetProperty("failureKind").GetString().ShouldBe("HttpError");
         secondary.GetProperty("httpStatusCode").GetInt32().ShouldBe(503);
-        secondary.GetProperty("reason").GetString().ShouldBe("The endpoint answered HTTP 503; check BaseUrl and Model.");
+        secondary.GetProperty("reason").GetString().ShouldBe("The endpoint answered HTTP 503; check Llm:Endpoints:Secondary:BaseUrl and Llm:Models:Reasoning:ModelId.");
     }
 
     [Fact]
@@ -139,7 +143,9 @@ public sealed class LlmEndpointStatusEndpointTests(ReqMapperApiFactory factory) 
 
         host.Services.GetService<IChatClient>().ShouldNotBeNull();
         host.Services.GetKeyedService<IChatClient>(AgentNames.RequirementsAnalyst).ShouldNotBeNull();
-        host.Services.GetKeyedService<IChatClient>(AgentNames.TaskDecomposer).ShouldBeNull();
+        // WhatIfParser is deliberately unrouted in appsettings.json (it uses only the default chain).
+        // If a route is added for it there, pick another unrouted agent here.
+        host.Services.GetKeyedService<IChatClient>(UnroutedAgent).ShouldBeNull();
         await LlmTestHost.WaitForProbeAsync(host);
     }
 }

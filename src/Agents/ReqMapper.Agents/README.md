@@ -12,9 +12,21 @@ Available now:
 - The host must register `ISkillNameNormaliser`; startup fails without it.
 - `AgentNames` and `AgentCatalog` (with `AgentDescriptor`) are published.
 - Options bind to the `ReqMapperAgents` section.
+- `IPlanningWorkflow` runs the first planning stage: the Requirements Analyst reads the document in batches
+  over K parallel workers and a C# reducer builds a `RequirementsDigest` of quote-verified evidence. It
+  checkpoints after every round and resumes from the host's checkpoint store.
+- For it the host must also register `IRequirementsDocumentSource` and `IPlanningCheckpointStore`
+  (scoped or singleton, one scope per run).
+- The `SolutionArchitect` agent proposes the technology blueprint. It pauses the run for the user's
+  decision, then `ResumeWithBlueprintDecisionAsync` continues it. `RetryFailedRunAsync` re-runs a
+  failed step from the latest checkpoint.
+- Two in-process tools, `ListPoolSkillsTool` and `CountSkillHoldersTool`, let the architect read
+  the pool's skills and holder counts.
+- For the blueprint step the host must also register `IResourcePoolSource` and `ISkillAliasSource`
+  (scoped, one scope per user).
 
-Still **planned**: `IWhatIfParser`, `IPlanningWorkflow`, `IReplanningService`, the other agents and
-tools, external tools, and the ports other than `ISkillNameNormaliser`. Items marked "(planned)"
+Still **planned**: `IWhatIfParser`, the later stages of `IPlanningWorkflow`, `IReplanningService`, the other agents
+(`TaskDecomposer`, `ResourceMatcher`, `GapRiskReviewer`), and the external tool port `IExternalToolSource`'s use by those agents. Items marked "(planned)"
 below describe the contract hosts will need to provide. The full design is in the
 [agentic architecture plan](../../../docs/plans/agentic-architecture.md).
 
@@ -24,6 +36,8 @@ below describe the contract hosts will need to provide. The full design is in th
 services.AddChatClient(defaultClient);                          // unkeyed default, required
 services.AddKeyedChatClient(AgentNames.SkillAliasSuggester, client); // optional, per agent
 services.AddSingleton<ISkillNameNormaliser, YourNormaliser>();   // required: startup fails without it
+services.AddScoped<IResourcePoolSource, YourPoolSource>();      // required for the blueprint step
+services.AddScoped<ISkillAliasSource, YourAliasSource>();       // required for the blueprint step
 services.AddReqMapperAgents();
 ```
 
@@ -54,8 +68,8 @@ ReqMapper's own host builds these clients from OpenAI-compatible endpoint config
 
 The host calls these; the Application layer never sees Agent Framework types.
 
-- `IPlanningWorkflow` (planned): starts a planning run, resumes it after a blueprint decision or an
-  interruption, retries a failed run, and streams progress and warnings.
+- `IPlanningWorkflow`: starts a planning run, resumes it after a blueprint decision or an
+  interruption, retries a failed run, and streams progress and warnings. Requirements analysis and the blueprint step exist so far.
 - `IReplanningService` (planned): recomputes the allocation after a What-If change and streams the
   explanations and review.
 - `ISkillAliasSuggester`: proposes skill alias groups for the user to confirm and returns `AliasSuggestions`.
@@ -68,20 +82,21 @@ The library options, `ReqMapperAgentsOptions`, bind to the `ReqMapperAgents` con
 section and are validated at startup. The keys and their meaning are in
 [plan §3.4](../../../docs/plans/agentic-architecture.md#34-configuration-host-v1).
 
-## Ports: what the host implements (planned)
+## Ports: what the host implements
 
 Ports are interfaces in `ReqMapper.Agents.Abstractions`. The host implements them with its own
 data and registers them; the library has its own contract records, so no host type crosses the
-boundary.
+boundary. Status is "required" (the host must register it), "optional" or "planned" (the
+interface does not exist yet).
 
-| Port | Provides | Decision |
-|---|---|---|
-| `IResourcePoolSource` | The resource pool: members, skills, capacity | [ADR 0002](../../../docs/adr/0002-reusable-agents-library.md) |
-| `IPlanningCheckpointStore` | Saves workflow checkpoints after every superstep and loads the latest one to resume | [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
-| `IRequirementsDocumentSource` | Paged reads of a project's requirements chunks (`CountChunksAsync`, `ReadChunksAsync`) | [ADR 0011](../../../docs/adr/0011-large-document-ingestion-pipeline.md), [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
-| `IExternalToolSource` | Optional. Allow-listed external tools (e.g. MCP) as `ExternalTool(SourceName, AIFunction, AllowedUrlHosts)`. The Null Object default, `NoExternalToolSource`, offers none | [ADR 0015](../../../docs/adr/0015-external-mcp-tools-through-a-host-port.md) |
-| `ISkillAliasSource` | Skill alias groups the user has confirmed, used by skill matching | [ADR 0013](../../../docs/adr/0013-confirmed-skill-aliases-for-matching.md) |
-| `ISkillNameNormaliser` (available) | `string ToKey(string skillName)`: turns a skill name the LLM produced into the host's skill key | [ADR 0013](../../../docs/adr/0013-confirmed-skill-aliases-for-matching.md) |
+| Port | Status | Provides | Decision |
+|---|---|---|---|
+| `IResourcePoolSource` | required | The resource pool: members, skills, capacity | [ADR 0002](../../../docs/adr/0002-reusable-agents-library.md) |
+| `IPlanningCheckpointStore` | required | Saves workflow checkpoints after every superstep and loads the latest one to resume | [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
+| `IRequirementsDocumentSource` | required | Paged reads of a project's requirements chunks (`CountChunksAsync`, `ReadChunksAsync`) | [ADR 0011](../../../docs/adr/0011-large-document-ingestion-pipeline.md), [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
+| `IExternalToolSource` | planned | Optional. Allow-listed external tools (e.g. MCP) as `ExternalTool(SourceName, AIFunction, AllowedUrlHosts)`. The Null Object default, `NoExternalToolSource`, offers none | [ADR 0015](../../../docs/adr/0015-external-mcp-tools-through-a-host-port.md) |
+| `ISkillAliasSource` | required | Skill alias groups the user has confirmed, used by skill matching | [ADR 0013](../../../docs/adr/0013-confirmed-skill-aliases-for-matching.md) |
+| `ISkillNameNormaliser` | required | `string ToKey(string skillName)`: turns a skill name the LLM produced into the host's skill key | [ADR 0013](../../../docs/adr/0013-confirmed-skill-aliases-for-matching.md) |
 
 The library wraps every external tool in a guard before any agent sees it (timeouts, call caps,
 URL host checks).

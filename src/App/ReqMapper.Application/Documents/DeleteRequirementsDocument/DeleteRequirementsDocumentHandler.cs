@@ -1,16 +1,20 @@
+using ReqMapper.Application.Planning;
 using ReqMapper.Domain.Documents;
+using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Application.Documents.DeleteRequirementsDocument;
 
 /// <summary>
-/// Deletes a document, or returns NotFound (also for another owner's or another project's document).
+/// Deletes a document, or returns NotFound (also for another owner's or another project's document),
+/// or Conflict while a planning run of the project is running, because the run reads the documents.
 /// A document that is still processing is stopped first, so no job writes chunks for a row that is
 /// gone, and anyone watching its progress is disconnected after the save. The row goes first (the database removes its chunks with it); the stored file is deleted
 /// after the save, so a failed save keeps the file.
 /// </summary>
 public sealed class DeleteRequirementsDocumentHandler(
     IRequirementsDocumentRepository documents,
+    IPlanningRunRepository planningRuns,
     IIngestionCancellation ingestionCancellation,
     IDocumentFileStore fileStore,
     IIngestionProgressPublisher publisher)
@@ -27,6 +31,11 @@ public sealed class DeleteRequirementsDocumentHandler(
         }
 
         RequirementsDocument document = found.Value;
+        if (await planningRuns.HasRunningRunAsync(document.ProjectId, cancellationToken))
+        {
+            return Result.Failure(PlanningRunErrors.DocumentInActiveRun);
+        }
+
         if (!document.IsFinished)
         {
             await ingestionCancellation.StopProcessingAsync(document.Id, cancellationToken);

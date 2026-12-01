@@ -37,10 +37,10 @@ npm start                                        # http://localhost:4200
 
 ### Run the whole app in Docker (demo)
 
-Needs only Docker Desktop ([ADR 0027](docs/adr/0027-run-the-whole-app-from-docker-compose-for-demos.md)):
+Needs Docker Desktop and a filled-in `.env.litellm` (see "LiteLLM proxy" below) ([ADR 0027](docs/adr/0027-run-the-whole-app-from-docker-compose-for-demos.md)):
 
 ```
-docker compose --profile app up -d --build --wait    # PostgreSQL, API and web; first build takes minutes
+docker compose --profile app up -d --build --wait    # PostgreSQL, LiteLLM, API and web; first build takes minutes
 docker compose --profile app down                    # stop; the data stays
 ```
 
@@ -50,43 +50,79 @@ Open http://localhost:8080. The sample team is already in the Resource Pool.
 - The demo uses its own database, `reqmapper_demo`, and its own volume for uploaded files, so it never
   mixes with the data of `dotnet run`. `docker compose down -v` deletes the dev data and the demo data.
 - Language model (optional): copy [docs/setup/llm.env.example](docs/setup/llm.env.example) to `.env.llm`
-  (git-ignored), set the keys and start again.
+  (git-ignored), set the key and start again ("Optional: connect a language model" below).
 - The container health check calls `/health/live`, which ignores the language model; `/health` shows it.
 - The API logs one expected warning at startup: `LlmEndpointProbe` reports that no LLM endpoint is configured. It is not an error.
 - Smoke test: `pwsh tests/Docker/Invoke-DockerSmokeTest.ps1` starts the demo stack and checks that it answers. Add `-WebPort <port>` if 8081 is taken.
   Run it after changing a Dockerfile, the nginx template or `compose.yaml`.
 
+### LiteLLM proxy
+
+The `app` profile also starts a [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) proxy
+([ADR 0029](docs/adr/0029-litellm-proxy-in-the-app-compose-profile.md)). You enter provider keys and models once
+in its admin UI, and the app uses a virtual key. Plain `docker compose up -d --wait` still starts only PostgreSQL.
+
+1. Copy [docs/setup/litellm.env.example](docs/setup/litellm.env.example) to `.env.litellm` (git-ignored).
+2. Generate two keys with the commands in that file and fill in `LITELLM_MASTER_KEY` (`sk-` plus at least 32 characters) and `LITELLM_SALT_KEY` (at least 32 characters). Short keys such as `sk-1234` are rejected.
+3. `docker compose --profile app up -d --build --wait`, then open http://localhost:4000/ui and log in as `admin`
+   with the master key. Add a provider key and a model, then create a virtual key for ReqMapper.
+4. Create two models named `planner-fast` and `planner-reasoning` (the names in
+   [appsettings.json](src/App/ReqMapper.Api/appsettings.json)) and give the app the virtual key as
+   `Llm:Endpoints:LiteLlm:ApiKey` (see "Optional: connect a language model" below). The base URL is already set:
+   `http://127.0.0.1:4000/v1` for `dotnet run` (`127.0.0.1` because compose binds IPv4 loopback only),
+   `http://litellm:4000/v1` in containers.
+
+> **Never change `LITELLM_SALT_KEY` after you stored a provider key.** The stored keys become unreadable. The only fix
+> is to delete the `litellm` database and enter them again.
+
+- Models, provider keys and virtual keys live in the `litellm` database on the shared PostgreSQL server, so they survive
+  `down` and `up`. `docker compose down -v` deletes them with everything else.
+- A one-shot `litellm-setup` service creates the `litellm` role and database (also on an existing volume) and refuses to
+  continue without both keys. Without them compose stops with
+  `service "litellm-setup" didn't complete successfully: exit 1`, and `docker compose logs litellm-setup` says which key is missing.
+- For `dotnet run` on the host: `docker compose --profile app up -d --wait litellm` starts only PostgreSQL, the setup
+  step and the proxy. Never use `--no-deps` for `litellm`: it skips the key check.
+- API requests need a valid key (401 otherwise); only the health checks under `/health/` and the login page `/ui` answer without one. The port is bound to `127.0.0.1`; change it with `REQMAPPER_LITELLM_PORT`.
+- The image is pinned by tag and digest in [compose.yaml](compose.yaml). Upgrades verify the signature first
+  ([docs/dependencies/litellm-proxy-image.md](docs/dependencies/litellm-proxy-image.md)).
+
 ### Optional: connect a language model
 
-The Resource Pool needs no model. Planning does, from Day 2. Without any `Llm` setting the app starts, logs
-one warning and reports `NotConfigured` at `GET /api/integrations/llm-endpoints`
-([ADR 0017](docs/adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md)).
+The Resource Pool needs no model. Planning does, from Day 2. Without a key the API starts, logs one warning
+and reports `NotConfigured` at `GET /api/integrations/llm-endpoints`. LLM features are unavailable until you set one
+([ADR 0017](docs/adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md),
+[ADR 0030](docs/adr/0030-named-model-profiles-and-checked-in-llm-settings.md)).
 
-Endpoints, models and routes live in user secrets, not in `appsettings*.json`. Any OpenAI-compatible
-endpoint works; DeepSeek and Gemini in the example file are only configuration entries
-([ADR 0010](docs/adr/0010-openai-compatible-endpoints-with-per-agent-models.md)). Apply the example
-once, then set one key per endpoint (PowerShell):
+The only secret is `Llm:Endpoints:LiteLlm:ApiKey`, a LiteLLM virtual key (see "LiteLLM proxy" above).
 
-```
-Get-Content docs/setup/llm-user-secrets.example.json -Raw | dotnet user-secrets set --project src/App/ReqMapper.Api
-dotnet user-secrets set "Llm:Endpoints:DeepSeek:ApiKey" "<key>" --project src/App/ReqMapper.Api
-dotnet user-secrets set "Llm:Endpoints:Gemini:ApiKey" "<key>" --project src/App/ReqMapper.Api
-```
+- Host (`dotnet run`), PowerShell:
 
-Environment variables work too: `Llm__Endpoints__Gemini__ApiKey`. Once any endpoint is configured every
-rule applies: each endpoint needs a base URL, a key and a model, `Llm:Default` is required, and every
-route names a known endpoint and agent. A missing key stops the app and the message names the setting.
+  ```
+  dotnet user-secrets set "Llm:Endpoints:LiteLlm:ApiKey" "<key>" --project src/App/ReqMapper.Api
+  ```
 
-Only one key? Keep one endpoint, one `Default` without `Fallbacks`, and no `Agents`:
+- Compose: set `Llm__Endpoints__LiteLlm__ApiKey` in `.env.llm` (copy [docs/setup/llm.env.example](docs/setup/llm.env.example)).
 
-```
-dotnet user-secrets set "Llm:Endpoints:Gemini:BaseUrl" "https://generativelanguage.googleapis.com/v1beta/openai/" --project src/App/ReqMapper.Api
-dotnet user-secrets set "Llm:Endpoints:Gemini:Model" "gemini-flash-latest" --project src/App/ReqMapper.Api
-dotnet user-secrets set "Llm:Endpoints:Gemini:ApiKey" "<key>" --project src/App/ReqMapper.Api
-dotnet user-secrets set "Llm:Default:Endpoint" "Gemini" --project src/App/ReqMapper.Api
-```
+Everything else is checked in, in [appsettings.json](src/App/ReqMapper.Api/appsettings.json) under `Llm`:
 
-At startup the app sends one tiny request to each endpoint, in the background, and caches the result.
+- the endpoint base URL (`Llm:Endpoints:LiteLlm:BaseUrl`);
+- two model profiles: `Fast` (`planner-fast`) and `Reasoning` (`planner-reasoning`);
+- the default chain (`Fast`, then `Reasoning`);
+- the profile per agent: `SolutionArchitect`, `TaskDecomposer`, `ResourceMatcher` and `GapRiskReviewer` use `Reasoning`
+  (fallback `Fast`); every other agent uses the default (`Fast`, fallback `Reasoning`).
+
+`compose.yaml` overrides only the base URL (`http://litellm:4000/v1`). Any OpenAI-compatible endpoint works
+([ADR 0010](docs/adr/0010-openai-compatible-endpoints-with-per-agent-models.md)).
+
+The provider spike measured the capabilities: `Fast` and `Reasoning` both use `StructuredOutput: JsonObject` and
+`ToolCalling: true` ([findings](docs/plans/day4-spikes.md#8-findings)).
+Change them in `appsettings.json` under `Llm:Models:<profile>`.
+
+Coming from the old shape? Run `dotnet user-secrets clear --project src/App/ReqMapper.Api`, then set the key again.
+Replace an old `.env.llm` with the new example: old keys such as `Llm__Default__Endpoint` and
+`Llm__Endpoints__LiteLlm__Model` conflict with the new shape.
+
+At startup the app sends one tiny request to each used model profile, in the background, and caches the result.
 `GET /api/integrations/llm-endpoints` and `/health` read that cache; a restart checks again. A failing
 endpoint never stops the app.
 

@@ -8,18 +8,18 @@ using ReqMapper.Infrastructure.Ai.Options;
 
 namespace ReqMapper.Infrastructure.Ai;
 
-/// <summary>Registers the LLM provider: options, endpoint clients, the startup probe and its health check.</summary>
+/// <summary>Registers the LLM provider: options, profile clients, the startup probe and its health check.</summary>
 public static class LlmServiceCollectionExtensions
 {
-    /// <summary>The name of the <see cref="HttpClient"/> every endpoint client sends through, so a test can replace its handler.</summary>
+    /// <summary>The name of the <see cref="HttpClient"/> every profile client sends through, so a test can replace its handler.</summary>
     internal const string HttpClientName = "Llm";
 
     private const string HealthCheckName = "llm";
 
     /// <summary>
-    /// Registers the LLM provider (ADR 0010, ADR 0017). With no <c>Llm</c> endpoints, default or agents the LLM is
+    /// Registers the LLM provider (ADR 0030). With no <c>ApiKey</c> on any endpoint the LLM is
     /// not configured: the app still starts, no <see cref="IChatClient"/> is registered and the status reports
-    /// <c>NotConfigured</c>. As soon as any of them is set, every rule of <see cref="LlmOptionsValidator"/> applies.
+    /// <c>NotConfigured</c>. The shape rules of <see cref="LlmOptionsValidator"/> apply whenever any <c>Llm</c> setting is present.
     /// </summary>
     /// <remarks>
     /// The configuration is read here, not only through options, because one keyed client is registered
@@ -37,7 +37,7 @@ public static class LlmServiceCollectionExtensions
         services.AddSingleton<IValidateOptions<LlmOptions>, LlmOptionsValidator>();
 
         // The probe takes the registry and the "Llm" HttpClient even when it has nothing to probe; neither
-        // creates a client until an endpoint is asked for.
+        // creates a client until a profile is asked for.
         services.AddHttpClient(HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan);
         services.AddSingleton<LlmEndpointRegistry>();
 
@@ -48,7 +48,7 @@ public static class LlmServiceCollectionExtensions
         LlmOptions configured = configuration.GetSection(LlmOptions.SectionName).Get<LlmOptions>() ?? new LlmOptions();
         if (configured.IsConfigured)
         {
-            services.AddEndpointClients(configured);
+            services.AddProfileClients(configured);
         }
 
         // Registered last, so options validation (a hosted service of its own) fails startup before the probe runs.
@@ -57,7 +57,7 @@ public static class LlmServiceCollectionExtensions
         return services;
     }
 
-    private static void AddEndpointClients(this IServiceCollection services, LlmOptions configured)
+    private static void AddProfileClients(this IServiceCollection services, LlmOptions configured)
     {
         services.AddSingleton<LlmChatClientFactory>();
 

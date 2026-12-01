@@ -1,6 +1,8 @@
 # 0010. OpenAI-compatible endpoints, with a model chosen per agent
 
-- **Status**: Accepted
+- **Status**: Accepted; superseded in part by
+  [ADR 0030](0030-named-model-profiles-and-checked-in-llm-settings.md) (the configuration shape
+  of endpoints, routes and fallbacks, and the probe per endpoint; the rest stands)
 - **Date**: 2026-11-27
 - **Supersedes in part**: [ADR 0003](0003-llm-access-through-ichatclient.md). Its
   single-provider registration (provider name, endpoint, model) is replaced by the endpoints and

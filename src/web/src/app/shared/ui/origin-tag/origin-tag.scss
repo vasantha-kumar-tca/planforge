@@ -1,0 +1,35 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--size-target-min);
+  padding: var(--space-half) var(--space-2);
+  border: var(--size-border) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+}
+
+.icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
+.Mandated {
+  color: var(--color-tag-mandated);
+}
+
+.Preferred {
+  color: var(--color-tag-preferred);
+}
+
+.PoolAligned {
+  color: var(--color-tag-pool-aligned);
+}
+
+.Recommended {
+  color: var(--color-tag-recommended);
+}

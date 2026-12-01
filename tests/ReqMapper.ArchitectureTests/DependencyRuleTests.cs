@@ -187,6 +187,30 @@ public sealed class DependencyRuleTests
     }
 
     [Fact]
+    public void Agent_Framework_workflows_package_is_referenced_by_Agents_and_by_no_contract_project()
+    {
+        const string WorkflowsPackage = "Microsoft.Agents.AI.Workflows";
+        string sourceRoot = Path.Combine(RepositoryRoot(), "src");
+
+        string[] referencing = Directory.EnumerateFiles(sourceRoot, "*.csproj", SearchOption.AllDirectories)
+            .Where(project => XDocument.Load(project).Descendants("PackageReference")
+                .Any(reference => (string?)reference.Attribute("Include") == WorkflowsPackage))
+            .Select(project => Path.GetFileNameWithoutExtension(project))
+            .ToArray();
+
+        referencing.ShouldContain("ReqMapper.Agents");
+        referencing.ShouldNotContain("ReqMapper.Agents.Abstractions");
+
+        string[] abstractionsReferences = Layers.AgentsAbstractions.GetReferencedAssemblies()
+            .Select(reference => reference.Name)
+            .OfType<string>()
+            .Where(name => name.StartsWith(AgentFrameworkNamespace, StringComparison.Ordinal))
+            .ToArray();
+
+        abstractionsReferences.ShouldBeEmpty("Abstractions must stay free of Microsoft Agent Framework, including the workflows package.");
+    }
+
+    [Fact]
     public void Agent_Framework_packages_are_never_marked_private_in_the_agents_library()
     {
         // No PrivateAssets: the packed library must carry Microsoft Agent Framework as a NuGet dependency.

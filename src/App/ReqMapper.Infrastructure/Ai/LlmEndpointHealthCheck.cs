@@ -7,8 +7,8 @@ namespace ReqMapper.Infrastructure.Ai;
 
 /// <summary>
 /// Reports the LLM endpoints from the probe cache (ADR 0010). It never calls a model, so polling it costs nothing.
-/// Healthy when not configured or every endpoint is reachable; Degraded while the probe runs or when some endpoint
-/// fails but the default chain still has a reachable entry; Unhealthy when no entry of the default chain is reachable.
+/// Healthy when not configured or every probed profile is reachable; Degraded while the probe runs or when some profile
+/// fails but the default chain still has a reachable one; Unhealthy when no profile of the default chain is reachable.
 /// </summary>
 internal sealed class LlmEndpointHealthCheck(ILlmEndpointStatusReader reader, IOptions<LlmOptions> options) : IHealthCheck
 {
@@ -33,12 +33,12 @@ internal sealed class LlmEndpointHealthCheck(ILlmEndpointStatusReader reader, IO
 
         if (snapshot.Endpoints.All(endpoint => endpoint.Reachability == LlmEndpointReachability.Reachable))
         {
-            return HealthCheckResult.Healthy("Every LLM endpoint is reachable.", data);
+            return HealthCheckResult.Healthy("Every LLM profile is reachable.", data);
         }
 
         return DefaultChainHasReachableEntry(snapshot)
-            ? HealthCheckResult.Degraded("Some LLM endpoints are not reachable; the default chain still has one that is.", data: data)
-            : HealthCheckResult.Unhealthy("No endpoint of the default LLM chain is reachable.", data: data);
+            ? HealthCheckResult.Degraded("Some LLM profiles are not reachable; the default chain still has one that is.", data: data)
+            : HealthCheckResult.Unhealthy("No profile of the default LLM chain is reachable.", data: data);
     }
 
     private bool DefaultChainHasReachableEntry(LlmProbeSnapshot snapshot)
@@ -49,15 +49,13 @@ internal sealed class LlmEndpointHealthCheck(ILlmEndpointStatusReader reader, IO
             return false;
         }
 
-        IEnumerable<string?> chain = [route.Endpoint, .. route.Fallbacks.Select(fallback => fallback.Endpoint)];
-
-        return chain.Any(name => snapshot.Endpoints.Any(endpoint =>
-            string.Equals(endpoint.EndpointName, name, StringComparison.OrdinalIgnoreCase)
+        return LlmUsage.ProfilesOf(route).Any(name => snapshot.Endpoints.Any(endpoint =>
+            string.Equals(endpoint.ProfileName, name, StringComparison.OrdinalIgnoreCase)
             && endpoint.Reachability == LlmEndpointReachability.Reachable));
     }
 
     private static Dictionary<string, object> EndpointData(LlmProbeSnapshot snapshot) =>
         snapshot.Endpoints.ToDictionary(
-            endpoint => endpoint.EndpointName,
+            endpoint => endpoint.ProfileName,
             endpoint => (object)(endpoint.FailureKind is { } kind ? $"{endpoint.Reachability} ({kind})" : endpoint.Reachability.ToString()));
 }

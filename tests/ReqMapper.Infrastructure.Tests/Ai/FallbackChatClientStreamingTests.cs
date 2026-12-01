@@ -15,7 +15,7 @@ public sealed class FallbackChatClientStreamingTests
     private static FallbackChatClient Chain(params ScriptedChatClient[] clients) =>
         new(
             LlmTestKit.AgentName,
-            [.. clients.Select((client, position) => new LlmChainEntry($"Entry{position}", "model", ToolCalling: true, client))],
+            [.. clients.Select((client, position) => new LlmChainEntry($"Profile{position}", $"Endpoint{position}", "model", ToolCalling: true, client))],
             maxBlankRetriesPerEndpoint: 2,
             NullLogger<FallbackChatClient>.Instance);
 
@@ -155,13 +155,13 @@ public sealed class FallbackChatClientStreamingTests
     private static ChatResponseUpdate RoleOnlyChunk() => new(ChatRole.Assistant, string.Empty);
 
     [Fact]
-    public async Task A_stream_with_tools_skips_endpoints_without_tool_calling()
+    public async Task A_stream_with_tools_skips_profiles_without_tool_calling()
     {
         var withoutTools = ScriptedChatClient.Stream("never");
         var withTools = ScriptedChatClient.Stream("answer");
         var client = new FallbackChatClient(
             LlmTestKit.AgentName,
-            [new LlmChainEntry("A", "m", ToolCalling: false, withoutTools), new LlmChainEntry("B", "m", ToolCalling: true, withTools)],
+            [new LlmChainEntry("A", "EA", "m", ToolCalling: false, withoutTools), new LlmChainEntry("B", "EB", "m", ToolCalling: true, withTools)],
             maxBlankRetriesPerEndpoint: 0,
             NullLogger<FallbackChatClient>.Instance);
         var options = new ChatOptions { Tools = [AIFunctionFactory.Create(() => "ok", "a_tool")] };

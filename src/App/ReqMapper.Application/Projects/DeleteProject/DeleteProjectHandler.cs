@@ -1,12 +1,15 @@
 using ReqMapper.Application.Documents;
+using ReqMapper.Application.Planning;
 using ReqMapper.Domain.Documents;
+using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
 using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Application.Projects.DeleteProject;
 
 /// <summary>
-/// Deletes a project and its documents, or returns NotFound (also for another owner's project).
+/// Deletes a project and its documents, or returns NotFound (also for another owner's project), or
+/// Conflict while a planning run is reading the project's documents.
 /// A document that is still processing is stopped first, so no job writes chunks for a document
 /// whose row is gone. The rows go in one save (the database removes the documents and chunks with
 /// the project); the stored files are deleted after it, so a failed save keeps every file.
@@ -14,6 +17,7 @@ namespace ReqMapper.Application.Projects.DeleteProject;
 public sealed class DeleteProjectHandler(
     IProjectRepository projects,
     IRequirementsDocumentRepository documents,
+    IPlanningRunRepository planningRuns,
     IIngestionCancellation ingestionCancellation,
     IDocumentFileStore fileStore,
     IIngestionProgressPublisher publisher)
@@ -26,6 +30,11 @@ public sealed class DeleteProjectHandler(
         if (found.IsFailure)
         {
             return Result.Failure(found.Errors);
+        }
+
+        if (await planningRuns.HasRunningRunAsync(found.Value.Id, cancellationToken))
+        {
+            return Result.Failure(PlanningRunErrors.ProjectHasActiveRun);
         }
 
         IReadOnlyList<RequirementsDocument> projectDocuments =

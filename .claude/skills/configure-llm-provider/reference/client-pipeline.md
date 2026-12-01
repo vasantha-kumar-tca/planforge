@@ -2,8 +2,9 @@
 
 ## 2. Endpoint registry (`Ai/LlmEndpointRegistry.cs`)
 
-One `internal sealed` class that turns an endpoint name + model into an `IChatClient`. Every
-endpoint is built the same way, with retries and the attempt timeout from `Llm:Resilience`:
+One `internal sealed` class that turns a model profile (its endpoint's `BaseUrl`/`ApiKey` plus
+the profile's `ModelId` and capabilities) into an `IChatClient`. Every
+profile is built the same way, with retries and the attempt timeout from `Llm:Resilience`:
 
 ```csharp
 var client = new OpenAIClient(
@@ -40,7 +41,7 @@ retries by default; if they differ from the list in section 4, subclass `ClientR
 ## 3. Structured output middleware (`Ai/Middleware/StructuredOutputChatClient.cs`)
 
 Built (Day 2, with the first structured caller). An `internal sealed` `DelegatingChatClient`
-constructed with the endpoint's `StructuredOutputSupport`, applied by `LlmEndpointRegistry` to
+constructed with the profile's `StructuredOutputSupport`, applied by `LlmEndpointRegistry` to
 every endpoint client:
 
 - `JsonSchema`: pass the request through unchanged.
@@ -56,14 +57,16 @@ the caller's objects.
 ## 4. Fallback client (`Ai/Middleware/FallbackChatClient.cs`)
 
 A generic `IChatClient` (not a `DelegatingChatClient`: it has no single inner client) holding the
-agent's ordered chain (primary, then `Fallbacks`) of per-endpoint clients from the registry, each
-with its endpoint name, model and `ToolCalling` capability.
+agent's ordered chain (primary, then `Fallbacks`) of per-profile clients from the registry, each
+with its profile and endpoint name, model id and `ToolCalling` capability.
 
 **Transient failures**, exactly: connection errors, attempt timeouts (the SDK's
 `NetworkTimeout` expired while the caller's token is not cancelled), HTTP 408, 429, 500, 502,
 503 and 504, and blank content. **Not transient**: 401, 403 and every other 4xx (400, 404,
 422 ...), and caller cancellation. Not-transient failures propagate at once: no retry, no
-fallback, so a wrong key or a bad request is fixed, not hidden.
+fallback, so a wrong key or a bad request is fixed, not hidden. After the SDK's retries are
+exhausted, transport failures arrive as an `AggregateException`; `LlmFailureClassifier` checks
+caller cancellation first, then classifies the aggregate by its last attempt.
 
 For each entry in order:
 

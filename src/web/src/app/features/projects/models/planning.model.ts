@@ -1,0 +1,82 @@
+import { type OriginTag } from '../../../shared/ui/origin-tag/origin-tag';
+
+// Mirrors the API's planning DTOs (plan day4-architect-checkpoint, section 3.2).
+
+export type { OriginTag };
+
+export type PlanningRunStatus =
+  'Running' | 'AwaitingBlueprintReview' | 'BlueprintApproved' | 'Failed' | 'Completed';
+
+/** `ApplyingDecision` is the stage after the user approved the blueprint. */
+export type PlanningStage = 'Analysing' | 'DesigningBlueprint' | 'ApplyingDecision';
+
+/** Why a run failed: a stable code and the message to show as is. */
+export interface PlanningFailure {
+  readonly code: string;
+  readonly message: string;
+}
+
+export interface PlanningRun {
+  readonly runId: string;
+  readonly projectId: string;
+  readonly status: PlanningRunStatus;
+  readonly stage: PlanningStage;
+  readonly chunksAnalysed: number;
+  readonly chunkTotal: number;
+  readonly failure: PlanningFailure | null;
+  readonly canRetry: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+/** The body of the 202 answers to start, decision and retry. */
+export interface PlanningRunAccepted {
+  readonly runId: string;
+}
+
+/** A quote from a requirements document that supports a choice. */
+export interface ChoiceEvidence {
+  readonly evidenceId: string;
+  readonly quote: string;
+  readonly documentName: string;
+  readonly location: string;
+}
+
+/** The choice a user swap replaced. */
+export interface ReplacedChoice {
+  readonly technology: string;
+  readonly origin: OriginTag;
+  readonly mandatedSwapConfirmed: boolean;
+}
+
+export interface TechChoice {
+  readonly layer: string;
+  readonly technology: string;
+  readonly skillName: string;
+  readonly origin: OriginTag;
+  readonly poolHolderCount: number;
+  readonly potentialGap: boolean;
+  readonly rationale: string;
+  readonly evidence: readonly ChoiceEvidence[];
+  readonly replaces: ReplacedChoice | null;
+}
+
+/** `BlueprintResponse`: the choices come in the API's order and are shown in it. */
+export interface TechBlueprint {
+  readonly runId: string;
+  readonly status: 'AwaitingBlueprintReview' | 'BlueprintApproved';
+  readonly approvedAt: string | null;
+  readonly choices: readonly TechChoice[];
+}
+
+export interface ChoiceSwap {
+  readonly layer: string;
+  readonly technology: string;
+  readonly skillName: string;
+  readonly mandatedSwapConfirmed: boolean;
+}
+
+/** Approval only: the swaps the user made, at most one per layer. */
+export interface BlueprintDecisionRequest {
+  readonly swaps: readonly ChoiceSwap[];
+}

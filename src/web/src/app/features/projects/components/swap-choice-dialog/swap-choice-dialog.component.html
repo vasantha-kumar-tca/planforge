@@ -1,0 +1,32 @@
+<rm-dialog
+  [open]="true"
+  [heading]="heading()"
+  [descriptionId]="introId"
+  (cancelRequested)="cancelled.emit()"
+>
+  <form class="form" novalidate id="swap-choice-form" (submit)="save($event)">
+    <p class="intro" [id]="introId">{{ intro() }}</p>
+    <rm-text-field
+      label="Technology"
+      hint="1 to 100 characters"
+      autocomplete="off"
+      [fieldId]="technologyFieldId"
+      [errors]="technologyErrors()"
+      [spellcheck]="false"
+      [(value)]="technology"
+    />
+    <rm-text-field
+      label="Skill name"
+      hint="1 to 100 characters"
+      autocomplete="off"
+      [fieldId]="skillFieldId"
+      [errors]="skillErrors()"
+      [spellcheck]="false"
+      [(value)]="skillName"
+    />
+  </form>
+  <ng-container rmDialogFooter>
+    <button rmButton type="button" variant="secondary" (click)="cancelled.emit()">Cancel</button>
+    <button rmButton type="submit" variant="primary" form="swap-choice-form">Save swap</button>
+  </ng-container>
+</rm-dialog>

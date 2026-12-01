@@ -1,3 +1,4 @@
+using ReqMapper.Application.Progress;
 using ReqMapper.Domain.Documents;
 
 namespace ReqMapper.Application.Documents;
@@ -6,5 +7,5 @@ namespace ReqMapper.Application.Documents;
 public interface IIngestionProgressFeed
 {
     /// <summary>Starts receiving the document's progress from now on. The caller disposes the subscription.</summary>
-    IngestionProgressSubscription Subscribe(DocumentId id);
+    ProgressSubscription<DocumentProgress> Subscribe(DocumentId id);
 }

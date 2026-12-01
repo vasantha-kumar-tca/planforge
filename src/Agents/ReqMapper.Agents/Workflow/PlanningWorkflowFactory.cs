@@ -1,0 +1,69 @@
+using Microsoft.Agents.AI.Workflows;
+using MafWorkflow = Microsoft.Agents.AI.Workflows.Workflow;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Options;
+using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Agents.RequirementsAnalyst;
+using ReqMapper.Agents.Agents.SolutionArchitect;
+using ReqMapper.Agents.Blueprint;
+using ReqMapper.Agents.Analysis;
+using ReqMapper.Agents.Workflow.Executors;
+
+namespace ReqMapper.Agents.Workflow;
+
+/// <summary>
+/// Builds the planning graph, fresh for every run (executors hold state). The graph's shape depends on K, the
+/// number of parallel analyst workers, which is stored with the run; a checkpoint resumes only on the same shape.
+/// </summary>
+/// <remarks>
+/// Start, then batcher, which fans out to K workers; a fan-in barrier collects them into the collector; the
+/// collector loops back to the batcher for the next batch or the retry pass, or goes on to the reducer or the
+/// failure step. The reducer feeds the Solution Architect, which sends its verified blueprint to the review port (a
+/// pause for the user) and then to the decision step. The failure step offers a retry through the retry port and,
+/// when accepted, sends the failed work to the batcher or the Solution Architect. Bump <see cref="PlanningTopology.Version"/> when this method changes the shape.
+/// </remarks>
+internal sealed class PlanningWorkflowFactory(
+    IRequirementsDocumentSource source,
+    RequirementsAnalystStep step,
+    ChunkAnalysisVerifier verifier,
+    EvidenceReducer reducer,
+    SolutionArchitectStep architectStep,
+    PoolSkillIndexFactory pools,
+    IOptions<ReqMapperAgentsOptions> options)
+{
+    public MafWorkflow Create(int parallelism, IChatClient analystClient, IChatClient architectClient)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(parallelism, ReqMapperAgentsOptions.MinMapParallelism);
+        ArgumentNullException.ThrowIfNull(analystClient);
+        ArgumentNullException.ThrowIfNull(architectClient);
+
+        PlanningStart start = new(source);
+        ChunkBatcher batcher = new(source, parallelism, options);
+        List<ExecutorBinding> workers = [.. Enumerable.Range(0, parallelism).Select(slot => (ExecutorBinding)new AnalystWorker(slot, analystClient, step, verifier))];
+        EvidenceCollector collector = new(parallelism);
+        EvidenceReducerExecutor reduceStep = new(reducer);
+        SolutionArchitectExecutor architect = new(architectClient, architectStep, pools);
+        ExecutorBinding reviewPort = RequestPort.Create<BlueprintReviewRequest, BlueprintDecision>(PlanningTopology.ReviewPortId);
+        BlueprintDecisionExecutor decision = new(pools);
+        RunFailure failure = new();
+        ExecutorBinding retryPort = RequestPort.Create<RetryOffer, RetryAccepted>(PlanningTopology.RetryPortId);
+
+        return new WorkflowBuilder(start)
+            .AddEdge(start, batcher)
+            .AddFanOutEdge<ChunkSlice>(batcher, workers, (slice, _) => slice is { } own ? [own.Slot] : [])
+            .AddFanInBarrierEdge(workers, collector)
+            .AddEdge(collector, batcher)
+            .AddEdge(collector, reduceStep)
+            .AddEdge(collector, failure)
+            .AddEdge(reduceStep, architect)
+            .AddEdge(architect, reviewPort)
+            .AddEdge(reviewPort, decision)
+            .AddEdge(architect, failure)
+            .AddEdge(failure, retryPort)
+            .AddEdge(retryPort, failure)
+            .AddEdge(failure, batcher)
+            .AddEdge(failure, architect)
+            .WithOutputFrom(reduceStep, decision)
+            .Build();
+    }
+}

@@ -91,10 +91,13 @@ with this docs change.
   No `IConfiguration["key"]` lookups outside composition code.
 - **Time and IDs**: inject `TimeProvider`; never call `DateTime.Now`/`UtcNow` directly.
 - **LLM access**: only through `Microsoft.Extensions.AI.IChatClient` (ADR 0003), registered in
-  Infrastructure. The host knows only generic OpenAI-compatible endpoints (`Llm:Endpoints:<Name>`
-  with base URL, key, default model and capabilities); endpoint, model and fallback chain per
-  agent are configuration only, exposed as a keyed `IChatClient` per agent name. No class, enum
-  or branch is named after a provider. Details: ADR 0010.
+  Infrastructure. The host knows only generic OpenAI-compatible endpoints (`Llm:Endpoints:<Name>`:
+  `BaseUrl`, `ApiKey`) and named model profiles (`Llm:Models:<Profile>`: `Endpoint`, `ModelId`,
+  `StructuredOutput`, `ToolCalling`). `Llm:Default` and `Llm:Agents:<Agent>` name a profile plus
+  ordered `Fallbacks` profiles, exposed as a keyed `IChatClient` per agent name. Everything is
+  checked in `appsettings.json` except the `ApiKey` (user secrets / `.env.llm`). No key = not
+  configured (starts, warns). No class, enum or branch is named after a provider.
+  ADRs 0010, 0030.
 - **C# decides; the LLM proposes** (ADR 0014): hours, capacity, matching, tags, pool counts,
   risks and assignments are deterministic C# in the agents library. Rules:
   `.claude/rules/agent-framework.md`.
@@ -104,7 +107,7 @@ with this docs change.
   Microsoft Learn, and the feature is off until configured. Startup fails when:
   - `ExternalTools` names an unknown agent, or an agent whose `AgentDescriptor` does not accept
     external tools;
-  - it grants tools to an agent with no `ToolCalling: true` endpoint in its `Llm` chain, even if
+  - it grants tools to an agent with no `ToolCalling: true` profile in its `Llm` chain, even if
     the agent does not require tool calling (GapRiskReviewer);
   - a server `Url` is missing or not `http`/`https` (so stdio fails), or an `AllowedUrlHosts`
     entry contains a scheme or path.

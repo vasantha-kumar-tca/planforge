@@ -1,0 +1,77 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { type BlueprintDecisionRequest, type PlanningRun } from '../models/planning.model';
+import { planningRun } from '../testing/planning.testing';
+import { PlanningApiService } from './planning-api.service';
+
+const BASE = '/api/projects/p1/planning-runs';
+
+describe('PlanningApiService', () => {
+  let api: PlanningApiService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    api = TestBed.inject(PlanningApiService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+  });
+
+  it('gets the latest run', () => {
+    const received: PlanningRun[] = [];
+    api.getLatest('p1').subscribe((run) => received.push(run));
+
+    const request = http.expectOne(`${BASE}/latest`);
+    request.flush(planningRun());
+
+    expect(request.request.method).toBe('GET');
+    expect(received).toEqual([planningRun()]);
+  });
+
+  it('gets one run', () => {
+    api.getRun('p1', 'r1').subscribe();
+
+    expect(http.expectOne(`${BASE}/r1`).request.method).toBe('GET');
+  });
+
+  it('starts a run with a POST and no body', () => {
+    api.startRun('p1').subscribe();
+
+    const request = http.expectOne(BASE);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeNull();
+  });
+
+  it('gets the blueprint', () => {
+    api.getBlueprint('p1', 'r1').subscribe();
+
+    expect(http.expectOne(`${BASE}/r1/blueprint`).request.method).toBe('GET');
+  });
+
+  it('posts the decision as given', () => {
+    const decision: BlueprintDecisionRequest = {
+      swaps: [
+        { layer: 'Hosting', technology: 'AWS', skillName: 'AWS', mandatedSwapConfirmed: true },
+      ],
+    };
+    api.decideBlueprint('p1', 'r1', decision).subscribe();
+
+    const request = http.expectOne(`${BASE}/r1/blueprint-decision`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(decision);
+  });
+
+  it('retries a run with a POST and no body', () => {
+    api.retry('p1', 'r1').subscribe();
+
+    const request = http.expectOne(`${BASE}/r1/retry`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeNull();
+  });
+});

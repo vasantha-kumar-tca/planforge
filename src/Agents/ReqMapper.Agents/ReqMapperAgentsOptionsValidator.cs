@@ -33,6 +33,26 @@ internal sealed class ReqMapperAgentsOptionsValidator(IServiceProviderIsService 
             failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.MaxSuggestionInputSkills)} must be at least 2, because a group needs two skills.");
         }
 
+        if (options.MapParallelism is < ReqMapperAgentsOptions.MinMapParallelism or > ReqMapperAgentsOptions.MaxMapParallelism)
+        {
+            failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.MapParallelism)} must be between {ReqMapperAgentsOptions.MinMapParallelism} and {ReqMapperAgentsOptions.MaxMapParallelism}.");
+        }
+
+        if (options.MapBatchSizePerWorker is < ReqMapperAgentsOptions.MinMapBatchSizePerWorker or > ReqMapperAgentsOptions.MaxMapBatchSizePerWorker)
+        {
+            failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.MapBatchSizePerWorker)} must be between {ReqMapperAgentsOptions.MinMapBatchSizePerWorker} and {ReqMapperAgentsOptions.MaxMapBatchSizePerWorker}.");
+        }
+
+        if (options.MinQuoteCharacters < 1)
+        {
+            failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.MinQuoteCharacters)} must be at least 1.");
+        }
+
+        if (options.MaxQuoteCharacters < options.MinQuoteCharacters)
+        {
+            failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.MaxQuoteCharacters)} must not be less than {nameof(options.MinQuoteCharacters)}.");
+        }
+
         foreach (string agentName in options.PromptOverrides.Keys.Where(key => AgentCatalog.All.All(agent => agent.Name != key)))
         {
             failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.PromptOverrides)} names an unknown agent '{agentName}'.");

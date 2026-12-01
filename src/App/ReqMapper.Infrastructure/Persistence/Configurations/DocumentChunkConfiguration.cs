@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Ownership;
@@ -11,6 +13,15 @@ namespace ReqMapper.Infrastructure.Persistence.Configurations;
 /// </summary>
 internal sealed class DocumentChunkConfiguration : IEntityTypeConfiguration<DocumentChunk>
 {
+    // Chunks saved before sections were recorded get an empty list, which the model reads as "only Location is known".
+    private const string EmptySectionsSql = "'[]'::jsonb";
+
+    // Records compare by value, so two lists are the same when their sections are, in order.
+    private static readonly ValueComparer<IReadOnlyList<ChunkSection>> _sectionsComparer = new(
+        (left, right) => left == null ? right == null : right != null && left.SequenceEqual(right),
+        sections => sections.Aggregate(0, (hash, section) => HashCode.Combine(hash, section)),
+        sections => sections.ToList());
+
     public void Configure(EntityTypeBuilder<DocumentChunk> builder)
     {
         builder.ToTable("DocumentChunks");
@@ -38,5 +49,15 @@ internal sealed class DocumentChunkConfiguration : IEntityTypeConfiguration<Docu
             location.Property(l => l.PageNumber).HasColumnName("PageNumber");
             location.Property(l => l.SlideNumber).HasColumnName("SlideNumber");
         });
+
+        // One jsonb column: the sections are always read together with their chunk and never queried alone.
+        builder.Property(chunk => chunk.Sections)
+            .HasColumnType("jsonb")
+            .HasConversion(
+                sections => JsonSerializer.Serialize(sections, (JsonSerializerOptions?)null),
+                json => JsonSerializer.Deserialize<List<ChunkSection>>(json, (JsonSerializerOptions?)null) ?? new List<ChunkSection>(),
+                _sectionsComparer)
+            .HasDefaultValueSql(EmptySectionsSql)
+            .IsRequired();
     }
 }

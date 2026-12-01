@@ -1,0 +1,42 @@
+using ReqMapper.Domain.Documents;
+using ReqMapper.Domain.Planning;
+using ReqMapper.Domain.Projects;
+
+namespace ReqMapper.Application.Tests.TestData;
+
+/// <summary>Builds planning runs through the real domain method.</summary>
+internal static class PlanningRunBuilder
+{
+    public const int TopologyVersion = 1;
+    public const int MapParallelism = 3;
+
+    public static PlanningRun Running(ProjectId? projectId = null, int topologyVersion = TopologyVersion) =>
+        PlanningRun.Start(
+            ProjectBuilder.Owner,
+            projectId ?? ProjectId.New(),
+            [DocumentId.New(), DocumentId.New()],
+            MapParallelism,
+            topologyVersion,
+            ProjectBuilder.Now).Value;
+
+    public static PlanningRun Approved(ProjectId? projectId = null)
+    {
+        PlanningRun run = Running(projectId);
+        run.ApproveBlueprint(ProjectBuilder.Now);
+        return run;
+    }
+
+    public static PlanningRun AwaitingReview(ProjectId? projectId = null)
+    {
+        PlanningRun run = Running(projectId);
+        run.AwaitBlueprintReview(ProjectBuilder.Now);
+        return run;
+    }
+
+    public static PlanningRun Failed(ProjectId? projectId = null, string code = "ChunksNotAnalysed")
+    {
+        PlanningRun run = Running(projectId);
+        run.Fail(code, "message", ProjectBuilder.Now);
+        return run;
+    }
+}

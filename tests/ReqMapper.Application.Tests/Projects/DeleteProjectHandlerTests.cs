@@ -1,8 +1,10 @@
 using ReqMapper.Application.Documents;
+using ReqMapper.Application.Planning;
 using ReqMapper.Application.Projects;
 using ReqMapper.Application.Projects.DeleteProject;
 using ReqMapper.Application.Tests.TestData;
 using ReqMapper.Domain.Documents;
+using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
 using ReqMapper.Domain.Results;
 
@@ -12,13 +14,14 @@ public sealed class DeleteProjectHandlerTests
 {
     private readonly IProjectRepository _projects = Substitute.For<IProjectRepository>();
     private readonly IRequirementsDocumentRepository _documents = Substitute.For<IRequirementsDocumentRepository>();
+    private readonly IPlanningRunRepository _planningRuns = Substitute.For<IPlanningRunRepository>();
     private readonly IIngestionCancellation _cancellation = Substitute.For<IIngestionCancellation>();
     private readonly IDocumentFileStore _fileStore = Substitute.For<IDocumentFileStore>();
     private readonly IIngestionProgressPublisher _publisher = Substitute.For<IIngestionProgressPublisher>();
     private readonly DeleteProjectHandler _handler;
 
     public DeleteProjectHandlerTests() =>
-        _handler = new DeleteProjectHandler(_projects, _documents, _cancellation, _fileStore, _publisher);
+        _handler = new DeleteProjectHandler(_projects, _documents, _planningRuns, _cancellation, _fileStore, _publisher);
 
     [Fact]
     public async Task Deleting_a_project_removes_it_saves_and_deletes_every_document_file()
@@ -105,6 +108,21 @@ public sealed class DeleteProjectHandlerTests
         result.IsSuccess.ShouldBeTrue();
         _projects.Received(1).Remove(project);
         await _cancellation.DidNotReceiveWithAnyArgs().StopProcessingAsync(default, TestContext.Current.CancellationToken);
+        await _fileStore.DidNotReceiveWithAnyArgs().DeleteAsync(default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_project_with_a_running_planning_run_is_not_deleted()
+    {
+        Project project = ProjectBuilder.Valid();
+        GivenProject(project);
+        _planningRuns.HasRunningRunAsync(project.Id, Arg.Any<CancellationToken>()).Returns(true);
+
+        Result result = await _handler.HandleAsync(
+            new DeleteProjectCommand(project.Id.Value), TestContext.Current.CancellationToken);
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(PlanningRunErrors.ProjectHasActiveRun);
+        _projects.DidNotReceiveWithAnyArgs().Remove(default!);
         await _fileStore.DidNotReceiveWithAnyArgs().DeleteAsync(default, TestContext.Current.CancellationToken);
     }
 

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Matching;
+using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.SkillAliases;
 using ReqMapper.Agents.Tests.TestDoubles;
 
@@ -35,6 +36,50 @@ public sealed class RegistrationTests
         options.MaxRepairAttempts.ShouldBe(1);
         options.MaxSuggestionInputSkills.ShouldBe(200);
         options.PromptOverrides.ShouldBeEmpty();
+        options.MapParallelism.ShouldBe(4);
+        options.MapBatchSizePerWorker.ShouldBe(2);
+        options.MinQuoteCharacters.ShouldBe(12);
+        options.MaxQuoteCharacters.ShouldBe(600);
+    }
+
+    [Theory]
+    [InlineData(0, 2, 12, 600)]
+    [InlineData(17, 2, 12, 600)]
+    [InlineData(4, 0, 12, 600)]
+    [InlineData(4, 11, 12, 600)]
+    [InlineData(4, 2, 0, 600)]
+    [InlineData(4, 2, 12, 11)]
+    public void Startup_fails_when_a_planning_option_is_out_of_range(int mapParallelism, int batchSize, int minQuote, int maxQuote)
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.Configure<ReqMapperAgentsOptions>(options =>
+        {
+            options.MapParallelism = mapParallelism;
+            options.MapBatchSizePerWorker = batchSize;
+            options.MinQuoteCharacters = minQuote;
+            options.MaxQuoteCharacters = maxQuote;
+        });
+        services.AddReqMapperAgents();
+
+        Should.Throw<OptionsValidationException>(() => OptionsOf(services));
+    }
+
+    [Theory]
+    [InlineData(1, 1, 1, 1)]
+    [InlineData(16, 10, 12, 12)]
+    public void Startup_accepts_planning_options_on_their_boundaries(int mapParallelism, int batchSize, int minQuote, int maxQuote)
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.Configure<ReqMapperAgentsOptions>(options =>
+        {
+            options.MapParallelism = mapParallelism;
+            options.MapBatchSizePerWorker = batchSize;
+            options.MinQuoteCharacters = minQuote;
+            options.MaxQuoteCharacters = maxQuote;
+        });
+        services.AddReqMapperAgents();
+
+        OptionsOf(services).MapParallelism.ShouldBe(mapParallelism);
     }
 
     [Theory]
@@ -95,6 +140,22 @@ public sealed class RegistrationTests
         using IServiceScope scope = provider.CreateScope();
 
         scope.ServiceProvider.GetRequiredService<ISkillAliasSuggester>().ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void The_planning_workflow_resolves_from_a_scope_once_the_host_gives_its_four_ports()
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.AddSingleton(Substitute.For<IRequirementsDocumentSource>());
+        services.AddSingleton(Substitute.For<IPlanningCheckpointStore>());
+        services.AddSingleton(Substitute.For<IResourcePoolSource>());
+        services.AddSingleton(Substitute.For<ISkillAliasSource>());
+        services.AddReqMapperAgents().AddReqMapperAgents();
+
+        using ServiceProvider provider = services.BuildServiceProvider();
+        using IServiceScope scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>().TopologyVersion.ShouldBe(2);
     }
 
     [Fact]

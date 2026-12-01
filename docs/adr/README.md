@@ -14,14 +14,14 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0007 | [Claude Code workspace: rules, subagents, skills and hooks](0007-claude-code-workspace.md) | Superseded in part by 0022 and 0025 (hooks) |
 | 0008 | [Agent board as a workspace-neutral developer tool](0008-workspace-neutral-agent-board.md) | Accepted |
 | 0009 | [A UX designer agent designs screens before they are built](0009-ux-designer-role.md) | Proposed |
-| 0010 | [OpenAI-compatible endpoints, with a model chosen per agent](0010-openai-compatible-endpoints-with-per-agent-models.md) (supersedes 0003 in part) | Accepted |
+| 0010 | [OpenAI-compatible endpoints, with a model chosen per agent](0010-openai-compatible-endpoints-with-per-agent-models.md) (supersedes 0003 in part) | Accepted; superseded in part by 0030 |
 | 0011 | [Large-document ingestion pipeline](0011-large-document-ingestion-pipeline.md) | Accepted; superseded in part by 0014 (port shape) and 0019 (job state store) |
 | 0012 | [Single user in v1, with an ownership seam for many users later](0012-single-user-v1-with-ownership-seam.md) | Accepted |
 | 0013 | [Free-text skills matched through user-confirmed alias groups](0013-confirmed-skill-aliases-for-matching.md) | Accepted |
 | 0014 | [A deterministic planning workflow, where C# assigns and the LLM explains](0014-deterministic-planning-workflow-with-csharp-allocation.md) (supersedes 0011 in part, extends 0002) | Accepted |
 | 0015 | [External MCP tools, supplied by the host through a port](0015-external-mcp-tools-through-a-host-port.md) (extends 0002, 0010) | Accepted |
 | 0016 | [A knowledge base of reference projects, for precedents only](0016-knowledge-base-of-reference-projects.md) (extends 0010, 0011, 0012) | Proposed (deferred past v1) |
-| 0017 | [LLM configuration is opt-in and lives outside checked-in settings](0017-opt-in-llm-configuration-outside-checked-in-settings.md) (extends 0010) | Accepted |
+| 0017 | [LLM configuration is opt-in and lives outside checked-in settings](0017-opt-in-llm-configuration-outside-checked-in-settings.md) (extends 0010) | Accepted; superseded in part by 0030 |
 | 0018 | [Attribute selectors for components that enhance a native element](0018-attribute-selectors-for-components-on-native-elements.md) | Accepted |
 | 0019 | [PostgreSQL on localhost for the app database, with a shared local test server](0019-postgresql-on-localhost-for-the-app-database.md) (supersedes 0011 in part) | Accepted |
 | 0020 | [EF Core migration files are treated as generated code](0020-ef-core-migrations-are-generated-code.md) (extends 0006) | Accepted |
@@ -33,6 +33,10 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0026 | [Ingestion job state lives on the document row, with one cross-owner recovery query](0026-ingestion-job-state-on-the-document-row.md) (extends 0011, 0012, 0019) | Accepted |
 | 0027 | [Run the whole app from Docker Compose for demos, behind a same-origin nginx proxy](0027-run-the-whole-app-from-docker-compose-for-demos.md) (extends 0017, 0019) | Accepted |
 | 0028 | [Self-hosted web fonts come from Fontsource npm packages](0028-self-hosted-web-fonts-from-fontsource-packages.md) (extends 0027) | Accepted |
+| 0029 | [A pinned LiteLLM proxy in the app compose profile, with its own database and role](0029-litellm-proxy-in-the-app-compose-profile.md) (extends 0010, 0019, 0027) | Accepted |
+| 0030 | [Named model profiles over shared endpoints, with every LLM setting checked in except the key](0030-named-model-profiles-and-checked-in-llm-settings.md) (supersedes 0010 and 0017 in part) | Accepted |
+| 0031 | [Use the XHR HTTP backend for upload progress](0031-xhr-http-backend-for-upload-progress.md) | Accepted |
+| 0032 | [Evidence cites the section where the verified quote starts](0032-evidence-cites-the-section-where-the-quote-starts.md) (extends 0011, 0014) | Accepted |
 | 0033 | [Adapting third-party agent skills](0033-adapting-third-party-agent-skills.md) (extends 0007, 0009, 0022) | Accepted |
 | 0034 | [The ux-designer screenshots its own previews with playwright-core and installed Edge](0034-preview-screenshots-for-the-ux-designer.md) (extends 0009, 0022) | Accepted |
 | 0035 | [Project sections are child routes of a frame page, and every view has one scroll root](0035-project-sections-as-child-routes-with-one-scroll-root.md) (extends 0018) | Proposed |

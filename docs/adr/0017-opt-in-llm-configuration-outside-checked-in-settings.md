@@ -1,6 +1,8 @@
 # 0017. LLM configuration is opt-in and lives outside checked-in settings
 
-- **Status**: Accepted
+- **Status**: Accepted; superseded in part by
+  [ADR 0030](0030-named-model-profiles-and-checked-in-llm-settings.md) (non-secret LLM settings
+  are now checked in, and "not configured" means no key is set; starting without a model stands)
 - **Date**: 2026-11-27 (accepted by the user at Day 1 gate 1)
 - **Extends**: [ADR 0010](0010-openai-compatible-endpoints-with-per-agent-models.md) (not
   superseded: its endpoint, key and validation rules stand unchanged)

@@ -30,7 +30,7 @@ file in full and the code it calls. Read the backlog item and plan if they were 
 4. **Rules**: `csharp.md`, `angular.md`, `agent-framework.md`, `testing.md`, `no-shortcuts.md`.
    Any suppression, `any`, `!`, skipped test, magic value, debug output or commented-out code
    is a finding. `IgnoreQueryFilters` anywhere except `Persistence/Migrations/` and
-   `IngestionRecoveryQueries.cs` is a must-fix: owner filters stay on (ADR 0012, ADR 0026).
+   `IngestionRecoveryQueries.cs` and `PlanningRecoveryQueries.cs` is a must-fix: owner filters stay on (ADR 0012, ADR 0026).
 5. **Tests**: every new behaviour and edge case covered; names read as specifications; mocks
    only at ports; no real LLM, network or clock.
 6. **Readability and docs**: domain names; a newcomer can follow the main flow; codebase tour,

@@ -33,6 +33,7 @@ import { ProjectFormStore } from '../../data-access/project-form.store';
 import { UploadLeaveGuard } from '../../data-access/upload-leave-guard.store';
 import { formatSize } from '../../format-size';
 import { type ProjectDraft } from '../../models/project.model';
+import { PlanningSectionComponent } from '../planning-section/planning-section.component';
 import { ProjectDetailFocus } from './project-detail-focus';
 
 /**
@@ -52,6 +53,7 @@ import { ProjectDetailFocus } from './project-detail-focus';
     FitPanel,
     LoadingState,
     PasteTextFormComponent,
+    PlanningSectionComponent,
     ProjectFormComponent,
     ProjectHeaderComponent,
     RouterLink,
@@ -107,6 +109,10 @@ export class ProjectDetailPageComponent {
   /** The one persistent live region: the loading label, then what the announcer says. */
   protected readonly liveAnnouncement = computed(() =>
     this.isLoading() ? this.loadingLabel : this.announcer.message(),
+  );
+  /** Planning needs at least one document whose text is ready. */
+  protected readonly hasReadyDocuments = computed(() =>
+    this.rows.rows().some((row) => row.stage === 'ready'),
   );
   protected readonly acceptedExtensions = computed(
     () => this.form.rules()?.acceptedFileExtensions.join(',') ?? '',

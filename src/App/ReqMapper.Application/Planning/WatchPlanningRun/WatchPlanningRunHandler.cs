@@ -1,0 +1,83 @@
+using System.Runtime.CompilerServices;
+using ReqMapper.Application.Progress;
+using ReqMapper.Domain.Planning;
+using ReqMapper.Domain.Results;
+
+namespace ReqMapper.Application.Planning.WatchPlanningRun;
+
+/// <summary>
+/// Opens a stream of a run's states: first its saved state (so a client that reconnects gets the current
+/// one), then every saved change until the run waits for the user or ends (anything but Running). NotFound
+/// is returned before any stream exists. The handler subscribes before it reads the saved state, so a change
+/// in between is not lost; at worst a state repeats. A state older than the one already sent is dropped.
+/// The caller must enumerate the stream, which releases the subscription when it ends.
+/// </summary>
+public sealed class WatchPlanningRunHandler(
+    IPlanningRunRepository runs, IPlanningProgressFeed feed, PlanningRunPresenter presenter)
+{
+    public async Task<Result<IAsyncEnumerable<PlanningRunResponse>>> HandleAsync(
+        WatchPlanningRunQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        // An empty GUID cannot be an ID, and no run can have it.
+        if (query.RunId == Guid.Empty)
+        {
+            return Result.Failure<IAsyncEnumerable<PlanningRunResponse>>(PlanningRunErrors.RunNotFound);
+        }
+
+        ProgressSubscription<PlanningRunResponse> subscription = feed.Subscribe(new PlanningRunId(query.RunId));
+        bool handedToStream = false;
+        try
+        {
+            Result<PlanningRun> found = await runs.FindInProjectAsync(query.ProjectId, query.RunId, cancellationToken);
+            if (found.IsFailure)
+            {
+                return Result.Failure<IAsyncEnumerable<PlanningRunResponse>>(found.Errors);
+            }
+
+            PlanningRunResponse snapshot = await presenter.ViewAsync(found.Value, cancellationToken);
+            handedToStream = true;
+            return Result.Success(StreamAsync(snapshot, subscription, cancellationToken));
+        }
+        finally
+        {
+            if (!handedToStream)
+            {
+                await subscription.DisposeAsync();
+            }
+        }
+    }
+
+    private static async IAsyncEnumerable<PlanningRunResponse> StreamAsync(
+        PlanningRunResponse snapshot,
+        ProgressSubscription<PlanningRunResponse> subscription,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await using (subscription)
+        {
+            yield return snapshot;
+            if (snapshot.IsFinished)
+            {
+                yield break;
+            }
+
+            DateTimeOffset latest = snapshot.UpdatedAt;
+            await foreach (PlanningRunResponse update in subscription.ReadAllAsync(cancellationToken))
+            {
+                // Published before the snapshot was read, so the snapshot already includes it.
+                if (update.UpdatedAt < latest)
+                {
+                    continue;
+                }
+
+                latest = update.UpdatedAt;
+                yield return update;
+                if (update.IsFinished)
+                {
+                    yield break;
+                }
+            }
+        }
+    }
+}

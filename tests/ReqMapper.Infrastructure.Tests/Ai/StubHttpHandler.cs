@@ -52,6 +52,17 @@ internal static class Reply
             "application/json"),
     };
 
+    /// <summary>A streamed (server-sent events) answer carrying <paramref name="content"/> in one chunk.</summary>
+    public static HttpResponseMessage ChatStream(string content)
+    {
+        string chunk = $$"""{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{"role":"assistant","content":{{JsonSerializer.Serialize(content)}}},"finish_reason":null}]}""";
+
+        return new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent($"data: {chunk}\n\ndata: [DONE]\n\n", Encoding.UTF8, "text/event-stream"),
+        };
+    }
+
     /// <summary>An error status. <c>Retry-After: 0</c> keeps the SDK's own retries instant.</summary>
     public static HttpResponseMessage Status(HttpStatusCode status)
     {
