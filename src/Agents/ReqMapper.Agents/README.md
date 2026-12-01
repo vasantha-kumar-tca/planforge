@@ -82,20 +82,21 @@ The library options, `ReqMapperAgentsOptions`, bind to the `ReqMapperAgents` con
 section and are validated at startup. The keys and their meaning are in
 [plan §3.4](../../../docs/plans/agentic-architecture.md#34-configuration-host-v1).
 
-## Ports: what the host implements (planned)
+## Ports: what the host implements
 
 Ports are interfaces in `ReqMapper.Agents.Abstractions`. The host implements them with its own
 data and registers them; the library has its own contract records, so no host type crosses the
-boundary.
+boundary. Status is "required" (the host must register it), "optional" or "planned" (the
+interface does not exist yet).
 
-| Port | Provides | Decision |
-|---|---|---|
-| `IResourcePoolSource` | The resource pool: members, skills, capacity | [ADR 0002](../../../docs/adr/0002-reusable-agents-library.md) |
-| `IPlanningCheckpointStore` | Saves workflow checkpoints after every superstep and loads the latest one to resume | [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
-| `IRequirementsDocumentSource` | Paged reads of a project's requirements chunks (`CountChunksAsync`, `ReadChunksAsync`) | [ADR 0011](../../../docs/adr/0011-large-document-ingestion-pipeline.md), [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
-| `IExternalToolSource` | Optional. Allow-listed external tools (e.g. MCP) as `ExternalTool(SourceName, AIFunction, AllowedUrlHosts)`. The Null Object default, `NoExternalToolSource`, offers none | [ADR 0015](../../../docs/adr/0015-external-mcp-tools-through-a-host-port.md) |
-| `ISkillAliasSource` | Skill alias groups the user has confirmed, used by skill matching | [ADR 0013](../../../docs/adr/0013-confirmed-skill-aliases-for-matching.md) |
-| `ISkillNameNormaliser` (available) | `string ToKey(string skillName)`: turns a skill name the LLM produced into the host's skill key | [ADR 0013](../../../docs/adr/0013-confirmed-skill-aliases-for-matching.md) |
+| Port | Status | Provides | Decision |
+|---|---|---|---|
+| `IResourcePoolSource` | required | The resource pool: members, skills, capacity | [ADR 0002](../../../docs/adr/0002-reusable-agents-library.md) |
+| `IPlanningCheckpointStore` | required | Saves workflow checkpoints after every superstep and loads the latest one to resume | [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
+| `IRequirementsDocumentSource` | required | Paged reads of a project's requirements chunks (`CountChunksAsync`, `ReadChunksAsync`) | [ADR 0011](../../../docs/adr/0011-large-document-ingestion-pipeline.md), [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
+| `IExternalToolSource` | planned | Optional. Allow-listed external tools (e.g. MCP) as `ExternalTool(SourceName, AIFunction, AllowedUrlHosts)`. The Null Object default, `NoExternalToolSource`, offers none | [ADR 0015](../../../docs/adr/0015-external-mcp-tools-through-a-host-port.md) |
+| `ISkillAliasSource` | required | Skill alias groups the user has confirmed, used by skill matching | [ADR 0013](../../../docs/adr/0013-confirmed-skill-aliases-for-matching.md) |
+| `ISkillNameNormaliser` | required | `string ToKey(string skillName)`: turns a skill name the LLM produced into the host's skill key | [ADR 0013](../../../docs/adr/0013-confirmed-skill-aliases-for-matching.md) |
 
 The library wraps every external tool in a guard before any agent sees it (timeouts, call caps,
 URL host checks).
