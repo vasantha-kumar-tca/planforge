@@ -59,6 +59,8 @@ services:
       DATABASE_URL: postgresql://litellm:${REQMAPPER_LITELLM_POSTGRES_PASSWORD:-litellm-dev-only}@postgres:5432/litellm
       STORE_MODEL_IN_DB: "True"
       LITELLM_MIGRATION_DIR: /tmp/litellm-migrations
+      # Full prompts in the LiteLLM Logs UI for debugging; document text is stored there, local dev only.
+      MAX_STRING_LENGTH_PROMPT_IN_DB: ${REQMAPPER_LITELLM_MAX_PROMPT_LOG_CHARS:-100000}
     ports:
       # Loopback only: the admin UI and the API are never reachable from the network.
       - "127.0.0.1:${REQMAPPER_LITELLM_PORT:-4000}:4000"

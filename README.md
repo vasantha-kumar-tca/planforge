@@ -83,6 +83,7 @@ in its admin UI, and the app uses a virtual key. Plain `docker compose up -d --w
 - For `dotnet run` on the host: `docker compose --profile app up -d --wait litellm` starts only PostgreSQL, the setup
   step and the proxy. Never use `--no-deps` for `litellm`: it skips the key check.
 - API requests need a valid key (401 otherwise); only the health checks under `/health/` and the login page `/ui` answer without one. The port is bound to `127.0.0.1`; change it with `REQMAPPER_LITELLM_PORT`.
+- Prompts are stored in full (up to 100000 characters) in the LiteLLM Logs UI; change the limit with `REQMAPPER_LITELLM_MAX_PROMPT_LOG_CHARS`.
 - The image is pinned by tag and digest in [compose.yaml](compose.yaml). Upgrades verify the signature first
   ([docs/dependencies/litellm-proxy-image.md](docs/dependencies/litellm-proxy-image.md)).
 
