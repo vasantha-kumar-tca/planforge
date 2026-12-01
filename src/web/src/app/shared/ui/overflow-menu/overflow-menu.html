@@ -1,0 +1,29 @@
+<button
+  #trigger
+  rmIconButton
+  type="button"
+  aria-haspopup="menu"
+  [label]="label()"
+  [attr.aria-expanded]="isOpen()"
+  [attr.aria-controls]="isOpen() ? menuId : null"
+  (click)="toggle()"
+  (keydown)="onTriggerKeydown($event)"
+>
+  <rm-icon name="more" />
+</button>
+@if (isOpen()) {
+  <div
+    class="menu"
+    role="menu"
+    tabindex="-1"
+    [id]="menuId"
+    [attr.aria-label]="label()"
+    (keydown)="onMenuKeydown($event)"
+  >
+    @for (item of items(); track item.id) {
+      <button #menuItem class="item" type="button" role="menuitem" (click)="pick(item.id)">
+        {{ item.label }}
+      </button>
+    }
+  </div>
+}

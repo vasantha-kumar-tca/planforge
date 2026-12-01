@@ -435,8 +435,8 @@ test-results/
 .AppleDouble
 .LSOverride
 
-# Icon must end with two \r
-Icon
+# Custom folder icon file: the name ends with a carriage return (\r)
+Icon[\r]
 
 
 # Thumbnails

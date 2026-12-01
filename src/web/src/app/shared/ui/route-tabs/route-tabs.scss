@@ -1,0 +1,59 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.track {
+  display: flex;
+  gap: var(--space-half);
+  width: max-content;
+  max-width: 100%;
+  margin: 0;
+  padding: var(--space-half);
+  overflow-x: auto;
+  border: var(--size-border) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  list-style: none;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-control-height-compact);
+  padding: 0 var(--space-4);
+  border: var(--size-border) solid transparent;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-regular);
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  // The track clips, so the ring is drawn inside the pill.
+  &:focus-visible {
+    outline-offset: var(--size-focus-offset-inset);
+    text-decoration: none;
+  }
+
+  &.current {
+    border-color: var(--color-divider);
+    background: var(--color-tab-selected);
+    color: var(--color-text);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  @media (forced-colors: active) {
+    &.current {
+      border-color: Highlight;
+      color: Highlight;
+    }
+  }
+}

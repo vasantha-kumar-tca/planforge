@@ -1,0 +1,59 @@
+:host {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-icon-button);
+  height: var(--size-icon-button);
+  padding: 0;
+  // Always a border, transparent here, so the button stays visible in forced-colors mode.
+  border: var(--size-border) solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-easing-standard),
+    color var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+:host(:hover),
+:host(:active) {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+:host([aria-disabled='true']) {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+// Opens below the button so a sticky table header never covers it.
+.tooltip {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + var(--space-1));
+  left: 50%;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xs);
+  background: var(--color-tooltip);
+  color: var(--color-on-tooltip);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-tight);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: auto;
+
+  // No hover, no tooltip: the aria-label is the name.
+  @media (hover: none) {
+    display: none;
+  }
+
+  @media (forced-colors: active) {
+    border: var(--size-border) solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}

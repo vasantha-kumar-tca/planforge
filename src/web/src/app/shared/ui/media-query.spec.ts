@@ -4,8 +4,27 @@ import {
   runInInjectionContext,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MEDIUM_AND_UP_QUERY, matchesMedia } from './media-query';
+import {
+  MEDIUM_AND_UP_QUERY,
+  SOURCE_QUERY,
+  ULTRAWIDE_QUERY,
+  WIDE_PANEL_QUERY,
+  matchesMedia,
+} from './media-query';
 import { registeredMediaListenerCount, setViewport } from './testing/viewport.testing';
+
+// These strings mirror the Sass variables in src/styles/_breakpoints.scss. A test cannot read Sass,
+// so a changed breakpoint has to be changed in both places and here.
+describe('breakpoint queries', () => {
+  it.each([
+    ['MEDIUM_AND_UP_QUERY', MEDIUM_AND_UP_QUERY, '(min-width: 600px)'],
+    ['WIDE_PANEL_QUERY', WIDE_PANEL_QUERY, '(min-width: 1200px)'],
+    ['SOURCE_QUERY', SOURCE_QUERY, '(min-width: 1440px)'],
+    ['ULTRAWIDE_QUERY', ULTRAWIDE_QUERY, '(min-width: 1920px)'],
+  ])('%s is %s', (_name, query, expected) => {
+    expect(query).toBe(expected);
+  });
+});
 
 describe('matchesMedia', () => {
   afterEach(() => {

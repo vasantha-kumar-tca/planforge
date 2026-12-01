@@ -13,6 +13,10 @@ $ARGUMENTS
 
 Run from `src/web`: `npm run test:ci`. Specs live next to the file under test.
 
+Layout audit (ADR 0036) when the brief asks: serve the app (`npm start`, bounded, stop it after), then
+`node .claude/tools/preview-shots/audit-app.mjs [url] [--routes /projects,/skills]` (first
+`npm ci --prefix .claude/tools/preview-shots`). Exit 1 lists failed checks C1-C12; report them under `Checks:`.
+
 ## 1. Find the gaps
 
 From the acceptance criteria and the changed files, list user-visible behaviours and store

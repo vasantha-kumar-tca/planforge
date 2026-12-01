@@ -41,8 +41,6 @@ $ARGUMENTS
 | `<name>-page` | page (smart) | store state | navigation |
 | `<name>` | presentational, `features/<feature>/components/` or `shared/` | e.g. members (`MemberUtilisation[]`) | e.g. `memberSelected` (member ID) |
 
-The example names are illustrations only; use the DTO names from the plan's §3.
-
 **States**
 | State | When | What is shown |
 |---|---|---|
@@ -53,8 +51,8 @@ The example names are illustrations only; use the DTO names from the plan's §3.
 
 **Interactions**: each user action → visible result → which output or store method.
 
-**Keyboard and focus**: tab order; keys (Enter, Space, Escape, arrows); where focus goes after
-save, delete, dialog close and errors; what is announced through a live region.
+**Keyboard and focus**: tab order; keys; where focus goes after save, delete, dialog close and
+errors; what a live region announces.
 
 **Responsive**: layout at narrow (< 600 px), medium and wide widths; what stacks or collapses.
 
@@ -63,9 +61,8 @@ save, delete, dialog close and errors; what is announced through a live region.
 
 ## Acceptance checklist (section 6)
 
-Write each item so it can be checked by reading the templates and SCSS (`ux-review`) or by a
-DOM-level test (test-engineer). Nobody renders the screen in a browser, so layout items are
-judged from the templates and SCSS:
+Write each item so `ux-review` can check it from the templates and SCSS, or test-engineer from
+the DOM:
 
 - [ ] `<screen>`: every state in its table renders with the specified copy.
 - [ ] `<screen>`: the whole task can be done with the keyboard; focus order as specified.
@@ -81,4 +78,4 @@ judged from the templates and SCSS:
 - Presentational components never fetch data or decide business outcomes; they display what
   the page passes in and emit user intent.
 - Prefer existing `shared/` components and design-system patterns.
-- Wireframes show structure, not visual detail. Colours and sizes refer to tokens by name.
+- Wireframes show structure; colours and sizes refer to tokens by name.

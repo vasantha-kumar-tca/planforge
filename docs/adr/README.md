@@ -37,3 +37,8 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0030 | [Named model profiles over shared endpoints, with every LLM setting checked in except the key](0030-named-model-profiles-and-checked-in-llm-settings.md) (supersedes 0010 and 0017 in part) | Accepted |
 | 0031 | [Use the XHR HTTP backend for upload progress](0031-xhr-http-backend-for-upload-progress.md) | Accepted |
 | 0032 | [Evidence cites the section where the verified quote starts](0032-evidence-cites-the-section-where-the-quote-starts.md) (extends 0011, 0014) | Accepted |
+| 0033 | [Adapting third-party agent skills](0033-adapting-third-party-agent-skills.md) (extends 0007, 0009, 0022) | Accepted |
+| 0034 | [The ux-designer screenshots its own previews with playwright-core and installed Edge](0034-preview-screenshots-for-the-ux-designer.md) (extends 0009, 0022) | Accepted |
+| 0035 | [Project sections are child routes of a frame page, and every view has one scroll root](0035-project-sections-as-child-routes-with-one-scroll-root.md) (extends 0018) | Accepted |
+| 0036 | [Built screens are checked by a layout audit in a real browser](0036-layout-audit-of-built-screens-in-a-real-browser.md) (extends 0004, 0034) | Accepted |
+| 0037 | [Decorated Angular classes may have an empty body](0037-decorated-angular-classes-may-be-empty.md) (extends 0006) | Accepted |

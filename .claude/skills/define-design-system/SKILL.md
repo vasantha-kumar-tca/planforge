@@ -38,9 +38,8 @@ $ARGUMENTS
 ## Patterns
 One section per pattern: purpose, anatomy, states, keyboard, ARIA, copy rules, the
 shared/ component that implements it (or "not built yet").
-- Data table   - Form and validation messages   - Chip / tag (Mandated, Pool-Aligned,
-  Potential Gap)   - Utilisation bar   - Skill gap alert   - Streaming agent progress
-- Empty, loading and error states
+Examples: data table, form messages, chip (Mandated, Pool-Aligned, Potential Gap), utilisation
+bar, skill gap alert, streaming progress, empty/loading/error states.
 
 ## Change log
 | Date | Change | Feature |
@@ -51,8 +50,8 @@ shared/ component that implements it (or "not built yet").
 - Token names are the CSS custom property names, kebab-case with a category prefix
   (`--color-`, `--space-`, `--font-`, `--shadow-`, `--radius-`, `--motion-`). Use semantic
   names (`--color-status-overloaded`), not raw ones (`--red-500`), for anything a component uses.
-- Every text and UI colour pair states its contrast ratio; it must meet WCAG 2.2 AA
-  (4.5:1 text, 3:1 large text and UI components). Calculate it; do not estimate.
+- Every text and UI colour pair states its calculated contrast ratio (AA: 4.5:1 text, 3:1 large
+  text and UI parts).
 - Every status colour has a matching icon or text rule in its pattern.
-- A pattern describes behaviour, not business rules: "overloaded when the API says
-  so" (e.g. an `isOverloaded` field), never a threshold calculated in the UI.
+- A pattern describes behaviour, not business rules: "overloaded when the API says so", never a
+  threshold calculated in the UI.

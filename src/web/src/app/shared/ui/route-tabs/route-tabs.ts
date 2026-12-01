@@ -1,0 +1,26 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
+
+/** One tab: a visible name and the route it opens. */
+export interface RouteTab {
+  readonly label: string;
+  /** A router link, absolute or relative to the route of the page that shows the tabs. */
+  readonly link: string;
+}
+
+/**
+ * Segmented pill tabs for the views of one page. They are links, not an ARIA tab widget: each
+ * opens a route, and the current one carries `aria-current="page"`.
+ */
+@Component({
+  selector: 'rm-route-tabs',
+  imports: [RouterLink, RouterLinkActive],
+  templateUrl: './route-tabs.html',
+  styleUrl: './route-tabs.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class RouteTabs {
+  /** Names the navigation, for example "Project sections". */
+  readonly label = input.required<string>();
+  readonly tabs = input.required<readonly RouteTab[]>();
+}

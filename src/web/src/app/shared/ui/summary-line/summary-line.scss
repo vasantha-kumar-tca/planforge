@@ -1,0 +1,10 @@
+:host {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+  line-height: var(--size-control-height-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

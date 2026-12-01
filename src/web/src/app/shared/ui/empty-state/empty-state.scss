@@ -1,14 +1,12 @@
+// Flat: the view is already the sheet, so the empty state is not a card inside it.
 :host {
   display: block;
 }
 
 .panel {
-  padding: var(--space-5);
-  border: var(--size-border) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
+  padding: var(--space-6) var(--space-5);
   color: var(--color-text);
+  text-align: left;
 }
 
 .heading {
@@ -17,6 +15,7 @@
 
 .message {
   margin: 0 0 var(--space-4);
+  color: var(--color-text-muted);
 }
 
 .action:empty {
