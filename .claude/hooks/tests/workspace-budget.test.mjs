@@ -12,22 +12,51 @@ const KB = 1024;
 const read = (...parts) => fs.readFileSync(path.join(root, ...parts), 'utf8').replace(/\r\n/g, '\n');
 const bytes = (text) => Buffer.byteLength(text, 'utf8');
 
+const keyValue = /^([A-Za-z][\w-]*):\s*(.*)$/;
+
+// Parses the frontmatter subset used here: scalars, lists, nested mappings and lists of mappings (hooks:).
+function parseBlock(lines, start, indent) {
+  let i = start;
+  if (lines[i].text.startsWith('- ')) {
+    const list = [];
+    while (i < lines.length && lines[i].indent === indent && lines[i].text.startsWith('- ')) {
+      const rest = lines[i].text.slice(2).trim();
+      if (keyValue.test(rest)) {
+        lines[i] = { indent: indent + 2, text: rest };
+        const [map, next] = parseBlock(lines, i, indent + 2);
+        list.push(map);
+        i = next;
+      } else {
+        list.push(rest);
+        i += 1;
+      }
+    }
+    return [list, i];
+  }
+  const map = {};
+  while (i < lines.length && lines[i].indent === indent) {
+    const pair = keyValue.exec(lines[i].text);
+    assert.ok(pair, `frontmatter line is not key: value: ${lines[i].text}`);
+    i += 1;
+    if (pair[2] !== '') {
+      map[pair[1]] = pair[2].trim();
+    } else if (i < lines.length && lines[i].indent > indent) {
+      [map[pair[1]], i] = parseBlock(lines, i, lines[i].indent);
+    } else {
+      map[pair[1]] = [];
+    }
+  }
+  return [map, i];
+}
+
 function parseFrontmatter(text) {
   const match = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text);
   assert.ok(match, 'file has frontmatter');
-  const data = {};
-  let listKey = null;
-  for (const line of match[1].split('\n')) {
-    const item = /^\s+-\s+(.+)$/.exec(line);
-    if (item && listKey) {
-      data[listKey].push(item[1].trim());
-      continue;
-    }
-    const pair = /^([A-Za-z-]+):\s*(.*)$/.exec(line);
-    if (!pair) continue;
-    listKey = pair[2] === '' ? pair[1] : null;
-    data[pair[1]] = pair[2] === '' ? [] : pair[2].trim();
-  }
+  const lines = match[1]
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => ({ indent: /^ */.exec(line)[0].length, text: line.trim() }));
+  const [data] = lines.length ? parseBlock(lines, 0, 0) : [{}];
   return { data, body: match[2] };
 }
 
@@ -57,6 +86,15 @@ const rules = fs
 
 const agentByName = (name) => agents.find((agent) => agent.data.name === name);
 const ruleSize = (file) => rules.find((rule) => rule.file === file).size;
+
+test('parseFrontmatter reads nested mappings under hooks', () => {
+  const text =
+    '---\nname: x\nhooks:\n  PreToolUse:\n    - matcher: "Bash"\n      hooks:\n        - type: command\n          command: \'node "a b.mjs"\'\n          timeout: 15\nmodel: opus\n---\nbody';
+  const { data } = parseFrontmatter(text);
+  assert.equal(data.model, 'opus');
+  assert.equal(data.hooks.PreToolUse[0].matcher, '"Bash"');
+  assert.deepEqual(data.hooks.PreToolUse[0].hooks, [{ type: 'command', command: '\'node "a b.mjs"\'', timeout: '15' }]);
+});
 
 test('parseFrontmatter reads scalars and lists', () => {
   const { data, body } = parseFrontmatter('---\nname: x\nskills:\n  - a\n  - b\neffort: low\n---\nbody');
@@ -192,7 +230,7 @@ test('AC10 and user decisions: models and effort', () => {
     'scrum-master': { model: 'opus' },
     'solution-architect': { model: 'opus' },
     'code-reviewer': { model: 'opus' },
-    'ux-designer': { model: 'sonnet' },
+    'ux-designer': { model: 'opus' },
     'ai-agent-engineer': { model: 'sonnet' },
     'backend-dev': { model: 'sonnet' },
     'frontend-dev': { model: 'sonnet' },
@@ -221,10 +259,12 @@ function frontmatterProblems(text) {
   if (!match) return ['no frontmatter block'];
   const problems = [];
   for (const line of match[1].split('\n')) {
-    if (/^\s*(-\s|$)/.test(line)) continue;
-    const pair = /^([A-Za-z][\w-]*):(?: (.*))?$/.exec(line);
+    if (line.trim() === '') continue;
+    const isItem = line.trim().startsWith('- ');
+    const text = isItem ? line.trim().slice(2).trim() : line.trim();
+    const pair = /^([A-Za-z][\w-]*):(?: (.*))?$/.exec(text);
     if (!pair) {
-      problems.push(`not a key/value line: ${line.slice(0, 60)}`);
+      if (!isItem) problems.push(`not a key/value line: ${line.slice(0, 60)}`);
       continue;
     }
     const value = (pair[2] ?? '').trim();
@@ -241,6 +281,14 @@ test('frontmatterProblems flags an unquoted ": " and accepts quoted values', () 
   assert.equal(frontmatterProblems('no block').length, 1);
 });
 
+test('frontmatterProblems accepts nested hooks and flags a bad nested value', () => {
+  const nested =
+    '---\nname: x\nhooks:\n  PreToolUse:\n    - matcher: "Bash"\n      hooks:\n        - type: command\n          command: \'node "a.mjs"\'\n---\n';
+  assert.deepEqual(frontmatterProblems(nested), []);
+  const bad = nested.replace('command: \'node "a.mjs"\'', 'command: node: a.mjs');
+  assert.deepEqual(frontmatterProblems(bad), ['command: unquoted plain scalar contains ": " or " #"']);
+});
+
 test('frontmatter is valid YAML-like key/values with the required keys', () => {
   for (const agent of agents) {
     assert.deepEqual(frontmatterProblems(agent.text), [], agent.file);
@@ -250,5 +298,40 @@ test('frontmatter is valid YAML-like key/values with the required keys', () => {
   for (const skill of skills) {
     assert.deepEqual(frontmatterProblems(skill.text), [], skill.dir);
     for (const key of ['name', 'description']) assert.ok(skill.data[key], `${skill.dir}: ${key}`);
+  }
+});
+
+test('ux-designer has Bash only together with the preview-shots guard hook', () => {
+  const { data } = agentByName('ux-designer');
+  assert.match(data.tools, /\bBash\b/);
+  const entry = data.hooks.PreToolUse.find((candidate) => /\bBash\b/.test(candidate.matcher));
+  assert.ok(entry, 'PreToolUse entry matching Bash');
+  const commands = entry.hooks.map((hook) => hook.command);
+  assert.ok(commands.some((command) => command.includes('guard-preview-shots-command.mjs')), commands.join('; '));
+  assert.ok(fs.existsSync(path.join(claudeDir, 'hooks', 'guard-preview-shots-command.mjs')));
+});
+
+function adaptedFiles() {
+  const files = [];
+  for (const skill of skills) {
+    files.push(['.claude', 'skills', skill.dir, 'SKILL.md']);
+    const referenceDir = path.join(claudeDir, 'skills', skill.dir, 'reference');
+    if (fs.existsSync(referenceDir)) {
+      for (const file of fs.readdirSync(referenceDir).filter((name) => name.endsWith('.md'))) {
+        files.push(['.claude', 'skills', skill.dir, 'reference', file]);
+      }
+    }
+  }
+  return files.map((parts) => ({ file: parts.join('/'), text: read(...parts) })).filter(({ text }) => text.includes('Adapted from'));
+}
+
+test('ADR 0033: every file that says "Adapted from" names a 40-hex SHA listed in THIRD_PARTY_NOTICES.md', () => {
+  const notices = read('.claude', 'skills', 'THIRD_PARTY_NOTICES.md');
+  const adapted = adaptedFiles();
+  assert.ok(adapted.length >= 3, 'craft-visual-design, ux-review and web-interface-rules are adapted');
+  for (const { file, text } of adapted) {
+    const sha = /@([0-9a-f]{40})\b/.exec(text);
+    assert.ok(sha, `${file}: names a 40-hex commit SHA`);
+    assert.ok(notices.includes(sha[1]), `${file}: SHA ${sha[1]} appears in THIRD_PARTY_NOTICES.md`);
   }
 });

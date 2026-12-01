@@ -1,0 +1,8 @@
+{
+  "name": "preview-shots",
+  "private": true,
+  "type": "module",
+  "description": "Screenshots of the ux-designer's HTML previews (ADR 0034). Not part of the application.",
+  "engines": { "node": ">=24" },
+  "dependencies": { "playwright-core": "1.65.1" }
+}

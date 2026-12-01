@@ -5,14 +5,15 @@ context: fork
 agent: ux-designer
 ---
 
+Adapted from https://github.com/anthropics/knowledge-work-plugins@0f9465302d18cc503f46846404d270678dc2e971 (design/skills/design-critique/SKILL.md), Apache-2.0. Changed by ReqMapper: trimmed and restated for an enterprise Angular tool.
+
 # UX review
 
 ## Task
 
 $ARGUMENTS
 
-Read-only: do not create or edit any file, including the spec. Spec changes are proposed in the
-report.
+Read-only: edit no file, including the spec; propose spec changes in the report.
 
 ## Gather
 
@@ -20,11 +21,13 @@ Read the feature's spec in `docs/ux/`, `docs/ux/design-system.md`, and every cha
 `.html`, `.scss` and `.ts` file under `src/web/src/app/features/<feature>/` and
 `src/web/src/app/shared/`, plus `src/web/src/styles.scss`. Use the file list in your brief.
 
-You read code; you cannot render the screens. Judge layout at each width from the template
-structure and the SCSS (grid, flex, media queries), and say so in the checklist result.
+You read code; you cannot render built screens. Judge layout per width from templates and SCSS
+(grid, flex, media queries) and say so.
 
 ## Check, in this order
 
+0. **First impression (5 seconds)**: what the eye sees first, whether that is right, whether the
+   screen's purpose is clear.
 1. **Spec conformance**: every screen, region, component split, state, interaction, focus rule
    and copy string in the spec is present. Every item in the spec's acceptance checklist passes.
 2. **Accessibility (WCAG 2.2 AA)**: semantic elements, labelled controls, keyboard access and
@@ -36,6 +39,10 @@ structure and the SCSS (grid, flex, media queries), and say so in the checklist 
    error messages with a way forward, help where a step is unclear.
 4. **Boundaries**: no business calculation in templates or components; values shown come from
    the API; no hard-coded colours or sizes outside tokens.
+5. **Hierarchy and consistency**: reading order, emphasis, tokens, like elements behaving alike.
+   Label each finding Critical, Moderate or Minor (must fix, should fix, nice to have).
+
+HTML, CSS and form rules: `.claude/skills/ux-review/reference/web-interface-rules.md`.
 
 ## Output
 

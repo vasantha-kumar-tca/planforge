@@ -13,12 +13,10 @@ $ARGUMENTS
 
 ## Steps
 
-1. Read the backlog item, the plan (especially §3 Contracts) and `docs/product/blueprint.md`.
-   Find the module this feature belongs to (Resource Pool Manager, Guided Planning Wizard,
-   What-If chat, Executive Deck).
-2. Read `docs/ux/` for specs of neighbouring features, so routes and navigation stay consistent.
-   If `docs/ux/` does not exist yet, this is the first UI feature: create the folder with this
-   spec, and create `docs/ux/design-system.md` with `define-design-system`.
+1. Read the backlog item, the plan (§3 Contracts) and `docs/product/blueprint.md`; find the
+   feature's module (Resource Pool Manager, Guided Planning Wizard, What-If chat, Executive Deck).
+2. Read neighbouring specs in `docs/ux/` so routes and navigation stay consistent. If it does
+   not exist, this is the first UI feature: create it with this spec and `define-design-system`.
 3. Create or update `docs/ux/<feature>.md` with the template below. This skill fills sections
    1 to 4; `create-wireframe` fills section 5 and the checklist.
 4. Take the user role from the backlog item. If it is not there, list it under section 7 as an
@@ -72,6 +70,5 @@ flowchart LR
 ## Rules
 
 - Routes follow `features/<feature>/` lazy routes; one routed page per screen.
-- Name screens and steps in the domain's words. No invented features beyond the backlog item.
-- Long-running agent steps show progress and can be left and resumed if the plan supports it;
-  say so explicitly if it does not.
+- Use the domain's words; add no features beyond the backlog item.
+- Long-running agent steps show progress and can be resumed; say so if the plan does not allow it.

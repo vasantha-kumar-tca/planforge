@@ -22,6 +22,7 @@
       "Bash(git show:*)",
       "Bash(git branch:*)",
       "Bash(git switch:*)",
+      "Bash(node .claude/tools/preview-shots/shoot.mjs:*)",
       "PowerShell(dotnet build:*)",
       "PowerShell(dotnet test:*)",
       "PowerShell(dotnet format:*)",
