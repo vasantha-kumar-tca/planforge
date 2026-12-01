@@ -83,6 +83,54 @@ requirement. Each cell gives light, then dark.
 `--color-tag-preferred`, `--color-tag-pool-aligned`, `--color-tag-recommended` (origin tags;
 each needs a value in both modes, a calculated ratio and an icon or text rule before use).
 
+#### Proposed for redesign (approved direction D)
+
+**Status: proposed.** The user chose direction D, Meridian Violet, on 2026-12-01
+([redesign.md §9.1](redesign.md#91-chosen-d--meridian-violet),
+[preview](visual-directions/redesign-d-meridian-violet.html)). These are the final colour values
+for that direction. They replace the values in the tables above when `frontend-dev` builds the
+redesign; until then the tables above stay as they are and describe the current `styles.scss`.
+Names marked *new* are added to `styles.scss`; the preview name is in brackets. Ratios are
+rounded down to one decimal, light / dark.
+
+| Token | Light | Dark | Use | Contrast, light / dark (against) |
+|---|---|---|---|---|
+| `--color-background` (`--canvas`) | `#F5F3FF` | `#0F0D17` | lavender canvas around the sheet | n/a |
+| `--color-surface` (`--surface`) | `#FFFFFF` | `#16131F` | the sheet, panel, action bar, dialogs, menus, inputs | n/a |
+| `--color-surface-muted` (`--surface-muted`) | `#F8F7FD` | `#1E1A2B` | tab track, evidence quotes, drop zone, button and menu-item hover | n/a |
+| `--color-row-hover` (`--row-hover`) | `#FAF9FE` | `#1B1726` | table row hover | decorative |
+| `--color-row-selected` *new* (`--row-sel`) | `#EDE9FE` | `#2A2245` | selected row, with a 3 px inset `--color-primary` bar on the first cell | bar 4.7 / 8.0 |
+| `--color-tab-selected` *new* (`--tab-sel`) | `#EDE9FE` | `#2A2245` | current route tab fill (also weight 600 and a `--color-divider` edge) | see text rows |
+| `--color-text` (`--text`) | `#1A1530` | `#EEEBF8` | body text, headings, numbers | 17.5 / 15.5 (`--color-surface`); 16.0 / 16.3 (`--color-background`); 14.8 / 12.6 (`--color-row-selected`) |
+| `--color-text-muted`, `--color-text-subtle` (`--muted`) | `#57536B` | `#A9A3BF` | secondary text, layer and source columns, column headers, sidebar items | 7.3 / 7.5 (`--color-surface`); 6.7 / 7.9 (`--color-background`); 6.9 / 7.0 (`--color-surface-muted`); 6.1 / 6.1 (`--color-row-selected`) |
+| `--color-border` (`--border`) | `#E6E3F2` | `#2A2539` | row hairlines, tab-track edge | decorative |
+| `--color-divider` *new* (`--divider`) | `#D4CFE8` | `#3A3450` | sheet edge, dividers under sticky rows and above the action bar | decorative |
+| `--color-border-strong` (`--border-strong`) | `#77718C` | `#7A7390` | input and secondary-button edges, quiet badge, drop zone | 4.6 / 4.0 (`--color-surface`); 4.2 / 4.2 (`--color-background`) |
+| `--color-primary` (`--accent`) | `#7C3AED` | `#C4B5FD` | primary fill, brand mark, meter fill, checkbox accent | 5.6 / 9.9 as text on `--color-surface`; 5.1 / 10.4 on `--color-background`; 5.3 / 9.1 on `--color-surface-muted` |
+| `--color-primary-hover` (`--accent-hover`) | `#6D28D9` | `#DDD6FE` | primary fill on hover and active | 7.1 / 13.1 (`--color-on-primary` on it) |
+| `--color-on-primary` (`--on-accent`) | `#FFFFFF` | `#16131F` | label on `--color-primary` | 5.6 / 9.9 |
+| `--color-link` *new* (`--link`) | `#7C3AED` | `#C4B5FD` | links, weight 600 | as `--color-primary` as text |
+| `--color-focus-ring` (`--focus`) | `#7C3AED` | `#C4B5FD` | focus outline | 5.6 / 9.9 (`--color-surface`); 5.1 / 10.4 (`--color-background`); 5.3 / 9.1 (`--color-surface-muted`); 5.4 / 9.5 (`--color-row-hover`); 4.7 / 8.0 (`--color-row-selected`, `--color-tab-selected`); 3.4 / 5.0 (`--color-heat-at-capacity`) |
+| `--color-status-gap` (`--gap`) | `#9A3412` | `#FDBA74` | Potential gap and skill gap text and ⚠ icon | 6.3 / 9.2 (`--color-status-gap-surface`); 6.1 / 8.8 (`--color-tab-selected`, the Blueprint tab note icon) |
+| `--color-status-gap-surface` *new* (`--gap-surface`) | `#FFEDD5` | `#431407` | gap pill fill (coral, orange family, never pink) | text rule: ⚠ icon and the words "Potential gap" |
+| `--color-success` (`--success`) | `#15803D` | `#4ADE80` | Ready and done icons | 5.0 / 10.5 (`--color-surface`) |
+| `--color-tooltip` *new* (`--tip-bg`) | `#1A1530` | `#EEEBF8` | tooltip fill | n/a |
+| `--color-on-tooltip` *new* (`--tip-text`) | `#FFFFFF` | `#0F0D17` | tooltip text | 17.5 / 16.3 |
+| `--color-sidebar` *new* (`--sb`) | `#F5F3FF` | `#0F0D17` | sidebar and narrow top bar (same as the canvas) | text 16.0 / 16.3; muted 6.7 / 7.9 |
+| `--color-sidebar-text` *new* | `#1A1530` | `#EEEBF8` | current and hovered sidebar item | as `--color-text` |
+| `--color-sidebar-muted` *new* | `#57536B` | `#A9A3BF` | other sidebar items | as `--color-text-muted` on `--color-background` |
+| `--color-sidebar-current` *new* (`--sb-current`) | `#FFFFFF` | `#1E1A2B` | current sidebar item fill (also weight 600, divider edge, accent icon) | text 17.5 / 14.4; accent icon and focus 5.6 / 9.1 |
+| `--color-sidebar-divider` *new* (`--sb-divider`) | `#D4CFE8` | `#2A2539` | current item edge, drawer edge | decorative |
+| `--color-status-running`, `--color-status-at-capacity` | `#7C3AED` | `#C4B5FD` | follow `--color-primary` | as `--color-primary` |
+| `--color-backdrop` | `rgb(15 13 23 / 55%)` | `rgb(0 0 0 / 60%)` | scrim and dialog backdrop | decorative |
+
+Not changed by D: `--color-danger*`, `--color-success-surface`, `--color-status-available`,
+`--color-status-overloaded`, `--color-status-warning` and the heatmap fills keep their values.
+Their stated ratios still hold or improve: in light, the new surfaces (`#FFFFFF`, `#F8F7FD`) are
+lighter than the ones they were measured on, and in dark they are darker. The light canvas
+`#F5F3FF` is a little darker than `#F7F5F0` (luminance 0.907 against 0.914); none of those
+colours is used as text on the canvas.
+
 ### Spacing
 
 One scale in 4 px steps plus a half step. Use the token, never a raw value. "More air" comes from
@@ -730,4 +778,6 @@ Named now so the visual direction can show it. Band names, colours and field nam
 | 2026-11-28 | Proposed for Gate 1: value for `--color-status-running`; new tokens `--size-progress-height`, `--size-border-drop-zone`; patterns Progress bar, Processing status, File drop zone; form field Text area kind and number field `inputMode`; app shell nav link "Projects". | [Projects](projects.md) (Day 3a) |
 | 2026-11-30 | **Visual refresh, Direction C "Drafting Table"** (approved by the user). New colour values for light, and a dark variant that follows `prefers-color-scheme`; values for the reserved status colours (`available`, `at-capacity`, `overloaded`, `warning`) and a proposal for `--color-heat-*`; new tokens `--color-text-subtle`, `--color-row-hover`, `--color-danger-hover` dark value, `--space-half`, `--space-8`, `--size-header-height`, `--size-row-height`, `--size-row-height-compact`, `--size-heat-cell`, `--size-focus-offset-inset`, `--radius-xs`, `--font-family-display`, `--font-family-mono`, `--font-size-xs`, `--font-size-input`, `--font-weight-medium`, `--font-numeric`; changed values for `--font-size-*` (12/13/14/18/28 px), `--line-height-base` (1.57), `--radius-sm/md` (8/12 px), `--shadow-*`, `--motion-duration-fast` (140 ms), `--size-content-max` (80 rem), `--size-control-height*` unchanged (40/32 px), `--size-progress-height` (6 px), `--size-border-drop-zone` (1 px). Fonts: Inter 400/500/600 and Source Serif 4 600 (no 700), self-hosted. New patterns: Data table, Page header and panel, Utilisation heatmap (proposal). Changed patterns: app shell, button (quiet variant for table row actions), form field, error summary, record list (narrow form), skill chip (8 px rectangle), dialog, status message (one line), progress bar, processing status (two lines), file drop zone, empty/loading/error states (left-aligned in a panel). Behaviour, copy and ARIA are unchanged except as listed in the Data table pattern. | [Visual direction](visual-direction.md); [Resource pool](resource-pool.md) §5.1, [Projects](projects.md) §5.2 |
 | 2026-11-30 | From the UX review: dark `--color-row-hover` changes from `#2D2A25` to `#28251F` (contrast of muted text and quiet-button text stated); new global Forced colours list under Global rules. | [Visual direction](visual-direction.md) |
+| 2026-12-01 | **Proposed, not approved (redesign, pending the direction choice):** sidebar workspace shell; patterns Route tabs, Summary line, Review table (row actions on hover, focus or selection plus an overflow menu), Details panel (side column from 1200 px, sheet below), Action bar, Icon button with tooltip; one scroll root per view; Fit-to-screen panel retired. Token names and per-direction values in [redesign §10](redesign.md#10-design-system-changes). Values here stay unchanged until the user picks A, B or C. | [Redesign](redesign.md) |
+| 2026-12-01 | **Direction chosen: D, Meridian Violet** (Meridian's styles with a lighter violet from Signal). Final colour values proposed in "Proposed for redesign (approved direction D)" under Colour; new tokens `--color-row-selected`, `--color-tab-selected`, `--color-divider`, `--color-link`, `--color-status-gap-surface`, `--color-tooltip`, `--color-on-tooltip`, `--color-sidebar*`; changed values for background, surfaces, text, borders, primary, focus and success. Existing values stay until the redesign is built. | [Redesign §9.1](redesign.md#91-chosen-d--meridian-violet) |
 | 2026-11-30 | Draft (Gate 1): new pattern *Fit-to-screen panel* (`shared/ui/fit-panel/`); fit-to-screen media query `(min-width: 1024px) and (min-height: 640px)` with `$breakpoint-fit-height`; new size tokens `--size-fit-content-min` and `--size-sticky-head-offset`; App shell gains the "Skills" link and a fit-mode grid; Data table gains a sticky header inside a fit panel. No new colours. | [Skills](skills.md), [Resource pool](resource-pool.md), [Projects](projects.md) |

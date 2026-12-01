@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Direction B: Signal · ReqMapper redesign preview</title>
+<style>
+/* Direction B: Signal. Monochrome zinc, one violet accent, a stat strip with large numbers as the
+   focal point, a solid orange gap pill, 48 px rows. Contrast pairs: redesign.md §9.
+   Type: 4 sizes (12/14/18/24), 2 weights (400/600); a mono face for numbers and file metadata. */
+:root {
+  --sidebar: 15rem; --rail: 4.5rem; --panel: 20rem; --panel-wide: 28rem;
+  --row: 48px; --head: 36px; --ctl: 36px; --ibtn: 32px; --bar: 64px;
+  --r-ctl: 6px; --r-surf: 8px; --r-pill: 999px;
+  --fs-1: 12px; --fs-2: 14px; --fs-3: 18px; --fs-4: 24px;
+  --fw-1: 400; --fw-2: 600;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --gap-icon: var(--sp-2); /* one gap between every icon and its label */
+  --font: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+[data-theme="light"] {
+  --canvas: #FAFAFA; --surface: #FFFFFF; --surface-muted: #F4F4F5;
+  --text: #09090B; --muted: #52525B; --border: #E4E4E7; --divider: #D4D4D8; --border-strong: #71717A;
+  --accent: #6D28D9; --link: #6D28D9; --on-accent: #FFFFFF; --focus: #6D28D9;
+  --gap-fill: #C2410C; --on-gap: #FFFFFF; --success: #15803D;
+  --row-hover: #FAFAFA; --row-sel: #F5F3FF; --tip-bg: #09090B; --tip-text: #FAFAFA;
+  --sb: #FAFAFA; --sb-text: #09090B; --sb-muted: #52525B; --sb-current: #FFFFFF; --sb-accent: #6D28D9; --sb-divider: #E4E4E7;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --canvas: #09090B; --surface: #0C0C0E; --surface-muted: #18181B;
+  --text: #FAFAFA; --muted: #A1A1AA; --border: #27272A; --divider: #3F3F46; --border-strong: #71717A;
+  --accent: #A78BFA; --link: #A78BFA; --on-accent: #09090B; --focus: #A78BFA;
+  --gap-fill: #C2410C; --on-gap: #FFFFFF; --success: #4ADE80;
+  --row-hover: #131316; --row-sel: #1E1533; --tip-bg: #FAFAFA; --tip-text: #09090B;
+  --sb: #09090B; --sb-text: #FAFAFA; --sb-muted: #A1A1AA; --sb-current: #18181B; --sb-accent: #A78BFA; --sb-divider: #27272A;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr);
+  background: var(--surface); color: var(--text);
+  font-family: var(--font); font-size: var(--fs-2); line-height: 20px; font-weight: var(--fw-1);
+}
+h1, h2, h3, h4, p, dl, dd, figure, blockquote { margin: 0; }
+h1 { font-size: var(--fs-4); line-height: 32px; font-weight: var(--fw-2); letter-spacing: -0.01em; }
+h2, h3 { font-size: var(--fs-3); line-height: 24px; font-weight: var(--fw-2); }
+h4 { font-size: var(--fs-1); line-height: 16px; font-weight: var(--fw-2); color: var(--muted); }
+strong, th { font-weight: var(--fw-2); }
+button, input, textarea { font: inherit; color: inherit; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[tabindex="-1"]:focus { outline: none; }
+
+.preview { display: flex; align-items: center; gap: var(--sp-3); min-height: 36px; padding: 0 var(--sp-4); font-size: var(--fs-1); background: var(--surface-muted); border-bottom: 1px solid var(--divider); }
+.preview .pv-note { color: var(--muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.link { color: var(--link); font-weight: var(--fw-2); text-decoration: none; text-underline-offset: 3px; display: inline-flex; align-items: center; gap: var(--gap-icon); }
+.link:hover, .link:focus-visible { text-decoration: underline; }
+.link-arrow::after { content: "\2192"; opacity: 0; transform: translateX(-2px); }
+.link-arrow:hover::after, .link-arrow:focus-visible::after { opacity: 1; transform: none; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--gap-icon); height: var(--ctl); padding: 0 var(--sp-4); border-radius: var(--r-ctl); border: 1px solid var(--divider); background: var(--surface); color: var(--text); font-weight: var(--fw-2); line-height: 1; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.btn:hover { background: var(--surface-muted); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn-primary:hover { background: var(--accent); filter: brightness(1.1); }
+.btn-small { height: 28px; padding: 0 var(--sp-3); font-size: var(--fs-1); }
+.ibtn { position: relative; display: inline-grid; place-items: center; width: var(--ibtn); height: var(--ibtn); padding: 0; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--muted); cursor: pointer; }
+.ibtn:hover { background: var(--surface-muted); color: var(--text); }
+.ibtn .i { vertical-align: 0; }
+[data-tip]:hover::after, [data-tip]:focus-visible::after {
+  content: attr(data-tip); position: absolute; z-index: 30; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  padding: var(--sp-1) var(--sp-2); border-radius: var(--r-ctl); background: var(--tip-bg); color: var(--tip-text);
+  font-size: var(--fs-1); font-weight: var(--fw-1); line-height: 16px; white-space: nowrap; pointer-events: none;
+}
+
+.app { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.app[data-sidebar="rail"] { grid-template-columns: var(--rail) minmax(0, 1fr); }
+.skip { position: absolute; left: var(--sp-2); top: -100px; z-index: 60; background: var(--surface); color: var(--link); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-ctl); font-weight: var(--fw-2); }
+.skip:focus { top: var(--sp-2); }
+.topbar, .drawer-scrim, #drawer-close { display: none; }
+.sidebar { background: var(--sb); color: var(--sb-text); display: flex; flex-direction: column; min-height: 0; padding: var(--sp-3) var(--sp-2); border-right: 1px solid var(--sb-divider); }
+.sidebar :focus-visible, .topbar :focus-visible { outline-color: var(--sb-accent); outline-offset: -2px; }
+.brand { display: flex; align-items: center; gap: var(--sp-3); height: 40px; padding: 0 var(--sp-3); margin-bottom: var(--sp-4); font-weight: var(--fw-2); }
+.mark { width: 28px; height: 28px; border-radius: var(--r-ctl); background: var(--text); color: var(--surface); display: grid; place-items: center; font-family: var(--mono); font-size: var(--fs-1); font-weight: var(--fw-2); flex: none; }
+.nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.nav a, .sb-btn { position: relative; display: flex; align-items: center; gap: var(--gap-icon); height: 40px; padding: 0 var(--sp-3); border-radius: var(--r-ctl); color: var(--sb-muted); text-decoration: none; background: none; border: 1px solid transparent; cursor: pointer; width: 100%; text-align: left; }
+.nav a:hover, .sb-btn:hover { color: var(--sb-text); background: var(--sb-current); }
+.nav a[aria-current="page"] { color: var(--sb-text); background: var(--sb-current); border-color: var(--sb-divider); font-weight: var(--fw-2); }
+.nav a[aria-current="page"] .i { color: var(--sb-accent); }
+.short { display: none; }
+.sb-foot { margin-top: auto; padding-top: var(--sp-3); border-top: 1px solid var(--sb-divider); }
+.app[data-sidebar="rail"] .full, .app[data-sidebar="rail"] .sb-btn .label, .app[data-sidebar="rail"] .brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.app[data-sidebar="rail"] .brand { justify-content: center; padding: 0; }
+.app[data-sidebar="rail"] .nav a { flex-direction: column; justify-content: center; gap: 2px; height: 56px; padding: 0 2px; font-size: var(--fs-1); text-align: center; }
+.app[data-sidebar="rail"] .short { display: block; line-height: 16px; }
+.app[data-sidebar="rail"] .sb-btn { justify-content: center; padding: 0; }
+
+.workspace { min-width: 0; min-height: 0; display: grid; background: var(--surface); }
+.view { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; min-height: 0; }
+.vhead { display: flex; align-items: center; gap: var(--sp-3); height: 64px; padding: 0 var(--sp-5); background: var(--surface); }
+.crumb { display: flex; align-items: center; gap: var(--sp-2); color: var(--muted); }
+.vhead h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { color: var(--muted); white-space: nowrap; font-size: var(--fs-1); }
+.spacer { flex: 1; }
+/* Tabs sit on the header's baseline row, divider below */
+.tabs { display: flex; gap: var(--sp-5); padding: 0 var(--sp-5); background: var(--surface); border-bottom: 1px solid var(--divider); }
+.tabs a { position: relative; display: inline-flex; align-items: center; gap: var(--gap-icon); height: 44px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.tabs a:hover { color: var(--text); }
+.tabs a:focus-visible { outline-offset: -4px; }
+.tabs a[aria-current="page"] { color: var(--text); font-weight: var(--fw-2); }
+.tabs a[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
+.tab-note { display: inline-flex; align-items: center; gap: var(--gap-icon); height: 20px; padding: 0 var(--sp-2); border-radius: var(--r-pill); background: var(--surface-muted); color: var(--muted); font-size: var(--fs-1); font-weight: var(--fw-1); line-height: 1; }
+/* Stat strip: the one bold element of this direction */
+.sumbar { display: flex; align-items: center; gap: var(--sp-6); min-height: 88px; padding: 0 var(--sp-5); background: var(--surface); border-bottom: 1px solid var(--border); }
+.summary { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-6); margin: 0; padding: 0; list-style: none; color: var(--muted); }
+.summary li { display: grid; gap: 2px; font-size: var(--fs-1); line-height: 16px; }
+.summary .v { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: var(--fs-4); line-height: 32px; color: var(--text); font-weight: var(--fw-2); }
+.summary .s-gap .v { display: inline-flex; align-items: center; gap: var(--gap-icon); }
+.summary .s-gap .dot { width: 10px; height: 10px; border-radius: var(--r-pill); background: var(--gap-fill); }
+.sumbar h2 { margin-right: auto; }
+.vbody { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.content { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 var(--sp-5) var(--sp-6); scroll-padding-top: calc(var(--head) + var(--sp-2)); background: var(--surface); }
+.content-pad { padding-top: var(--sp-5); }
+
+.dt { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.dt th, .dt td { height: var(--row); padding: 0 var(--sp-3); vertical-align: middle; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--border); }
+/* Sticky header: opaque cells, divider drawn inside the sticky cell, above row content */
+.dt thead th { position: sticky; top: 0; z-index: 3; height: var(--head); background: var(--surface); background-clip: padding-box; color: var(--muted); font-size: var(--fs-1); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--divider); }
+.dt tbody th { font-weight: var(--fw-1); }
+.dt .n { text-align: right; }
+.dt tbody tr { cursor: pointer; }
+.dt tbody tr:hover > * { background: var(--row-hover); }
+.dt tbody tr.is-sel > * { background: var(--row-sel); }
+.dt tbody tr.is-sel > :first-child { box-shadow: inset 2px 0 0 var(--accent); }
+.c-check { width: 76px; text-align: center !important; }
+.check { display: inline-grid; place-items: center; width: 24px; height: 24px; cursor: pointer; vertical-align: middle; }
+.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.c-layer { width: 8.5rem; color: var(--muted); }
+.c-src { width: 8rem; color: var(--muted); }
+.c-hold { width: 4.75rem; }
+.c-why { color: var(--muted); }
+.c-act { width: 80px; text-align: right !important; overflow: visible !important; }
+/* Technology cell: name, then the status chip inline. The chip never shrinks; the name only truncates below 1280 px */
+.tech-cell { display: flex; align-items: center; gap: var(--gap-icon); min-width: 0; }
+.tech-cell .rowbtn { flex: 0 1 auto; min-width: 0; }
+.tech-cell .badge { flex: none; padding: 0 var(--sp-2); }
+.rowbtn { display: inline-block; max-width: 100%; padding: 0; border: 0; background: none; color: var(--text); font-weight: var(--fw-2); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.rowlink { color: var(--text); text-decoration: none; }
+.rowlink:hover, .rowlink:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.acts { display: inline-flex; align-items: center; gap: var(--sp-1); opacity: 0; vertical-align: middle; }
+.dt tr:hover .acts, .dt tr:focus-within .acts, .dt tr.is-sel .acts { opacity: 1; }
+@media (hover: none) { .acts { opacity: 1; } }
+.badge { display: inline-flex; align-items: center; gap: var(--gap-icon); height: 24px; padding: 0 var(--sp-3); border-radius: var(--r-pill); font-size: var(--fs-1); line-height: 1; vertical-align: middle; }
+.badge-gap { background: var(--gap-fill); color: var(--on-gap); font-weight: var(--fw-2); }
+.badge-quiet { color: var(--text); border: 1px solid var(--border-strong); }
+.ok { display: inline-flex; align-items: center; gap: var(--gap-icon); vertical-align: middle; }
+.ok .i { color: var(--success); }
+
+/* Head and foot stay put; only .panel-body scrolls (the one allowed second scroll area, spec section 4 L3) */
+.panel { min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border-left: 1px solid var(--divider); }
+.panel-head { flex: none; display: flex; align-items: center; gap: var(--sp-2); height: 56px; padding: 0 var(--sp-3) 0 var(--sp-5); border-bottom: 1px solid var(--border); }
+.panel-head h3 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--sp-5); display: grid; align-content: start; gap: var(--sp-5); }
+.facts { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: var(--sp-2) var(--sp-3); align-items: center; }
+.facts dt { color: var(--muted); font-size: var(--fs-1); }
+.facts dd { min-width: 0; }
+.panel p.why { max-width: 70ch; margin-top: var(--sp-2); }
+.ev-list { display: grid; gap: var(--sp-4); margin-top: var(--sp-2); }
+.ev-list blockquote { padding-left: var(--sp-3); border-left: 2px solid var(--accent); }
+/* File names break only at separators (a <wbr> after _ - . is added by the script), never mid-word */
+.ev-list figcaption { margin-top: var(--sp-1); font-family: var(--mono); font-size: var(--fs-1); color: var(--muted); overflow-wrap: break-word; }
+.ev-empty { color: var(--muted); margin-top: var(--sp-2); }
+.panel-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); background: var(--surface); border-top: 1px solid var(--divider); }
+.checkline { display: inline-flex; align-items: center; gap: var(--gap-icon); height: var(--ctl); cursor: pointer; }
+.checkline input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.scrim { display: none; }
+
+.docs-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); align-items: start; }
+.add h3 { margin-bottom: var(--sp-1); }
+.add .hint { color: var(--muted); }
+.drop { display: grid; justify-items: center; gap: var(--sp-2); margin: var(--sp-3) 0; padding: var(--sp-5); border: 1px dashed var(--border-strong); border-radius: var(--r-surf); text-align: center; color: var(--muted); }
+.field { display: grid; gap: var(--sp-1); margin-top: var(--sp-4); }
+.field label { font-weight: var(--fw-2); }
+.field textarea { min-height: 96px; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border-strong); border-radius: var(--r-ctl); background: var(--surface); resize: vertical; }
+.field .btn { justify-self: start; margin-top: var(--sp-2); }
+.empty { max-width: 70ch; display: grid; gap: var(--sp-2); }
+.empty p { color: var(--muted); }
+
+.actionbar { display: flex; align-items: center; gap: var(--sp-4); min-height: var(--bar); padding: 0 var(--sp-5); background: var(--surface); border-top: 1px solid var(--divider); }
+.progress { display: flex; align-items: center; gap: var(--sp-3); }
+.meter { width: 160px; height: 4px; border-radius: var(--r-pill); background: var(--border); overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--accent); }
+.bar-note { color: var(--muted); }
+
+/* Approve confirm: a modal dialog only when items are still open (spec section 6.4, open question 7 in section 13) */
+.confirm { width: min(32rem, calc(100% - 32px)); max-height: calc(100dvh - 64px); padding: 0; border: 1px solid var(--divider); border-radius: var(--r-surf); background: var(--surface); color: var(--text); box-shadow: 0 16px 40px rgba(9, 9, 11, .3); }
+.confirm::backdrop { background: rgba(9, 9, 11, .55); }
+.confirm-body { display: grid; gap: var(--sp-4); padding: var(--sp-5); }
+.confirm-body p { color: var(--muted); }
+.confirm-list { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
+.confirm-list li { display: flex; align-items: flex-start; gap: var(--gap-icon); }
+.confirm-list .i { margin-top: 2px; }
+.confirm-list .s-gap { font-weight: var(--fw-2); }
+.confirm-list .s-gap .i { color: var(--gap-fill); }
+.confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-3); }
+
+.menu { position: fixed; z-index: 50; min-width: 12rem; padding: var(--sp-1); margin: 0; list-style: none; background: var(--surface); border: 1px solid var(--divider); border-radius: var(--r-surf); box-shadow: 0 12px 32px rgba(9, 9, 11, .2); }
+.menu button { display: flex; align-items: center; width: 100%; height: var(--ctl); padding: 0 var(--sp-3); border: 0; border-radius: var(--r-ctl); background: none; text-align: left; cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: var(--surface-muted); outline-offset: -2px; }
+
+@media (max-width: 1439px) {
+  .c-src { display: none; }
+  /* Narrower panel and tighter gutters so Technology keeps its full name at 1280 px with the panel open */
+  :root { --panel: 19rem; }
+  .content { padding-left: var(--sp-3); padding-right: var(--sp-3); }
+  .dt.bp th, .dt.bp td { padding: 0 var(--sp-2); }
+  .dt.bp .c-check { width: 72px; }
+  .dt.bp .c-hold { width: 4rem; }
+  .dt.bp .c-act { width: 72px; }
+}
+@media (max-width: 1919px) { .c-why { display: none; } }
+/* Wide: Technology gets a fixed width and the table stops growing, so Why stays a readable line length */
+@media (min-width: 1920px) {
+  .dt.bp { width: min(100%, 92rem); }
+  .dt.bp .c-tech { width: 22rem; }
+}
+@media (min-width: 1200px) { .vbody.has-panel { grid-template-columns: minmax(0, 1fr) var(--panel); } }
+@media (min-width: 1920px) {
+  .vbody.has-panel { grid-template-columns: minmax(0, 1fr) var(--panel-wide); }
+  .vhead, .sumbar, .actionbar, .tabs { padding-left: var(--sp-6); padding-right: var(--sp-6); }
+  .content { padding-left: var(--sp-6); padding-right: var(--sp-6); }
+  .docs-grid { grid-template-columns: minmax(0, 72rem) 24rem; }
+}
+@media (min-width: 1024px) and (max-width: 1919px) { .docs-grid { grid-template-columns: minmax(0, 1fr) 22rem; } }
+@media (max-width: 1199px) {
+  .panel { position: fixed; z-index: 40; top: 0; right: 0; bottom: 0; width: min(28rem, 100%); }
+  .scrim { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(9, 9, 11, .55); }
+}
+@media (max-width: 599px) {
+  .preview .pv-note { display: none; }
+  .app, .app[data-sidebar] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .topbar { display: flex; align-items: center; gap: var(--sp-2); height: 48px; padding: 0 var(--sp-2); background: var(--sb); color: var(--sb-text); font-weight: var(--fw-2); border-bottom: 1px solid var(--sb-divider); }
+  .topbar .btn { height: 40px; border: 0; background: none; color: var(--sb-text); padding: 0 var(--sp-3); }
+  .sidebar { position: fixed; inset: 0 auto 0 0; width: min(18rem, 85vw); z-index: 45; visibility: hidden; transform: translateX(-100%); }
+  .app.drawer-open .sidebar { visibility: visible; transform: none; }
+  .app.drawer-open .drawer-scrim { display: block; position: fixed; inset: 0; z-index: 44; background: rgba(9, 9, 11, .55); }
+  .app[data-sidebar] .full, .app[data-sidebar] .brand-name, .app[data-sidebar] .sb-btn .label { position: static; width: auto; height: auto; clip: auto; overflow: visible; }
+  .app[data-sidebar] .short { display: none; }
+  .app[data-sidebar] .nav a { flex-direction: row; justify-content: flex-start; height: 44px; padding: 0 var(--sp-3); font-size: var(--fs-2); }
+  .app[data-sidebar] .brand { justify-content: flex-start; padding: 0 var(--sp-3); }
+  #drawer-close { display: inline-grid; margin-left: auto; color: var(--sb-text); }
+  .sb-foot { display: none; }
+  .vhead { height: 52px; padding: 0 var(--sp-2); gap: var(--sp-1); }
+  h1 { font-size: var(--fs-3); line-height: 24px; }
+  .crumb-text, .crumb-sep, .vhead .meta { display: none; }
+  .tabs { padding: 0 var(--sp-4); gap: var(--sp-4); }
+  .tab-note .long { display: none; }
+  .sumbar { min-height: 64px; padding: 0 var(--sp-4); gap: var(--sp-5); }
+  .summary { gap: var(--sp-5); }
+  .summary .v { font-size: var(--fs-3); line-height: 24px; }
+  .sumbar h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .content { padding: 0 0 var(--sp-5); }
+  .content-pad { padding: var(--sp-4); }
+  .actionbar { padding: 0 var(--sp-4); }
+  .meter, .long { display: none; }
+  .dt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .dt, .dt tbody { display: block; }
+  .dt tbody tr { position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr); grid-template-rows: 24px 24px; align-content: center; height: 64px; padding-right: var(--sp-4); border-bottom: 1px solid var(--border); }
+  .dt tbody tr > * { display: block; height: auto; padding: 0; border: 0; background: none !important; }
+  .dt.bp tbody tr > * { padding: 0; }
+  .dt.bp .c-check, .dt.bp .c-layer, .dt.bp .c-hold { width: auto; }
+  /* The status chip sits on the row's centre line at the right; rows with a chip reserve its width */
+  .dt.bp tbody tr.has-status { padding-right: calc(var(--sp-4) + 8rem); }
+  .dt.bp .tech-cell .badge { position: absolute; right: var(--sp-4); top: 50%; transform: translateY(-50%); }
+  .dt tbody tr:hover, .dt tbody tr.is-sel { background: var(--row-sel); }
+  .dt tbody tr.is-sel { box-shadow: inset 2px 0 0 var(--accent); }
+  .dt tbody tr.is-sel > :first-child { box-shadow: none; }
+  .dt .c-check { grid-row: 1 / 3; align-self: center; width: auto; }
+  .dt .c-layer { grid-column: 2; grid-row: 1; width: auto; font-size: var(--fs-1); line-height: 24px; }
+  .dt .c-tech { grid-column: 2; grid-row: 2; line-height: 24px; }
+  .dt .c-hold, .dt .c-src, .dt .c-why, .dt .c-act { display: none !important; }
+  .dt.pl tbody tr, .dt.dl tbody tr { grid-template-columns: minmax(0, 1fr) auto; padding-left: var(--sp-4); }
+  .dt .c-name { grid-column: 1; grid-row: 1; line-height: 24px; }
+  .dt .c-next, .dt .c-stage { grid-column: 1; grid-row: 2; line-height: 24px; }
+  .dt .c-size, .dt .c-weeks, .dt .c-docs, .dt .c-upd { display: none !important; }
+  .dt .c-act2 { grid-column: 2; grid-row: 1 / 3; align-self: center; width: auto; overflow: visible; }
+  .panel { top: auto; left: 0; width: 100%; max-height: 85dvh; border-left: 0; border-top: 1px solid var(--divider); border-radius: var(--r-surf) var(--r-surf) 0 0; }
+}
+@media (min-width: 600px) and (max-width: 1023px) { .c-upd { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar { transition: transform .15s ease; }
+  .acts, .link-arrow::after { transition: opacity .12s ease, transform .12s ease; }
+}
+@media (forced-colors: active) {
+  .badge-gap { border: 1px solid CanvasText; }
+  .tabs a[aria-current="page"]::after { background: Highlight; }
+  .acts { opacity: 1; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 1.8l6.8 12H1.2z"/><path d="M8 6.2v3.6M8 11.8v.2"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.8 3.5h4.4l1.5 1.5h6.5v8H1.8z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 14c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4"/><circle cx="11.8" cy="6" r="1.8"/><path d="M11.5 10c1.8 0 3 1.3 3 3.5"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 16 16"><path d="M1.8 1.8h6l6.4 6.4-6 6-6.4-6.4z"/><circle cx="5" cy="5" r="1"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></symbol>
+  <symbol id="i-side" viewBox="0 0 16 16"><rect x="1.8" y="2.5" width="12.4" height="11" rx="1.5"/><path d="M6 2.5v11"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M10.8 2.2l3 3L5.5 13.5l-3.6.6.6-3.6z"/><path d="M9.3 3.7l3 3"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="12.5" cy="8" r=".9"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 16 16"><path d="M2.5 5h10M10 2.5L12.5 5 10 7.5M13.5 11h-10M6 8.5L3.5 11 6 13.5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 16 16"><path d="M13 8H3M7 4L3 8l4 4"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 16 16"><path d="M8 10.5V2.5M4.8 5.5L8 2.3l3.2 3.2M2.5 10.5v3h11v-3"/></symbol>
+</svg>
+
+<div class="preview" role="region" aria-label="Preview controls">
+  <strong>Direction B · Signal</strong>
+  <span class="pv-note">Preview with sample data; behaviour is simplified (redesign.md). The theme switch is for the preview only: the app follows the system setting.</span>
+  <button type="button" class="btn btn-small" id="theme" aria-pressed="false">Dark mode</button>
+</div>
+
+<div class="app" data-sidebar="expanded">
+  <a class="skip" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <button type="button" class="btn" id="menu" aria-expanded="false" aria-controls="sidebar"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg>Menu</button>
+    <span>ReqMapper</span>
+  </header>
+  <div class="drawer-scrim" id="drawer-scrim"></div>
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">RM</span><span class="brand-name">ReqMapper</span>
+      <button type="button" class="ibtn" id="drawer-close" aria-label="Close menu"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <nav class="nav" aria-label="Main">
+      <ul>
+        <li><a href="#projects" data-go="projects" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg><span class="full">Projects</span><span class="short" aria-hidden="true">Projects</span></a></li>
+        <li><a href="#pool" data-go="pool"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg><span class="full">Resource pool</span><span class="short" aria-hidden="true">Pool</span></a></li>
+        <li><a href="#skills" data-go="skills"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg><span class="full">Skills</span><span class="short" aria-hidden="true">Skills</span></a></li>
+      </ul>
+    </nav>
+    <div class="sb-foot">
+      <button type="button" class="sb-btn" id="collapse" aria-expanded="true" aria-controls="sidebar"><svg class="i" aria-hidden="true"><use href="#i-side"/></svg><span class="label">Collapse sidebar</span></button>
+    </div>
+  </aside>
+
+  <main id="main" class="workspace" tabindex="-1">
+    <section class="view" id="view-project" aria-labelledby="h-project">
+      <header class="vhead">
+        <nav class="crumb" aria-label="Breadcrumb">
+          <a class="link" href="#projects" data-go="projects"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg><span class="crumb-text">Projects</span><span class="sr-only">Back to projects</span></a>
+          <span class="crumb-sep" aria-hidden="true">/</span>
+        </nav>
+        <h1 id="h-project" tabindex="-1">TalentFlow AI</h1>
+        <span class="meta num">16 weeks · 1 document</span>
+        <span class="spacer"></span>
+        <button type="button" class="ibtn" aria-label="Edit project TalentFlow AI" data-tip="Edit project" data-note="The project form opens here."><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+      </header>
+      <nav class="tabs" aria-label="Project sections">
+        <a href="#documents" data-tab="documents">Documents <span class="tab-note num">1</span></a>
+        <a href="#blueprint" data-tab="blueprint" aria-current="page">Blueprint <span class="tab-note"><span class="long">Needs review</span><span class="sr-only"> (needs review)</span><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg></span></a>
+        <a href="#plan" data-tab="plan">Plan</a>
+      </nav>
+
+      <div class="sumbar" data-sum="blueprint">
+        <h2 id="h-blueprint" tabindex="-1">Technology blueprint</h2>
+        <ul class="summary" id="bp-summary" aria-label="Blueprint summary"></ul>
+      </div>
+      <div class="sumbar" data-sum="documents" hidden>
+        <h2 id="h-documents" tabindex="-1">Documents</h2>
+        <ul class="summary"><li><span class="v">1</span>document</li><li><span class="v">1</span>ready</li></ul>
+      </div>
+      <div class="sumbar" data-sum="plan" hidden>
+        <h2 id="h-plan" tabindex="-1">Plan</h2>
+        <ul class="summary"><li>No plan yet</li></ul>
+      </div>
+
+      <div class="vbody" id="vbody">
+        <div class="content" id="content-project" data-scroll-root>
+          <div data-panel="blueprint">
+            <table class="dt bp">
+              <caption class="sr-only">Technology choices. Select a row to see its details and evidence.</caption>
+              <thead><tr>
+                <th scope="col" class="c-check">Reviewed</th>
+                <th scope="col" class="c-layer">Layer</th>
+                <th scope="col" class="c-tech">Technology</th>
+                <th scope="col" class="c-src">Source</th>
+                <th scope="col" class="c-hold n" title="Pool holders"><span aria-hidden="true">Holders</span><span class="sr-only">Pool holders</span></th>
+                <th scope="col" class="c-why">Why</th>
+                <th scope="col" class="c-act"><span class="sr-only">Actions</span></th>
+              </tr></thead>
+              <tbody id="bp-rows"></tbody>
+            </table>
+          </div>
+
+          <div data-panel="documents" class="content-pad" hidden>
+            <div class="docs-grid">
+              <table class="dt dl">
+                <caption class="sr-only">Requirements documents</caption>
+                <thead><tr><th scope="col" class="c-name">Name</th><th scope="col" class="c-size n" style="width:7rem">Size</th><th scope="col" class="c-stage" style="width:8rem">Stage</th><th scope="col" class="c-act2" style="width:56px"><span class="sr-only">Actions</span></th></tr></thead>
+                <tbody><tr>
+                  <th scope="row" class="c-name">TalentFlowAI_Sample_Project_Requirements.pdf</th>
+                  <td class="c-size n num">45.3 KB</td>
+                  <td class="c-stage"><span class="ok"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Ready</span></td>
+                  <td class="c-act2"><span class="acts"><button type="button" class="ibtn" aria-label="Delete TalentFlowAI_Sample_Project_Requirements.pdf" data-tip="Delete" data-note="The delete confirmation opens here."><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></span></td>
+                </tr></tbody>
+              </table>
+              <section class="add" aria-labelledby="h-add">
+                <h3 id="h-add">Add requirements</h3>
+                <p class="hint">Add files or paste text. Planning reads every document that is ready.</p>
+                <div class="drop"><svg class="i" aria-hidden="true"><use href="#i-upload"/></svg><p>Drag files here, or</p><button type="button" class="btn">Choose files</button></div>
+                <p class="hint">Accepted: .pdf, .docx, .pptx, .txt, .md. Up to 100 MB each.</p>
+                <div class="field"><label for="paste">Paste requirements text</label><textarea id="paste" rows="4"></textarea><button type="button" class="btn">Add text</button></div>
+              </section>
+            </div>
+          </div>
+
+          <div data-panel="plan" class="content-pad" hidden>
+            <div class="empty"><p>The plan appears after you approve the blueprint.</p><a class="link link-arrow" href="#blueprint" data-tab="blueprint">Go to the blueprint</a></div>
+          </div>
+        </div>
+
+        <div class="scrim" id="scrim" hidden></div>
+        <aside class="panel" id="details" aria-labelledby="d-h" hidden>
+          <div class="panel-head">
+            <h3 id="d-h" tabindex="-1"></h3>
+            <button type="button" class="ibtn" id="d-close" aria-label="Close details" data-tip="Close details"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+          </div>
+          <div class="panel-body">
+            <dl class="facts">
+              <dt>Technology</dt><dd id="d-tech"></dd>
+              <dt>Source</dt><dd id="d-src"></dd>
+              <dt>Pool holders</dt><dd id="d-hold" class="num"></dd>
+              <dt>Skill</dt><dd id="d-skill"></dd>
+              <dt>Status</dt><dd id="d-status"></dd>
+            </dl>
+            <section aria-labelledby="d-why-h"><h4 id="d-why-h">Why</h4><p class="why" id="d-why"></p></section>
+            <section aria-labelledby="d-ev-h"><h4 id="d-ev-h">Evidence</h4><div class="ev-list" id="d-ev"></div></section>
+          </div>
+          <!-- Footer stays visible; the Reviewed box here is the same state as the row's Reviewed box -->
+          <div class="panel-foot">
+            <label class="checkline"><input type="checkbox" id="d-rev">Reviewed</label>
+            <button type="button" class="btn" id="d-swap"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg>Swap technology</button>
+          </div>
+        </aside>
+      </div>
+
+      <footer class="actionbar" data-bar="blueprint" aria-label="Blueprint actions">
+        <div class="progress"><span><span class="num" id="rev-n">0</span> of <span class="num" id="rev-m">0</span> reviewed</span><span class="meter" aria-hidden="true"><span id="meter"></span></span><span class="long bar-note" id="swap-n"></span></div>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-primary" id="approve">Approve blueprint</button>
+      </footer>
+      <footer class="actionbar" data-bar="documents" aria-label="Documents actions" hidden>
+        <span><span class="num">1</span> document ready</span><span class="spacer"></span>
+        <a class="link link-arrow" href="#blueprint" data-tab="blueprint">Review the blueprint</a>
+      </footer>
+      <footer class="actionbar" data-bar="plan" aria-label="Plan actions" hidden>
+        <span class="bar-note">No plan yet</span>
+      </footer>
+    </section>
+
+    <section class="view" id="view-projects" aria-labelledby="h-projects" hidden>
+      <header class="vhead">
+        <h1 id="h-projects" tabindex="-1">Projects</h1><span class="spacer"></span>
+        <button type="button" class="btn btn-primary" data-note="The Create project form opens here.">Create project</button>
+      </header>
+      <div class="sumbar"><ul class="summary"><li><span class="v">3</span>projects</li><li class="s-gap"><span class="v"><span class="dot" aria-hidden="true"></span>1</span>blueprint to review</li></ul></div>
+      <div class="vbody"><div class="content">
+        <table class="dt pl">
+          <caption class="sr-only">Projects</caption>
+          <thead><tr><th scope="col" class="c-name">Name</th><th scope="col" class="c-next">Next step</th><th scope="col" class="c-weeks n" style="width:6rem">Weeks</th><th scope="col" class="c-docs n" style="width:7rem">Documents</th><th scope="col" class="c-upd" style="width:9rem">Updated</th><th scope="col" class="c-act2" style="width:88px"><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>
+            <tr data-href="project"><th scope="row" class="c-name"><a class="rowlink" href="#project" data-go="project">TalentFlow AI</a></th><td class="c-next"><span class="badge badge-gap"><svg class="i" aria-hidden="true"><use href="#i-warn"/></svg>Review the blueprint</span></td><td class="c-weeks n num">16</td><td class="c-docs n num">1</td><td class="c-upd num">1 Dec 2026</td><td class="c-act2"><span class="acts"><button type="button" class="ibtn" aria-label="Edit project TalentFlow AI" data-tip="Edit" data-note="The project form opens here."><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg></button><button type="button" class="ibtn" aria-label="Delete project TalentFlow AI" data-tip="Delete" data-note="The delete confirmation opens here."><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></span></td></tr>
+            <tr data-href="project"><th scope="row" class="c-name"><a class="rowlink" href="#project" data-go="project">Billing portal</a></th><td class="c-next"><span class="ok"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Plan version 2 ready</span></td><td class="c-weeks n num">12</td><td class="c-docs n num">2</td><td class="c-upd num">28 Nov 2026</td><td class="c-act2"><span class="acts"><button type="button" class="ibtn" aria-label="Edit project Billing portal" data-tip="Edit" data-note="The project form opens here."><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg></button><button type="button" class="ibtn" aria-label="Delete project Billing portal" data-tip="Delete" data-note="The delete confirmation opens here."><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></span></td></tr>
+            <tr data-href="project"><th scope="row" class="c-name"><a class="rowlink" href="#project" data-go="project">Claims intake</a></th><td class="c-next" style="color:var(--muted)">Add requirements</td><td class="c-weeks n num">6</td><td class="c-docs n num">0</td><td class="c-upd num">27 Nov 2026</td><td class="c-act2"><span class="acts"><button type="button" class="ibtn" aria-label="Edit project Claims intake" data-tip="Edit" data-note="The project form opens here."><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg></button><button type="button" class="ibtn" aria-label="Delete project Claims intake" data-tip="Delete" data-note="The delete confirmation opens here."><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button></span></td></tr>
+          </tbody>
+        </table>
+      </div></div>
+    </section>
+
+    <section class="view" id="view-pool" aria-labelledby="h-pool" hidden>
+      <header class="vhead"><h1 id="h-pool" tabindex="-1">Resource pool</h1></header>
+      <div class="sumbar"><p class="bar-note">Not part of this preview. Layout per redesign.md §6.7.</p></div>
+      <div class="vbody"><div class="content"></div></div>
+    </section>
+    <section class="view" id="view-skills" aria-labelledby="h-skills" hidden>
+      <header class="vhead"><h1 id="h-skills" tabindex="-1">Skills</h1></header>
+      <div class="sumbar"><p class="bar-note">Not part of this preview. Layout per redesign.md §6.7.</p></div>
+      <div class="vbody"><div class="content"></div></div>
+    </section>
+  </main>
+</div>
+
+<ul class="menu" id="rowmenu" role="menu" aria-label="Row actions" hidden>
+  <li role="none"><button type="button" role="menuitem" data-act="details">Open details</button></li>
+  <li role="none"><button type="button" role="menuitem" data-act="swap">Swap technology</button></li>
+  <li role="none"><button type="button" role="menuitem" data-act="review">Mark as reviewed</button></li>
+</ul>
+<dialog class="confirm" id="confirm" aria-labelledby="cf-h" aria-describedby="cf-p">
+  <div class="confirm-body">
+    <h2 id="cf-h">Approve with open items?</h2>
+    <p id="cf-p">Planning starts from this blueprint. These items are still open:</p>
+    <ul class="confirm-list" id="cf-list"></ul>
+    <div class="confirm-actions">
+      <button type="button" class="btn" id="cf-keep" autofocus>Keep reviewing</button>
+      <button type="button" class="btn btn-primary" id="cf-go">Approve anyway</button>
+    </div>
+  </div>
+</dialog>
+<p class="sr-only" role="status" id="live"></p>
+
+<script>
+/* Preview-only demo. Sample data; in the app every value comes from the API. */
+(function () {
+  var DOC = 'TalentFlowAI_Sample_Project_Requirements.pdf';
+  var C = [
+    ['Hosting', 'Microsoft Azure', 'Mandated', 3, false, 'Azure', 'The requirements mandate Azure for every environment.', [['The platform must run on Microsoft Azure, in line with the group cloud policy.', 'Page 2'], ['All environments are hosted in the EU West Azure region.', 'Page 7']]],
+    ['Identity', 'OAuth 2.0 / OpenID Connect', 'Mandated', 0, true, 'OAuth 2.0', 'Single sign-on with the corporate identity provider is required.', [['Users sign in with the corporate identity provider over OpenID Connect.', 'Page 4']]],
+    ['Secrets', 'Azure Key Vault', 'Mandated', 2, false, 'Azure Key Vault', 'Keys and connection strings must never sit in configuration files.', [['Secrets are stored in a managed vault, never in source or configuration.', 'Page 11']]],
+    ['AI model', 'Azure OpenAI Service', 'Mandated', 1, false, 'Azure OpenAI', 'CV screening must use the group-approved model endpoint.', [['Candidate screening uses the approved Azure OpenAI deployment only.', 'Page 5']]],
+    ['Backend', 'C# and ASP.NET Core Web API', 'Preferred', 4, false, 'C#', 'Preferred stack for internal APIs; strong pool coverage.', [['Services are built in C# on ASP.NET Core, the standard for internal APIs.', 'Page 3']]],
+    ['Frontend', 'Angular', 'Preferred', 3, false, 'Angular', 'Recruiters use a browser app; Angular is the preferred web framework.', [['Recruiters use a web app in the browser; no install is allowed.', 'Page 5']]],
+    ['Provisioning', 'Bicep', 'Preferred', 2, false, 'Bicep', 'Infrastructure is described as code in the preferred Azure tool.', []],
+    ['Reporting', 'Power BI Embedded', 'Preferred', 2, false, 'Power BI', 'Hiring managers need dashboards inside the app.', [['Hiring managers see pipeline dashboards without leaving the app.', 'Page 10']]],
+    ['Database', 'Azure SQL', 'Pool-aligned', 3, false, 'Azure SQL', 'Relational data with reporting needs; the pool already runs Azure SQL.', [['Candidate and job data is relational and must support reporting queries.', 'Page 6']]],
+    ['Observability', 'Azure Monitor with Application Insights', 'Pool-aligned', 2, false, 'Azure Monitor', 'Request tracing and alerts on Azure with skills already in the pool.', [['Operations need request tracing and alerts for failed screenings.', 'Page 9']]],
+    ['CI/CD', 'GitHub Actions', 'Pool-aligned', 2, false, 'GitHub Actions', 'Common build and release tooling for Azure deployments.', []],
+    ['File storage', 'Azure Blob Storage', 'Pool-aligned', 3, false, 'Azure Storage', 'CVs and attachments are files; Blob Storage is the Azure default.', [['Candidates upload a CV and up to five attachments.', 'Page 4']]],
+    ['Containers', 'Azure Container Apps', 'Pool-aligned', 2, false, 'Azure Container Apps', 'Runs the API and workers without managing a cluster.', []],
+    ['Background jobs', 'Azure Functions', 'Pool-aligned', 3, false, 'Azure Functions', 'Nightly clean-up and reminders run on a schedule.', [['Reminder emails are sent every night at 02:00.', 'Page 8']]],
+    ['Unit tests', 'xUnit', 'Pool-aligned', 4, false, 'xUnit', 'The pool tests .NET code with xUnit.', []],
+    ['End-to-end tests', 'Playwright', 'Pool-aligned', 2, false, 'Playwright', 'Browser tests for the recruiter journeys.', []],
+    ['UI components', 'Angular Material', 'Pool-aligned', 3, false, 'Angular Material', 'Accessible components the pool already uses.', [['The app meets WCAG 2.2 AA.', 'Page 12']]],
+    ['Logging', 'Serilog', 'Pool-aligned', 3, false, 'Serilog', 'Structured logs that feed Application Insights.', []],
+    ['Localisation', 'Angular i18n', 'Pool-aligned', 2, false, 'Angular', 'The app ships in English and German.', [['The interface is available in English and German.', 'Page 12']]],
+    ['Messaging', 'Azure Service Bus', 'Recommended', 1, false, 'Azure Service Bus', 'Screening results arrive asynchronously; a managed queue on Azure fits.', [['Screening results arrive asynchronously from the scoring service.', 'Page 8']], { to: 'RabbitMQ', skill: 'RabbitMQ' }],
+    ['Caching', 'Azure Cache for Redis', 'Recommended', 1, false, 'Redis', 'Job search results are read often and change rarely.', [['Job search answers within one second for 500 concurrent users.', 'Page 9']]],
+    ['Search', 'Azure AI Search', 'Recommended', 0, true, 'Azure AI Search', 'Recruiters search CVs by skill, place and free text.', [['Recruiters search all CVs by skill, location and free text.', 'Page 6']]],
+    ['API gateway', 'Azure API Management', 'Recommended', 1, false, 'Azure API Management', 'Partner job boards call the API with quotas.', [['Partner job boards publish jobs through a rate-limited API.', 'Page 10']]],
+    ['Document parsing', 'Azure AI Document Intelligence', 'Recommended', 1, false, 'Document Intelligence', 'CVs arrive as PDF and Word and must be read into fields.', [['CVs in PDF and Word are read into structured profiles.', 'Page 5']]],
+    ['Email', 'Azure Communication Services', 'Recommended', 1, false, 'Azure Communication Services', 'Candidates get status emails.', [['Candidates receive an email when their status changes.', 'Page 8']]],
+    ['Feature flags', 'Azure App Configuration', 'Recommended', 1, false, 'Azure App Configuration', 'New screening rules are switched on per region.', []],
+    ['Edge and CDN', 'Azure Front Door', 'Recommended', 1, false, 'Azure Front Door', 'Public job pages are served close to candidates.', []],
+    ['Backup', 'Azure Backup', 'Recommended', 1, false, 'Azure Backup', 'Data is restorable for 35 days.', [['Data can be restored for at least 35 days.', 'Page 11']]],
+    ['Load tests', 'Azure Load Testing', 'Recommended', 1, false, 'Azure Load Testing', 'Proves the 500-user target before go-live.', []],
+    ['Accessibility', 'axe-core', 'Recommended', 1, false, 'axe-core', 'Automated checks for the WCAG 2.2 AA requirement.', [['The app meets WCAG 2.2 AA.', 'Page 12']]]
+  ];
+  var reviewed = {}; [0, 4, 5, 19].forEach(function (i) { reviewed[i] = true; });
+
+  var root = document.documentElement, app = document.querySelector('.app'), live = document.getElementById('live');
+  function say(t) { live.textContent = ''; setTimeout(function () { live.textContent = t; }, 30); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); }
+  function icon(n) { return '<svg class="i" aria-hidden="true" focusable="false"><use href="#i-' + n + '"/></svg>'; }
+  function ibtn(ic, tip, name, act, menu) {
+    return '<button type="button" class="ibtn" data-act="' + act + '" aria-label="' + esc(name) + '" data-tip="' + tip + '"' + (menu ? ' aria-haspopup="menu" aria-expanded="false" aria-controls="rowmenu"' : '') + '>' + icon(ic) + '</button>';
+  }
+  function tech(c) { return c[8] ? c[8].to : c[1]; }
+  function status(c) {
+    if (c[8]) return '<span class="badge badge-quiet">Swap pending</span>';
+    return c[4] ? '<span class="badge badge-gap">' + icon('warn') + 'Potential gap</span>' : '';
+  }
+  /* A file name may break only after a separator (_ - .), never mid-word */
+  function fileName(el, name) {
+    name.split(/(?<=[_.\-])/).forEach(function (part, k) { if (k) el.append(document.createElement('wbr')); el.append(part); });
+  }
+  function holders(c) { return c[8] ? '<span aria-hidden="true">&ndash;</span><span class="sr-only">Known after you approve</span>' : String(c[3]); }
+
+  var tbody = document.getElementById('bp-rows');
+  tbody.innerHTML = C.map(function (c, i) {
+    var layer = c[0];
+    return '<tr data-i="' + i + '"' + (status(c) ? ' class="has-status"' : '') + '>' +
+      '<td class="c-check"><label class="check"><input type="checkbox" class="rev" aria-label="Reviewed: ' + esc(layer) + '"' + (reviewed[i] ? ' checked' : '') + '></label></td>' +
+      '<th scope="row" class="c-layer">' + esc(layer) + '</th>' +
+      '<td class="c-tech"><span class="tech-cell"><button type="button" class="rowbtn" aria-expanded="false" aria-controls="details">' + esc(tech(c)) + '</button>' + status(c) + '</span></td>' +
+      '<td class="c-src">' + (c[8] ? 'Your choice' : esc(c[2])) + '</td>' +
+      '<td class="c-hold n num">' + holders(c) + '</td>' +
+      '<td class="c-why">' + esc(c[8] ? 'Replaces ' + c[1] + ' (' + c[2] + ')' : c[6]) + '</td>' +
+      '<td class="c-act"><span class="acts">' +
+        (c[8] ? ibtn('pencil', 'Edit swap', 'Edit swap for ' + layer, 'swap') : ibtn('swap', 'Swap technology', 'Swap ' + layer, 'swap')) +
+        ibtn('more', 'More actions', 'More actions for ' + layer, 'more', true) +
+      '</span></td></tr>';
+  }).join('');
+
+  function stat(v, label, cls) { return '<li' + (cls ? ' class="' + cls + '"' : '') + '><span class="v">' + (cls === 's-gap' ? '<span class="dot" aria-hidden="true"></span>' : '') + v + '</span>' + label + '</li>'; }
+  function summary() {
+    var m = C.length, n = document.querySelectorAll('.rev:checked').length;
+    var gaps = C.filter(function (c) { return c[4] && !c[8]; }).length, swaps = C.filter(function (c) { return c[8]; }).length;
+    document.getElementById('bp-summary').innerHTML =
+      stat(m, 'technologies') +
+      (gaps ? stat(gaps, gaps === 1 ? 'potential gap' : 'potential gaps', 's-gap') : '') +
+      stat(m - n, 'to review') +
+      (swaps ? stat(swaps, swaps === 1 ? 'swap pending' : 'swaps pending') : '');
+    document.getElementById('rev-n').textContent = n;
+    document.getElementById('rev-m').textContent = m;
+    document.getElementById('meter').style.width = Math.round(n / m * 100) + '%';
+    document.getElementById('swap-n').textContent = swaps ? '· ' + swaps + (swaps === 1 ? ' swap pending' : ' swaps pending') : '';
+    return n + ' of ' + m + ' reviewed.';
+  }
+  summary();
+
+  var themeBtn = document.getElementById('theme');
+  function setTheme(dark) { root.dataset.theme = dark ? 'dark' : 'light'; themeBtn.setAttribute('aria-pressed', String(dark)); }
+  setTheme(window.matchMedia('(prefers-color-scheme: dark)').matches);
+  themeBtn.addEventListener('click', function () { setTheme(root.dataset.theme !== 'dark'); });
+
+  var collapse = document.getElementById('collapse');
+  function setRail(rail) { app.dataset.sidebar = rail ? 'rail' : 'expanded'; collapse.setAttribute('aria-expanded', String(!rail)); collapse.querySelector('.label').textContent = rail ? 'Expand sidebar' : 'Collapse sidebar'; }
+  setRail(window.innerWidth >= 600 && window.innerWidth < 1024);
+  collapse.addEventListener('click', function () { setRail(app.dataset.sidebar !== 'rail'); });
+  var menuBtn = document.getElementById('menu');
+  function drawer(open, returnFocus) {
+    if (!open && !app.classList.contains('drawer-open')) return false;
+    app.classList.toggle('drawer-open', open); menuBtn.setAttribute('aria-expanded', String(open));
+    if (open) document.querySelector('.nav a').focus(); else if (returnFocus) menuBtn.focus();
+    return true;
+  }
+  menuBtn.addEventListener('click', function () { drawer(true); });
+  document.getElementById('drawer-close').addEventListener('click', function () { drawer(false, true); });
+  document.getElementById('drawer-scrim').addEventListener('click', function () { drawer(false, true); });
+
+  function show(view, focus) {
+    document.querySelectorAll('.view').forEach(function (v) { v.hidden = v.id !== 'view-' + view; });
+    document.querySelectorAll('[data-scroll-root]').forEach(function (e) { e.removeAttribute('data-scroll-root'); });
+    document.querySelector('#view-' + view + ' .content').setAttribute('data-scroll-root', '');
+    var current = view === 'project' ? 'projects' : view;
+    document.querySelectorAll('.nav a').forEach(function (a) { if (a.dataset.go === current) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    drawer(false, false); closeDetails(false);
+    if (focus) document.querySelector('#view-' + view + ' h1').focus();
+  }
+  document.querySelectorAll('[data-go]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); show(a.dataset.go, true); }); });
+  document.querySelectorAll('tr[data-href]').forEach(function (tr) {
+    tr.addEventListener('click', function (e) { if (!e.target.closest('a, button')) show('project', true); });
+  });
+
+  function tab(name) {
+    document.querySelectorAll('.tabs a').forEach(function (a) { if (a.dataset.tab === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    document.querySelectorAll('[data-panel],[data-sum],[data-bar]').forEach(function (p) { p.hidden = (p.dataset.panel || p.dataset.sum || p.dataset.bar) !== name; });
+    closeDetails(false);
+    document.getElementById('content-project').scrollTop = 0;
+    document.getElementById('h-' + name).focus();
+  }
+  document.querySelectorAll('[data-tab]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); tab(a.dataset.tab); }); });
+
+  var panel = document.getElementById('details'), vbody = document.getElementById('vbody'), scrim = document.getElementById('scrim'), selected = null;
+  function rowOf(i) { return tbody.querySelector('tr[data-i="' + i + '"]'); }
+  function openDetails(i, focus) {
+    var c = C[i];
+    if (selected !== null) { rowOf(selected).classList.remove('is-sel'); rowOf(selected).querySelector('.rowbtn').setAttribute('aria-expanded', 'false'); }
+    selected = i; var tr = rowOf(i); tr.classList.add('is-sel'); tr.querySelector('.rowbtn').setAttribute('aria-expanded', 'true');
+    document.getElementById('d-h').textContent = c[0];
+    document.getElementById('d-tech').textContent = tech(c);
+    document.getElementById('d-src').textContent = c[8] ? 'Your choice, replaces ' + c[1] + ' (' + c[2] + ')' : c[2];
+    document.getElementById('d-hold').textContent = c[8] ? 'Known after you approve' : String(c[3]);
+    document.getElementById('d-skill').textContent = c[8] ? c[8].skill : c[5];
+    document.getElementById('d-status').innerHTML = status(c) || 'Covered by the pool';
+    document.getElementById('d-why').textContent = c[6];
+    var ev = document.getElementById('d-ev'); ev.textContent = '';
+    if (c[7].length === 0) { var p = document.createElement('p'); p.className = 'ev-empty'; p.textContent = 'No quote from the documents for this choice.'; ev.append(p); }
+    c[7].forEach(function (q) {
+      var f = document.createElement('figure'), b = document.createElement('blockquote'), fc = document.createElement('figcaption');
+      b.textContent = q[0]; fileName(fc, DOC); fc.append(', ' + q[1]); f.append(b, fc); ev.append(f);
+    });
+    document.getElementById('d-rev').checked = tr.querySelector('.rev').checked;
+    document.getElementById('d-swap').lastChild.textContent = c[8] ? 'Edit swap' : 'Swap technology';
+    panel.hidden = false; scrim.hidden = window.innerWidth >= 1200; vbody.classList.add('has-panel');
+    if (focus) document.getElementById('d-h').focus();
+  }
+  function closeDetails(returnFocus) {
+    if (panel.hidden) return false;
+    panel.hidden = true; scrim.hidden = true; vbody.classList.remove('has-panel');
+    if (selected !== null) {
+      var tr = rowOf(selected); tr.classList.remove('is-sel'); var b = tr.querySelector('.rowbtn'); b.setAttribute('aria-expanded', 'false');
+      if (returnFocus) b.focus(); selected = null;
+    }
+    return true;
+  }
+  document.getElementById('d-close').addEventListener('click', function () { closeDetails(true); });
+  scrim.addEventListener('click', function () { closeDetails(true); });
+  document.getElementById('d-rev').addEventListener('change', function (e) {
+    var box = rowOf(selected).querySelector('.rev'); box.checked = e.target.checked; say(summary());
+  });
+  document.getElementById('d-swap').addEventListener('click', function () { say('Preview: the Swap dialog opens here.'); });
+
+  tbody.addEventListener('click', function (e) {
+    var tr = e.target.closest('tr'); if (!tr) return;
+    var i = +tr.dataset.i, act = e.target.closest('[data-act]');
+    if (act && act.dataset.act === 'more') { openMenu(act, i); return; }
+    if (act && act.dataset.act === 'swap') { say('Preview: the Swap dialog opens here.'); return; }
+    if (e.target.closest('label, input')) return;
+    openDetails(i, true);
+  });
+  tbody.addEventListener('change', function (e) {
+    if (!e.target.classList.contains('rev')) return;
+    var i = +e.target.closest('tr').dataset.i; if (i === selected) document.getElementById('d-rev').checked = e.target.checked;
+    say(summary());
+  });
+
+  var menu = document.getElementById('rowmenu'), menuOwner = null, menuRow = null;
+  function openMenu(btn, i) {
+    menuOwner = btn; menuRow = i; btn.setAttribute('aria-expanded', 'true');
+    menu.querySelector('[data-act="review"]').textContent = rowOf(i).querySelector('.rev').checked ? 'Mark as not reviewed' : 'Mark as reviewed';
+    menu.querySelector('[data-act="swap"]').textContent = C[i][8] ? 'Edit swap' : 'Swap technology';
+    menu.hidden = false;
+    var r = btn.getBoundingClientRect();
+    menu.style.top = Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8) + 'px';
+    menu.style.left = Math.max(8, r.right - menu.offsetWidth) + 'px';
+    menu.querySelector('button').focus();
+  }
+  function closeMenu(returnFocus) {
+    if (menu.hidden) return false;
+    menu.hidden = true; menuOwner.setAttribute('aria-expanded', 'false'); if (returnFocus) menuOwner.focus();
+    return true;
+  }
+  menu.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]'); if (!b) return; var i = menuRow; closeMenu(b.dataset.act !== 'details');
+    if (b.dataset.act === 'details') openDetails(i, true);
+    if (b.dataset.act === 'swap') say('Preview: the Swap dialog opens here.');
+    if (b.dataset.act === 'review') { var box = rowOf(i).querySelector('.rev'); box.checked = !box.checked; if (i === selected) document.getElementById('d-rev').checked = box.checked; say(summary()); }
+  });
+  menu.addEventListener('keydown', function (e) {
+    var items = Array.prototype.slice.call(menu.querySelectorAll('button')), k = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(k + 1) % items.length].focus(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); items[(k - 1 + items.length) % items.length].focus(); }
+    if (e.key === 'Tab') closeMenu(false);
+  });
+  document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target) && e.target.closest('[data-act="more"]') !== menuOwner) closeMenu(false); });
+  /* Approve: straight through when nothing is open; otherwise a confirm that names the open items */
+  var dlg = document.getElementById('confirm'), approveBtn = document.getElementById('approve');
+  function openItems() {
+    var items = [], unreviewed = [];
+    C.forEach(function (c, i) {
+      if (c[4] && !c[8]) items.push('<li class="s-gap">' + icon('warn') + '<span>Potential gap: ' + esc(c[0]) + ', ' + esc(c[1]) + '</span></li>');
+      if (!rowOf(i).querySelector('.rev').checked) unreviewed.push(c[0]);
+    });
+    if (unreviewed.length) items.push('<li><span class="num">' + unreviewed.length + (unreviewed.length === 1 ? ' technology' : ' technologies') + ' not marked as reviewed: ' + esc(unreviewed.slice(0, 3).join(', ')) + (unreviewed.length > 3 ? ' and ' + (unreviewed.length - 3) + ' more' : '') + '</span></li>');
+    C.forEach(function (c) { if (c[8]) items.push('<li>' + icon('swap') + '<span>Swap will be applied: ' + esc(c[0]) + ', ' + esc(c[1]) + ' to ' + esc(c[8].to) + '</span></li>'); });
+    return items;
+  }
+  approveBtn.addEventListener('click', function () {
+    var items = openItems();
+    if (!items.length) { say('Preview: in the app this sends your decision; the tab then shows planning progress.'); return; }
+    document.getElementById('cf-list').innerHTML = items.join('');
+    dlg.showModal();
+  });
+  document.getElementById('cf-keep').addEventListener('click', function () {
+    dlg.close();
+    var first = C.findIndex(function (c, i) { return (c[4] && !c[8]) || !rowOf(i).querySelector('.rev').checked; });
+    if (window.innerWidth >= 1200) openDetails(first, false);
+    rowOf(first).querySelector('.rowbtn').focus();
+  });
+  document.getElementById('cf-go').addEventListener('click', function () {
+    dlg.close(); approveBtn.focus();
+    say('Preview: in the app this sends your decision; the tab then shows planning progress.');
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (dlg.open) return; /* the dialog closes itself and returns focus to Approve */
+    if (closeMenu(true)) return;
+    if (drawer(false, true)) return;
+    closeDetails(true);
+  });
+
+  document.querySelectorAll('[data-note]').forEach(function (b) { b.addEventListener('click', function () { say('Preview: ' + b.dataset.note); }); });
+
+  show('project', false);
+  if (window.innerWidth >= 1200) openDetails(1, false);
+})();
+</script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 # Visual direction: Drafting Table (chosen)
 
+- **Superseded (2026-12-01)**: the user chose redesign direction D, Meridian Violet, to replace this one; see [redesign.md §9.1](redesign.md#91-chosen-d--meridian-violet) and the [preview](visual-directions/redesign-d-meridian-violet.html). The proposed token values are in [design-system.md](design-system.md) under "Proposed for redesign (approved direction D)"; the current values there stay until the redesign is built.
 - **Status**: **Decided (2026-11-30).** The user chose Direction C, Drafting Table, with the
   refinements in §4, and approved the refined preview. **The source of truth for token values,
   patterns and fonts is now [design-system.md](design-system.md)**; this file keeps the
