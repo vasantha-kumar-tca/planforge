@@ -1,6 +1,6 @@
 # No shortcuts
 
-Applies to all work. People read and demo this codebase, so maintainability beats speed. If one of these is needed, stop and ask the user, or record an ADR.
+Applies to all work; the codebase is read and demoed. If one of these is needed, ask the user or record an ADR.
 
 ## Never
 
@@ -13,12 +13,10 @@ Applies to all work. People read and demo this codebase, so maintainability beat
 - Create "God" classes, `Helper`/`Util`/`Manager`/`Common` dumping grounds, or service locators.
 - Catch and ignore exceptions; return `null` to signal failure where a `Result` is expected.
 - Duplicate code instead of extracting it, or extract prematurely for a single use.
-- Leave commented-out code, debug output (`Console.WriteLine`, `console.log`), or unreferenced
-  files and dependencies behind.
-- Add a NuGet or npm package without saying why in the change summary (and an ADR if it
-  shapes the architecture).
+- Leave commented-out code, debug output (`Console.WriteLine`, `console.log`), unused files or dependencies.
+- Add a NuGet or npm package without saying why in the change summary (ADR if architectural).
 - Mix unrelated changes (refactor + feature) in one change.
-- Generate placeholder or fake data paths that look real ("mock" responses in production code).
+- Add fake data paths that look real ("mock" responses in production code).
 - Edit generated files, lock files by hand, or files under `bin/`, `obj/`, `dist/`, `node_modules/`.
 
 ## Always
@@ -29,4 +27,5 @@ Applies to all work. People read and demo this codebase, so maintainability beat
 - Leave code a little cleaner than you found it, within task scope.
 - When unsure whether something is a shortcut, assume it is and ask.
 - Bound every wait/poll loop (max attempts or time); fail clearly on expiry.
-- Stop every background shell, server or watcher you started before reporting; list survivors under `Open issues:`.
+- Stop what you started (shells, servers, watchers) before reporting; list survivors in `Open issues:`.
+- Never wait on stdin: use `--yes`, `</dev/null`, an explicit `timeout`. A hook blocks `python`, `py`, `pip`, `wmic`.
