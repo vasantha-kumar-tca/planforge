@@ -1,0 +1,220 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  applicableChecks,
+  checkAxe,
+  checkBlueprintScrolls,
+  checkHeadersNotTruncated,
+  checkIconButtons,
+  checkLinkDecoration,
+  checkNoAlerts,
+  checkNoDetails,
+  checkNoHorizontalOverflow,
+  checkOneScrollRoot,
+  checkRowCentres,
+  checkStickySurfaces,
+  checkTypeScale,
+  formatReport,
+  hasFailures,
+  parseAlpha,
+  parseArgs,
+  runChecks,
+} from '../../tools/preview-shots/audit-checks.mjs';
+import { auditRoutes, blueprintChoices, fixtureFor, projectId, runId } from '../../tools/preview-shots/audit-fixtures.mjs';
+
+const box = (over = {}) => ({ scrollHeight: 100, clientHeight: 100, scrollWidth: 100, clientWidth: 100, ...over });
+const clean = () => ({
+  scrollRootCount: 1,
+  scrollRoot: box(),
+  document: box(),
+  tableRowCount: 30,
+  stickies: [],
+  rows: [],
+  links: { rest: [], hover: null, focus: null },
+  iconButtons: [],
+  detailsCount: 0,
+  fontSizes: ['14px', '16px'],
+  fontWeights: ['400', '600'],
+  headers: [],
+  alerts: [],
+  axeViolations: [],
+});
+
+test('parseAlpha reads rgb, rgba, slash and keyword colours', () => {
+  const table = [
+    ['rgb(1, 2, 3)', 1],
+    ['rgba(1, 2, 3, 0.5)', 0.5],
+    ['rgb(1 2 3 / 40%)', 0.4],
+    ['rgba(0, 0, 0, 0)', 0],
+    ['transparent', 0],
+    ['oklch(0.5 0.1 200)', 1],
+    ['', null],
+    ['nonsense', null],
+    [undefined, null],
+  ];
+  for (const [input, expected] of table) assert.equal(parseAlpha(input), expected, String(input));
+});
+
+test('C1 needs exactly one scroll root and a non-scrolling document', () => {
+  assert.deepEqual(checkOneScrollRoot(clean()), []);
+  assert.equal(checkOneScrollRoot({ ...clean(), scrollRootCount: 0 }).length, 1);
+  assert.equal(checkOneScrollRoot({ ...clean(), scrollRootCount: 2 }).length, 1);
+  assert.equal(checkOneScrollRoot({ ...clean(), document: box({ scrollHeight: 102 }) }).length, 1);
+  assert.deepEqual(checkOneScrollRoot({ ...clean(), document: box({ scrollHeight: 101 }) }), [], '1 px tolerance');
+});
+
+test('C2 needs 30 rows and a scrolling root', () => {
+  const scrolling = { ...clean(), scrollRoot: box({ scrollHeight: 900 }) };
+  assert.deepEqual(checkBlueprintScrolls(scrolling), []);
+  assert.equal(checkBlueprintScrolls({ ...scrolling, tableRowCount: 29 }).length, 1);
+  assert.equal(checkBlueprintScrolls(clean()).length, 1);
+  assert.equal(checkBlueprintScrolls({ ...clean(), scrollRoot: null }).length, 1);
+});
+
+test('C3 flags translucent sticky surfaces and backdrop filters', () => {
+  const solid = { name: 'header', background: 'rgb(255, 255, 255)', backdropFilter: 'none' };
+  assert.deepEqual(checkStickySurfaces({ stickies: [solid] }), []);
+  assert.equal(checkStickySurfaces({ stickies: [{ ...solid, background: 'rgba(255, 255, 255, 0.9)' }] }).length, 1);
+  assert.equal(checkStickySurfaces({ stickies: [{ ...solid, background: 'transparent' }] }).length, 1);
+  assert.equal(checkStickySurfaces({ stickies: [{ ...solid, backdropFilter: 'blur(8px)' }] }).length, 1);
+  assert.equal(checkStickySurfaces({ stickies: [{ ...solid, background: 'garbage' }] }).length, 1);
+});
+
+test('C4 allows 1 px centre spread only', () => {
+  assert.deepEqual(checkRowCentres({ rows: [{ name: 'tr', centres: [10, 10.5, 11] }] }), []);
+  assert.equal(checkRowCentres({ rows: [{ name: 'tr', centres: [10, 12] }] }).length, 1);
+  assert.deepEqual(checkRowCentres({ rows: [{ name: 'tr', centres: [10] }, { name: 'tr', centres: [] }] }), []);
+});
+
+test('C5 checks link decoration at rest, hover and focus', () => {
+  const links = {
+    rest: [{ name: 'a', decoration: 'none' }],
+    hover: { name: 'a', decoration: 'underline' },
+    focus: { name: 'a', decoration: 'underline' },
+  };
+  assert.deepEqual(checkLinkDecoration({ links }), []);
+  assert.equal(checkLinkDecoration({ links: { ...links, rest: [{ name: 'a', decoration: 'underline' }] } }).length, 1);
+  assert.equal(checkLinkDecoration({ links: { ...links, hover: { name: 'a', decoration: 'none' } } }).length, 1);
+  assert.equal(checkLinkDecoration({ links: { ...links, focus: { name: 'a', decoration: 'none' } } }).length, 1);
+  assert.deepEqual(checkLinkDecoration({ links: { rest: [], hover: null, focus: null } }), []);
+});
+
+test('C6 wants name and tooltip on icon buttons', () => {
+  const ok = { name: 'b', accessibleName: 'Edit', hasTooltip: true };
+  assert.deepEqual(checkIconButtons({ iconButtons: [ok] }), []);
+  assert.equal(checkIconButtons({ iconButtons: [{ ...ok, accessibleName: '' }] }).length, 1);
+  assert.equal(checkIconButtons({ iconButtons: [{ ...ok, hasTooltip: false }] }).length, 1);
+  assert.equal(checkIconButtons({ iconButtons: [{ name: 'b', accessibleName: '', hasTooltip: false }] }).length, 2);
+});
+
+test('C7 forbids details and summary', () => {
+  assert.deepEqual(checkNoDetails({ detailsCount: 0 }), []);
+  assert.equal(checkNoDetails({ detailsCount: 2 }).length, 1);
+});
+
+test('C8 allows 4 font sizes and weights 400 and 600', () => {
+  assert.deepEqual(checkTypeScale({ fontSizes: ['1px', '2px', '3px', '4px', '4px'], fontWeights: ['400', '600'] }), []);
+  assert.equal(checkTypeScale({ fontSizes: ['1px', '2px', '3px', '4px', '5px'], fontWeights: ['400'] }).length, 1);
+  assert.equal(checkTypeScale({ fontSizes: [], fontWeights: ['400', '500', '700'] }).length, 1);
+});
+
+test('C9 flags truncated headers', () => {
+  assert.deepEqual(checkHeadersNotTruncated({ headers: [{ text: 'Reviewed', truncated: false }] }), []);
+  assert.equal(checkHeadersNotTruncated({ headers: [{ text: 'Technology', truncated: true }] }).length, 1);
+});
+
+test('C10 flags horizontal overflow of document and scroll root', () => {
+  assert.deepEqual(checkNoHorizontalOverflow(clean()), []);
+  assert.equal(checkNoHorizontalOverflow({ ...clean(), document: box({ scrollWidth: 120 }) }).length, 1);
+  assert.equal(checkNoHorizontalOverflow({ ...clean(), scrollRoot: box({ scrollWidth: 120 }) }).length, 1);
+  assert.deepEqual(checkNoHorizontalOverflow({ ...clean(), scrollRoot: null }), []);
+});
+
+test('C11 flags role=alert', () => {
+  assert.deepEqual(checkNoAlerts({ alerts: [] }), []);
+  assert.equal(checkNoAlerts({ alerts: ['Could not load', ''] }).length, 2);
+});
+
+test('C12 fails serious and critical axe violations only', () => {
+  const node = { target: ['#a', '.b'] };
+  const violations = [
+    { id: 'color-contrast', impact: 'serious', nodes: [node, node] },
+    { id: 'image-alt', impact: 'critical', nodes: [node] },
+    { id: 'region', impact: 'moderate', nodes: [node] },
+    { id: 'tabindex', impact: 'minor', nodes: [] },
+  ];
+  const found = checkAxe(violations);
+  assert.equal(found.length, 2);
+  assert.match(found[0], /color-contrast.*2 node/);
+  assert.deepEqual(checkAxe(undefined), []);
+  assert.equal(checkAxe([{ id: 'x', impact: 'serious' }]).length, 1);
+});
+
+test('applicableChecks follows width and route kind', () => {
+  assert.deepEqual(applicableChecks(320, 'page'), ['C10']);
+  const phone = applicableChecks(390, 'blueprint');
+  assert.ok(phone.includes('C10') && !phone.includes('C9') && !phone.includes('C2'));
+  const desktop = applicableChecks(1280, 'page');
+  assert.ok(desktop.includes('C9') && desktop.includes('axe') && !desktop.includes('C10') && !desktop.includes('C2'));
+  assert.ok(applicableChecks(2560, 'blueprint').includes('C2'));
+  assert.ok(!applicableChecks(2560, 'page').includes('C2'));
+  assert.ok(!applicableChecks(1920, 'blueprint').includes('C2'));
+});
+
+test('runChecks reports a clean snapshot and a broken one', () => {
+  const results = runChecks(clean(), 1280, 'page');
+  assert.ok(results.length > 0 && results.every((result) => result.violations.length === 0));
+  const broken = runChecks({ ...clean(), detailsCount: 1 }, 1280, 'page');
+  assert.equal(broken.find((result) => result.check === 'C7').violations.length, 1);
+});
+
+test('formatReport lists each violation and a summary; hasFailures agrees', () => {
+  const pass = [{ route: '/a', width: 390, scheme: 'light', results: [{ check: 'C1', violations: [] }] }];
+  assert.match(formatReport(pass), /^PASS: 1 checks on 1 pages$/);
+  assert.equal(hasFailures(pass), false);
+  const fail = [{ route: '/a', width: 390, scheme: 'dark', results: [{ check: 'C7', violations: ['bad'] }] }];
+  const text = formatReport(fail, ['careful']);
+  assert.match(text, /FAIL C7 \/a 390 dark: bad/);
+  assert.match(text, /warning: careful/);
+  assert.match(text, /FAILED: 1 violation/);
+  assert.equal(hasFailures(fail), true);
+});
+
+test('parseArgs handles defaults, base URL, routes and bad input', () => {
+  const known = ['/projects', '/skills'];
+  assert.deepEqual(parseArgs([], known), { baseUrl: 'http://localhost:4200', routes: known });
+  assert.deepEqual(parseArgs(['http://localhost:4300/x'], known), { baseUrl: 'http://localhost:4300', routes: known });
+  assert.deepEqual(parseArgs(['--routes', '/skills'], known).routes, ['/skills']);
+  assert.deepEqual(parseArgs(['--routes=/projects, /skills'], known).routes, known);
+  assert.throws(() => parseArgs(['--routes'], known), /comma-separated/);
+  assert.throws(() => parseArgs(['--routes', '/nope'], known), /Unknown route/);
+  assert.throws(() => parseArgs(['--wat'], known), /Unknown option/);
+  assert.throws(() => parseArgs(['not a url'], known), /not a URL/);
+  assert.throws(() => parseArgs(['ftp://x'], known), /http or https/);
+});
+
+test('fixtures: 30 blueprint rows, known routes answered, unknown routes not', () => {
+  assert.equal(blueprintChoices().length, 30);
+  const base = `/api/projects/${projectId}`;
+  for (const pathname of [
+    '/api/projects',
+    base,
+    `${base}/planning-runs/latest`,
+    `${base}/planning-runs/${runId}/blueprint`,
+    '/api/resource-pool/members',
+    '/api/resource-pool/skills',
+  ]) {
+    const answer = fixtureFor('GET', pathname);
+    assert.equal(answer?.status, 200, pathname);
+    assert.doesNotThrow(() => JSON.parse(answer.body), pathname);
+  }
+  assert.equal(JSON.parse(fixtureFor('GET', `${base}/planning-runs/${runId}/blueprint`).body).choices.length, 30);
+  assert.equal(fixtureFor('GET', '/api/unknown'), null);
+  assert.equal(fixtureFor('DELETE', '/api/projects'), null);
+});
+
+test('audit routes are unique and include exactly one blueprint route', () => {
+  const paths = auditRoutes.map((route) => route.path);
+  assert.equal(new Set(paths).size, paths.length);
+  assert.equal(auditRoutes.filter((route) => route.kind === 'blueprint').length, 1);
+});

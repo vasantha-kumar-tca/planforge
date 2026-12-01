@@ -1,0 +1,262 @@
+// Layout audit of the running Angular app in a real browser (ADR 0036). The app is served by you
+// (`npm start` in src/web, or any build on a URL); /api/** is answered from audit-fixtures.mjs.
+// Usage: node .claude/tools/preview-shots/audit-app.mjs [baseUrl=http://localhost:4200] [--routes /projects,/skills]
+// Exit 0 = all checks pass, 1 = violations, 2 = could not run (usage, app unreachable, no browser).
+// Uses the installed Edge, else Chrome, through playwright-core. Never downloads a browser.
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { auditRoutes, fixtureFor } from './audit-fixtures.mjs';
+import { selectScrollRoot } from './plan.mjs';
+import { colorSchemes, formatReport, hasFailures, parseArgs, runChecks, wcagTags, widths } from './audit-checks.mjs';
+
+const toolDir = path.dirname(fileURLToPath(import.meta.url));
+const LaunchTimeoutMs = 30_000;
+const ReachTimeoutMs = 5_000;
+const LoadTimeoutMs = 20_000;
+const SettleTimeoutMs = 5_000;
+const AxeTimeoutMs = 60_000;
+const SettleMs = 400;
+const channels = ['msedge', 'chrome'];
+const viewportHeights = { 320: 700, 390: 844, 1280: 800, 1920: 1080, 2560: 1440 };
+
+function fail(message, code = 2) {
+  process.stderr.write(`${message}\n`);
+  process.exit(code);
+}
+
+let args;
+try {
+  args = parseArgs(process.argv.slice(2), auditRoutes.map((route) => route.path));
+} catch (error) {
+  fail(error.message);
+}
+
+let chromium;
+let axeSource;
+try {
+  ({ chromium } = await import('playwright-core'));
+  axeSource = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+} catch {
+  fail('Dependencies are missing. Run: npm ci --prefix .claude/tools/preview-shots');
+}
+
+try {
+  await fetch(args.baseUrl, { signal: AbortSignal.timeout(ReachTimeoutMs) });
+} catch {
+  fail(`The app is not reachable at ${args.baseUrl}. Start it first (npm start in src/web) or pass its URL.`);
+}
+
+async function launchBrowser() {
+  for (const channel of channels) {
+    try {
+      return await chromium.launch({ channel, timeout: LaunchTimeoutMs });
+    } catch {
+      // try the next channel
+    }
+  }
+  return fail(`No browser found. Install Microsoft Edge or Google Chrome (tried channels: ${channels.join(', ')}).`);
+}
+
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms} ms`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+// Runs in the page: reads everything the pure checks need into a plain snapshot.
+function collectSnapshot() {
+  const visible = (el) => {
+    const style = getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+  };
+  const describe = (el) => {
+    const id = el.id ? `#${el.id}` : '';
+    const text = (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+    return `${el.tagName.toLowerCase()}${id}${text ? ` "${text}"` : ''}`;
+  };
+  const box = (el) => ({
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+  });
+  const nameOf = (el) => {
+    const labelledBy = (el.getAttribute('aria-labelledby') || '')
+      .split(/\s+/)
+      .map((id) => document.getElementById(id)?.textContent || '')
+      .join(' ');
+    const alt = el.querySelector('img[alt]')?.getAttribute('alt') || '';
+    return (el.getAttribute('aria-label') || labelledBy || el.textContent || alt || el.getAttribute('title') || '').trim();
+  };
+  const all = [...document.body.querySelectorAll('*')].filter(visible);
+  const scrollRoots = document.querySelectorAll('[data-scroll-root]');
+  const stickies = all
+    .filter((el) => ['sticky', 'fixed'].includes(getComputedStyle(el).position))
+    .map((el) => ({
+      name: describe(el),
+      background: getComputedStyle(el).backgroundColor,
+      backdropFilter: getComputedStyle(el).backdropFilter,
+    }));
+  const rowElements = all.filter((el) => el.matches('tr, [role="row"], [data-row]'));
+  const rows = rowElements.map((row) => ({
+    name: describe(row),
+    centres: [...row.children]
+      .filter(visible)
+      .map((child) => child.getBoundingClientRect())
+      .map((rect) => rect.top + rect.height / 2),
+  }));
+  const links = all.filter((el) => el.matches('a[href]'));
+  const iconButtons = all
+    .filter((el) => el.matches('button, [role="button"]') && !(el.textContent || '').trim())
+    .map((el) => ({
+      name: describe(el),
+      accessibleName: nameOf(el),
+      hasTooltip: ['title', 'aria-describedby', 'data-tooltip', 'mattooltip'].some((attribute) => el.hasAttribute(attribute)),
+    }));
+  const fontSizes = new Set();
+  const fontWeights = new Set();
+  for (const el of all) {
+    const hasText = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+    if (!hasText) continue;
+    const style = getComputedStyle(el);
+    fontSizes.add(style.fontSize);
+    fontWeights.add(style.fontWeight);
+  }
+  const headers = all
+    .filter((el) => el.matches('th, [role="columnheader"]') && /^(Reviewed|Technology)$/i.test((el.textContent || '').trim()))
+    .map((el) => ({
+      text: el.textContent.trim(),
+      truncated: el.scrollWidth > el.clientWidth + 1,
+    }));
+  const inner = [...document.body.querySelectorAll('*')].map((el, index) => ({ el, index })).filter(({ el }) => el !== document.body && visible(el) && el.scrollHeight > el.clientHeight && ['auto', 'scroll'].includes(getComputedStyle(el).overflowY)).map(({ el, index }) => ({ index, area: el.clientWidth * el.clientHeight, overflowY: getComputedStyle(el).overflowY, visible: true, ...box(el) }));
+  const root = scrollRoots[0];
+  const decorationOf = (el) => (el ? getComputedStyle(el).textDecorationLine : '');
+  return {
+    scrollRootCount: scrollRoots.length,
+    explicit: root ? box(root) : null,
+    inner,
+    document: box(document.scrollingElement),
+    tableRowCount: all.filter((el) => el.matches('tbody tr, [role="rowgroup"] [role="row"]')).length,
+    stickies,
+    rows,
+    links: { rest: links.map((el) => ({ name: describe(el), decoration: decorationOf(el) })), hover: null, focus: null },
+    iconButtons,
+    detailsCount: document.querySelectorAll('details, summary').length,
+    fontSizes: [...fontSizes],
+    fontWeights: [...fontWeights],
+    headers,
+    alerts: [...document.querySelectorAll('[role="alert"]')].map((el) => (el.textContent || '').trim().slice(0, 80)),
+  };
+}
+
+// Runs in the page: tags the first in-viewport navigation link (not a skip link) for the hover and focus probes.
+function markProbeLink() {
+  const link = [...document.querySelectorAll('a[href]')].find((el) => {
+    const rect = el.getBoundingClientRect();
+    const inView = rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.left >= 0 && rect.bottom <= innerHeight && rect.right <= innerWidth;
+    return inView && !el.getAttribute('href').startsWith('#');
+  });
+  link?.setAttribute('data-audit-probe', '');
+  return Boolean(link);
+}
+
+// Runs in the page: name and decoration of the tagged link now (used after a hover or a focus).
+function readProbeLink() {
+  const el = document.querySelector('[data-audit-probe]');
+  return { name: el.textContent.trim().slice(0, 30) || el.getAttribute('href'), decoration: getComputedStyle(el).textDecorationLine };
+}
+
+async function settle(page) {
+  await page.waitForSelector('app-root *', { timeout: SettleTimeoutMs }).catch(() => undefined);
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(SettleMs);
+}
+
+async function probeLinkStates(page, snapshot) {
+  if (snapshot.links.rest.length === 0) return;
+  const marked = await page.evaluate(markProbeLink);
+  if (!marked) return;
+  const link = page.locator('[data-audit-probe]');
+  await link.focus({ timeout: SettleTimeoutMs });
+  snapshot.links.focus = await page.evaluate(readProbeLink);
+  await page.evaluate(() => document.activeElement?.blur());
+  await link.hover({ timeout: SettleTimeoutMs });
+  snapshot.links.hover = await page.evaluate(readProbeLink);
+}
+
+async function runAxe(page) {
+  await page.addScriptTag({ content: axeSource });
+  const result = await withTimeout(
+    page.evaluate((tags) => window.axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] }), wcagTags),
+    AxeTimeoutMs,
+    'axe',
+  );
+  return result.violations;
+}
+
+const outDir = path.join(toolDir, 'out', 'app');
+fs.rmSync(outDir, { recursive: true, force: true });
+fs.mkdirSync(outDir, { recursive: true });
+
+const pages = [];
+const unmatchedApi = new Set();
+const browser = await launchBrowser();
+try {
+  const selected = auditRoutes.filter((route) => args.routes.includes(route.path));
+  for (const route of selected) {
+    for (const width of widths) {
+      for (const scheme of colorSchemes) {
+        const context = await browser.newContext({
+          viewport: { width, height: viewportHeights[width] },
+          colorScheme: scheme,
+          reducedMotion: 'reduce',
+        });
+        context.setDefaultTimeout(LoadTimeoutMs);
+        try {
+          await context.route(
+            (url) => url.origin === args.baseUrl && url.pathname.startsWith('/api/'),
+            (request) => {
+              const url = new URL(request.request().url());
+              const fixture = fixtureFor(request.request().method(), url.pathname);
+              if (fixture) return request.fulfill(fixture);
+              unmatchedApi.add(`${request.request().method()} ${url.pathname}`);
+              return request.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+            },
+          );
+          const page = await context.newPage();
+          await page.goto(`${args.baseUrl}${route.path}`, { waitUntil: 'load', timeout: LoadTimeoutMs });
+          await settle(page);
+          const snapshot = await page.evaluate(collectSnapshot);
+          snapshot.scrollRoot = selectScrollRoot(snapshot).box;
+          if (width > 320) {
+            await probeLinkStates(page, snapshot);
+            snapshot.axeViolations = await runAxe(page);
+          }
+          await page.screenshot({ path: path.join(outDir, `${route.path.replaceAll('/', '_')}-${width}-${scheme}.png`) });
+          const results = runChecks(snapshot, width, route.kind);
+          pages.push({ route: route.path, width, scheme, results });
+        } catch (error) {
+          pages.push({
+            route: route.path,
+            width,
+            scheme,
+            results: [{ check: 'run', violations: [`could not audit this page: ${String(error.message).split('\n')[0]}`] }],
+          });
+        } finally {
+          await context.close();
+        }
+      }
+    }
+  }
+} finally {
+  await browser.close();
+}
+
+const warnings = [...unmatchedApi].map((call) => `no fixture for ${call} (answered 404)`);
+process.stdout.write(`${formatReport(pages, warnings)}\nScreenshots: ${outDir}\n`);
+process.exit(hasFailures(pages) ? 1 : 0);

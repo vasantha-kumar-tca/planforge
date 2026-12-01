@@ -22,7 +22,8 @@ Read the feature's spec in `docs/ux/`, `docs/ux/design-system.md`, and every cha
 `src/web/src/app/shared/`, plus `src/web/src/styles.scss`. Use the file list in your brief.
 
 You read code; you cannot render built screens. Judge layout per width from templates and SCSS
-(grid, flex, media queries) and say so.
+(grid, flex, media queries) and say so. The test-engineer runs the browser layout audit
+(`audit-app.mjs`, checks C1-C12, ADR 0036); use its report from your brief and treat a failed check as a finding.
 
 ## Check, in this order
 
