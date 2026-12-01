@@ -35,3 +35,4 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0028 | [Self-hosted web fonts come from Fontsource npm packages](0028-self-hosted-web-fonts-from-fontsource-packages.md) (extends 0027) | Accepted |
 | 0029 | [A pinned LiteLLM proxy in the app compose profile, with its own database and role](0029-litellm-proxy-in-the-app-compose-profile.md) (extends 0010, 0019, 0027) | Accepted |
 | 0030 | [Named model profiles over shared endpoints, with every LLM setting checked in except the key](0030-named-model-profiles-and-checked-in-llm-settings.md) (supersedes 0010 and 0017 in part) | Accepted |
+| 0031 | [Use the XHR HTTP backend for upload progress](0031-xhr-http-backend-for-upload-progress.md) | Accepted |
