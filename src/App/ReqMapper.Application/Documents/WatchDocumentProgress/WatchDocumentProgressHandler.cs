@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using ReqMapper.Application.Progress;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Results;
 
@@ -25,7 +26,7 @@ public sealed class WatchDocumentProgressHandler(
             return Result.Failure<IAsyncEnumerable<DocumentProgress>>(DocumentErrors.DocumentNotFound);
         }
 
-        IngestionProgressSubscription subscription = feed.Subscribe(new DocumentId(query.DocumentId));
+        ProgressSubscription<DocumentProgress> subscription = feed.Subscribe(new DocumentId(query.DocumentId));
         bool handedToStream = false;
         try
         {
@@ -50,7 +51,7 @@ public sealed class WatchDocumentProgressHandler(
 
     private static async IAsyncEnumerable<DocumentProgress> StreamAsync(
         DocumentProgress snapshot,
-        IngestionProgressSubscription subscription,
+        ProgressSubscription<DocumentProgress> subscription,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await using (subscription)

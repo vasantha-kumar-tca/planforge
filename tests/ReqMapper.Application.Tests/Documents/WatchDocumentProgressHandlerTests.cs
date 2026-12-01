@@ -1,3 +1,4 @@
+using ReqMapper.Application.Progress;
 using System.Threading.Channels;
 using ReqMapper.Application.Documents;
 using ReqMapper.Application.Documents.WatchDocumentProgress;
@@ -19,7 +20,7 @@ public sealed class WatchDocumentProgressHandlerTests
 
     public WatchDocumentProgressHandlerTests()
     {
-        _feed.Subscribe(Arg.Any<DocumentId>()).Returns(_ => new IngestionProgressSubscription(
+        _feed.Subscribe(Arg.Any<DocumentId>()).Returns(_ => new ProgressSubscription<DocumentProgress>(
             _channel.Reader,
             () =>
             {
