@@ -57,6 +57,11 @@ Read in this order. Each entry is one place worth opening, with why.
 - [RequirementsAnalyst prompt](../src/Agents/ReqMapper.Agents/Prompts/RequirementsAnalyst.md): the instructions the analyst follows when it reads a batch.
 - [QuoteVerifier.cs](../src/Agents/ReqMapper.Agents/Analysis/QuoteVerifier.cs): checks in C# that each quote the model returned appears in the source text.
 - [EvidenceReducer.cs](../src/Agents/ReqMapper.Agents/Analysis/EvidenceReducer.cs): merges verified findings from all batches into one `RequirementsDigest`.
+- [SolutionArchitectStep.cs](../src/Agents/ReqMapper.Agents/Agents/SolutionArchitect/SolutionArchitectStep.cs): the agent step that proposes the technology blueprint for the user to review.
+- [SolutionArchitect prompt](../src/Agents/ReqMapper.Agents/Prompts/SolutionArchitect.md): the instructions the architect follows when it proposes the blueprint.
+- [Blueprint checks](../src/Agents/ReqMapper.Agents/Blueprint/): the C# code that verifies each proposed technology and applies the user's decision.
+- [Tools](../src/Agents/ReqMapper.Agents/Tools/): the in-process functions the architect may call, such as listing pool skills and counting skill holders.
+- [PlanningRunStream.cs](../src/Agents/ReqMapper.Agents/Workflow/PlanningRunStream.cs): the stream of progress updates that one planning run produces.
 
 ## 4. Projects and document ingestion
 
@@ -102,15 +107,26 @@ evidence. Read the domain first, then the use cases, then the worker and the end
 - [FailPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/FailPlanningRun/FailPlanningRunHandler.cs): marks a run as failed, with the reason.
 - [GetPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/GetPlanningRun/GetPlanningRunHandler.cs): returns a run and its status for the owner.
 - [GetPlanningRunEvidenceHandler.cs](../src/App/ReqMapper.Application/Planning/GetPlanningRunEvidence/GetPlanningRunEvidenceHandler.cs): returns the evidence a run cited, with its sections.
+- [DecideBlueprintHandler.cs](../src/App/ReqMapper.Application/Planning/DecideBlueprint/DecideBlueprintHandler.cs): validates the user's approval or override of the blueprint and queues the resume job.
+- [RetryPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/RetryPlanningRun/RetryPlanningRunHandler.cs): queues a retry for a failed run.
+- [GetLatestPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/GetLatestPlanningRun/GetLatestPlanningRunHandler.cs): returns the owner's latest run for a project.
+- [GetPlanningRunBlueprintHandler.cs](../src/App/ReqMapper.Application/Planning/GetPlanningRunBlueprint/GetPlanningRunBlueprintHandler.cs): returns the blueprint a run is waiting on or has produced.
+- [WatchPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/WatchPlanningRun/WatchPlanningRunHandler.cs): streams one run's live progress to the API.
+- [ProgressHub.cs](../src/App/ReqMapper.Application/Progress/ProgressHub.cs): the generic hub that sends progress events to subscribers; planning and document ingestion both use it.
 - [EfRequirementsDocumentSource.cs](../src/App/ReqMapper.Infrastructure/Agents/EfRequirementsDocumentSource.cs): the adapter that pages a project's chunks into the workflow.
+- [EfResourcePoolSource.cs](../src/App/ReqMapper.Infrastructure/Agents/EfResourcePoolSource.cs): the adapter that gives the workflow the owner's resource pool.
+- [EfSkillAliasSource.cs](../src/App/ReqMapper.Infrastructure/Agents/EfSkillAliasSource.cs): the adapter that gives the workflow the owner's confirmed skill alias groups.
 - [EfPlanningCheckpointStore.cs](../src/App/ReqMapper.Infrastructure/Agents/EfPlanningCheckpointStore.cs): the adapter that saves workflow checkpoints to PostgreSQL.
 - [ChannelPlanningJobScheduler.cs](../src/App/ReqMapper.Infrastructure/Planning/ChannelPlanningJobScheduler.cs): the in-memory queue that wakes the planning worker.
 - [PlanningJobWorker.cs](../src/App/ReqMapper.Infrastructure/Planning/PlanningJobWorker.cs): runs one planning job at a time as the run's owner.
 - [PlanningRecoveryService.cs](../src/App/ReqMapper.Infrastructure/Planning/PlanningRecoveryService.cs): at startup, re-queues the planning runs that were interrupted.
 - [PlanningRecoveryQueries.cs](../src/App/ReqMapper.Infrastructure/Planning/PlanningRecoveryQueries.cs): the one query that finds interrupted runs across owners, used only by recovery.
-- [PlanningRunEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Planning/PlanningRunEndpoints.cs): the routes that start a run, read a run and read its evidence.
+- [PlanningRunEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Planning/PlanningRunEndpoints.cs): the routes that start a run, read a run, its evidence and its blueprint, decide the blueprint, retry a run and watch it live.
+- [PlanningSectionComponent](../src/web/src/app/features/projects/pages/planning-section/planning-section.component.ts): the project's planning page, which switches between starting a run, watching it and reviewing the blueprint.
+- [PlanningRunPanel](../src/web/src/app/features/projects/components/planning-run-panel/planning-run-panel.component.ts): shows a run's status and live progress.
+- [BlueprintReview](../src/web/src/app/features/projects/components/blueprint-review/blueprint-review.component.ts): where the user approves or overrides the proposed technology blueprint.
 - [Demo requirements](../samples/requirements/README.md): a synthetic PDF with an implicit Azure mandate on page 2, to try the analyst on.
-- Decisions and plans: [ADR 0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md), [ADR 0032](adr/0032-evidence-cites-the-section-where-the-quote-starts.md) and the [day 4 workflow analyst plan](plans/day4-workflow-analyst.md).
+- Decisions and plans: [ADR 0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md), [ADR 0032](adr/0032-evidence-cites-the-section-where-the-quote-starts.md), the [day 4 workflow analyst plan](plans/day4-workflow-analyst.md), the [day 4 architect checkpoint plan](plans/day4-architect-checkpoint.md) and its [planning run UX spec](ux/planning-run.md).
 
 ## 6. Skill aliases
 

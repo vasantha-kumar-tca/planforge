@@ -15,12 +15,7 @@ public sealed class HostileInputWorkflowTests
 
     private static async Task<List<PlanningUpdate>> RunAsync(IChatClient client, IRequirementsDocumentSource source)
     {
-        ServiceCollection services = AgentServices.Host();
-        services.AddSingleton(source);
-        services.AddSingleton<IPlanningCheckpointStore>(new InMemoryCheckpointStore());
-        services.AddSingleton(client);
-        services.AddReqMapperAgents();
-        await using ServiceProvider provider = services.BuildServiceProvider();
+        await using ServiceProvider provider = AgentServices.Planning(client, source, new InMemoryCheckpointStore());
         using IServiceScope scope = provider.CreateScope();
         StartPlanning start = new(new PlanningRunId(Guid.NewGuid()), InMemoryDocumentSource.Project, 12, 2);
 

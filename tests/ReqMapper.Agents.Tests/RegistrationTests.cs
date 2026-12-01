@@ -143,17 +143,19 @@ public sealed class RegistrationTests
     }
 
     [Fact]
-    public void The_planning_workflow_resolves_from_a_scope_once_the_host_gives_its_two_ports()
+    public void The_planning_workflow_resolves_from_a_scope_once_the_host_gives_its_four_ports()
     {
         ServiceCollection services = AgentServices.Host();
         services.AddSingleton(Substitute.For<IRequirementsDocumentSource>());
         services.AddSingleton(Substitute.For<IPlanningCheckpointStore>());
+        services.AddSingleton(Substitute.For<IResourcePoolSource>());
+        services.AddSingleton(Substitute.For<ISkillAliasSource>());
         services.AddReqMapperAgents().AddReqMapperAgents();
 
         using ServiceProvider provider = services.BuildServiceProvider();
         using IServiceScope scope = provider.CreateScope();
 
-        scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>().TopologyVersion.ShouldBe(1);
+        scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>().TopologyVersion.ShouldBe(2);
     }
 
     [Fact]

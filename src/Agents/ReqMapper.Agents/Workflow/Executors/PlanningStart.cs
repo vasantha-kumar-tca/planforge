@@ -1,4 +1,5 @@
 using Microsoft.Agents.AI.Workflows;
+using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Planning;
 
 namespace ReqMapper.Agents.Workflow.Executors;
@@ -17,7 +18,7 @@ internal sealed class PlanningStart(IRequirementsDocumentSource source) : Execut
 
         await context.QueueStateUpdateAsync(
             PlanningTopology.RunContextKey, new RunContext(message.Project, total), PlanningTopology.SharedStateScope, cancellationToken);
-        await context.AddEventAsync(new PlanningProgressEvent(0, total), cancellationToken);
+        await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.Analysing, AgentNames.RequirementsAnalyst, 0, total), cancellationToken);
         await context.SendMessageAsync(new ChunkBatchRequest(ChunkPosition.Start, []), targetId: null, cancellationToken);
     }
 }

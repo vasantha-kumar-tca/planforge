@@ -70,13 +70,13 @@ public sealed class PlanningRecoveryServiceTests(PostgresDatabaseFixture databas
         UserId owner = TestOwners.Fresh();
         Project project = await PlanningData.SaveProjectAsync(database, owner, ct);
         PlanningRun completed = PlanningData.Run(owner, project.Id);
-        completed.Complete(PlanningData.Now);
+        completed.ApproveBlueprint(PlanningData.Now);
         await PlanningData.SaveAsync(database, owner, completed, ct);
 
         await host.CreateRecoveryService().StartAsync(ct);
 
         host.DrainScheduledJobs().ShouldNotContain(job => job.RunId == completed.Id);
-        (await host.LoadRunAsync(owner, completed.Id, ct)).Status.ShouldBe(PlanningRunStatus.Completed);
+        (await host.LoadRunAsync(owner, completed.Id, ct)).Status.ShouldBe(PlanningRunStatus.BlueprintApproved);
     }
 
     [Fact]

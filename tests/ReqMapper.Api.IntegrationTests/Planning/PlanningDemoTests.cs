@@ -29,7 +29,7 @@ public sealed class PlanningDemoTests(ReqMapperApiFactory factory) : IClassFixtu
         await ReadProgressUntilClosedAsync(client, projectId, documentId);
         string runId = await StartRunAsync(client, projectId);
 
-        await WaitUntilCompletedAsync(client, projectId, runId);
+        await WaitUntilAwaitingReviewAsync(client, projectId, runId);
         JsonElement digest = await ReadAsync(await client.GetAsync(Route($"{ProjectsRoute}/{projectId}/planning-runs/{runId}/evidence"), Cancellation));
 
         JsonElement technology = digest.GetProperty("technologies").EnumerateArray().ShouldHaveSingleItem();
@@ -86,7 +86,7 @@ public sealed class PlanningDemoTests(ReqMapperApiFactory factory) : IClassFixtu
         return (await ReadAsync(response)).RequiredString("runId");
     }
 
-    private static async Task WaitUntilCompletedAsync(HttpClient client, string projectId, string runId)
+    private static async Task WaitUntilAwaitingReviewAsync(HttpClient client, string projectId, string runId)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
         timeout.CancelAfter(_runTimeout);
@@ -96,7 +96,7 @@ public sealed class PlanningDemoTests(ReqMapperApiFactory factory) : IClassFixtu
             JsonElement run = await ReadAsync(response);
             string status = run.GetProperty("status").GetString() ?? string.Empty;
             status.ShouldNotBe("Failed", run.GetProperty("failure").ToString());
-            if (status == "Completed")
+            if (status == "AwaitingBlueprintReview")
             {
                 return;
             }

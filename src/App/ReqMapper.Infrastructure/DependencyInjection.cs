@@ -157,6 +157,12 @@ public static class DependencyInjection
         // The adapters are scoped: they read the current owner, which a job assigns in its own scope.
         services.AddScoped<IRequirementsDocumentSource, EfRequirementsDocumentSource>();
         services.AddScoped<IPlanningCheckpointStore, EfPlanningCheckpointStore>();
+        services.AddScoped<IResourcePoolSource, EfResourcePoolSource>();
+        services.AddScoped<ISkillAliasSource, EfSkillAliasSource>();
+
+        services.AddSingleton<PlanningProgressHub>();
+        services.AddSingleton<IPlanningProgressPublisher>(provider => provider.GetRequiredService<PlanningProgressHub>());
+        services.AddSingleton<IPlanningProgressFeed>(provider => provider.GetRequiredService<PlanningProgressHub>());
 
         // One instance serves both: the port for the use cases, the class itself for the worker's reading.
         services.AddSingleton<ChannelPlanningJobScheduler>();

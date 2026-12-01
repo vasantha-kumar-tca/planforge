@@ -2,7 +2,10 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Matching;
+using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Tests.TestData;
 
 namespace ReqMapper.Agents.Tests.TestDoubles;
 
@@ -19,6 +22,38 @@ internal static class AgentServices
         }
 
         return services;
+    }
+
+    /// <summary>
+    /// A host that can run the planning workflow. The analyst and the architect are registered under their own names and
+    /// there is no default client, so an agent without a model reports it. The architect defaults to a valid fake.
+    /// </summary>
+    public static ServiceProvider Planning(
+        IChatClient? analyst,
+        IRequirementsDocumentSource source,
+        InMemoryCheckpointStore store,
+        IChatClient? architect = null,
+        bool architectConfigured = true,
+        IResourcePoolSource? pool = null)
+    {
+        ServiceCollection services = Host();
+        services.AddSingleton(source);
+        services.AddSingleton<IPlanningCheckpointStore>(store);
+        services.AddSingleton<IResourcePoolSource>(pool ?? new InMemoryResourcePoolSource(PoolBuilder.DemoTeam.Snapshot));
+        services.AddSingleton<ISkillAliasSource>(new InMemorySkillAliasSource(PoolBuilder.DemoTeam.DotNetFamily));
+        if (analyst is not null)
+        {
+            services.AddKeyedSingleton(AgentNames.RequirementsAnalyst, analyst);
+        }
+
+        if (architectConfigured)
+        {
+            services.AddKeyedSingleton(AgentNames.SolutionArchitect, architect ?? new ArchitectChatClient());
+        }
+
+        services.AddReqMapperAgents();
+
+        return services.BuildServiceProvider();
     }
 
     public static ServiceProvider Build(IChatClient? defaultClient = null, Action<ReqMapperAgentsOptions>? configure = null)

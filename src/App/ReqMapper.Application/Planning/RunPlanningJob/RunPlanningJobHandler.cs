@@ -10,18 +10,21 @@ using PlanningRunId = ReqMapper.Domain.Planning.PlanningRunId;
 namespace ReqMapper.Application.Planning.RunPlanningJob;
 
 /// <summary>
-/// Runs one planning job: starts the workflow or resumes it from its checkpoint, and applies each
-/// update it reports to the run. Progress is saved as it comes. A finished analysis is applied once the
-/// update stream has ended (the workflow may write a last checkpoint after reporting it): the digest,
-/// the Completed status and the deletion of the run's checkpoints are saved in one transaction. A failure the workflow
-/// reports fails the run and keeps its checkpoints. An unexpected exception also fails the run, with
-/// a message for the user and the detail in the log. Cancellation (the host stopping) propagates and
-/// leaves the run as it is, so startup recovery can resume it.
+/// Runs one planning job: starts the workflow, resumes it from its checkpoint, applies the user's blueprint
+/// decision, or retries a failed run, and applies each update the workflow reports to the run. Every change is
+/// saved and then published to the watchers. The digest is saved the moment the analysis ends, so it stays
+/// readable whatever happens next. A proposed or approved blueprint is applied once the update stream has
+/// ended (the workflow may write a last checkpoint after reporting it): the run pauses for the review, or the
+/// approval is saved and the run's checkpoints are deleted, in one transaction. A failure the workflow reports
+/// fails the run and keeps its checkpoints. An unexpected exception also fails the run, with a message for the
+/// user and the detail in the log. Cancellation (the host stopping) propagates and leaves the run as it is, so
+/// startup recovery can resume it.
 /// </summary>
 public sealed class RunPlanningJobHandler(
     IPlanningRunRepository runs,
     IProjectRepository projects,
     IPlanningWorkflow workflow,
+    PlanningRunPresenter presenter,
     TimeProvider timeProvider,
     ILogger<RunPlanningJobHandler> logger)
 {
@@ -47,7 +50,7 @@ public sealed class RunPlanningJobHandler(
 
         try
         {
-            return await ApplyUpdatesAsync(run, command.Kind, cancellationToken);
+            return await ApplyUpdatesAsync(run, command, cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -57,22 +60,26 @@ public sealed class RunPlanningJobHandler(
         }
     }
 
-    private async Task<Result> ApplyUpdatesAsync(PlanningRun run, PlanningJobKind kind, CancellationToken cancellationToken)
+    private async Task<Result> ApplyUpdatesAsync(PlanningRun run, RunPlanningJobCommand command, CancellationToken cancellationToken)
     {
-        Result<IAsyncEnumerable<PlanningUpdate>> opened = await OpenAsync(run, kind, cancellationToken);
+        Result<IAsyncEnumerable<PlanningUpdate>> opened = await OpenAsync(run, command, cancellationToken);
         if (opened.IsFailure)
         {
             return Result.Failure(opened.Errors);
         }
 
-        RequirementsDigest? digest = null;
+        TechBlueprint? proposed = null;
+        TechBlueprint? approved = null;
         await foreach (PlanningUpdate update in opened.Value.WithCancellation(cancellationToken))
         {
-            if (update is RequirementsAnalysed analysed)
+            switch (update)
             {
-                // The run is completed only after the stream has ended: the workflow can still write its last checkpoint.
-                digest = analysed.Digest;
-                continue;
+                case BlueprintAwaitingReview awaiting:
+                    proposed = awaiting.Blueprint;
+                    continue;
+                case BlueprintApproved approval:
+                    approved = approval.Blueprint;
+                    continue;
             }
 
             Result applied = await ApplyAsync(run, update, cancellationToken);
@@ -87,21 +94,40 @@ public sealed class RunPlanningJobHandler(
             return Result.Success();
         }
 
-        return digest is null
+        if (proposed is not null)
+        {
+            return await PauseForReviewAsync(run, proposed, cancellationToken);
+        }
+
+        return approved is null
             ? await FailAsync(run, FailureCode.Unexpected.ToString(), NoResultMessage, cancellationToken)
-            : await CompleteAsync(run, digest, cancellationToken);
+            : await ApproveAsync(run, approved, cancellationToken);
     }
 
     private async Task<Result<IAsyncEnumerable<PlanningUpdate>>> OpenAsync(
-        PlanningRun run, PlanningJobKind kind, CancellationToken cancellationToken)
+        PlanningRun run, RunPlanningJobCommand command, CancellationToken cancellationToken)
     {
         var libraryRunId = new LibraryRunId(run.Id.Value);
-        if (kind == PlanningJobKind.Resume)
-        {
-            return Result.Success(workflow.ResumeAfterInterruptionAsync(
-                new ResumePlanning(libraryRunId, run.MapParallelism), cancellationToken));
-        }
+        var resume = new ResumePlanning(libraryRunId, run.MapParallelism);
 
+        switch (command.Kind)
+        {
+            case PlanningJobKind.Resume:
+                return Result.Success(workflow.ResumeAfterInterruptionAsync(resume, cancellationToken));
+            case PlanningJobKind.Retry:
+                return Result.Success(workflow.RetryFailedRunAsync(resume, cancellationToken));
+            case PlanningJobKind.BlueprintDecision:
+                BlueprintDecision decision = command.Decision
+                    ?? throw new InvalidOperationException("A blueprint decision job needs the decision.");
+                return Result.Success(workflow.ResumeWithBlueprintDecisionAsync(resume, decision, cancellationToken));
+            default:
+                return await OpenStartAsync(run, libraryRunId, cancellationToken);
+        }
+    }
+
+    private async Task<Result<IAsyncEnumerable<PlanningUpdate>>> OpenStartAsync(
+        PlanningRun run, LibraryRunId libraryRunId, CancellationToken cancellationToken)
+    {
         Project? project = await projects.FindAsync(run.ProjectId, cancellationToken);
         if (project is null)
         {
@@ -117,32 +143,61 @@ public sealed class RunPlanningJobHandler(
     private Task<Result> ApplyAsync(PlanningRun run, PlanningUpdate update, CancellationToken cancellationToken) => update switch
     {
         StageProgressed progressed => RecordProgressAsync(run, progressed, cancellationToken),
+        RequirementsAnalysed analysed => SaveDigestAsync(run, analysed.Digest, cancellationToken),
         RunFailed failed => FailRunAsync(run, failed, cancellationToken),
         _ => throw new InvalidOperationException($"Unknown planning update {update.GetType().Name}."),
     };
 
     private async Task<Result> RecordProgressAsync(PlanningRun run, StageProgressed progressed, CancellationToken cancellationToken)
     {
-        Result recorded = run.RecordProgress(ToRunStage(progressed.Stage), progressed.Done, progressed.Total, timeProvider.GetUtcNow());
-        if (recorded.IsFailure)
+        DateTimeOffset now = timeProvider.GetUtcNow();
+
+        // Chunk counts belong to the analysis; the later stages only change the stage.
+        Result recorded = progressed.Stage == PlanningStage.Analysing
+            ? run.RecordProgress(PlanningRunStage.Analysing, progressed.Done, progressed.Total, now)
+            : run.EnterStage(ToRunStage(progressed.Stage), now);
+
+        return await SaveAndPublishAsync(run, recorded, cancellationToken);
+    }
+
+    private async Task<Result> SaveDigestAsync(PlanningRun run, RequirementsDigest digest, CancellationToken cancellationToken)
+    {
+        // A resumed or retried run reports the digest again; the first one stays.
+        if (await runs.FindDigestAsync(run.Id, cancellationToken) is null)
         {
-            return recorded;
+            runs.AddDigest(run.Id, digest);
+            await runs.SaveChangesAsync(cancellationToken);
         }
 
-        await runs.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
 
-    private async Task<Result> CompleteAsync(PlanningRun run, RequirementsDigest digest, CancellationToken cancellationToken)
+    private async Task<Result> PauseForReviewAsync(PlanningRun run, TechBlueprint blueprint, CancellationToken cancellationToken)
     {
-        Result completed = run.Complete(timeProvider.GetUtcNow());
-        if (completed.IsFailure)
+        Result paused = run.AwaitBlueprintReview(timeProvider.GetUtcNow());
+        if (paused.IsFailure)
         {
-            return completed;
+            return paused;
         }
 
-        runs.AddDigest(run.Id, digest);
-        await runs.SaveCompletedRunAsync(run.Id, cancellationToken);
+        await runs.StoreProposedBlueprintAsync(run.Id, blueprint, cancellationToken);
+        await runs.SaveChangesAsync(cancellationToken);
+        await presenter.PublishAsync(run, cancellationToken);
+        return Result.Success();
+    }
+
+    private async Task<Result> ApproveAsync(PlanningRun run, TechBlueprint blueprint, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        Result approved = run.ApproveBlueprint(now);
+        if (approved.IsFailure)
+        {
+            return approved;
+        }
+
+        await runs.StoreApprovedBlueprintAsync(run.Id, blueprint, now, cancellationToken);
+        await runs.SaveFinishedRunAsync(run.Id, cancellationToken);
+        await presenter.PublishAsync(run, cancellationToken);
         return Result.Success();
     }
 
@@ -152,21 +207,26 @@ public sealed class RunPlanningJobHandler(
         return FailAsync(run, failed.Code.ToString(), failed.Message, cancellationToken);
     }
 
-    private async Task<Result> FailAsync(PlanningRun run, string code, string message, CancellationToken cancellationToken)
+    private async Task<Result> FailAsync(PlanningRun run, string code, string message, CancellationToken cancellationToken) =>
+        await SaveAndPublishAsync(run, run.Fail(code, message, timeProvider.GetUtcNow()), cancellationToken);
+
+    private async Task<Result> SaveAndPublishAsync(PlanningRun run, Result changed, CancellationToken cancellationToken)
     {
-        Result failed = run.Fail(code, message, timeProvider.GetUtcNow());
-        if (failed.IsFailure)
+        if (changed.IsFailure)
         {
-            return failed;
+            return changed;
         }
 
         await runs.SaveChangesAsync(cancellationToken);
+        await presenter.PublishAsync(run, cancellationToken);
         return Result.Success();
     }
 
     private static PlanningRunStage ToRunStage(PlanningStage stage) => stage switch
     {
         PlanningStage.Analysing => PlanningRunStage.Analysing,
+        PlanningStage.DesigningBlueprint => PlanningRunStage.DesigningBlueprint,
+        PlanningStage.ApplyingDecision => PlanningRunStage.ApplyingDecision,
         _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, "Unknown planning stage."),
     };
 }

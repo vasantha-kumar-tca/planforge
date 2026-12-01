@@ -1,0 +1,85 @@
+<section class="planning" aria-labelledby="planning-heading">
+  <h2 id="planning-heading" class="title">Planning</h2>
+
+  <div role="status">
+    @if (view() === 'loading') {
+      <rm-loading-state [label]="planningLoadingLabel" />
+    } @else if (
+      view() === 'blueprint' &&
+      blueprint.loadStatus() !== 'loaded' &&
+      blueprint.loadStatus() !== 'failed'
+    ) {
+      <rm-loading-state [label]="blueprintLoadingLabel" />
+    }
+  </div>
+
+  @switch (view()) {
+    @case ('failed') {
+      <rm-error-state
+        [headingLevel]="3"
+        [heading]="planningFailedHeading"
+        [message]="planningFailedMessage"
+        (retry)="reloadPlanning()"
+      />
+    }
+    @case ('empty') {
+      <rm-planning-start-panel
+        [hasReadyDocuments]="hasReadyDocuments()"
+        [busy]="planning.busy() === 'starting'"
+        [error]="planning.error()"
+        (startRequested)="start()"
+      />
+    }
+    @case ('run') {
+      @if (planning.run(); as run) {
+        <rm-planning-run-panel
+          [run]="run"
+          [streamState]="planning.streamState()"
+          [busy]="planning.busy()"
+          [error]="planning.error()"
+          [notResumable]="planning.notResumable()"
+          (retryRequested)="retry()"
+          (startNewRequested)="startNew()"
+          (refreshRequested)="refreshStatus()"
+        />
+      }
+    }
+    @case ('blueprint') {
+      @if (blueprint.loadStatus() === 'failed') {
+        <rm-error-state
+          [headingLevel]="3"
+          [heading]="blueprintFailedHeading"
+          [message]="blueprint.loadError() ?? planningFailedMessage"
+          (retry)="refreshBlueprint()"
+        />
+      } @else if (blueprint.blueprint(); as loaded) {
+        @if (isApproved()) {
+          @if (planning.error(); as errorText) {
+            <p class="error" role="alert">
+              <span class="visually-hidden">Error: </span>{{ errorText }}
+            </p>
+          }
+          <rm-blueprint-summary
+            [choices]="loaded.choices"
+            [approvedAt]="loaded.approvedAt"
+            [takeFocus]="takeFocus()"
+            [busy]="planning.busy() === 'starting'"
+            (startNewRequested)="startNew()"
+          />
+        } @else {
+          <rm-blueprint-review
+            [choices]="loaded.choices"
+            [swaps]="blueprint.swaps()"
+            [busy]="blueprint.approving()"
+            [error]="blueprint.approveError()"
+            [needsRefresh]="blueprint.needsRefresh()"
+            (swapAdded)="addSwap($event)"
+            (swapUndone)="removeSwap($event)"
+            (approveRequested)="approve()"
+            (refreshRequested)="refreshBlueprint()"
+          />
+        }
+      }
+    }
+  }
+</section>

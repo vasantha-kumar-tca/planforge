@@ -6,7 +6,7 @@ namespace ReqMapper.Application.Planning;
 /// <summary>Maps planning runs and digests to what the client receives.</summary>
 internal static class PlanningMappings
 {
-    public static PlanningRunResponse ToResponse(this PlanningRun run) => new(
+    public static PlanningRunResponse ToResponse(this PlanningRun run, bool canRetry) => new(
         run.Id.Value,
         run.ProjectId.Value,
         run.Status.ToString(),
@@ -14,6 +14,7 @@ internal static class PlanningMappings
         run.ChunksAnalysed,
         run.ChunkTotal,
         run.Failure is null ? null : new PlanningFailureResponse(run.Failure.Code, run.Failure.Message),
+        canRetry,
         run.CreatedAt,
         run.UpdatedAt);
 

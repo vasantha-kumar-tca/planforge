@@ -36,11 +36,34 @@ internal sealed record ChunkEvidence(int Slot, IReadOnlyList<ChunkFindings> Find
 /// <param name="Findings">The verified findings of all chunks.</param>
 internal sealed record AnalysisComplete(IReadOnlyList<ChunkFindings> Findings);
 
-/// <summary>Some chunks could not be analysed even after the retry pass.</summary>
-/// <param name="FailedChunks">How many chunks are missing.</param>
-/// <param name="TotalChunks">How many chunks the run has.</param>
-/// <param name="Failures">The failed chunks with their input, kept for a later retry.</param>
-internal sealed record RunFailureRequest(int FailedChunks, int TotalChunks, IReadOnlyList<ChunkFailure> Failures);
+/// <summary>
+/// A step of the workflow failed in an expected way. The failure step keeps it and offers a retry. Exactly one of
+/// <paramref name="Batch"/> and <paramref name="Digest"/> is set, and says what a retry sends again.
+/// </summary>
+/// <param name="Stage">The step that failed.</param>
+/// <param name="Code">The reason.</param>
+/// <param name="Message">A message a person can read. Never contains document text.</param>
+/// <param name="Batch">Retry the analysis: the failed chunks to send again.</param>
+/// <param name="Digest">Retry the Solution Architect with this digest.</param>
+internal sealed record RunFailureRequest(
+    PlanningStage Stage,
+    FailureCode Code,
+    string Message,
+    ChunkBatchRequest? Batch,
+    RequirementsDigest? Digest);
+
+/// <summary>The blueprint is verified and waits for the user. It goes to the review port, which pauses the run.</summary>
+/// <param name="Blueprint">The proposed blueprint.</param>
+internal sealed record BlueprintReviewRequest(TechBlueprint Blueprint);
+
+/// <summary>Offers the host a retry of a failed step. It goes to the retry port, which pauses the run.</summary>
+/// <param name="Stage">The step that failed.</param>
+/// <param name="Code">The reason.</param>
+/// <param name="Message">A message a person can read.</param>
+internal sealed record RetryOffer(PlanningStage Stage, FailureCode Code, string Message);
+
+/// <summary>The answer of the host to a <see cref="RetryOffer"/>: run the failed step again.</summary>
+internal sealed record RetryAccepted;
 
 /// <summary>
 /// What the collector keeps between rounds. It is saved in every checkpoint, so a restart continues from the

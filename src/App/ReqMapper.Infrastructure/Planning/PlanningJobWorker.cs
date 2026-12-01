@@ -36,7 +36,7 @@ public sealed partial class PlanningJobWorker(
             scope.ServiceProvider.GetRequiredService<JobCurrentUser>().Assign(job.OwnerId);
             var handler = scope.ServiceProvider.GetRequiredService<RunPlanningJobHandler>();
 
-            Result result = await handler.HandleAsync(new RunPlanningJobCommand(job.RunId.Value, job.Kind), stoppingToken);
+            Result result = await handler.HandleAsync(new RunPlanningJobCommand(job.RunId.Value, job.Kind, job.Decision), stoppingToken);
             if (result.IsFailure)
             {
                 LogNotRun(logger, job.RunId.Value, result.Errors[0].Code);

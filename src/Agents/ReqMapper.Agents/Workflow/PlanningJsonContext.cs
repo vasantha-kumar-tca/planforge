@@ -17,6 +17,12 @@ namespace ReqMapper.Agents.Workflow;
 [JsonSerializable(typeof(AnalysisComplete))]
 [JsonSerializable(typeof(RunFailureRequest))]
 [JsonSerializable(typeof(CollectorState))]
+[JsonSerializable(typeof(RequirementsDigest))]
+[JsonSerializable(typeof(TechBlueprint))]
+[JsonSerializable(typeof(BlueprintReviewRequest))]
+[JsonSerializable(typeof(BlueprintDecision))]
+[JsonSerializable(typeof(RetryOffer))]
+[JsonSerializable(typeof(RetryAccepted))]
 internal sealed partial class PlanningJsonContext : JsonSerializerContext
 {
     /// <summary>The options the checkpoint manager serialises with.</summary>

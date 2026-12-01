@@ -17,9 +17,16 @@ Available now:
   checkpoints after every round and resumes from the host's checkpoint store.
 - For it the host must also register `IRequirementsDocumentSource` and `IPlanningCheckpointStore`
   (scoped or singleton, one scope per run).
+- The `SolutionArchitect` agent proposes the technology blueprint. It pauses the run for the user's
+  decision, then `ResumeWithBlueprintDecisionAsync` continues it. `RetryFailedRunAsync` re-runs a
+  failed step from the latest checkpoint.
+- Two in-process tools, `ListPoolSkillsTool` and `CountSkillHoldersTool`, let the architect read
+  the pool's skills and holder counts.
+- For the blueprint step the host must also register `IResourcePoolSource` and `ISkillAliasSource`
+  (scoped, one scope per user).
 
-Still **planned**: `IWhatIfParser`, the later stages of `IPlanningWorkflow`, `IReplanningService`, the other agents and
-tools, external tools, and the ports other than `ISkillNameNormaliser`. Items marked "(planned)"
+Still **planned**: `IWhatIfParser`, the later stages of `IPlanningWorkflow`, `IReplanningService`, the other agents
+(`TaskDecomposer`, `ResourceMatcher`, `GapRiskReviewer`), and the external tool port `IExternalToolSource`'s use by those agents. Items marked "(planned)"
 below describe the contract hosts will need to provide. The full design is in the
 [agentic architecture plan](../../../docs/plans/agentic-architecture.md).
 
@@ -29,6 +36,8 @@ below describe the contract hosts will need to provide. The full design is in th
 services.AddChatClient(defaultClient);                          // unkeyed default, required
 services.AddKeyedChatClient(AgentNames.SkillAliasSuggester, client); // optional, per agent
 services.AddSingleton<ISkillNameNormaliser, YourNormaliser>();   // required: startup fails without it
+services.AddScoped<IResourcePoolSource, YourPoolSource>();      // required for the blueprint step
+services.AddScoped<ISkillAliasSource, YourAliasSource>();       // required for the blueprint step
 services.AddReqMapperAgents();
 ```
 
@@ -59,8 +68,8 @@ ReqMapper's own host builds these clients from OpenAI-compatible endpoint config
 
 The host calls these; the Application layer never sees Agent Framework types.
 
-- `IPlanningWorkflow` (requirements analysis only for now): starts a planning run, resumes it after a blueprint decision or an
-  interruption, retries a failed run, and streams progress and warnings.
+- `IPlanningWorkflow`: starts a planning run, resumes it after a blueprint decision or an
+  interruption, retries a failed run, and streams progress and warnings. Requirements analysis and the blueprint step exist so far.
 - `IReplanningService` (planned): recomputes the allocation after a What-If change and streams the
   explanations and review.
 - `ISkillAliasSuggester`: proposes skill alias groups for the user to confirm and returns `AliasSuggestions`.

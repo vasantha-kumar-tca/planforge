@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using ReqMapper.Agents.Agents.RequirementsAnalyst;
 using ReqMapper.Agents.Agents.SkillAliasSuggester;
+using ReqMapper.Agents.Agents.SolutionArchitect;
 
 namespace ReqMapper.Agents;
 
@@ -13,6 +14,8 @@ namespace ReqMapper.Agents;
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     RespectNullableAnnotations = true)]
 [JsonSerializable(typeof(AliasProposal))]
+[JsonSerializable(typeof(ArchitectDigest))]
+[JsonSerializable(typeof(BlueprintProposal))]
 [JsonSerializable(typeof(ChunkAnalysis))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(string[]))]

@@ -16,7 +16,11 @@ internal sealed record AgentStep<TOutput>(
     string Instructions,
     string UserMessage,
     JsonTypeInfo<TOutput> OutputType)
-    where TOutput : class;
+    where TOutput : class
+{
+    /// <summary>The in-process tools the agent may call. Empty for agents that have none.</summary>
+    public IReadOnlyList<AITool> Tools { get; init; } = [];
+}
 
 /// <summary>What an agent step produced.</summary>
 /// <typeparam name="TOutput">The output record.</typeparam>

@@ -14,4 +14,10 @@ public enum FailureCode
 
     /// <summary>Something unexpected went wrong.</summary>
     Unexpected,
+
+    /// <summary>The Solution Architect gave no usable blueprint, or the decision of the user does not fit it.</summary>
+    BlueprintInvalid,
+
+    /// <summary>Every model configured for the step failed to answer.</summary>
+    ModelUnavailable,
 }

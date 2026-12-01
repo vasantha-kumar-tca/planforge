@@ -58,7 +58,7 @@ internal sealed partial class AgentStepRunner(IOptions<ReqMapperAgentsOptions> o
                 // A stable ID: workflow checkpoints can only resume against the same agent IDs.
                 Id = step.AgentName,
                 Name = step.AgentName,
-                ChatOptions = new ChatOptions { Instructions = step.Instructions },
+                ChatOptions = new ChatOptions { Instructions = step.Instructions, Tools = [.. step.Tools] },
             });
 
     private static ChatResponseFormatJson ResponseFormatFor<TOutput>(AgentStep<TOutput> step)

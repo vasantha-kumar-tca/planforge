@@ -20,7 +20,7 @@ public sealed class PlanningRestartTests(PostgresDatabaseFixture database) : ICl
     {
         using CancellationTokenSource timeout = PlanningTestHost.WithTimeout(TestContext.Current.CancellationToken);
         UserId owner = TestOwners.Fresh();
-        PlanningRun run = await SaveRunOfEightChunksAsync(owner, timeout.Token);
+        PlanningRun run = await SaveRunOfEightChunksAsync(owner, await RealTopologyVersionAsync(), timeout.Token);
         ChunkEchoChatClient beforeRestart = new() { StallFromCall = FirstCallOfTheSecondBatch };
         await using (PlanningTestHost firstProcess = new(database.ConnectionString, chatClient: beforeRestart))
         {
@@ -38,14 +38,14 @@ public sealed class PlanningRestartTests(PostgresDatabaseFixture database) : ICl
         await secondProcess.CreateRecoveryService().StartAsync(timeout.Token);
         await resumedWorker.StartAsync(timeout.Token);
         PlanningRun finished = await secondProcess.WaitUntilFinishedAsync(owner, run.Id, timeout.Token);
-        await secondProcess.WaitUntilCheckpointsDeletedAsync(owner, run.Id, timeout.Token);
         await resumedWorker.StopAsync(timeout.Token);
 
-        finished.Status.ShouldBe(PlanningRunStatus.Completed);
+        finished.Status.ShouldBe(PlanningRunStatus.AwaitingBlueprintReview);
         finished.ResumeAttempts.ShouldBe(1);
         afterRestart.ChunksAsked.Order().ShouldBe([6, 7]);
         (await secondProcess.HasDigestAsync(owner, run.Id, timeout.Token)).ShouldBeTrue();
-        (await secondProcess.HasCheckpointAsync(owner, run.Id, timeout.Token)).ShouldBeFalse();
+        (await secondProcess.HasProposedBlueprintAsync(owner, run.Id, timeout.Token)).ShouldBeTrue();
+        (await secondProcess.HasCheckpointAsync(owner, run.Id, timeout.Token)).ShouldBeTrue();
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class PlanningRestartTests(PostgresDatabaseFixture database) : ICl
         CancellationToken ct = TestContext.Current.CancellationToken;
         await using PlanningTestHost host = new(database.ConnectionString);
         UserId owner = TestOwners.Fresh();
-        PlanningRun run = await SaveRunOfEightChunksAsync(owner, ct);
+        PlanningRun run = await SaveRunOfEightChunksAsync(owner, host.WorkflowTopologyVersion, ct);
 
         for (int restart = 1; restart <= 3; restart++)
         {
@@ -78,11 +78,17 @@ public sealed class PlanningRestartTests(PostgresDatabaseFixture database) : ICl
         return await reader.LoadRunAsync(owner, run.Id, cancellationToken);
     }
 
-    private async Task<PlanningRun> SaveRunOfEightChunksAsync(UserId owner, CancellationToken cancellationToken)
+    private async Task<int> RealTopologyVersionAsync()
+    {
+        await using PlanningTestHost host = new(database.ConnectionString, chatClient: new ChunkEchoChatClient());
+        return host.WorkflowTopologyVersion;
+    }
+
+    private async Task<PlanningRun> SaveRunOfEightChunksAsync(UserId owner, int topologyVersion, CancellationToken cancellationToken)
     {
         Project project = await PlanningData.SaveProjectAsync(database, owner, cancellationToken);
         RequirementsDocument document = await PlanningData.SaveDocumentAsync(database, owner, project.Id, "spec.md", ChunkCount, cancellationToken);
-        PlanningRun run = PlanningData.Run(owner, project.Id, document.Id);
+        PlanningRun run = PlanningData.Run(owner, project.Id, topologyVersion, document.Id);
         await PlanningData.SaveAsync(database, owner, run, cancellationToken);
         return run;
     }

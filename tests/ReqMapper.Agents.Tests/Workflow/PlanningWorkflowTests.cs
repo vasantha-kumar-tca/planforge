@@ -13,20 +13,8 @@ public sealed class PlanningWorkflowTests
 
     private static StartPlanning Start(int parallelism) => new(_run, InMemoryDocumentSource.Project, 12, parallelism);
 
-    private static ServiceProvider Host(IChatClient? client, IRequirementsDocumentSource source, InMemoryCheckpointStore store)
-    {
-        ServiceCollection services = AgentServices.Host();
-        services.AddSingleton(source);
-        services.AddSingleton<IPlanningCheckpointStore>(store);
-        if (client is not null)
-        {
-            services.AddSingleton(client);
-        }
-
-        services.AddReqMapperAgents();
-
-        return services.BuildServiceProvider();
-    }
+    private static ServiceProvider Host(IChatClient? client, IRequirementsDocumentSource source, InMemoryCheckpointStore store) =>
+        AgentServices.Planning(client, source, store);
 
     private static async Task<List<PlanningUpdate>> Collect(IAsyncEnumerable<PlanningUpdate> updates)
     {
@@ -67,12 +55,12 @@ public sealed class PlanningWorkflowTests
     {
         List<PlanningUpdate> updates = await RunAsync(new AnalystChatClient(), new InMemoryDocumentSource(5), parallelism: 2);
 
-        List<StageProgressed> progress = [.. updates.OfType<StageProgressed>()];
+        List<StageProgressed> progress = [.. updates.OfType<StageProgressed>().Where(item => item.Stage == PlanningStage.Analysing)];
         progress.ShouldNotBeEmpty();
         progress.Select(item => item.Done).ShouldBe(progress.Select(item => item.Done).Order());
         progress.ShouldAllBe(item => item.Total == 5);
         progress[^1].Done.ShouldBe(5);
-        updates[^1].ShouldBeOfType<RequirementsAnalysed>();
+        updates.IndexOf(progress[^1]).ShouldBeLessThan(updates.FindIndex(item => item is RequirementsAnalysed));
     }
 
     [Fact]
@@ -158,7 +146,8 @@ public sealed class PlanningWorkflowTests
         List<PlanningUpdate> updates = await Collect(
             resumedScope.ServiceProvider.GetRequiredService<IPlanningWorkflow>().ResumeAfterInterruptionAsync(new ResumePlanning(_run, 2), Token));
 
-        updates[^1].ShouldBeOfType<RequirementsAnalysed>().Digest.ChunksAnalysed.ShouldBe(7);
+        updates.OfType<RequirementsAnalysed>().ShouldHaveSingleItem().Digest.ChunksAnalysed.ShouldBe(7);
+        updates[^1].ShouldBeOfType<BlueprintAwaitingReview>();
         second.ChunksAsked.Order().ShouldBe([4, 5, 6]);
     }
 
@@ -181,7 +170,7 @@ public sealed class PlanningWorkflowTests
     {
         List<PlanningUpdate> updates = await RunAsync(new AnalystChatClient(), new InMemoryDocumentSource(0), parallelism: 2);
 
-        RequirementsDigest digest = updates[^1].ShouldBeOfType<RequirementsAnalysed>().Digest;
+        RequirementsDigest digest = updates.OfType<RequirementsAnalysed>().ShouldHaveSingleItem().Digest;
         digest.ChunksAnalysed.ShouldBe(0);
         digest.Capabilities.ShouldBeEmpty();
     }

@@ -69,6 +69,7 @@ public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> opti
         modelBuilder.Entity<PlanningRun>().HasQueryFilter(OwnerFilterName, run => run.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<WorkflowCheckpoint>().HasQueryFilter(OwnerFilterName, checkpoint => checkpoint.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<StoredPlanningDigest>().HasQueryFilter(OwnerFilterName, digest => digest.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<StoredPlanningBlueprint>().HasQueryFilter(OwnerFilterName, blueprint => blueprint.OwnerId == CurrentOwnerId);
     }
 
     // PostgreSQL returns rows in no guaranteed order, and a list has no key of its own, so each

@@ -1,4 +1,6 @@
+using System.Globalization;
 using Microsoft.Agents.AI.Workflows;
+using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Planning;
 
 namespace ReqMapper.Agents.Workflow.Executors;
@@ -28,7 +30,7 @@ internal sealed class EvidenceCollector(int parallelism) : Executor<ChunkEvidenc
     {
         Absorb(message);
         RunContext run = await RunContexts.ReadAsync(context, cancellationToken);
-        await context.AddEventAsync(new PlanningProgressEvent(_state.Findings.Count, run.TotalChunks), cancellationToken);
+        await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.Analysing, AgentNames.RequirementsAnalyst, _state.Findings.Count, run.TotalChunks), cancellationToken);
 
         if (_state.ReceivedInRound < parallelism)
         {
@@ -67,14 +69,14 @@ internal sealed class EvidenceCollector(int parallelism) : Executor<ChunkEvidenc
     {
         if (_state.RetryPassStarted)
         {
-            return _state.Failures.Count > 0 ? Failed(run) : Complete();
+            return _state.Failures.Count > 0 ? FailedAfterRetryPass(run) : Complete();
         }
 
         int processed = _state.Findings.Count + _state.Failures.Count;
         if (processed < run.TotalChunks)
         {
             return _state.ChunksInRound == 0
-                ? new RunFailureRequest(run.TotalChunks - processed, run.TotalChunks, [])
+                ? Failed(run.TotalChunks - processed, run.TotalChunks, new ChunkBatchRequest(_state.After, []))
                 : new ChunkBatchRequest(_state.After, []);
         }
 
@@ -92,7 +94,21 @@ internal sealed class EvidenceCollector(int parallelism) : Executor<ChunkEvidenc
 
     private AnalysisComplete Complete() => new([.. _state.Findings]);
 
-    private RunFailureRequest Failed(RunContext run) => new(_state.Failures.Count, run.TotalChunks, [.. _state.Failures]);
+    private RunFailureRequest FailedAfterRetryPass(RunContext run)
+    {
+        IReadOnlyList<RequirementsChunk> chunks = [.. _state.Failures.Select(failure => failure.Chunk)];
+        int failed = chunks.Count;
+        _state.Failures = [];
+
+        return Failed(failed, run.TotalChunks, new ChunkBatchRequest(_state.After, chunks));
+    }
+
+    private static RunFailureRequest Failed(int failedChunks, int totalChunks, ChunkBatchRequest retry)
+    {
+        string text = string.Create(CultureInfo.InvariantCulture, $"{failedChunks} of {totalChunks} chunks could not be analysed.");
+
+        return new RunFailureRequest(PlanningStage.Analysing, FailureCode.ChunksNotAnalysed, text, retry, Digest: null);
+    }
 
     private static int Compare(ChunkPosition left, ChunkPosition right) =>
         left.DocumentOrdinal != right.DocumentOrdinal

@@ -8,8 +8,9 @@ namespace ReqMapper.Domain.Planning;
 /// <summary>
 /// One run of the planning workflow over a project's requirements documents, and the record the
 /// host keeps of it (ADR 0026 applies the same idea to documents). The aggregate root. The status
-/// machine is <c>Running → Completed</c> or <c>Running → Failed</c>; nothing leaves a finished
-/// state. A change the machine does not allow returns a <see cref="ErrorType.Conflict"/> result and
+/// machine is <c>Running → AwaitingBlueprintReview → Running → BlueprintApproved</c>, and
+/// <c>Running → Failed → Running</c> when the user retries. <see cref="PlanningRunStatus.Completed"/>
+/// only exists on runs of the first workflow version; nothing leaves an approved or completed state. A change the machine does not allow returns a <see cref="ErrorType.Conflict"/> result and
 /// leaves the run as it was.
 /// </summary>
 /// <remarks>
@@ -125,8 +126,69 @@ public sealed class PlanningRun
         return Result.Success();
     }
 
-    /// <summary>Running to Completed.</summary>
-    public Result Complete(DateTimeOffset now) => MoveTo(PlanningRunStatus.Completed, now);
+    /// <summary>Moves a running run to another stage without changing its chunk counts.</summary>
+    public Result EnterStage(PlanningRunStage stage, DateTimeOffset now)
+    {
+        if (Status != PlanningRunStatus.Running)
+        {
+            return Result.Failure(PlanningRunErrors.InvalidStatusChange(Status, PlanningRunStatus.Running));
+        }
+
+        Stage = stage;
+        UpdatedAt = now;
+        return Result.Success();
+    }
+
+    /// <summary>Running to AwaitingBlueprintReview: the blueprint is proposed and the run pauses for the user.</summary>
+    public Result AwaitBlueprintReview(DateTimeOffset now) => MoveTo(PlanningRunStatus.AwaitingBlueprintReview, now);
+
+    /// <summary>
+    /// AwaitingBlueprintReview to Running, in the stage that applies the user's decision. Fails when the run
+    /// is not waiting for a decision.
+    /// </summary>
+    public Result ResumeAfterReview(DateTimeOffset now)
+    {
+        if (Status != PlanningRunStatus.AwaitingBlueprintReview)
+        {
+            return Result.Failure(PlanningRunErrors.RunNotAwaitingReview);
+        }
+
+        Status = PlanningRunStatus.Running;
+        Stage = PlanningRunStage.ApplyingDecision;
+        UpdatedAt = now;
+        return Result.Success();
+    }
+
+    /// <summary>Running to BlueprintApproved.</summary>
+    public Result ApproveBlueprint(DateTimeOffset now) => MoveTo(PlanningRunStatus.BlueprintApproved, now);
+
+    /// <summary>
+    /// Whether the user may retry this failed run: the workflow has not changed shape since the run started,
+    /// the failure is not "checkpoint not resumable", and there is a checkpoint to continue from. A decision that
+    /// the blueprint rejected is not retried either: the checkpoint still holds the same decision, so a retry
+    /// could only fail the same way.
+    /// </summary>
+    public bool CanRetry(int currentTopologyVersion, bool hasCheckpoint) =>
+        Status == PlanningRunStatus.Failed
+        && Failure is { Code: not PlanningRunErrors.CheckpointNotResumableCode }
+        && !(Stage == PlanningRunStage.ApplyingDecision && Failure.Code == PlanningRunErrors.BlueprintInvalidCode)
+        && TopologyVersion == currentTopologyVersion
+        && hasCheckpoint;
+
+    /// <summary>Failed to Running for a retry by the user. The resume counter starts again, because the user chose this attempt.</summary>
+    public Result BeginRetry(DateTimeOffset now)
+    {
+        if (Status != PlanningRunStatus.Failed)
+        {
+            return Result.Failure(PlanningRunErrors.RunNotFailed);
+        }
+
+        Status = PlanningRunStatus.Running;
+        Failure = null;
+        ResumeAttempts = 0;
+        UpdatedAt = now;
+        return Result.Success();
+    }
 
     /// <summary>Running to Failed, keeping the reason. A message longer than the limit is cut.</summary>
     public Result Fail(string code, string message, DateTimeOffset now)

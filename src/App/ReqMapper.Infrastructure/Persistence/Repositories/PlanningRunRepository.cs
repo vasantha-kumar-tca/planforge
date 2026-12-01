@@ -14,16 +14,23 @@ using PlanningRunId = ReqMapper.Domain.Planning.PlanningRunId;
 namespace ReqMapper.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Stores planning runs, their digests and their checkpoints in PostgreSQL. It never filters by owner:
-/// the context's owner filter does (ADR 0012). The digest is the library's type, so it is stored as
-/// JSON and read back whole.
+/// Stores planning runs, their digests, their blueprints and their checkpoints in PostgreSQL. It never
+/// filters by owner: the context's owner filter does (ADR 0012). The digest and the blueprint are the
+/// library's types, so they are stored as JSON and read back whole.
 /// </summary>
 public sealed class PlanningRunRepository(ReqMapperDbContext context, TimeProvider timeProvider) : IPlanningRunRepository
 {
-    private static readonly JsonSerializerOptions _digestJson = CreateDigestJsonOptions();
+    private static readonly JsonSerializerOptions _json = CreateJsonOptions();
 
     public Task<PlanningRun?> FindAsync(PlanningRunId id, CancellationToken cancellationToken) =>
         context.PlanningRuns.FirstOrDefaultAsync(run => run.Id == id, cancellationToken);
+
+    public Task<PlanningRun?> FindLatestAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        context.PlanningRuns
+            .Where(run => run.ProjectId == projectId)
+            .OrderByDescending(run => run.CreatedAt)
+            .ThenByDescending(run => run.Id)
+            .FirstOrDefaultAsync(cancellationToken);
 
     public Task<bool> HasRunningRunAsync(ProjectId projectId, CancellationToken cancellationToken) =>
         context.PlanningRuns.AnyAsync(
@@ -38,7 +45,7 @@ public sealed class PlanningRunRepository(ReqMapperDbContext context, TimeProvid
     {
         ArgumentNullException.ThrowIfNull(digest);
 
-        string json = JsonSerializer.Serialize(digest, _digestJson);
+        string json = JsonSerializer.Serialize(digest, _json);
         context.Set<StoredPlanningDigest>().Add(
             new StoredPlanningDigest(runId, context.CurrentOwnerId, json, timeProvider.GetUtcNow()));
     }
@@ -51,10 +58,57 @@ public sealed class PlanningRunRepository(ReqMapperDbContext context, TimeProvid
             .Select(digest => digest.Json)
             .FirstOrDefaultAsync(cancellationToken);
 
-        return json is null ? null : JsonSerializer.Deserialize<RequirementsDigest>(json, _digestJson);
+        return json is null ? null : JsonSerializer.Deserialize<RequirementsDigest>(json, _json);
     }
 
-    public async Task SaveCompletedRunAsync(PlanningRunId runId, CancellationToken cancellationToken)
+    public async Task<StoredBlueprint?> FindBlueprintAsync(PlanningRunId runId, CancellationToken cancellationToken)
+    {
+        StoredPlanningBlueprint? stored = await context.Set<StoredPlanningBlueprint>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(blueprint => blueprint.RunId == runId, cancellationToken);
+
+        return stored is null
+            ? null
+            : new StoredBlueprint(
+                DeserializeBlueprint(stored.ProposedJson),
+                stored.ApprovedJson is null ? null : DeserializeBlueprint(stored.ApprovedJson),
+                stored.ApprovedAt);
+    }
+
+    public async Task StoreProposedBlueprintAsync(PlanningRunId runId, TechBlueprint blueprint, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(blueprint);
+
+        string json = JsonSerializer.Serialize(blueprint, _json);
+        StoredPlanningBlueprint? existing = await context.Set<StoredPlanningBlueprint>()
+            .FirstOrDefaultAsync(stored => stored.RunId == runId, cancellationToken);
+        if (existing is null)
+        {
+            context.Set<StoredPlanningBlueprint>().Add(
+                new StoredPlanningBlueprint(runId, context.CurrentOwnerId, json, timeProvider.GetUtcNow()));
+            return;
+        }
+
+        // A restart between the decision and the approval proposes again: the earlier decision no longer applies.
+        existing.ProposedJson = json;
+        existing.ApprovedJson = null;
+        existing.ApprovedAt = null;
+    }
+
+    public async Task StoreApprovedBlueprintAsync(
+        PlanningRunId runId, TechBlueprint blueprint, DateTimeOffset approvedAt, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(blueprint);
+
+        StoredPlanningBlueprint stored = await context.Set<StoredPlanningBlueprint>()
+            .FirstOrDefaultAsync(candidate => candidate.RunId == runId, cancellationToken)
+            ?? throw new InvalidOperationException($"Planning run {runId.Value} has no proposed blueprint to approve.");
+
+        stored.ApprovedJson = JsonSerializer.Serialize(blueprint, _json);
+        stored.ApprovedAt = approvedAt;
+    }
+
+    public async Task SaveFinishedRunAsync(PlanningRunId runId, CancellationToken cancellationToken)
     {
         await using IDbContextTransaction transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
@@ -66,7 +120,7 @@ public sealed class PlanningRunRepository(ReqMapperDbContext context, TimeProvid
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => context.SaveChangesAsync(cancellationToken);
 
-    public async Task<bool> TrySaveNewRunAsync(CancellationToken cancellationToken)
+    public async Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken)
     {
         try
         {
@@ -79,6 +133,10 @@ public sealed class PlanningRunRepository(ReqMapperDbContext context, TimeProvid
         }
     }
 
+    private static TechBlueprint DeserializeBlueprint(string json) =>
+        JsonSerializer.Deserialize<TechBlueprint>(json, _json)
+        ?? throw new InvalidOperationException("A stored blueprint is empty.");
+
     private static bool IsSecondRunningRun(DbUpdateException exception) =>
         exception.InnerException is PostgresException
         {
@@ -86,7 +144,7 @@ public sealed class PlanningRunRepository(ReqMapperDbContext context, TimeProvid
             ConstraintName: PlanningRunConfiguration.OneRunningRunPerProjectIndex,
         };
 
-    private static JsonSerializerOptions CreateDigestJsonOptions()
+    private static JsonSerializerOptions CreateJsonOptions()
     {
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         options.Converters.Add(new JsonStringEnumConverter());

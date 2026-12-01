@@ -1,0 +1,166 @@
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import { type StreamState } from '../../data-access/planning-run.store';
+import { type PlanningRun } from '../../models/planning.model';
+import { planningRun } from '../../testing/planning.testing';
+import { PlanningRunPanelComponent } from './planning-run-panel.component';
+
+interface Inputs {
+  run: PlanningRun;
+  streamState?: StreamState;
+  error?: string | null;
+  notResumable?: boolean;
+}
+
+describe('PlanningRunPanelComponent', () => {
+  async function render(inputs: Inputs): Promise<ComponentFixture<PlanningRunPanelComponent>> {
+    const fixture = TestBed.createComponent(PlanningRunPanelComponent);
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  function root(fixture: ComponentFixture<unknown>): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function button(
+    fixture: ComponentFixture<unknown>,
+    label: string,
+  ): HTMLButtonElement | undefined {
+    return Array.from(root(fixture).querySelectorAll<HTMLButtonElement>('button')).find(
+      (candidate) => candidate.textContent.includes(label),
+    );
+  }
+
+  describe('while running', () => {
+    it('shows the analysis progress against the chunk total', async () => {
+      const fixture = await render({ run: planningRun() });
+
+      const bar = requireElement(root(fixture), 'progress', HTMLProgressElement);
+      expect(bar.value).toBe(3);
+      expect(bar.max).toBe(10);
+      expect(bar.getAttribute('aria-label')).toBe('Analysis progress');
+      expect(root(fixture).textContent).toContain('3 of 10 parts');
+      expect(root(fixture).textContent).toContain('Planning is running');
+    });
+
+    it('says Preparing and shows no bar before the total is known', async () => {
+      const fixture = await render({ run: planningRun({ chunkTotal: 0, chunksAnalysed: 0 }) });
+
+      expect(root(fixture).textContent).toContain('Preparing…');
+      expect(root(fixture).querySelector('progress')).toBeNull();
+    });
+
+    it('shows the designing stage', async () => {
+      const fixture = await render({ run: planningRun({ stage: 'DesigningBlueprint' }) });
+
+      expect(root(fixture).textContent).toContain('Designing the technology blueprint');
+    });
+
+    it('shows only the applying heading after a decision', async () => {
+      const fixture = await render({ run: planningRun({ stage: 'ApplyingDecision' }) });
+
+      expect(root(fixture).textContent).toContain('Applying your decision…');
+      expect(root(fixture).querySelector('.stages')).toBeNull();
+    });
+
+    it.each<[StreamState, string]>([
+      ['live', 'Live updates on.'],
+      ['reconnecting', 'Reconnecting…'],
+      ['lost', 'Live progress lost. The run may still be going.'],
+    ])('says %s in words', async (streamState, words) => {
+      const fixture = await render({ run: planningRun(), streamState });
+
+      expect(root(fixture).textContent).toContain(words);
+    });
+
+    it('offers Refresh status only after the stream is lost', async () => {
+      const live = await render({ run: planningRun() });
+      const lost = await render({ run: planningRun(), streamState: 'lost' });
+      let requested = 0;
+      lost.componentInstance.refreshRequested.subscribe(() => requested++);
+
+      button(lost, 'Refresh status')?.click();
+
+      expect(button(live, 'Refresh status')).toBeUndefined();
+      expect(requested).toBe(1);
+    });
+  });
+
+  describe('when failed', () => {
+    const failed = (overrides: Partial<PlanningRun> = {}): PlanningRun =>
+      planningRun({
+        status: 'Failed',
+        failure: { code: 'LlmUnavailable', message: 'The model did not answer.' },
+        canRetry: true,
+        ...overrides,
+      });
+
+    it('shows the failure as an alert with Retry', async () => {
+      const fixture = await render({ run: failed() });
+      let retried = 0;
+      fixture.componentInstance.retryRequested.subscribe(() => retried++);
+
+      button(fixture, 'Retry')?.click();
+
+      const alert = requireElement(root(fixture), '[role="alert"]', HTMLElement);
+      expect(alert.textContent).toContain('Planning failed');
+      expect(alert.textContent).toContain('The model did not answer.');
+      expect(retried).toBe(1);
+      expect(button(fixture, 'Start new run')).toBeUndefined();
+    });
+
+    it('announces a failed Retry as an alert', async () => {
+      const fixture = await render({ run: failed(), error: 'Retry failed.' });
+
+      const alerts = Array.from(root(fixture).querySelectorAll('p.error[role="alert"]'));
+      expect(alerts.map((alert) => alert.textContent)).toEqual(['Error: Retry failed. ']);
+    });
+
+    it.each([
+      ['the run cannot be retried', failed({ canRetry: false }), false],
+      [
+        'the checkpoint cannot be resumed',
+        failed({ failure: { code: 'CheckpointNotResumable', message: 'Gone.' } }),
+        false,
+      ],
+      ['the API refused the retry', failed(), true],
+    ])('offers Start new run instead of Retry when %s', async (_name, run, notResumable) => {
+      const fixture = await render({ run, notResumable });
+      let started = 0;
+      fixture.componentInstance.startNewRequested.subscribe(() => started++);
+
+      button(fixture, 'Start new run')?.click();
+
+      expect(button(fixture, 'Retry')).toBeUndefined();
+      expect(root(fixture).textContent).toContain('This run cannot be resumed. Start a new run.');
+      expect(started).toBe(1);
+    });
+
+    it('shows the error of the last action', async () => {
+      const fixture = await render({ run: failed(), error: 'Could not retry. Try again.' });
+
+      expect(root(fixture).textContent).toContain('Could not retry. Try again.');
+    });
+  });
+
+  it('explains a run from before blueprint review and offers a new run', async () => {
+    const fixture = await render({ run: planningRun({ status: 'Completed' }) });
+
+    expect(root(fixture).textContent).toContain(
+      'This run was created before blueprint review existed.',
+    );
+    expect(button(fixture, 'Start new run')).toBeDefined();
+  });
+
+  it('moves focus to its heading', async () => {
+    const fixture = await render({ run: planningRun() });
+
+    fixture.componentInstance.focusHeading();
+
+    expect(document.activeElement).toBe(requireElement(root(fixture), 'h3', HTMLHeadingElement));
+  });
+});

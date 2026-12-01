@@ -15,7 +15,7 @@ public sealed class PlanningJobWorkerTests(PostgresDatabaseFixture database) : I
     private readonly UserId _owner = TestOwners.Fresh();
 
     [Fact]
-    public async Task A_started_run_is_analysed_completed_with_its_digest_and_its_checkpoints_are_deleted()
+    public async Task A_started_run_stores_its_digest_and_blueprint_and_waits_for_the_review_keeping_its_checkpoints()
     {
         await using PlanningTestHost host = new(database.ConnectionString);
         using CancellationTokenSource timeout = PlanningTestHost.WithTimeout(TestContext.Current.CancellationToken);
@@ -24,7 +24,9 @@ public sealed class PlanningJobWorkerTests(PostgresDatabaseFixture database) : I
         [
             new StageProgressed(PlanningStage.Analysing, "RequirementsAnalyst", 2, 5),
             new RequirementsAnalysed(PlanningData.Digest),
+            new BlueprintAwaitingReview(PlanningData.Blueprint),
         ];
+        await host.SaveCheckpointAsync(_owner, run.Id, timeout.Token);
         using PlanningJobWorker worker = host.CreateWorker();
         await worker.StartAsync(timeout.Token);
 
@@ -32,12 +34,34 @@ public sealed class PlanningJobWorkerTests(PostgresDatabaseFixture database) : I
         PlanningRun finished = await host.WaitUntilFinishedAsync(_owner, run.Id, timeout.Token);
         await worker.StopAsync(timeout.Token);
 
-        finished.Status.ShouldBe(PlanningRunStatus.Completed);
+        finished.Status.ShouldBe(PlanningRunStatus.AwaitingBlueprintReview);
         finished.ChunksAnalysed.ShouldBe(2);
         finished.ChunkTotal.ShouldBe(5);
         (await host.HasDigestAsync(_owner, run.Id, timeout.Token)).ShouldBeTrue();
-        (await host.HasCheckpointAsync(_owner, run.Id, timeout.Token)).ShouldBeFalse();
+        (await host.HasProposedBlueprintAsync(_owner, run.Id, timeout.Token)).ShouldBeTrue();
+        (await host.HasCheckpointAsync(_owner, run.Id, timeout.Token)).ShouldBeTrue();
         host.Workflow.Started.ShouldHaveSingleItem().RunId.Value.ShouldBe(run.Id.Value);
+    }
+
+    [Fact]
+    public async Task A_decision_job_approves_the_blueprint_and_deletes_the_checkpoints()
+    {
+        await using PlanningTestHost host = new(database.ConnectionString);
+        using CancellationTokenSource timeout = PlanningTestHost.WithTimeout(TestContext.Current.CancellationToken);
+        PlanningRun run = await SaveRunAwaitingReviewThenResumedAsync(host, timeout.Token);
+        host.Workflow.Updates = [new BlueprintApproved(PlanningData.Blueprint)];
+        using PlanningJobWorker worker = host.CreateWorker();
+        await worker.StartAsync(timeout.Token);
+        var decision = new BlueprintDecision([]);
+
+        await host.Scheduler.ScheduleAsync(new PlanningJob(run.Id, _owner, PlanningJobKind.BlueprintDecision, decision), timeout.Token);
+        PlanningRun finished = await host.WaitUntilFinishedAsync(_owner, run.Id, timeout.Token);
+        await host.WaitUntilCheckpointsDeletedAsync(_owner, run.Id, timeout.Token);
+        await worker.StopAsync(timeout.Token);
+
+        finished.Status.ShouldBe(PlanningRunStatus.BlueprintApproved);
+        host.Workflow.Decided.ShouldHaveSingleItem().Decision.ShouldBe(decision);
+        (await host.HasApprovedBlueprintAsync(_owner, run.Id, timeout.Token)).ShouldBeTrue();
     }
 
     [Fact]
@@ -46,7 +70,7 @@ public sealed class PlanningJobWorkerTests(PostgresDatabaseFixture database) : I
         await using PlanningTestHost host = new(database.ConnectionString);
         using CancellationTokenSource timeout = PlanningTestHost.WithTimeout(TestContext.Current.CancellationToken);
         PlanningRun run = await SaveRunningRunAsync(timeout.Token);
-        host.Workflow.Updates = [new RequirementsAnalysed(PlanningData.Digest)];
+        host.Workflow.Updates = [new RequirementsAnalysed(PlanningData.Digest), new BlueprintAwaitingReview(PlanningData.Blueprint)];
         using PlanningJobWorker worker = host.CreateWorker();
         await worker.StartAsync(timeout.Token);
 
@@ -54,7 +78,7 @@ public sealed class PlanningJobWorkerTests(PostgresDatabaseFixture database) : I
         PlanningRun finished = await host.WaitUntilFinishedAsync(_owner, run.Id, timeout.Token);
         await worker.StopAsync(timeout.Token);
 
-        finished.Status.ShouldBe(PlanningRunStatus.Completed);
+        finished.Status.ShouldBe(PlanningRunStatus.AwaitingBlueprintReview);
         host.Workflow.Started.ShouldBeEmpty();
         host.Workflow.Resumed.ShouldHaveSingleItem().RunId.Value.ShouldBe(run.Id.Value);
     }
@@ -85,7 +109,7 @@ public sealed class PlanningJobWorkerTests(PostgresDatabaseFixture database) : I
         await using PlanningTestHost host = new(database.ConnectionString);
         using CancellationTokenSource timeout = PlanningTestHost.WithTimeout(TestContext.Current.CancellationToken);
         PlanningRun run = await SaveRunningRunAsync(timeout.Token);
-        host.Workflow.Updates = [new RequirementsAnalysed(PlanningData.Digest)];
+        host.Workflow.Updates = [new RequirementsAnalysed(PlanningData.Digest), new BlueprintAwaitingReview(PlanningData.Blueprint)];
         using PlanningJobWorker worker = host.CreateWorker();
         await worker.StartAsync(timeout.Token);
 
@@ -94,7 +118,15 @@ public sealed class PlanningJobWorkerTests(PostgresDatabaseFixture database) : I
         PlanningRun finished = await host.WaitUntilFinishedAsync(_owner, run.Id, timeout.Token);
         await worker.StopAsync(timeout.Token);
 
-        finished.Status.ShouldBe(PlanningRunStatus.Completed);
+        finished.Status.ShouldBe(PlanningRunStatus.AwaitingBlueprintReview);
+    }
+
+    private async Task<PlanningRun> SaveRunAwaitingReviewThenResumedAsync(PlanningTestHost host, CancellationToken cancellationToken)
+    {
+        PlanningRun run = await SaveRunningRunAsync(cancellationToken);
+        await host.StoreProposedBlueprintAsync(_owner, run.Id, PlanningData.Blueprint, cancellationToken);
+        await host.SaveCheckpointAsync(_owner, run.Id, cancellationToken);
+        return run;
     }
 
     private async Task<PlanningRun> SaveRunningRunAsync(CancellationToken cancellationToken)

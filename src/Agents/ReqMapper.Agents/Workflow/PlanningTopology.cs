@@ -8,8 +8,11 @@ namespace ReqMapper.Agents.Workflow;
 /// </summary>
 internal static class PlanningTopology
 {
-    /// <summary>The current version. Version 1 is the analysis stage: start, batcher, workers, collector, reducer, failure.</summary>
-    public const int Version = 1;
+    /// <summary>
+    /// The current version. Version 1 was the analysis stage alone. Version 2 adds the Solution Architect, the
+    /// blueprint review port, the decision step and the retry port.
+    /// </summary>
+    public const int Version = 2;
 
     /// <summary>The scope of state that several executors share. Every reader and writer must name it.</summary>
     public const string SharedStateScope = "planning";
@@ -22,6 +25,13 @@ internal static class PlanningTopology
     public const string CollectorId = "EvidenceCollector";
     public const string ReducerId = "EvidenceReducer";
     public const string FailureId = "RunFailure";
+    public const string ArchitectId = AgentNames.SolutionArchitect;
+    public const string ReviewPortId = "BlueprintReview";
+    public const string DecisionId = "BlueprintDecisionApplier";
+    public const string RetryPortId = "RetryOffer";
+
+    /// <summary>The key of the proposed blueprint in the shared scope.</summary>
+    public const string ProposedBlueprintKey = "proposedBlueprint";
 
     /// <summary>The stable executor ID of analyst worker number <paramref name="slot"/>.</summary>
     public static string WorkerId(int slot) => $"{AgentNames.RequirementsAnalyst}Worker{slot}";

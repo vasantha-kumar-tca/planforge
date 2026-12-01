@@ -8,4 +8,10 @@ public enum PlanningJobKind
 
     /// <summary>A run that was interrupted and has a checkpoint to continue from.</summary>
     Resume,
+
+    /// <summary>A run whose blueprint the user approved: the decision is applied. The job carries the decision.</summary>
+    BlueprintDecision,
+
+    /// <summary>A failed run the user retries from its checkpoint.</summary>
+    Retry,
 }

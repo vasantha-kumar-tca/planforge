@@ -19,10 +19,24 @@ internal static class PlanningRunBuilder
             topologyVersion,
             ProjectBuilder.Now).Value;
 
-    public static PlanningRun Completed(ProjectId? projectId = null)
+    public static PlanningRun Approved(ProjectId? projectId = null)
     {
         PlanningRun run = Running(projectId);
-        run.Complete(ProjectBuilder.Now);
+        run.ApproveBlueprint(ProjectBuilder.Now);
+        return run;
+    }
+
+    public static PlanningRun AwaitingReview(ProjectId? projectId = null)
+    {
+        PlanningRun run = Running(projectId);
+        run.AwaitBlueprintReview(ProjectBuilder.Now);
+        return run;
+    }
+
+    public static PlanningRun Failed(ProjectId? projectId = null, string code = "ChunksNotAnalysed")
+    {
+        PlanningRun run = Running(projectId);
+        run.Fail(code, "message", ProjectBuilder.Now);
         return run;
     }
 }

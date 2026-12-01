@@ -1,0 +1,43 @@
+using Microsoft.Extensions.AI;
+
+namespace ReqMapper.Agents.Tests.TestDoubles;
+
+/// <summary>
+/// A fake model for the Solution Architect. It answers by the number of the call (1 = first) and records what it was
+/// asked. By default it answers with a valid blueprint that proposes one open-choice layer.
+/// </summary>
+internal sealed class ArchitectChatClient : IChatClient
+{
+    public const string ValidAnswer =
+        """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"The team knows it.","evidenceIds":[]}]}""";
+
+    public List<ChatRequest> Requests { get; } = [];
+
+    /// <summary>Decides the reply for a call number. Null replies with <see cref="ValidAnswer"/>.</summary>
+    public Func<int, string?>? ReplyFor { get; init; }
+
+    /// <summary>Throws on every call when set, like a client whose fallback chain is exhausted.</summary>
+    public Exception? Failure { get; init; }
+    public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Requests.Add(new ChatRequest([.. messages], options));
+        if (Failure is not null)
+        {
+            throw Failure;
+        }
+
+        string answer = ReplyFor?.Invoke(Requests.Count) ?? ValidAnswer;
+
+        return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, answer)));
+    }
+
+    public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("The library asks for whole responses.");
+
+    public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+    public void Dispose()
+    {
+    }
+}

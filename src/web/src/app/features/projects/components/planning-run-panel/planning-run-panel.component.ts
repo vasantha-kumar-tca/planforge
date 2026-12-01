@@ -1,0 +1,68 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  type ElementRef,
+  computed,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
+import { Button } from '../../../../shared/ui/button/button';
+import { ProcessingStatus } from '../../../../shared/ui/processing-status/processing-status';
+import { ProgressBar } from '../../../../shared/ui/progress-bar/progress-bar';
+import { NOT_RESUMABLE_MESSAGE } from '../../data-access/planning-messages';
+import { type PlanningBusy, type StreamState } from '../../data-access/planning-run.store';
+import { type PlanningRun } from '../../models/planning.model';
+
+const STREAM_TEXT: Readonly<Record<StreamState, string>> = {
+  live: 'Live updates on.',
+  reconnecting: 'Reconnecting…',
+  lost: 'Live progress lost. The run may still be going.',
+};
+
+/**
+ * What the latest run is doing while it runs, and what to do when it failed or is an old run
+ * without a blueprint. The heading takes focus when the page moves it here.
+ */
+@Component({
+  selector: 'rm-planning-run-panel',
+  imports: [Button, ProcessingStatus, ProgressBar],
+  templateUrl: './planning-run-panel.component.html',
+  styleUrl: './planning-run-panel.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PlanningRunPanelComponent {
+  readonly run = input.required<PlanningRun>();
+  readonly streamState = input<StreamState>('live');
+  readonly busy = input<PlanningBusy | null>(null);
+  readonly error = input<string | null>(null);
+  /** The API said this run cannot be resumed. */
+  readonly notResumable = input(false);
+  readonly retryRequested = output();
+  readonly startNewRequested = output();
+  readonly refreshRequested = output();
+
+  protected readonly notResumableMessage = NOT_RESUMABLE_MESSAGE;
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+
+  protected readonly applying = computed(() => this.run().stage === 'ApplyingDecision');
+  protected readonly designing = computed(() => this.run().stage === 'DesigningBlueprint');
+  protected readonly analysisKind = computed(() => (this.designing() ? 'done' : 'running'));
+  protected readonly designKind = computed(() => (this.designing() ? 'running' : 'waiting'));
+  protected readonly hasTotal = computed(() => this.run().chunkTotal > 0);
+  protected readonly analysisDetail = computed(() => {
+    const { chunksAnalysed, chunkTotal } = this.run();
+    return chunkTotal > 0
+      ? `${String(chunksAnalysed)} of ${String(chunkTotal)} parts`
+      : 'Preparing…';
+  });
+  protected readonly streamText = computed(() => STREAM_TEXT[this.streamState()]);
+  protected readonly canRetry = computed(() => {
+    const { canRetry, failure } = this.run();
+    return canRetry && failure?.code !== 'CheckpointNotResumable' && !this.notResumable();
+  });
+
+  focusHeading(): void {
+    this.heading()?.nativeElement.focus();
+  }
+}

@@ -1,0 +1,68 @@
+<section class="review" aria-labelledby="blueprint-review-heading">
+  <header class="header">
+    <h3 id="blueprint-review-heading" class="title">Review the technology blueprint</h3>
+    <p class="intro">
+      Check each choice. You can swap a technology before approving. Approving ends this run with an
+      approved blueprint.
+    </p>
+    <div class="bar">
+      @if (swapCount() > 0) {
+        <p class="count">{{ swapsText() }}</p>
+      }
+      <button
+        rmButton
+        type="button"
+        variant="primary"
+        busyLabel="Approving…"
+        [busy]="busy()"
+        (click)="approveRequested.emit()"
+      >
+        Approve blueprint
+      </button>
+    </div>
+  </header>
+
+  @if (error(); as errorText) {
+    <div class="error" role="alert">
+      <p class="error-text"><span class="visually-hidden">Error: </span>{{ errorText }}</p>
+      @if (needsRefresh()) {
+        <button rmButton type="button" variant="secondary" (click)="refreshRequested.emit()">
+          Refresh blueprint
+        </button>
+      }
+    </div>
+  }
+
+  <ul class="choices" aria-label="Technology choices">
+    @for (choice of choices(); track choice.layer) {
+      <li [attr.data-layer]="choice.layer">
+        <rm-blueprint-choice
+          [choice]="choice"
+          [swap]="swapByLayer().get(choice.layer) ?? null"
+          [busy]="busy()"
+          (swapRequested)="openSwap($event)"
+          (swapUndone)="undoSwap($event)"
+        />
+      </li>
+    }
+  </ul>
+</section>
+
+@if (swappingChoice(); as choice) {
+  <rm-swap-choice-dialog
+    [choice]="choice"
+    [pending]="swapByLayer().get(choice.layer) ?? null"
+    (saved)="saveSwap($event)"
+    (cancelled)="cancelSwap()"
+  />
+}
+
+<rm-confirm-dialog
+  confirmLabel="Replace Mandated choice"
+  busyLabel="Replacing…"
+  [open]="pendingConfirm() !== null"
+  [heading]="confirmHeading()"
+  [message]="confirmMessage()"
+  (confirmed)="confirmMandatedSwap()"
+  (cancelled)="cancelMandatedSwap()"
+/>

@@ -12,6 +12,16 @@ internal static class PlanningUpdates
         [new Evidence(new EvidenceId(1), "Use PostgreSQL.", new SourceLocation(Guid.Parse("11111111-1111-1111-1111-111111111111"), "spec.md", "Data", 3, 4, null, null))],
         2);
 
+    public static TechBlueprint Blueprint { get; } = new(
+    [
+        Choice("Database", "PostgreSQL", "PostgreSQL", OriginTag.Mandated),
+        Choice("Backend", "ASP.NET Core", "C#", OriginTag.PoolAligned),
+        Choice("Frontend", "Angular", "Angular", OriginTag.Preferred),
+    ]);
+
+    public static TechChoice Choice(string layer, string technology, string skillName, OriginTag origin) =>
+        new(layer, technology, skillName, skillName.ToUpperInvariant(), origin, 2, false, "Because.", Digest.Evidence, null);
+
     public static StageProgressed Progress(int done, int total) =>
         new(PlanningStage.Analysing, null, done, total);
 

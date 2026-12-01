@@ -20,6 +20,7 @@ public sealed class StartPlanningRunHandler(
     IPlanningRunRepository runs,
     IPlanningJobScheduler scheduler,
     IPlanningWorkflow workflow,
+    PlanningRunPresenter presenter,
     PlanningRunSettings settings,
     TimeProvider timeProvider)
 {
@@ -56,11 +57,12 @@ public sealed class StartPlanningRunHandler(
 
         PlanningRun run = started.Value;
         runs.Add(run);
-        if (!await runs.TrySaveNewRunAsync(cancellationToken))
+        if (!await runs.TrySaveChangesAsync(cancellationToken))
         {
             return Result.Failure<StartPlanningRunResponse>(PlanningRunErrors.RunAlreadyActive);
         }
 
+        await presenter.PublishAsync(run, cancellationToken);
         await scheduler.ScheduleAsync(new PlanningJob(run.Id, run.OwnerId, PlanningJobKind.Start), cancellationToken);
 
         return Result.Success(new StartPlanningRunResponse(run.Id.Value));

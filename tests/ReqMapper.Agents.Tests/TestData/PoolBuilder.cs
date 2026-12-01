@@ -15,6 +15,9 @@ internal static class PoolBuilder
     public static PoolMemberSkills Member(params (string Skill, int Proficiency)[] skills) =>
         new([.. skills.Select(skill => new SkillLevel(Key(skill.Skill), skill.Proficiency))]);
 
+    public static PoolSkillSnapshot Snapshot(IReadOnlyList<PoolMemberSkills> members, params string[] displayNames) =>
+        new(members, [.. displayNames.Select(name => new PoolSkillName(Key(name), name))]);
+
     public static ConfirmedAliasGroup Group(string canonical, params string[] others) =>
         new(Key(canonical), [Key(canonical), .. others.Select(Key)]);
 
@@ -35,6 +38,9 @@ internal static class PoolBuilder
         public static readonly PoolMemberSkills Mei = Member(("Python", 5), ("PostgreSQL", 3));
 
         public static IReadOnlyList<PoolMemberSkills> All { get; } = [Rahul, Tomas, Priya, Sofia, Mei];
+
+        public static PoolSkillSnapshot Snapshot { get; } = PoolBuilder.Snapshot(
+            All, "C#", "ASP.NET Core", "SQL Server", "Test Automation", ".NET", "Azure", "Angular", "TypeScript", "Python", "PostgreSQL");
 
         public static ConfirmedAliasGroup DotNetFamily { get; } = Group(".NET", "C#", "ASP.NET Core");
     }

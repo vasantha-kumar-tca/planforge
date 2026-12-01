@@ -348,6 +348,22 @@ agents as tools. See `.claude/rules/agent-framework.md`. Details: the
 [ADR 0015](adr/0015-external-mcp-tools-through-a-host-port.md). A knowledge base of reference
 projects is planned for the next release ([ADR 0016](adr/0016-knowledge-base-of-reference-projects.md), Proposed).
 
+### Run status
+
+A planning run's status moves through the states below. `Running` also carries a stage
+(`Analysing`, `DesigningBlueprint`, `ApplyingDecision`). A failed run waits for the user, who
+retries it.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Running
+    Running --> AwaitingBlueprintReview: blueprint ready (checkpoint 1)
+    AwaitingBlueprintReview --> Running: decision saved (stage ApplyingDecision)
+    Running --> BlueprintApproved: decision applied
+    Running --> Failed: step failed
+    Failed --> Running: user retries from the latest checkpoint
+```
+
 ## Cross-cutting decisions
 
 | Concern | Decision | ADR |

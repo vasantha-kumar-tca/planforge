@@ -10,6 +10,8 @@ internal sealed class FakePlanningWorkflow : IPlanningWorkflow
 {
     private readonly List<StartPlanning> _started = [];
     private readonly List<ResumePlanning> _resumed = [];
+    private readonly List<(ResumePlanning Request, BlueprintDecision Decision)> _decided = [];
+    private readonly List<ResumePlanning> _retried = [];
 
     public IReadOnlyList<PlanningUpdate> Updates { get; set; } = [];
 
@@ -18,6 +20,10 @@ internal sealed class FakePlanningWorkflow : IPlanningWorkflow
     public IReadOnlyList<StartPlanning> Started => _started;
 
     public IReadOnlyList<ResumePlanning> Resumed => _resumed;
+
+    public IReadOnlyList<(ResumePlanning Request, BlueprintDecision Decision)> Decided => _decided;
+
+    public IReadOnlyList<ResumePlanning> Retried => _retried;
 
     public IAsyncEnumerable<PlanningUpdate> StartAsync(StartPlanning request, CancellationToken cancellationToken)
     {
@@ -28,6 +34,19 @@ internal sealed class FakePlanningWorkflow : IPlanningWorkflow
     public IAsyncEnumerable<PlanningUpdate> ResumeAfterInterruptionAsync(ResumePlanning request, CancellationToken cancellationToken)
     {
         _resumed.Add(request);
+        return ReplayAsync(cancellationToken);
+    }
+
+    public IAsyncEnumerable<PlanningUpdate> ResumeWithBlueprintDecisionAsync(
+        ResumePlanning request, BlueprintDecision decision, CancellationToken cancellationToken)
+    {
+        _decided.Add((request, decision));
+        return ReplayAsync(cancellationToken);
+    }
+
+    public IAsyncEnumerable<PlanningUpdate> RetryFailedRunAsync(ResumePlanning request, CancellationToken cancellationToken)
+    {
+        _retried.Add(request);
         return ReplayAsync(cancellationToken);
     }
 

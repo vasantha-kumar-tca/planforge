@@ -19,7 +19,7 @@ public sealed class GetPlanningRunHandlerTests
         PlanningRun run = Given(PlanningRunBuilder.Running(_projectId));
         run.RecordProgress(PlanningRunStage.Analysing, 1, 4, ProjectBuilder.Now);
 
-        Result<PlanningRunResponse> result = await new GetPlanningRunHandler(_runs).HandleAsync(
+        Result<PlanningRunResponse> result = await new GetPlanningRunHandler(_runs, PlanningRunPresenterBuilder.Create(_runs)).HandleAsync(
             new GetPlanningRunQuery(_projectId.Value, run.Id.Value), TestContext.Current.CancellationToken);
 
         PlanningRunResponse response = result.Value;
@@ -37,7 +37,7 @@ public sealed class GetPlanningRunHandlerTests
         PlanningRun run = Given(PlanningRunBuilder.Running(_projectId));
         run.Fail("Unexpected", "Planning stopped.", ProjectBuilder.Now);
 
-        Result<PlanningRunResponse> result = await new GetPlanningRunHandler(_runs).HandleAsync(
+        Result<PlanningRunResponse> result = await new GetPlanningRunHandler(_runs, PlanningRunPresenterBuilder.Create(_runs)).HandleAsync(
             new GetPlanningRunQuery(_projectId.Value, run.Id.Value), TestContext.Current.CancellationToken);
 
         result.Value.Failure.ShouldBe(new PlanningFailureResponse("Unexpected", "Planning stopped."));
@@ -48,7 +48,7 @@ public sealed class GetPlanningRunHandlerTests
     {
         PlanningRun run = Given(PlanningRunBuilder.Running(_projectId));
 
-        Result<PlanningRunResponse> result = await new GetPlanningRunHandler(_runs).HandleAsync(
+        Result<PlanningRunResponse> result = await new GetPlanningRunHandler(_runs, PlanningRunPresenterBuilder.Create(_runs)).HandleAsync(
             new GetPlanningRunQuery(ProjectId.New().Value, run.Id.Value), TestContext.Current.CancellationToken);
 
         result.Errors.ShouldHaveSingleItem().ShouldBe(PlanningRunErrors.RunNotFound);
@@ -57,16 +57,16 @@ public sealed class GetPlanningRunHandlerTests
     [Fact]
     public async Task Empty_ids_are_not_found()
     {
-        Result<PlanningRunResponse> result = await new GetPlanningRunHandler(_runs).HandleAsync(
+        Result<PlanningRunResponse> result = await new GetPlanningRunHandler(_runs, PlanningRunPresenterBuilder.Create(_runs)).HandleAsync(
             new GetPlanningRunQuery(Guid.Empty, Guid.Empty), TestContext.Current.CancellationToken);
 
         result.Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.NotFound);
     }
 
     [Fact]
-    public async Task The_evidence_of_a_completed_run_is_mapped_with_its_source_locations()
+    public async Task The_evidence_of_a_run_is_mapped_with_its_source_locations()
     {
-        PlanningRun run = Given(PlanningRunBuilder.Completed(_projectId));
+        PlanningRun run = Given(PlanningRunBuilder.Approved(_projectId));
         _runs.FindDigestAsync(run.Id, Arg.Any<CancellationToken>()).Returns(PlanningUpdates.Digest);
 
         Result<RequirementsDigestResponse> result = await new GetPlanningRunEvidenceHandler(_runs).HandleAsync(
@@ -83,14 +83,14 @@ public sealed class GetPlanningRunHandlerTests
     }
 
     [Fact]
-    public async Task The_evidence_of_a_run_that_is_still_running_is_a_conflict()
+    public async Task The_evidence_of_a_run_that_has_not_analysed_yet_is_a_conflict()
     {
         PlanningRun run = Given(PlanningRunBuilder.Running(_projectId));
 
         Result<RequirementsDigestResponse> result = await new GetPlanningRunEvidenceHandler(_runs).HandleAsync(
             new GetPlanningRunEvidenceQuery(_projectId.Value, run.Id.Value), TestContext.Current.CancellationToken);
 
-        result.Errors.ShouldHaveSingleItem().ShouldBe(PlanningRunErrors.RunNotCompleted);
+        result.Errors.ShouldHaveSingleItem().ShouldBe(PlanningRunErrors.NoEvidenceYet);
     }
 
     [Fact]

@@ -1,0 +1,376 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { FakeEventSources } from '../testing/fake-event-source.testing';
+import { planningRun, RUN_ID } from '../testing/planning.testing';
+import { PROJECT_ID } from '../testing/projects.testing';
+import { DocumentAnnouncer } from './document-announcer.store';
+import { EVENT_SOURCE_FACTORY, MAX_RECONNECT_FAILURES } from './document-events.service';
+import { PlanningRunStore } from './planning-run.store';
+
+const RUNS_URL = `/api/projects/${PROJECT_ID}/planning-runs`;
+const EVENTS_URL = `${RUNS_URL}/${RUN_ID}/events`;
+
+describe('PlanningRunStore', () => {
+  let store: PlanningRunStore;
+  let http: HttpTestingController;
+  let sources: FakeEventSources;
+  let announcer: DocumentAnnouncer;
+
+  beforeEach(() => {
+    sources = new FakeEventSources();
+    TestBed.configureTestingModule({
+      providers: [
+        PlanningRunStore,
+        DocumentAnnouncer,
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: EVENT_SOURCE_FACTORY, useValue: sources.factory },
+      ],
+    });
+    store = TestBed.inject(PlanningRunStore);
+    http = TestBed.inject(HttpTestingController);
+    announcer = TestBed.inject(DocumentAnnouncer);
+  });
+
+  afterEach(() => {
+    http.verify();
+  });
+
+  /** Lets the store's promises run a few hops, after the test flushed a request. */
+  async function settle(): Promise<void> {
+    for (let hop = 0; hop < 10; hop++) {
+      await Promise.resolve();
+    }
+  }
+
+  async function loadLatestWith(run = planningRun()): Promise<void> {
+    const loading = store.loadLatest(PROJECT_ID);
+    http.expectOne(`${RUNS_URL}/latest`).flush(run);
+    await loading;
+  }
+
+  async function loadEmpty(): Promise<void> {
+    const loading = store.loadLatest(PROJECT_ID);
+    http.expectOne(`${RUNS_URL}/latest`).flush(null, { status: 404, statusText: 'Not Found' });
+    await loading;
+  }
+
+  function emit(run = planningRun()): void {
+    sources.last().emitRaw(JSON.stringify(run));
+  }
+
+  describe('loading the latest run', () => {
+    it('shows a Running run and follows it live', async () => {
+      await loadLatestWith();
+
+      expect(store.run()).toEqual(planningRun());
+      expect(store.loadStatus()).toBe('loaded');
+      expect(sources.last().url).toBe(EVENTS_URL);
+    });
+
+    it('does not open a stream for a run that waits or ended', async () => {
+      await loadLatestWith(planningRun({ status: 'AwaitingBlueprintReview' }));
+
+      expect(store.run()?.status).toBe('AwaitingBlueprintReview');
+      expect(sources.opened).toHaveLength(0);
+    });
+
+    it('treats 404 as "no run yet", not as an error', async () => {
+      const loading = store.loadLatest(PROJECT_ID);
+      http
+        .expectOne(`${RUNS_URL}/latest`)
+        .flush(
+          { title: 'Not found', status: 404, code: 'Planning.NoRunYet' },
+          { status: 404, statusText: 'Not Found' },
+        );
+      await loading;
+
+      expect(store.run()).toBeNull();
+      expect(store.loadStatus()).toBe('loaded');
+    });
+
+    it('reports a failed load so the page can offer Try again', async () => {
+      const loading = store.loadLatest(PROJECT_ID);
+      http.expectOne(`${RUNS_URL}/latest`).flush(null, { status: 500, statusText: 'Error' });
+      await loading;
+
+      expect(store.loadStatus()).toBe('failed');
+    });
+  });
+
+  describe('following a run', () => {
+    it('folds each event into the run and announces the stage change', async () => {
+      await loadLatestWith();
+
+      emit(planningRun({ stage: 'DesigningBlueprint', chunksAnalysed: 10 }));
+
+      expect(store.run()?.stage).toBe('DesigningBlueprint');
+      expect(announcer.message()).toBe('Designing the technology blueprint.');
+    });
+
+    it('never announces chunk counts', async () => {
+      await loadLatestWith();
+
+      emit(planningRun({ chunksAnalysed: 7 }));
+
+      expect(announcer.message()).toBe('');
+    });
+
+    it('announces when the blueprint is ready and closes the stream', async () => {
+      await loadLatestWith();
+
+      emit(planningRun({ status: 'AwaitingBlueprintReview', stage: 'DesigningBlueprint' }));
+
+      expect(store.run()?.status).toBe('AwaitingBlueprintReview');
+      expect(announcer.message()).toContain('The blueprint is ready for your review.');
+      expect(sources.last().closed).toBe(true);
+    });
+
+    it('shows Reconnecting while the browser retries, then Live again', async () => {
+      await loadLatestWith();
+
+      sources.last().emitError();
+      expect(store.streamState()).toBe('reconnecting');
+
+      emit();
+      expect(store.streamState()).toBe('live');
+    });
+
+    it('says the progress is lost after the maximum number of failures', async () => {
+      await loadLatestWith();
+
+      for (let attempt = 0; attempt < MAX_RECONNECT_FAILURES; attempt++) {
+        sources.last().emitError();
+      }
+
+      expect(store.streamState()).toBe('lost');
+      expect(announcer.message()).toBe('Live progress lost.');
+    });
+
+    it('closes the stream when the store is destroyed', async () => {
+      await loadLatestWith();
+
+      TestBed.resetTestingModule();
+
+      expect(sources.last().closed).toBe(true);
+    });
+  });
+
+  describe('starting a run', () => {
+    beforeEach(async () => {
+      await loadEmpty();
+    });
+
+    it('posts, reads the new run and follows it', async () => {
+      const starting = store.startRun();
+      expect(store.busy()).toBe('starting');
+      http.expectOne({ method: 'POST', url: RUNS_URL }).flush({ runId: RUN_ID });
+      await settle();
+      http.expectOne(`${RUNS_URL}/${RUN_ID}`).flush(planningRun({ chunkTotal: 0 }));
+      await starting;
+
+      expect(store.run()?.runId).toBe(RUN_ID);
+      expect(store.busy()).toBeNull();
+      expect(sources.last().url).toBe(EVENTS_URL);
+      expect(announcer.message()).toBe('Analysing documents.');
+    });
+
+    it('shows the API message for 422 (no ready documents)', async () => {
+      const starting = store.startRun();
+      http
+        .expectOne(RUNS_URL)
+        .flush(
+          { title: 'Unprocessable', status: 422, detail: 'Add a ready document first.' },
+          { status: 422, statusText: 'Unprocessable Entity' },
+        );
+      await starting;
+
+      expect(store.error()).toBe('Add a ready document first.');
+      expect(store.busy()).toBeNull();
+    });
+
+    it('shows the API message for 409 and reloads the latest run', async () => {
+      const starting = store.startRun();
+      http
+        .expectOne(RUNS_URL)
+        .flush(
+          { title: 'Conflict', status: 409, detail: 'A run is already active.' },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await starting;
+      http.expectOne(`${RUNS_URL}/latest`).flush(planningRun());
+      await settle();
+
+      expect(store.error()).toBe('A run is already active.');
+      expect(store.run()?.runId).toBe(RUN_ID);
+    });
+
+    it('says the project is gone for 404', async () => {
+      const starting = store.startRun();
+      http.expectOne(RUNS_URL).flush(null, { status: 404, statusText: 'Not Found' });
+      await starting;
+
+      expect(store.error()).toBe('This project no longer exists.');
+    });
+
+    it('asks to try again when the network fails', async () => {
+      const starting = store.startRun();
+      http.expectOne(RUNS_URL).error(new ProgressEvent('error'));
+      await starting;
+
+      expect(store.error()).toBe('Could not start planning. Try again.');
+    });
+  });
+
+  describe('retrying a failed run', () => {
+    async function loadFailed(): Promise<void> {
+      await loadLatestWith(
+        planningRun({
+          status: 'Failed',
+          canRetry: true,
+          failure: { code: 'ChunksNotAnalysed', message: '2 of 10 chunks could not be analysed.' },
+        }),
+      );
+    }
+
+    it('posts the retry, reads the run and reconnects the stream', async () => {
+      await loadFailed();
+
+      const retrying = store.retry();
+      expect(store.busy()).toBe('retrying');
+      http
+        .expectOne({ method: 'POST', url: `${RUNS_URL}/${RUN_ID}/retry` })
+        .flush({ runId: RUN_ID });
+      await settle();
+      http.expectOne(`${RUNS_URL}/${RUN_ID}`).flush(planningRun());
+      await retrying;
+
+      expect(store.run()?.status).toBe('Running');
+      expect(sources.last().url).toBe(EVENTS_URL);
+    });
+
+    it('replaces Retry by a new run when the API says it cannot be resumed', async () => {
+      await loadFailed();
+
+      const retrying = store.retry();
+      http.expectOne(`${RUNS_URL}/${RUN_ID}/retry`).flush(
+        {
+          title: 'Conflict',
+          status: 409,
+          detail: 'This run cannot be resumed. Start a new run.',
+          code: 'Planning.RunNotResumable',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+      await retrying;
+
+      expect(store.notResumable()).toBe(true);
+      expect(store.error()).toBe('This run cannot be resumed. Start a new run.');
+    });
+
+    it.each(['Planning.RunNotFailed', 'Planning.RunAlreadyActive'])(
+      'shows the API message for %s and reloads the latest run',
+      async (code) => {
+        await loadFailed();
+
+        const retrying = store.retry();
+        http
+          .expectOne(`${RUNS_URL}/${RUN_ID}/retry`)
+          .flush(
+            { title: 'Conflict', status: 409, detail: 'Not in a state to retry.', code },
+            { status: 409, statusText: 'Conflict' },
+          );
+        await retrying;
+        http.expectOne(`${RUNS_URL}/latest`).flush(planningRun());
+        await settle();
+
+        expect(store.error()).toBe('Not in a state to retry.');
+        expect(store.notResumable()).toBe(false);
+        expect(store.run()?.status).toBe('Running');
+      },
+    );
+
+    it('goes back to the empty state for 404', async () => {
+      await loadFailed();
+
+      const retrying = store.retry();
+      http
+        .expectOne(`${RUNS_URL}/${RUN_ID}/retry`)
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      await retrying;
+
+      expect(store.run()).toBeNull();
+      expect(store.error()).toBe('The planning run no longer exists.');
+    });
+
+    it('asks to try again when the network fails', async () => {
+      await loadFailed();
+
+      const retrying = store.retry();
+      http.expectOne(`${RUNS_URL}/${RUN_ID}/retry`).error(new ProgressEvent('error'));
+      await retrying;
+
+      expect(store.error()).toBe('Could not retry. Try again.');
+    });
+  });
+
+  describe('refreshing the status', () => {
+    it('reads the run again and reopens the stream', async () => {
+      await loadLatestWith();
+      sources.last().emitError(true);
+
+      const refreshing = store.refreshStatus();
+      expect(store.busy()).toBe('refreshing');
+      http.expectOne(`${RUNS_URL}/${RUN_ID}`).flush(planningRun({ chunksAnalysed: 8 }));
+      await refreshing;
+
+      expect(store.run()?.chunksAnalysed).toBe(8);
+      expect(store.streamState()).toBe('live');
+      expect(sources.opened).toHaveLength(2);
+    });
+
+    it('goes back to the empty state when the run is gone', async () => {
+      await loadLatestWith();
+
+      const refreshing = store.refreshStatus();
+      http.expectOne(`${RUNS_URL}/${RUN_ID}`).flush(null, { status: 404, statusText: 'Not Found' });
+      await refreshing;
+
+      expect(store.run()).toBeNull();
+      expect(store.error()).toBe('The planning run no longer exists.');
+    });
+
+    it('says so when the status cannot be read', async () => {
+      await loadLatestWith();
+
+      const refreshing = store.refreshStatus();
+      http.expectOne(`${RUNS_URL}/${RUN_ID}`).flush(null, { status: 500, statusText: 'Error' });
+      await refreshing;
+
+      expect(store.error()).toBe('Could not get the status. Try again.');
+      expect(store.run()?.runId).toBe(RUN_ID);
+    });
+  });
+
+  describe('after a blueprint decision', () => {
+    it('reads the run as the API now has it and follows it', async () => {
+      await loadLatestWith(planningRun({ status: 'AwaitingBlueprintReview' }));
+
+      const following = store.followAfterDecision(RUN_ID);
+      http.expectOne(`${RUNS_URL}/${RUN_ID}`).flush(planningRun({ stage: 'ApplyingDecision' }));
+
+      expect(await following).toBe(true);
+      expect(store.run()?.stage).toBe('ApplyingDecision');
+      expect(sources.last().url).toBe(EVENTS_URL);
+    });
+
+    it('returns false when the run cannot be read', async () => {
+      await loadLatestWith(planningRun({ status: 'AwaitingBlueprintReview' }));
+      const following = store.followAfterDecision(RUN_ID);
+      http.expectOne(`${RUNS_URL}/${RUN_ID}`).flush(null, { status: 500, statusText: 'Error' });
+
+      expect(await following).toBe(false);
+    });
+  });
+});

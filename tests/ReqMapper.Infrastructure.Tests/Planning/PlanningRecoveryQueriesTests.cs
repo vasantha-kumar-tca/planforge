@@ -19,7 +19,7 @@ public sealed class PlanningRecoveryQueriesTests(PostgresDatabaseFixture databas
         UserId second = TestOwners.Fresh();
         PlanningRun running = await SaveRunAsync(first, finish: null, ct);
         PlanningRun otherOwnersRunning = await SaveRunAsync(second, finish: null, ct);
-        PlanningRun completed = await SaveRunAsync(first, run => run.Complete(PlanningData.Now), ct);
+        PlanningRun completed = await SaveRunAsync(first, run => run.ApproveBlueprint(PlanningData.Now), ct);
         PlanningRun failed = await SaveRunAsync(second, run => run.Fail("Unexpected", "Stopped.", PlanningData.Now), ct);
 
         IReadOnlyList<PlanningRunRef> listed = await ListRunningAsync(ct);

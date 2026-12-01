@@ -178,13 +178,13 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Stage")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<int>("TopologyVersion")
                         .HasColumnType("integer");
@@ -341,6 +341,34 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                     b.HasIndex("OwnerId");
 
                     b.ToTable("SkillAliasGroups", (string)null);
+                });
+
+            modelBuilder.Entity("ReqMapper.Infrastructure.Persistence.Planning.StoredPlanningBlueprint", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ApprovedJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProposedJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("RunId");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("PlanningRunBlueprints", (string)null);
                 });
 
             modelBuilder.Entity("ReqMapper.Infrastructure.Persistence.Planning.StoredPlanningDigest", b =>
@@ -523,6 +551,15 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Aliases");
+                });
+
+            modelBuilder.Entity("ReqMapper.Infrastructure.Persistence.Planning.StoredPlanningBlueprint", b =>
+                {
+                    b.HasOne("ReqMapper.Domain.Planning.PlanningRun", null)
+                        .WithOne()
+                        .HasForeignKey("ReqMapper.Infrastructure.Persistence.Planning.StoredPlanningBlueprint", "RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ReqMapper.Infrastructure.Persistence.Planning.StoredPlanningDigest", b =>

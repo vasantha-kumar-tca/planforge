@@ -1,0 +1,112 @@
+<section class="panel" aria-labelledby="planning-run-heading">
+  @switch (run().status) {
+    @case ('Running') {
+      <h3 #heading id="planning-run-heading" class="title" tabindex="-1">
+        {{ applying() ? 'Applying your decision…' : 'Planning is running' }}
+      </h3>
+      @if (!applying()) {
+        <ul class="stages">
+          <li>
+            <rm-processing-status
+              label="Analysing documents"
+              [kind]="analysisKind()"
+              [detail]="analysisDetail()"
+            />
+            @if (hasTotal()) {
+              <rm-progress-bar
+                class="bar"
+                label="Analysis progress"
+                [value]="run().chunksAnalysed"
+                [max]="run().chunkTotal"
+              />
+            }
+          </li>
+          <li>
+            <rm-processing-status
+              label="Designing the technology blueprint"
+              [kind]="designKind()"
+            />
+          </li>
+        </ul>
+      }
+      <div class="stream">
+        <p class="stream-text">{{ streamText() }}</p>
+        @if (streamState() === 'lost') {
+          <button
+            rmButton
+            type="button"
+            variant="secondary"
+            busyLabel="Refreshing…"
+            [busy]="busy() === 'refreshing'"
+            (click)="refreshRequested.emit()"
+          >
+            Refresh status
+          </button>
+        }
+      </div>
+      @if (error(); as errorText) {
+        <p class="error" role="alert">
+          <span class="visually-hidden">Error: </span>{{ errorText }}
+        </p>
+      }
+    }
+    @case ('Failed') {
+      <div role="alert">
+        <h3 #heading id="planning-run-heading" class="title" tabindex="-1">Planning failed</h3>
+        <p class="message">{{ run().failure?.message }}</p>
+      </div>
+      @if (error(); as errorText) {
+        <p class="error" role="alert">
+          <span class="visually-hidden">Error: </span>{{ errorText }}
+        </p>
+      }
+      <div class="actions">
+        @if (canRetry()) {
+          <button
+            rmButton
+            type="button"
+            variant="primary"
+            busyLabel="Retrying…"
+            [busy]="busy() === 'retrying'"
+            (click)="retryRequested.emit()"
+          >
+            Retry
+          </button>
+        } @else {
+          <p class="message">{{ notResumableMessage }}</p>
+          <button
+            rmButton
+            type="button"
+            variant="primary"
+            busyLabel="Starting…"
+            [busy]="busy() === 'starting'"
+            (click)="startNewRequested.emit()"
+          >
+            Start new run
+          </button>
+        }
+      </div>
+    }
+    @default {
+      <h3 #heading id="planning-run-heading" class="title" tabindex="-1">Older run</h3>
+      <p class="message">This run was created before blueprint review existed.</p>
+      @if (error(); as errorText) {
+        <p class="error" role="alert">
+          <span class="visually-hidden">Error: </span>{{ errorText }}
+        </p>
+      }
+      <div class="actions">
+        <button
+          rmButton
+          type="button"
+          variant="primary"
+          busyLabel="Starting…"
+          [busy]="busy() === 'starting'"
+          (click)="startNewRequested.emit()"
+        >
+          Start new run
+        </button>
+      </div>
+    }
+  }
+</section>

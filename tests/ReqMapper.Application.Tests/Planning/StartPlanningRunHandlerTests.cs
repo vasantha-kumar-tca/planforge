@@ -20,6 +20,7 @@ public sealed class StartPlanningRunHandlerTests
     private readonly IPlanningRunRepository _runs = Substitute.For<IPlanningRunRepository>();
     private readonly RecordingPlanningJobScheduler _scheduler = new();
     private readonly IPlanningWorkflow _workflow = Substitute.For<IPlanningWorkflow>();
+    private readonly RecordingPlanningProgressPublisher _published = new();
     private readonly Project _project = ProjectBuilder.Valid();
     private readonly StartPlanningRunHandler _handler;
 
@@ -27,9 +28,9 @@ public sealed class StartPlanningRunHandlerTests
     {
         _workflow.TopologyVersion.Returns(PlanningRunBuilder.TopologyVersion);
         _projects.FindAsync(_project.Id, Arg.Any<CancellationToken>()).Returns(_project);
-        _runs.TrySaveNewRunAsync(Arg.Any<CancellationToken>()).Returns(true);
+        _runs.TrySaveChangesAsync(Arg.Any<CancellationToken>()).Returns(true);
         _handler = new StartPlanningRunHandler(
-            _projects, _documents, _runs, _scheduler, _workflow, new PlanningRunSettings(Parallelism, 3), TimeProvider.System);
+            _projects, _documents, _runs, _scheduler, _workflow, PlanningRunPresenterBuilder.Create(_runs, _published), new PlanningRunSettings(Parallelism, 3), TimeProvider.System);
     }
 
     [Fact]
@@ -54,12 +55,24 @@ public sealed class StartPlanningRunHandlerTests
     }
 
     [Fact]
+    public async Task The_new_run_is_published_to_the_watchers_as_running()
+    {
+        GivenDocuments(DocumentBuilder.In(_project.Id, DocumentStatus.Ready));
+
+        await StartAsync();
+
+        PlanningRunResponse published = _published.Published.ShouldHaveSingleItem();
+        published.Status.ShouldBe(nameof(PlanningRunStatus.Running));
+        published.ProjectId.ShouldBe(_project.Id.Value);
+    }
+
+    [Fact]
     public async Task The_run_is_saved_before_its_job_is_queued()
     {
         GivenDocuments(DocumentBuilder.In(_project.Id, DocumentStatus.Ready));
         int savesWhenScheduled = -1;
         int saves = 0;
-        _runs.TrySaveNewRunAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        _runs.TrySaveChangesAsync(Arg.Any<CancellationToken>()).Returns(_ =>
         {
             saves++;
             return Task.FromResult(true);
@@ -75,7 +88,7 @@ public sealed class StartPlanningRunHandlerTests
     public async Task A_start_that_loses_the_race_for_the_running_slot_is_a_conflict_and_queues_nothing()
     {
         GivenDocuments(DocumentBuilder.In(_project.Id, DocumentStatus.Ready));
-        _runs.TrySaveNewRunAsync(Arg.Any<CancellationToken>()).Returns(false);
+        _runs.TrySaveChangesAsync(Arg.Any<CancellationToken>()).Returns(false);
 
         Result<StartPlanningRunResponse> result = await StartAsync();
 

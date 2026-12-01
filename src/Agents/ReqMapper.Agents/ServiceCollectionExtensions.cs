@@ -7,6 +7,8 @@ using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.SkillAliases;
 using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Agents.RequirementsAnalyst;
+using ReqMapper.Agents.Agents.SolutionArchitect;
+using ReqMapper.Agents.Blueprint;
 using ReqMapper.Agents.Analysis;
 using ReqMapper.Agents.Agents.SkillAliasSuggester;
 using ReqMapper.Agents.Matching;
@@ -20,8 +22,8 @@ namespace ReqMapper.Agents;
 /// </summary>
 /// <remarks>
 /// The host must also implement and register <c>ISkillNameNormaliser</c>; startup fails with a clear message
-/// if it does not. To run planning it also registers <c>IRequirementsDocumentSource</c> and
-/// <c>IPlanningCheckpointStore</c> (scoped, one user per scope); they are resolved when <c>IPlanningWorkflow</c> is. It may register an <c>IChatClient</c> per agent (keyed by the agent name) and an unkeyed
+/// if it does not. To run planning it also registers <c>IRequirementsDocumentSource</c>,
+/// <c>IResourcePoolSource</c>, <c>ISkillAliasSource</c> and <c>IPlanningCheckpointStore</c> (scoped, one user per scope); they are resolved when <c>IPlanningWorkflow</c> is. It may register an <c>IChatClient</c> per agent (keyed by the agent name) and an unkeyed
 /// default; an agent with neither reports that no model is configured instead of failing.
 /// </remarks>
 public static class ServiceCollectionExtensions
@@ -43,6 +45,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<QuoteVerifier>();
         services.TryAddSingleton<ChunkAnalysisVerifier>();
         services.TryAddSingleton<RequirementsAnalystStep>();
+        services.TryAddSingleton<SolutionArchitectStep>();
 
         // Scoped: they depend on the host's normaliser and chat clients, whose lifetimes the host chooses.
         services.TryAddScoped<AgentChatClientResolver>();
@@ -63,9 +66,10 @@ public static class ServiceCollectionExtensions
 
     private static void AddPlanningWorkflow(IServiceCollection services)
     {
-        // Scoped: the reducer needs the host's normaliser, and the workflow needs the host's document source and
-        // checkpoint store, which belong to one user's scope.
+        // Scoped: the reducer needs the host's normaliser, and the workflow needs the host's document source, pool
+        // source, alias source and checkpoint store, which belong to one user's scope.
         services.TryAddScoped<EvidenceReducer>();
+        services.TryAddScoped<PoolSkillIndexFactory>();
         services.TryAddScoped<PlanningWorkflowFactory>();
         services.TryAddScoped<IPlanningWorkflow, PlanningWorkflowFacade>();
     }

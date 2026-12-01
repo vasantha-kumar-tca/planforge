@@ -21,7 +21,7 @@ internal sealed class PlanningRunConfiguration : IEntityTypeConfiguration<Planni
     // Both indexes are named when declared: two unnamed declarations on the same column would be one index, the second replacing the first.
     private const string ProjectIndex = "IX_PlanningRuns_ProjectId";
 
-    private const int EnumTextMaxLength = 20;
+    private const int EnumTextMaxLength = 32;
 
     public void Configure(EntityTypeBuilder<PlanningRun> builder)
     {

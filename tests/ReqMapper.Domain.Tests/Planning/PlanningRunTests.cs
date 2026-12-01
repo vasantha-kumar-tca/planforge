@@ -109,7 +109,7 @@ public sealed class PlanningRunTests
     public void Progress_of_a_finished_run_is_a_conflict_and_changes_nothing()
     {
         PlanningRun run = Start();
-        run.Complete(_later);
+        run.ApproveBlueprint(_later);
 
         Result result = run.RecordProgress(PlanningRunStage.Analysing, 1, 2, _later.AddMinutes(1));
 
@@ -119,15 +119,79 @@ public sealed class PlanningRunTests
     }
 
     [Fact]
-    public void A_running_run_completes()
+    public void A_running_run_pauses_for_the_blueprint_review()
     {
         PlanningRun run = Start();
 
-        Result result = run.Complete(_later);
+        Result result = run.AwaitBlueprintReview(_later);
 
         result.IsSuccess.ShouldBeTrue();
-        run.Status.ShouldBe(PlanningRunStatus.Completed);
+        run.Status.ShouldBe(PlanningRunStatus.AwaitingBlueprintReview);
         run.UpdatedAt.ShouldBe(_later);
+    }
+
+    [Fact]
+    public void A_run_that_waits_for_the_review_resumes_in_the_stage_that_applies_the_decision()
+    {
+        PlanningRun run = In(PlanningRunStatus.AwaitingBlueprintReview);
+
+        Result result = run.ResumeAfterReview(_later);
+
+        result.IsSuccess.ShouldBeTrue();
+        run.Status.ShouldBe(PlanningRunStatus.Running);
+        run.Stage.ShouldBe(PlanningRunStage.ApplyingDecision);
+        run.UpdatedAt.ShouldBe(_later);
+    }
+
+    [Theory]
+    [InlineData(PlanningRunStatus.Running)]
+    [InlineData(PlanningRunStatus.BlueprintApproved)]
+    [InlineData(PlanningRunStatus.Failed)]
+    public void Only_a_run_that_waits_for_the_review_resumes_after_it(PlanningRunStatus status)
+    {
+        PlanningRun run = In(status);
+
+        Result result = run.ResumeAfterReview(_later);
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(PlanningRunErrors.RunNotAwaitingReview);
+        run.Status.ShouldBe(status);
+    }
+
+    [Fact]
+    public void A_running_run_is_approved()
+    {
+        PlanningRun run = Start();
+
+        Result result = run.ApproveBlueprint(_later);
+
+        result.IsSuccess.ShouldBeTrue();
+        run.Status.ShouldBe(PlanningRunStatus.BlueprintApproved);
+        run.UpdatedAt.ShouldBe(_later);
+    }
+
+    [Fact]
+    public void Entering_a_stage_keeps_the_chunk_counts()
+    {
+        PlanningRun run = Start();
+        run.RecordProgress(PlanningRunStage.Analysing, 4, 4, _later);
+
+        Result result = run.EnterStage(PlanningRunStage.DesigningBlueprint, _later.AddMinutes(1));
+
+        result.IsSuccess.ShouldBeTrue();
+        run.Stage.ShouldBe(PlanningRunStage.DesigningBlueprint);
+        run.ChunksAnalysed.ShouldBe(4);
+        run.ChunkTotal.ShouldBe(4);
+    }
+
+    [Fact]
+    public void A_run_that_is_not_running_does_not_enter_a_stage()
+    {
+        PlanningRun run = In(PlanningRunStatus.Failed);
+
+        Result result = run.EnterStage(PlanningRunStage.DesigningBlueprint, _later);
+
+        result.Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.Conflict);
+        run.Stage.ShouldBe(PlanningRunStage.Analysing);
     }
 
     [Fact]
@@ -167,17 +231,19 @@ public sealed class PlanningRunTests
     }
 
     [Theory]
-    [InlineData(PlanningRunStatus.Completed)]
+    [InlineData(PlanningRunStatus.AwaitingBlueprintReview)]
+    [InlineData(PlanningRunStatus.BlueprintApproved)]
     [InlineData(PlanningRunStatus.Failed)]
-    public void A_finished_run_cannot_complete_fail_or_resume(PlanningRunStatus status)
+    public void A_run_that_is_not_running_cannot_pause_approve_fail_or_resume(PlanningRunStatus status)
     {
         PlanningRun run = In(status);
 
-        Result complete = run.Complete(_later);
+        Result pause = run.AwaitBlueprintReview(_later);
+        Result approve = run.ApproveBlueprint(_later);
         Result fail = run.Fail("Unexpected", "message", _later);
         Result resume = run.BeginResume(MaxResumeAttempts, _later);
 
-        foreach (Result result in new[] { complete, fail, resume })
+        foreach (Result result in new[] { pause, approve, fail, resume })
         {
             result.Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.Conflict);
         }
@@ -225,6 +291,90 @@ public sealed class PlanningRunTests
         Should.Throw<ArgumentOutOfRangeException>(() => run.BeginResume(0, _later));
     }
 
+    [Fact]
+    public void A_failed_run_with_a_checkpoint_on_the_same_topology_can_be_retried()
+    {
+        PlanningRun run = In(PlanningRunStatus.Failed);
+
+        run.CanRetry(currentTopologyVersion: 1, hasCheckpoint: true).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_retry_is_not_offered_without_a_checkpoint_or_on_another_topology()
+    {
+        PlanningRun run = In(PlanningRunStatus.Failed);
+
+        run.CanRetry(1, hasCheckpoint: false).ShouldBeFalse();
+        run.CanRetry(2, hasCheckpoint: true).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_retry_is_not_offered_after_a_checkpoint_not_resumable_failure()
+    {
+        PlanningRun run = Start();
+        run.Fail(PlanningRunErrors.CheckpointNotResumableCode, "message", _later);
+
+        run.CanRetry(1, hasCheckpoint: true).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_retry_is_not_offered_after_the_blueprint_rejected_the_decision()
+    {
+        PlanningRun run = Start();
+        run.AwaitBlueprintReview(_now);
+        run.ResumeAfterReview(_now);
+        run.Fail(PlanningRunErrors.BlueprintInvalidCode, "message", _later);
+
+        run.CanRetry(1, hasCheckpoint: true).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_retry_is_offered_after_a_blueprint_invalid_failure_outside_the_decision_stage()
+    {
+        PlanningRun run = Start();
+        run.Fail(PlanningRunErrors.BlueprintInvalidCode, "message", _later);
+
+        run.CanRetry(1, hasCheckpoint: true).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(PlanningRunStatus.Running)]
+    [InlineData(PlanningRunStatus.AwaitingBlueprintReview)]
+    [InlineData(PlanningRunStatus.BlueprintApproved)]
+    public void A_retry_is_offered_only_for_a_failed_run(PlanningRunStatus status)
+    {
+        PlanningRun run = In(status);
+
+        run.CanRetry(1, hasCheckpoint: true).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_retry_makes_the_failed_run_running_again_and_clears_the_failure_and_attempts()
+    {
+        PlanningRun run = Start();
+        run.BeginResume(MaxResumeAttempts, _now);
+        run.Fail("ChunksNotAnalysed", "message", _now);
+
+        Result result = run.BeginRetry(_later);
+
+        result.IsSuccess.ShouldBeTrue();
+        run.Status.ShouldBe(PlanningRunStatus.Running);
+        run.Failure.ShouldBeNull();
+        run.ResumeAttempts.ShouldBe(0);
+        run.UpdatedAt.ShouldBe(_later);
+    }
+
+    [Fact]
+    public void Only_a_failed_run_is_retried()
+    {
+        PlanningRun run = Start();
+
+        Result result = run.BeginRetry(_later);
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(PlanningRunErrors.RunNotFailed);
+        run.Status.ShouldBe(PlanningRunStatus.Running);
+    }
+
     private static PlanningRun Start(IReadOnlyList<DocumentId>? documents = null)
     {
         Result<PlanningRun> result = PlanningRun.Start(_owner, _project, documents ?? [DocumentId.New()], 4, 1, _now);
@@ -234,9 +384,13 @@ public sealed class PlanningRunTests
     private static PlanningRun In(PlanningRunStatus status)
     {
         PlanningRun run = Start();
-        if (status == PlanningRunStatus.Completed)
+        if (status == PlanningRunStatus.AwaitingBlueprintReview)
         {
-            run.Complete(_now);
+            run.AwaitBlueprintReview(_now);
+        }
+        else if (status == PlanningRunStatus.BlueprintApproved)
+        {
+            run.ApproveBlueprint(_now);
         }
         else if (status == PlanningRunStatus.Failed)
         {

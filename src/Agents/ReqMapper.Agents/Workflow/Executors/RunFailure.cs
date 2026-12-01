@@ -1,25 +1,56 @@
-using System.Globalization;
 using Microsoft.Agents.AI.Workflows;
 using ReqMapper.Agents.Abstractions.Planning;
 
 namespace ReqMapper.Agents.Workflow.Executors;
 
-/// <summary>Turns an expected failure of the analysis into the run's last update.</summary>
-internal sealed class RunFailure : Executor<RunFailureRequest>
+/// <summary>
+/// Keeps an expected failure and offers the host a retry through the retry port, which pauses the run. When the host
+/// accepts, only the failed step runs again: the failed chunks go back to the batcher, or the digest goes back to the
+/// Solution Architect.
+/// </summary>
+/// <remarks>
+/// The failure is saved in the checkpoint, so a retry in a new process still knows what to send again.
+/// </remarks>
+internal sealed class RunFailure() : Executor(PlanningTopology.FailureId)
 {
-    public RunFailure()
-        : base(PlanningTopology.FailureId)
-    {
-    }
+    private const string StateKey = "failure";
+
+    private RunFailureRequest? _pending;
 
     protected override ProtocolBuilder ConfigureProtocol(ProtocolBuilder protocolBuilder) =>
-        base.ConfigureProtocol(protocolBuilder).YieldsOutput<RunFailed>();
+        protocolBuilder
+            .ConfigureRoutes(routes => routes
+                .AddHandler<RunFailureRequest>(OfferRetryAsync)
+                .AddHandler<RetryAccepted>(RetryAsync))
+            .SendsMessage<RetryOffer>()
+            .SendsMessage<ChunkBatchRequest>()
+            .SendsMessage<RequirementsDigest>();
 
-    public override async ValueTask HandleAsync(RunFailureRequest message, IWorkflowContext context, CancellationToken cancellationToken)
+    protected override async ValueTask OnCheckpointingAsync(IWorkflowContext context, CancellationToken cancellationToken = default)
     {
-        string text = string.Create(
-            CultureInfo.InvariantCulture, $"{message.FailedChunks} of {message.TotalChunks} chunks could not be analysed.");
+        if (_pending is not null)
+        {
+            await context.QueueStateUpdateAsync(StateKey, _pending, cancellationToken);
+        }
+    }
 
-        await context.YieldOutputAsync(new RunFailed(PlanningStage.Analysing, FailureCode.ChunksNotAnalysed, text), cancellationToken);
+    protected override async ValueTask OnCheckpointRestoredAsync(IWorkflowContext context, CancellationToken cancellationToken = default) =>
+        _pending = await context.ReadStateAsync<RunFailureRequest>(StateKey, cancellationToken);
+
+    private async ValueTask OfferRetryAsync(RunFailureRequest message, IWorkflowContext context, CancellationToken cancellationToken)
+    {
+        _pending = message;
+        await context.SendMessageAsync(new RetryOffer(message.Stage, message.Code, message.Message), targetId: null, cancellationToken);
+    }
+
+    private async ValueTask RetryAsync(RetryAccepted message, IWorkflowContext context, CancellationToken cancellationToken)
+    {
+        RunFailureRequest failure = _pending ?? throw new InvalidOperationException("There is no failure to retry.");
+
+        object again = failure.Digest is { } digest
+            ? digest
+            : failure.Batch ?? throw new InvalidOperationException("The failure names nothing to retry.");
+        _pending = null;
+        await context.SendMessageAsync(again, targetId: null, cancellationToken);
     }
 }

@@ -33,6 +33,11 @@
   --color-status-at-capacity: #3b3fb6;
   --color-status-overloaded: #b3261e;
   --color-status-warning: #9a5b00;
+  --color-status-gap: var(--color-status-warning);
+  --color-tag-mandated: var(--color-primary);
+  --color-tag-preferred: var(--color-primary);
+  --color-tag-pool-aligned: var(--color-success);
+  --color-tag-recommended: var(--color-text-muted);
   --color-heat-available: #e4e6f7;
   --color-heat-at-capacity: #c3c7ee;
   --color-heat-overloaded: #f6d2c8;

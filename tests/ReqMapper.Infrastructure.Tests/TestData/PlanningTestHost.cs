@@ -83,6 +83,16 @@ internal sealed class PlanningTestHost : IAsyncDisposable
 
     public FakePlanningWorkflow Workflow { get; } = new();
 
+    /// <summary>The topology version of the workflow this host runs: the fake one, or the real one when a chat client was given.</summary>
+    public int WorkflowTopologyVersion
+    {
+        get
+        {
+            using IServiceScope scope = _provider.CreateScope();
+            return scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>().TopologyVersion;
+        }
+    }
+
     public ChannelPlanningJobScheduler Scheduler => _provider.GetRequiredService<ChannelPlanningJobScheduler>();
 
     public PlanningJobWorker CreateWorker() =>
@@ -114,6 +124,27 @@ internal sealed class PlanningTestHost : IAsyncDisposable
         await using ReqMapperDbContext context = ReqMapperContexts.Create(_connectionString, owner);
         var repository = new PlanningRunRepository(context, TimeProvider.System);
         return await repository.FindDigestAsync(id, cancellationToken) is not null;
+    }
+
+    public async Task<bool> HasProposedBlueprintAsync(UserId owner, DomainRunId id, CancellationToken cancellationToken) =>
+        await FindBlueprintAsync(owner, id, cancellationToken) is not null;
+
+    public async Task<bool> HasApprovedBlueprintAsync(UserId owner, DomainRunId id, CancellationToken cancellationToken) =>
+        (await FindBlueprintAsync(owner, id, cancellationToken))?.Approved is not null;
+
+    public async Task StoreProposedBlueprintAsync(
+        UserId owner, DomainRunId id, TechBlueprint blueprint, CancellationToken cancellationToken)
+    {
+        await using ReqMapperDbContext context = ReqMapperContexts.Create(_connectionString, owner);
+        var repository = new PlanningRunRepository(context, TimeProvider.System);
+        await repository.StoreProposedBlueprintAsync(id, blueprint, cancellationToken);
+        await repository.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<StoredBlueprint?> FindBlueprintAsync(UserId owner, DomainRunId id, CancellationToken cancellationToken)
+    {
+        await using ReqMapperDbContext context = ReqMapperContexts.Create(_connectionString, owner);
+        return await new PlanningRunRepository(context, TimeProvider.System).FindBlueprintAsync(id, cancellationToken);
     }
 
     public async Task<bool> HasCheckpointAsync(UserId owner, DomainRunId id, CancellationToken cancellationToken)
