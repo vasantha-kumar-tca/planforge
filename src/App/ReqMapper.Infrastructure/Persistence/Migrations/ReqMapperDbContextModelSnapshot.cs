@@ -34,6 +34,12 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Sections")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<string>("Text")
                         .IsRequired()
                         .HasColumnType("text");
@@ -140,6 +146,110 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                     b.ToTable("RequirementsDocuments", (string)null);
                 });
 
+            modelBuilder.Entity("ReqMapper.Domain.Planning.PlanningRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ChunkTotal")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ChunksAnalysed")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid[]>("DocumentIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<int>("MapParallelism")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ResumeAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("TopologyVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Failure", "ReqMapper.Domain.Planning.PlanningRun.Failure#PlanningFailure", b1 =>
+                        {
+                            b1.Property<string>("Code")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("FailureCode");
+
+                            b1.Property<string>("Message")
+                                .IsRequired()
+                                .HasMaxLength(1000)
+                                .HasColumnType("character varying(1000)")
+                                .HasColumnName("FailureMessage");
+                        });
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex(new[] { "ProjectId" }, "IX_PlanningRuns_ProjectId");
+
+                    b.HasIndex(new[] { "ProjectId" }, "IX_PlanningRuns_ProjectId_Running")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Running'");
+
+                    b.ToTable("PlanningRuns", (string)null);
+                });
+
+            modelBuilder.Entity("ReqMapper.Domain.Planning.WorkflowCheckpoint", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CheckpointId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ParentCheckpointId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("RunId", "CheckpointId");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("WorkflowCheckpoints", (string)null);
+                });
+
             modelBuilder.Entity("ReqMapper.Domain.Projects.Project", b =>
                 {
                     b.Property<Guid>("Id")
@@ -233,6 +343,28 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                     b.ToTable("SkillAliasGroups", (string)null);
                 });
 
+            modelBuilder.Entity("ReqMapper.Infrastructure.Persistence.Planning.StoredPlanningDigest", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Json")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("RunId");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("PlanningRunDigests", (string)null);
+                });
+
             modelBuilder.Entity("ReqMapper.Domain.Documents.DocumentChunk", b =>
                 {
                     b.HasOne("ReqMapper.Domain.Documents.RequirementsDocument", null)
@@ -247,6 +379,24 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                     b.HasOne("ReqMapper.Domain.Projects.Project", null)
                         .WithMany()
                         .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ReqMapper.Domain.Planning.PlanningRun", b =>
+                {
+                    b.HasOne("ReqMapper.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ReqMapper.Domain.Planning.WorkflowCheckpoint", b =>
+                {
+                    b.HasOne("ReqMapper.Domain.Planning.PlanningRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -373,6 +523,15 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Aliases");
+                });
+
+            modelBuilder.Entity("ReqMapper.Infrastructure.Persistence.Planning.StoredPlanningDigest", b =>
+                {
+                    b.HasOne("ReqMapper.Domain.Planning.PlanningRun", null)
+                        .WithOne()
+                        .HasForeignKey("ReqMapper.Infrastructure.Persistence.Planning.StoredPlanningDigest", "RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

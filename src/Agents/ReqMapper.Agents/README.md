@@ -12,8 +12,13 @@ Available now:
 - The host must register `ISkillNameNormaliser`; startup fails without it.
 - `AgentNames` and `AgentCatalog` (with `AgentDescriptor`) are published.
 - Options bind to the `ReqMapperAgents` section.
+- `IPlanningWorkflow` runs the first planning stage: the Requirements Analyst reads the document in batches
+  over K parallel workers and a C# reducer builds a `RequirementsDigest` of quote-verified evidence. It
+  checkpoints after every round and resumes from the host's checkpoint store.
+- For it the host must also register `IRequirementsDocumentSource` and `IPlanningCheckpointStore`
+  (scoped or singleton, one scope per run).
 
-Still **planned**: `IWhatIfParser`, `IPlanningWorkflow`, `IReplanningService`, the other agents and
+Still **planned**: `IWhatIfParser`, the later stages of `IPlanningWorkflow`, `IReplanningService`, the other agents and
 tools, external tools, and the ports other than `ISkillNameNormaliser`. Items marked "(planned)"
 below describe the contract hosts will need to provide. The full design is in the
 [agentic architecture plan](../../../docs/plans/agentic-architecture.md).
@@ -54,7 +59,7 @@ ReqMapper's own host builds these clients from OpenAI-compatible endpoint config
 
 The host calls these; the Application layer never sees Agent Framework types.
 
-- `IPlanningWorkflow` (planned): starts a planning run, resumes it after a blueprint decision or an
+- `IPlanningWorkflow` (requirements analysis only for now): starts a planning run, resumes it after a blueprint decision or an
   interruption, retries a failed run, and streams progress and warnings.
 - `IReplanningService` (planned): recomputes the allocation after a What-If change and streams the
   explanations and review.

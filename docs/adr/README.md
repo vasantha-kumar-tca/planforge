@@ -36,3 +36,4 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0029 | [A pinned LiteLLM proxy in the app compose profile, with its own database and role](0029-litellm-proxy-in-the-app-compose-profile.md) (extends 0010, 0019, 0027) | Accepted |
 | 0030 | [Named model profiles over shared endpoints, with every LLM setting checked in except the key](0030-named-model-profiles-and-checked-in-llm-settings.md) (supersedes 0010 and 0017 in part) | Accepted |
 | 0031 | [Use the XHR HTTP backend for upload progress](0031-xhr-http-backend-for-upload-progress.md) | Accepted |
+| 0032 | [Evidence cites the section where the verified quote starts](0032-evidence-cites-the-section-where-the-quote-starts.md) (extends 0011, 0014) | Accepted |

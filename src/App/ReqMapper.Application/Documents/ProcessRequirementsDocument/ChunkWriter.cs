@@ -29,7 +29,7 @@ internal sealed class ChunkWriter(IDocumentChunkStore store, RequirementsDocumen
                 return Result.Failure(DocumentErrors.TooManyChunks(maxChunks));
             }
 
-            _batch.Add(DocumentChunk.Create(document.Id, Count, document.OwnerId, draft.Text, draft.Location));
+            _batch.Add(DocumentChunk.Create(document.Id, Count, document.OwnerId, draft.Text, draft.Location, draft.Sections));
             Count++;
 
             if (_batch.Count == BatchSize)

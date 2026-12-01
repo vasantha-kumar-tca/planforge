@@ -29,6 +29,40 @@ public sealed class DocumentChunkStoreTests(PostgresDatabaseFixture database) : 
     }
 
     [Fact]
+    public async Task A_chunk_that_merges_pages_one_two_and_three_keeps_each_section_offset_and_location()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        RequirementsDocument document = await SaveDocument(_owner, ct);
+        ChunkSection[] sections =
+        [
+            new(0, new SourceLocation("Scope", 1, 1, pageNumber: 1)),
+            new(15, new SourceLocation(null, 1, 2, pageNumber: 2)),
+            new(30, new SourceLocation("Hosting > Cloud", 1, 1, pageNumber: 3)),
+        ];
+        DocumentChunk chunk = DocumentChunk.Create(
+            document.Id, 0, _owner, "Page one text.\nPage two text.\nPage three text.", sections[0].Location, sections);
+
+        await AddChunks(_owner, [chunk], ct);
+
+        await using ReqMapperDbContext reading = database.CreateContext(_owner);
+        DocumentChunk stored = await reading.DocumentChunks.AsNoTracking().SingleAsync(ct);
+        stored.Sections.ShouldBe(sections);
+    }
+
+    [Fact]
+    public async Task A_chunk_saved_without_sections_reads_back_with_an_empty_list()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        RequirementsDocument document = await SaveDocument(_owner, ct);
+
+        await AddChunks(_owner, [IngestionData.Chunk(_owner, document.Id, 0)], ct);
+
+        await using ReqMapperDbContext reading = database.CreateContext(_owner);
+        DocumentChunk stored = await reading.DocumentChunks.AsNoTracking().SingleAsync(ct);
+        stored.Sections.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task A_chunk_without_heading_or_page_is_stored_with_empty_values()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

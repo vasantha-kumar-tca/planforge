@@ -56,4 +56,56 @@ public sealed class DocumentChunkTests
         Should.Throw<ArgumentNullException>(
             () => DocumentChunk.Create(DocumentId.New(), 0, DocumentBuilder.Owner, "text", null!));
     }
+
+    [Fact]
+    public void Sections_are_kept_in_order_with_their_own_locations()
+    {
+        ChunkSection[] sections = [new(0, new SourceLocation(null, 1, 1, 1)), new(9, new SourceLocation(null, 1, 1, 2))];
+
+        DocumentChunk chunk = DocumentChunk.Create(DocumentId.New(), 0, DocumentBuilder.Owner, "Page one\nPage two", _location, sections);
+
+        chunk.Sections.ShouldBe(sections);
+    }
+
+    [Fact]
+    public void A_chunk_without_sections_has_an_empty_list()
+    {
+        DocumentChunk.Create(DocumentId.New(), 0, DocumentBuilder.Owner, "text", _location).Sections.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    public void A_first_section_that_does_not_start_at_zero_is_a_programmer_error(int offset)
+    {
+        Should.Throw<ArgumentException>(() => ChunkWith(new ChunkSection(offset, _location)));
+    }
+
+    [Fact]
+    public void Sections_out_of_order_are_a_programmer_error()
+    {
+        Should.Throw<ArgumentException>(
+            () => ChunkWith(new ChunkSection(0, _location), new ChunkSection(3, _location), new ChunkSection(2, _location)));
+    }
+
+    [Fact]
+    public void Two_sections_at_the_same_offset_are_a_programmer_error()
+    {
+        Should.Throw<ArgumentException>(() => ChunkWith(new ChunkSection(0, _location), new ChunkSection(0, _location)));
+    }
+
+    [Fact]
+    public void A_section_offset_beyond_the_text_is_a_programmer_error()
+    {
+        Should.Throw<ArgumentException>(() => ChunkWith(new ChunkSection(0, _location), new ChunkSection(10, _location)));
+    }
+
+    [Fact]
+    public void The_last_character_is_a_valid_section_offset()
+    {
+        ChunkWith(new ChunkSection(0, _location), new ChunkSection(9, _location)).Sections.Count.ShouldBe(2);
+    }
+
+    private static DocumentChunk ChunkWith(params ChunkSection[] sections) =>
+        DocumentChunk.Create(DocumentId.New(), 0, DocumentBuilder.Owner, "0123456789", _location, sections);
 }

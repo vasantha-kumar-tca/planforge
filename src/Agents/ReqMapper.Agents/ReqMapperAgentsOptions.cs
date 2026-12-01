@@ -9,6 +9,18 @@ public sealed class ReqMapperAgentsOptions
     /// <summary>The configuration section the host binds these options to.</summary>
     public const string SectionName = "ReqMapperAgents";
 
+    /// <summary>The smallest allowed <see cref="MapParallelism"/>.</summary>
+    public const int MinMapParallelism = 1;
+
+    /// <summary>The largest allowed <see cref="MapParallelism"/>.</summary>
+    public const int MaxMapParallelism = 16;
+
+    /// <summary>The smallest allowed <see cref="MapBatchSizePerWorker"/>.</summary>
+    public const int MinMapBatchSizePerWorker = 1;
+
+    /// <summary>The largest allowed <see cref="MapBatchSizePerWorker"/>.</summary>
+    public const int MaxMapBatchSizePerWorker = 10;
+
     /// <summary>
     /// How many times an agent step may ask the model to correct an unusable answer before the step
     /// fails. Zero turns repair off. The default is 1.
@@ -20,6 +32,34 @@ public sealed class ReqMapperAgentsOptions
     /// are not considered in that run. The default is 200.
     /// </summary>
     public int MaxSuggestionInputSkills { get; set; } = 200;
+
+    /// <summary>
+    /// How many chunks the Requirements Analyst reads at the same time in one planning run. The library
+    /// never reads this value itself: a run uses the parallelism carried by <c>StartPlanning</c> and
+    /// <c>ResumePlanning</c>. The host reads this option to choose that value for a new run, then stores
+    /// it with the run, so changing it affects only runs started afterwards. Between
+    /// <see cref="MinMapParallelism"/> and <see cref="MaxMapParallelism"/>. The default is 4.
+    /// </summary>
+    public int MapParallelism { get; set; } = 4;
+
+    /// <summary>
+    /// How many chunks each parallel Analyst worker reads per batch. A checkpoint is made after every batch,
+    /// so a restart repeats at most one batch of <see cref="MapParallelism"/> times this many chunks.
+    /// Between <see cref="MinMapBatchSizePerWorker"/> and <see cref="MaxMapBatchSizePerWorker"/>. The default is 2.
+    /// </summary>
+    public int MapBatchSizePerWorker { get; set; } = 2;
+
+    /// <summary>
+    /// The fewest characters a quote must have to count as evidence. Shorter quotes are dropped. The
+    /// default is 12.
+    /// </summary>
+    public int MinQuoteCharacters { get; set; } = 12;
+
+    /// <summary>
+    /// The most characters a quote may have to count as evidence. Longer quotes are dropped. The default
+    /// is 600.
+    /// </summary>
+    public int MaxQuoteCharacters { get; set; } = 600;
 
     /// <summary>
     /// Replaces an agent's embedded prompt for an experiment, without a code change. The key is the agent name

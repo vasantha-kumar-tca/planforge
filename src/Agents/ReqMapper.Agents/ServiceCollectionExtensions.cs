@@ -3,11 +3,15 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents.Abstractions.Matching;
+using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.SkillAliases;
 using ReqMapper.Agents.Agents;
+using ReqMapper.Agents.Agents.RequirementsAnalyst;
+using ReqMapper.Agents.Analysis;
 using ReqMapper.Agents.Agents.SkillAliasSuggester;
 using ReqMapper.Agents.Matching;
 using ReqMapper.Agents.Prompts;
+using ReqMapper.Agents.Workflow;
 
 namespace ReqMapper.Agents;
 
@@ -16,7 +20,8 @@ namespace ReqMapper.Agents;
 /// </summary>
 /// <remarks>
 /// The host must also implement and register <c>ISkillNameNormaliser</c>; startup fails with a clear message
-/// if it does not. It may register an <c>IChatClient</c> per agent (keyed by the agent name) and an unkeyed
+/// if it does not. To run planning it also registers <c>IRequirementsDocumentSource</c> and
+/// <c>IPlanningCheckpointStore</c> (scoped, one user per scope); they are resolved when <c>IPlanningWorkflow</c> is. It may register an <c>IChatClient</c> per agent (keyed by the agent name) and an unkeyed
 /// default; an agent with neither reports that no model is configured instead of failing.
 /// </remarks>
 public static class ServiceCollectionExtensions
@@ -34,6 +39,10 @@ public static class ServiceCollectionExtensions
 
         services.TryAddSingleton<PromptLibrary>();
         services.TryAddSingleton<AgentStepRunner>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<QuoteVerifier>();
+        services.TryAddSingleton<ChunkAnalysisVerifier>();
+        services.TryAddSingleton<RequirementsAnalystStep>();
 
         // Scoped: they depend on the host's normaliser and chat clients, whose lifetimes the host chooses.
         services.TryAddScoped<AgentChatClientResolver>();
@@ -47,7 +56,18 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<IOptions<ReqMapperAgentsOptions>>(),
             provider.GetRequiredService<ILogger<SkillAliasSuggester>>()));
 
+        AddPlanningWorkflow(services);
+
         return services;
+    }
+
+    private static void AddPlanningWorkflow(IServiceCollection services)
+    {
+        // Scoped: the reducer needs the host's normaliser, and the workflow needs the host's document source and
+        // checkpoint store, which belong to one user's scope.
+        services.TryAddScoped<EvidenceReducer>();
+        services.TryAddScoped<PlanningWorkflowFactory>();
+        services.TryAddScoped<IPlanningWorkflow, PlanningWorkflowFacade>();
     }
 
     private static void AddOptionsValidation(IServiceCollection services)

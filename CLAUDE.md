@@ -22,6 +22,7 @@ cleverness, and every shortcut has to be justified in writing.
 | `src/App/ReqMapper.Api` | ASP.NET Core minimal API endpoints; the composition root |
 | `src/web/` | Angular frontend |
 | `compose.yaml`, `docker/` | Compose stack and container helper scripts (`docker/litellm/setup.sh`) |
+| `samples/` | Synthetic demo requirements documents (PDFs) for trying the planning workflow; the app does not load them |
 | `tests/` | One test project per source project, plus `ReqMapper.ArchitectureTests`, `tests/Docker/` smoke script |
 | `docs/` | Architecture, ADRs, UX specs (`docs/ux/`), codebase tour, product blueprint |
 | `tools/agent-board/` | Developer tool to watch the agent team. **Not part of the application**: never reference it from app code or change it unless asked. Three deny rules in `.claude/settings.json` block Claude; remove them or run Claude from that folder to work on it. |

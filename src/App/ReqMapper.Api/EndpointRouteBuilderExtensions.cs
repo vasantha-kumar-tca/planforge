@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using ReqMapper.Api.Endpoints.Documents;
 using ReqMapper.Api.Endpoints.Integrations;
+using ReqMapper.Api.Endpoints.Planning;
 using ReqMapper.Api.Endpoints.Projects;
 using ReqMapper.Api.Endpoints.ResourcePool;
 using ReqMapper.Api.Endpoints.SkillAliases;
@@ -21,6 +22,7 @@ internal static class EndpointRouteBuilderExtensions
         app.MapResourcePoolEndpoints();
         app.MapProjectEndpoints();
         app.MapDocumentEndpoints();
+        app.MapPlanningRunEndpoints();
         app.MapSkillAliasEndpoints();
         app.MapIntegrationsEndpoints();
 

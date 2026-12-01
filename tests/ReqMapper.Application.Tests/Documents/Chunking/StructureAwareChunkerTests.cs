@@ -362,6 +362,67 @@ public sealed class StructureAwareChunkerTests
         elapsed.ShouldBeLessThan(generousLimit);
     }
 
+    [Fact]
+    public void A_chunk_merging_pages_one_two_and_three_records_where_each_page_begins_in_its_text()
+    {
+        List<ChunkDraft> chunks = Chunk(
+            PartOn(1, null, Line(1, "Page one text.")),
+            PartOn(2, null, Line(2, "Page two text.")),
+            PartOn(3, null, Line(3, "Page three text.")));
+
+        ChunkDraft chunk = chunks.ShouldHaveSingleItem();
+        chunk.Text.ShouldBe("Page one text.\nPage two text.\nPage three text.");
+        chunk.Sections.Select(section => section.CharacterOffset).ShouldBe([0, 15, 30]);
+        chunk.Sections.Select(section => section.Location.PageNumber).ShouldBe([1, 2, 3]);
+        foreach (ChunkSection section in chunk.Sections)
+        {
+            chunk.Text[section.CharacterOffset..].ShouldStartWith("Page ");
+        }
+    }
+
+    [Fact]
+    public void Each_merged_section_keeps_its_own_heading_and_line_range()
+    {
+        List<ChunkDraft> chunks = Chunk(Part(
+            Line(1, "Billing", 1),
+            Line(2, "Invoices are monthly."),
+            Line(3, "Payments", 2),
+            Line(4, "Cards only.")));
+
+        IReadOnlyList<ChunkSection> sections = chunks.ShouldHaveSingleItem().Sections;
+        sections.Count.ShouldBe(2);
+        sections[0].CharacterOffset.ShouldBe(0);
+        sections[0].Location.ShouldBe(new SourceLocation("Billing", 1, 2));
+        sections[1].CharacterOffset.ShouldBe("Billing\nInvoices are monthly.\n".Length);
+        sections[1].Location.ShouldBe(new SourceLocation("Billing > Payments", 3, 4));
+    }
+
+    [Fact]
+    public void Leading_blank_lines_are_trimmed_so_the_first_section_still_starts_at_zero()
+    {
+        List<ChunkDraft> chunks = Chunk(
+            PartOn(1, null, Line(1, ""), Line(2, "Page one text.")),
+            PartOn(2, null, Line(3, "Page two text.")));
+
+        IReadOnlyList<ChunkSection> sections = chunks.ShouldHaveSingleItem().Sections;
+        sections.Select(section => section.CharacterOffset).ShouldBe([0, 15]);
+        sections[0].Location.StartLine.ShouldBe(2);
+    }
+
+    [Fact]
+    public void A_split_section_gives_each_piece_one_section_at_zero()
+    {
+        List<ChunkDraft> chunks = Chunk(Part(NumberedLines(30)));
+
+        chunks.Count.ShouldBeGreaterThan(1);
+        foreach (ChunkDraft chunk in chunks)
+        {
+            ChunkSection section = chunk.Sections.ShouldHaveSingleItem();
+            section.CharacterOffset.ShouldBe(0);
+            section.Location.ShouldBe(chunk.Location);
+        }
+    }
+
     private static List<ChunkDraft> Chunk(params ExtractedPart[] parts) => Chunk(_settings, parts);
 
     private static List<ChunkDraft> Chunk(ChunkingSettings settings, params ExtractedPart[] parts)

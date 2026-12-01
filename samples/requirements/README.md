@@ -1,0 +1,1 @@
+`harbourview-library-requirements.pdf` is a fictional three-page requirements document whose one mandate ("All services are hosted in the customer's existing Azure tenant and integrate with their Entra ID", page 2) never says "must use", so planning shows how the analyst finds an implicit Mandated technology and cites its page.

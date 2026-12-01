@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents;
 using ReqMapper.Agents.Abstractions.Matching;
+using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.SkillAliases;
 using ReqMapper.Application;
 using ReqMapper.Application.Documents;
@@ -13,6 +14,12 @@ using ReqMapper.Application.Documents.FailUnprocessedDocument;
 using ReqMapper.Application.Documents.ProcessRequirementsDocument;
 using ReqMapper.Application.Documents.RecoverInterruptedDocument;
 using ReqMapper.Application.Ownership;
+using ReqMapper.Application.Planning;
+using ReqMapper.Application.Planning.GetPlanningRun;
+using ReqMapper.Application.Planning.GetPlanningRunEvidence;
+using ReqMapper.Application.Planning.RecoverInterruptedPlanningRun;
+using ReqMapper.Application.Planning.RunPlanningJob;
+using ReqMapper.Application.Planning.StartPlanningRun;
 using ReqMapper.Application.Projects;
 using ReqMapper.Application.Projects.GetProjectRules;
 using ReqMapper.Application.ResourcePool.AddTeamMember;
@@ -30,6 +37,7 @@ using ReqMapper.Infrastructure.Documents;
 using ReqMapper.Infrastructure.Ownership;
 using ReqMapper.Infrastructure.Persistence;
 using ReqMapper.Infrastructure.Persistence.Repositories;
+using ReqMapper.Infrastructure.Planning;
 using ReqMapper.Infrastructure.Tests.TestData;
 
 namespace ReqMapper.Infrastructure.Tests;
@@ -242,7 +250,7 @@ public sealed class InfrastructureRegistrationTests
         using ServiceProvider provider = BuildProvider();
 
         provider.GetServices<IHostedService>().Select(service => service.GetType())
-            .ShouldBe([typeof(DatabaseInitializer), typeof(IngestionRecoveryService), typeof(IngestionWorker)], ignoreOrder: false);
+            .ShouldBe([typeof(DatabaseInitializer), typeof(IngestionRecoveryService), typeof(IngestionWorker), typeof(PlanningRecoveryService), typeof(PlanningJobWorker)], ignoreOrder: false);
     }
 
     [Fact]
@@ -251,6 +259,50 @@ public sealed class InfrastructureRegistrationTests
         using ServiceProvider provider = BuildProvider();
 
         provider.GetServices<IHostedService>().ShouldContain(service => service is DatabaseInitializer);
+    }
+
+    [Fact]
+    public void The_planning_settings_combine_the_library_parallelism_with_the_resume_limit()
+    {
+        using ServiceProvider provider = BuildProvider(Settings(("PlanningRuns:MaxResumeAttempts", "5")));
+
+        var settings = provider.GetRequiredService<PlanningRunSettings>();
+
+        settings.MaxResumeAttempts.ShouldBe(5);
+        settings.MapParallelism.ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public void A_resume_limit_below_one_is_rejected_when_the_options_are_read()
+    {
+        using ServiceProvider provider = BuildProvider(Settings(("PlanningRuns:MaxResumeAttempts", "0")));
+
+        Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<PlanningRunsOptions>>().Value);
+    }
+
+    [Fact]
+    public void One_scheduler_serves_the_use_cases_and_the_worker()
+    {
+        using ServiceProvider provider = BuildProvider();
+
+        provider.GetRequiredService<IPlanningJobScheduler>().ShouldBeSameAs(provider.GetRequiredService<ChannelPlanningJobScheduler>());
+    }
+
+    [Fact]
+    public void The_planning_use_cases_and_adapters_resolve_in_a_scope()
+    {
+        using ServiceProvider provider = BuildProvider();
+        using IServiceScope scope = provider.CreateScope();
+        IServiceProvider services = scope.ServiceProvider;
+
+        services.GetRequiredService<StartPlanningRunHandler>().ShouldNotBeNull();
+        services.GetRequiredService<RunPlanningJobHandler>().ShouldNotBeNull();
+        services.GetRequiredService<RecoverInterruptedPlanningRunHandler>().ShouldNotBeNull();
+        services.GetRequiredService<GetPlanningRunHandler>().ShouldNotBeNull();
+        services.GetRequiredService<GetPlanningRunEvidenceHandler>().ShouldNotBeNull();
+        services.GetRequiredService<IRequirementsDocumentSource>().ShouldBeOfType<EfRequirementsDocumentSource>();
+        services.GetRequiredService<IPlanningCheckpointStore>().ShouldBeOfType<EfPlanningCheckpointStore>();
+        services.GetRequiredService<IPlanningRunRepository>().ShouldBeOfType<PlanningRunRepository>();
     }
 
     [Fact]
@@ -282,6 +334,7 @@ public sealed class InfrastructureRegistrationTests
             ["Ingestion:MaxPackagePartBytes"] = "268435456",
             ["Ingestion:MaxPackageElementCharacters"] = "4000000",
             ["Ingestion:MinPdfCharactersPerPage"] = "40",
+            ["PlanningRuns:MaxResumeAttempts"] = "3",
         };
 
         foreach ((string key, string value) in overrides)

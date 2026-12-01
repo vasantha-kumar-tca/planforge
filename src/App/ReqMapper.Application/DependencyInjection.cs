@@ -8,6 +8,12 @@ using ReqMapper.Application.Documents.RecoverInterruptedDocument;
 using ReqMapper.Application.Documents.UploadRequirementsDocument;
 using ReqMapper.Application.Documents.WatchDocumentProgress;
 using ReqMapper.Application.Integrations.GetLlmEndpointStatus;
+using ReqMapper.Application.Planning.FailPlanningRun;
+using ReqMapper.Application.Planning.GetPlanningRun;
+using ReqMapper.Application.Planning.GetPlanningRunEvidence;
+using ReqMapper.Application.Planning.RecoverInterruptedPlanningRun;
+using ReqMapper.Application.Planning.RunPlanningJob;
+using ReqMapper.Application.Planning.StartPlanningRun;
 using ReqMapper.Application.Projects.CreateProject;
 using ReqMapper.Application.Projects.DeleteProject;
 using ReqMapper.Application.Projects.GetProject;
@@ -65,6 +71,13 @@ public static class DependencyInjection
         services.AddScoped<WatchDocumentProgressHandler>();
         services.AddScoped<DocumentContentInspector>();
         services.AddScoped<DocumentExtractorSelector>();
+
+        services.AddScoped<StartPlanningRunHandler>();
+        services.AddScoped<RunPlanningJobHandler>();
+        services.AddScoped<RecoverInterruptedPlanningRunHandler>();
+        services.AddScoped<FailPlanningRunHandler>();
+        services.AddScoped<GetPlanningRunHandler>();
+        services.AddScoped<GetPlanningRunEvidenceHandler>();
 
         services.AddScoped<GetPoolSkillsHandler>();
         services.AddScoped<ListSkillAliasGroupsHandler>();

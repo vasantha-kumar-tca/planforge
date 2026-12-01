@@ -1,0 +1,83 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ReqMapper.Domain.Documents;
+using ReqMapper.Domain.Ownership;
+using ReqMapper.Domain.Planning;
+using ReqMapper.Domain.Projects;
+
+namespace ReqMapper.Infrastructure.Persistence.Configurations;
+
+/// <summary>
+/// The run row is also the planning job (ADR 0026). The project is referenced by its ID only; the
+/// database deletes a project's runs with it. The unique index on running rows is the database's
+/// backstop for "one running run per project".
+/// </summary>
+internal sealed class PlanningRunConfiguration : IEntityTypeConfiguration<PlanningRun>
+{
+    /// <summary>The unique filtered index that allows one running run per project; the repository recognises its violation by name.</summary>
+    internal const string OneRunningRunPerProjectIndex = "IX_PlanningRuns_ProjectId_Running";
+
+    // Both indexes are named when declared: two unnamed declarations on the same column would be one index, the second replacing the first.
+    private const string ProjectIndex = "IX_PlanningRuns_ProjectId";
+
+    private const int EnumTextMaxLength = 20;
+
+    public void Configure(EntityTypeBuilder<PlanningRun> builder)
+    {
+        builder.ToTable("PlanningRuns");
+
+        builder.HasKey(run => run.Id);
+        builder.Property(run => run.Id)
+            .HasConversion(id => id.Value, value => new PlanningRunId(value))
+            .ValueGeneratedNever();
+
+        builder.Property(run => run.OwnerId)
+            .HasConversion(id => id.Value, value => new UserId(value))
+            .IsRequired();
+        builder.HasIndex(run => run.OwnerId);
+
+        builder.Property(run => run.ProjectId)
+            .HasConversion(id => id.Value, value => new ProjectId(value))
+            .IsRequired();
+        builder.HasOne<Project>()
+            .WithMany()
+            .HasForeignKey(run => run.ProjectId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(run => run.ProjectId, ProjectIndex);
+        builder.HasIndex(run => run.ProjectId, OneRunningRunPerProjectIndex)
+            .IsUnique()
+            .HasFilter($"\"Status\" = '{nameof(PlanningRunStatus.Running)}'");
+
+        // The snapshot of ready documents is one uuid[] column: it is written once and read as a whole.
+        builder.Property(run => run.DocumentIds)
+            .HasConversion(
+                ids => ids.Select(id => id.Value).ToArray(),
+                values => values.Select(value => new DocumentId(value)).ToArray(),
+                new ValueComparer<IReadOnlyList<DocumentId>>(
+                    (left, right) => left == null ? right == null : right != null && left.SequenceEqual(right),
+                    ids => ids.Aggregate(0, (hash, id) => HashCode.Combine(hash, id)),
+                    ids => ids.ToArray()))
+            .HasColumnType("uuid[]")
+            .IsRequired();
+
+        // Enums are stored as text so the table stays readable and reordering an enum cannot change its meaning.
+        builder.Property(run => run.Status).HasConversion<string>().HasMaxLength(EnumTextMaxLength).IsRequired();
+        builder.Property(run => run.Stage).HasConversion<string>().HasMaxLength(EnumTextMaxLength).IsRequired();
+
+        builder.Property(run => run.MapParallelism).IsRequired();
+        builder.Property(run => run.TopologyVersion).IsRequired();
+        builder.Property(run => run.ChunksAnalysed).IsRequired();
+        builder.Property(run => run.ChunkTotal).IsRequired();
+        builder.Property(run => run.ResumeAttempts).IsRequired();
+
+        builder.ComplexProperty(run => run.Failure, failure =>
+        {
+            failure.Property(f => f.Code).HasColumnName("FailureCode").HasMaxLength(PlanningRunLimits.MaxFailureCodeLength);
+            failure.Property(f => f.Message).HasColumnName("FailureMessage").HasMaxLength(PlanningRunLimits.MaxFailureMessageLength);
+        });
+
+        builder.Property(run => run.CreatedAt).IsRequired();
+        builder.Property(run => run.UpdatedAt).IsRequired();
+    }
+}

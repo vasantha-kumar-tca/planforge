@@ -5,9 +5,11 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents;
 using ReqMapper.Agents.Abstractions.Matching;
+using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Documents;
 using ReqMapper.Application.Documents.Chunking;
 using ReqMapper.Application.Ownership;
+using ReqMapper.Application.Planning;
 using ReqMapper.Application.Projects;
 using ReqMapper.Application.ResourcePool;
 using ReqMapper.Application.SkillAliases;
@@ -41,6 +43,7 @@ public static class DependencyInjection
             .AddPlanningPolicy()
             .AddPersistence()
             .AddIngestion()
+            .AddPlanningRuns()
             .AddAgentsLibrary();
 
         return services;
@@ -139,6 +142,35 @@ public static class DependencyInjection
         return services;
     }
 
+    private static IServiceCollection AddPlanningRuns(this IServiceCollection services)
+    {
+        services.AddOptions<PlanningRunsOptions>()
+            .BindConfiguration(PlanningRunsOptions.SectionName)
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<PlanningRunsOptions>, PlanningRunsOptionsValidator>();
+
+        // The parallelism is the library's setting; the use cases get it with the resume limit in one value.
+        services.AddSingleton(provider => new PlanningRunSettings(
+            provider.GetRequiredService<IOptions<ReqMapperAgentsOptions>>().Value.MapParallelism,
+            provider.GetRequiredService<IOptions<PlanningRunsOptions>>().Value.MaxResumeAttempts));
+
+        // The adapters are scoped: they read the current owner, which a job assigns in its own scope.
+        services.AddScoped<IRequirementsDocumentSource, EfRequirementsDocumentSource>();
+        services.AddScoped<IPlanningCheckpointStore, EfPlanningCheckpointStore>();
+
+        // One instance serves both: the port for the use cases, the class itself for the worker's reading.
+        services.AddSingleton<ChannelPlanningJobScheduler>();
+        services.AddSingleton<IPlanningJobScheduler>(provider => provider.GetRequiredService<ChannelPlanningJobScheduler>());
+
+        services.AddScoped<PlanningRecoveryQueries>();
+
+        // After the ingestion services: documents are recovered first, then runs (ADR 0026).
+        services.AddHostedService<PlanningRecoveryService>();
+        services.AddHostedService<PlanningJobWorker>();
+
+        return services;
+    }
+
     private static IServiceCollection AddPersistence(this IServiceCollection services)
     {
         services.AddOptions<PersistenceOptions>()
@@ -146,22 +178,29 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<PersistenceOptions>, PersistenceOptionsValidator>();
 
-        services.AddDbContext<ReqMapperDbContext>((provider, builder) =>
-        {
-            string connectionString = provider.GetRequiredService<IOptions<PersistenceOptions>>().Value.ConnectionString;
+        services.AddDbContext<ReqMapperDbContext>(ConfigureDatabase);
 
-            // No retrying execution strategy: an unreachable database must fail fast (D14).
-            builder.UseNpgsql(connectionString);
-        });
+        // Scoped, because the context needs the scoped current user. The planning adapters create a short-lived
+        // context per call so they never share a context with the run's consumer, which writes at the same time.
+        services.AddDbContextFactory<ReqMapperDbContext>(ConfigureDatabase, ServiceLifetime.Scoped);
 
         services.AddScoped<ITeamMemberRepository, TeamMemberRepository>();
         services.AddScoped<ISkillAliasGroupRepository, SkillAliasGroupRepository>();
         services.AddScoped<IProjectRepository, ProjectRepository>();
         services.AddScoped<IRequirementsDocumentRepository, RequirementsDocumentRepository>();
         services.AddScoped<IDocumentChunkStore, DocumentChunkStore>();
+        services.AddScoped<IPlanningRunRepository, PlanningRunRepository>();
         services.AddScoped<SampleTeamSeeder>();
         services.AddHostedService<DatabaseInitializer>();
 
         return services;
+    }
+
+    private static void ConfigureDatabase(IServiceProvider provider, DbContextOptionsBuilder builder)
+    {
+        string connectionString = provider.GetRequiredService<IOptions<PersistenceOptions>>().Value.ConnectionString;
+
+        // No retrying execution strategy: an unreachable database must fail fast (D14).
+        builder.UseNpgsql(connectionString);
     }
 }

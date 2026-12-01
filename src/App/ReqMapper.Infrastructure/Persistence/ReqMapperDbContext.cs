@@ -2,10 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using ReqMapper.Application.Ownership;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Ownership;
+using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
 using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Domain.SkillAliases;
 using ReqMapper.Infrastructure.Persistence.Configurations;
+using ReqMapper.Infrastructure.Persistence.Planning;
 
 namespace ReqMapper.Infrastructure.Persistence;
 
@@ -29,6 +31,10 @@ public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> opti
     public DbSet<RequirementsDocument> RequirementsDocuments => Set<RequirementsDocument>();
 
     public DbSet<DocumentChunk> DocumentChunks => Set<DocumentChunk>();
+
+    public DbSet<PlanningRun> PlanningRuns => Set<PlanningRun>();
+
+    public DbSet<WorkflowCheckpoint> WorkflowCheckpoints => Set<WorkflowCheckpoint>();
 
     /// <summary>
     /// The owner the filter compares with. It is read from this context instance every time a
@@ -60,6 +66,9 @@ public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> opti
         modelBuilder.Entity<Project>().HasQueryFilter(OwnerFilterName, project => project.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<RequirementsDocument>().HasQueryFilter(OwnerFilterName, document => document.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<DocumentChunk>().HasQueryFilter(OwnerFilterName, chunk => chunk.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<PlanningRun>().HasQueryFilter(OwnerFilterName, run => run.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<WorkflowCheckpoint>().HasQueryFilter(OwnerFilterName, checkpoint => checkpoint.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<StoredPlanningDigest>().HasQueryFilter(OwnerFilterName, digest => digest.OwnerId == CurrentOwnerId);
     }
 
     // PostgreSQL returns rows in no guaranteed order, and a list has no key of its own, so each

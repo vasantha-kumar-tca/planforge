@@ -13,4 +13,7 @@ public enum ErrorType
 
     /// <summary>The input is bigger than the allowed size; the Api answers 413 (ADR 0021).</summary>
     TooLarge,
+
+    /// <summary>The request is well formed but the current state cannot act on it; the Api answers 422.</summary>
+    Unprocessable,
 }
