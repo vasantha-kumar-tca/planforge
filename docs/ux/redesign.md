@@ -261,14 +261,14 @@ Projects                                              [Create project]
 3 projects · ⚠ 1 blueprint to review
 ┌ Name ────────────┬ Next step ─────────────┬ Weeks ┬ Documents ┬ Updated ┬────┐
 │ TalentFlow AI    │ ⚠ Review the blueprint │    16 │         1 │ 1 Dec   │ ✎ 🗑│ (on hover/focus)
-│ Billing portal   │ ✓ Plan version 2 ready │    12 │         2 │ 28 Nov  │    │
+│ Billing portal   │ ✓ Plan ready           │    12 │         2 │ 28 Nov  │    │
 ```
 
 - Components: `ProjectsPage` (smart), `ProjectTableComponent` (inputs `projects`; outputs
   `edit`, `delete`).
 - Data:
   - `ProjectSummaryDto` gives `name`, `durationWeeks`, `documentCount` and `updatedAt`.
-  - **Next step** needs `latestRun.status` (contract gap, B7).
+  - No "Next step" column (B7 is out).
   - The summary counts are list lengths of those fields.
 - The row is clickable; the name is the link. Edit and Delete are icon buttons on hover, focus or
   selection: "Edit project {name}" and "Delete project {name}". Delete opens the existing confirm
@@ -458,8 +458,9 @@ States:
 
 ### 6.5 Plan tab
 
-- Summary: "Plan version {n} · {taskCount} tasks · ⚠ {unassignedCount} unassigned · {estimatedHours} h
-  estimated". Every value is an API field; "v{n}" needs B10.
+- Summary: "{taskCount} tasks · ⚠ {unassignedCount} unassigned · {estimatedHours} h
+  estimated". Every value is an API field. No plan version (B10 is out, §14.4); room is kept for
+  a leading "Plan version {n} ·" segment later.
 - A task table with these columns:
   - Task (row header);
   - Layer;
@@ -485,7 +486,8 @@ current specs. The only changes are the new tokens and centred controls.
 ### 6.7 Resource pool and Skills
 
 - Same frame without tabs: h1, summary line, one table, a details panel, and an action bar
-  (Resource pool: **Add member**; Skills: no primary action).
+  (Resource pool: **Add member**; Skills: no action bar, its two actions live in the page header,
+  §14.2).
 - Resource pool:
   - rows are members (name, role, skills count, weekly hours right);
   - the pencil and trash appear on hover, focus or selection;
@@ -673,9 +675,10 @@ Kept from the first pass and still in force:
 - **B5** Focus moves on tab switch (to the h2) and on panel open (to the h3); Escape returns
   focus to the opener.
 - **B6** A single error slot above the action bar.
-- **B7** Projects "Next step" column (needs `latestRun.status`, a contract gap).
+- **B7** (out, decided) Projects "Next step" column.
 - **B8** Document title format (§2).
-- **B10** The plan summary shows the plan version (needs an extra request or a DTO field).
+- **B10** (out, later backlog item) The plan summary shows the plan version; the API has no
+  version number (§14.4).
 - **B11** The default open panel at ≥ 1200 px is the first potential gap.
 - **B12** The Edit project control is a pencil icon button with an accessible name and tooltip.
 - **B13** Live region announcements for review progress.
@@ -733,10 +736,9 @@ Dropped:
 
 ## 13. Open questions
 
-1. **B7 contract gap:** the Projects "Next step" column needs `latestRun.status` on
-   `ProjectSummaryDto`.
+1. ~~B7 contract gap.~~ **Closed: B7 is out.**
 2. Review marks are session-only. Should they persist across reloads (needs an API field)?
-3. Plan "version {n}" needs either a field on the run DTO or an extra request.
+3. ~~Plan "version {n}".~~ **Closed: B10 is out (§14.4).**
 4. `planning-run.md` is not on this branch. §6.4 and §6.5 refer to it for the dialogs and copy.
    Merge before build.
 5. ~~Choose a direction: A Atlas, B Signal or C Meridian.~~ **Decided 2026-12-01: D, Meridian
@@ -745,3 +747,228 @@ Dropped:
    the user selects a row?
 7. **Approval item:** confirm before approving with open items (unreviewed rows, potential
    gaps, pending swaps) instead of always-enabled direct approval (B18). Needs user approval.
+
+## 14. Addendum (build plan step 1): gaps found by the architect
+
+Gate 1 approved direction D. §3 to §13 stay as written, with these decisions applied:
+**B7 is out** (no "Next step" column; open question 1 is closed) and **B10 is out** (no plan
+version number exists in the API; the redesign stays UI-only; a later backlog item).
+This addendum adds three specs. Everything here uses the real run states in
+`features/projects/` (`PlanningRun.status`, `stage`, `chunksAnalysed`, `chunkTotal`, `failure`,
+`canRetry`; store `streamState`, `busy`, `error`, `notResumable`).
+
+### 14.1 Blueprint tab while planning runs (replaces the "Running" and "Failed" lines of §6.4 States)
+
+The tab shows exactly one of these views, chosen by the run status the API reports. The page
+(`ProjectBlueprintPage`, smart) picks the view; `PlanningProgressComponent` and
+`PlanningFailureComponent` (presentational, reused from the existing run panel parts) only take
+inputs.
+
+```
+Technology blueprint   Proposing the blueprint…                      (summary line)
+┌──────────────────────────────────────────────────────────────────┐
+│ Planning is running                                              │
+│  ✓ Analysing documents          12 of 20 parts                   │
+│    ▬▬▬▬▬▬▬▬────── (decorative bar, text carries the numbers)     │
+│  … Designing the technology blueprint   Waiting                  │
+│ Reading section 3.2 …                       (stream text)        │
+└──────────────────────────────────────────────────────────────────┘
+(action bar: empty while running)
+```
+
+| View | When (API) | What is shown | Actions | Announced (polite live region) |
+|---|---|---|---|---|
+| Starting | no run yet, user pressed Start planning, request in flight | Empty view with "Starting…" busy text; the page already routes here after the 202 | none | "Planning started." |
+| Analysing | `status` Running, `stage` Analysing | h3 "Planning is running"; steps list with text states; the bar from `chunksAnalysed` of `chunkTotal` and the text "{chunksAnalysed} of {chunkTotal} parts" (bar only when `chunkTotal` > 0, otherwise the text "Counting the document parts…") | none | "Analysing documents." |
+| Designing | Running, `stage` DesigningBlueprint | Same list; step 1 done, step 2 active; stream text | none | "Designing the technology blueprint." |
+| Connection dropped | Running and `streamState` reconnecting | Same list plus the quiet line "Reconnecting to live progress…" | none (it retries on its own) | none (avoid chatter) |
+| Progress lost | Running and `streamState` lost | The line "Live progress lost. The run is still going." and a secondary button **Refresh status** (busy text "Refreshing…") | Refresh status | "Live progress lost." |
+| Ready for review (the checkpoint) | `AwaitingBlueprintReview` | The review table, panel and action bar of §6.4. The stream is closed and nothing polls. | Review, Approve | "The blueprint is ready for your review." |
+| Applying | Running, `stage` ApplyingDecision (after Approve) | The table stays visible and read-only, with the layout unchanged (same rows, columns, panel and action bar; nothing is replaced or removed). All controls are disabled: row checkboxes, row actions, Swap technology, the panel footer checkbox, Review and Approve (`disabled` with `aria-disabled`; the Approve button shows busy text "Applying…"). Row selection and the open panel stay readable. A quiet note "Applying your decision…" sits above the table, under the summary line, and the summary line keeps its text. | none (wait) | "Applying your decision." (polite status region) |
+| Approved | `BlueprintApproved` or `Completed` | Read-only table (§6.4 "Older run"): summary "Approved on {approvedAt}", no checkboxes or row actions. Secondary link "Go to the plan" → when the run is Completed. | Go to the plan, Start new run (secondary, in the action bar) | none |
+| Failed | `Failed` | `role="alert"`: h3 "Planning failed" and the API `failure.message` as is. When `canRetry`: primary **Retry** (busy "Retrying…"). Otherwise the text "This run cannot be resumed. Start a new run." and primary **Start new run** (busy "Starting…"). | Retry or Start new run | the alert itself |
+| Action error | a start, retry or refresh call failed | One inline alert in the single error slot (B6) above the action bar: "Could not retry. Try again." and the like (the strings in `planning-messages.ts`) | the same button stays | the alert |
+| Loading | first read of the run | Skeleton rows with the visible text "Loading planning…" | none | status text |
+| Empty | no run | "Start planning on the Documents tab to get a blueprint." and the link "Go to documents" → | link | none |
+
+Rules:
+
+- **Tab note** (§6.2): Running shows the quiet text "Planning…" (no spinner icon; at < 600 px the
+  note is hidden text "(planning)"); `AwaitingBlueprintReview` shows ⚠ "Needs review";
+  Failed shows ⚠ "Failed". The note is text plus icon, never colour alone.
+- **Order of copy** follows `planning-messages.ts`; the page does not reword `failure.message`.
+- The user can leave and come back: the run lives on the server, the page reads the latest run on
+  entry and re-opens the stream when it is Running. Say so in the view: "You can leave this page;
+  planning keeps running." (quiet text under the list).
+- **Focus.** The h3 of each view has `tabindex="-1"`.
+  - Arriving on the tab: focus goes to the h2 (§6.2, B5).
+  - Running to Ready for review: if focus is inside the progress view (or on the body because the
+    focused control was removed), focus moves to the h2 "Technology blueprint" and the first gap
+    opens (B11, ≥ 1200 px). If focus is elsewhere (another tab, the sidebar), it does not move;
+    only the announcement and the tab note change.
+  - Failed: if focus was inside the progress view it moves to the h3 "Planning failed"; the alert
+    is also announced. Retry keeps focus while busy; when the view changes to Running, focus
+    moves to the new h3 "Planning is running".
+  - Approve: after "Approve anyway" or direct approval the table is not removed. Focus was on
+    Approve (or on "Approve anyway" in the confirm dialog, which closes). Focus then moves to the
+    "Applying your decision…" note (`tabindex="-1"`), because the Approve button becomes disabled
+    and a disabled button cannot keep focus. When the run reaches Approved, focus stays where it
+    is if the user moved it; if it is still on the note, it moves to the h2 "Technology
+    blueprint".
+- **Live regions.** One polite `role="status"` region lives on the page for the whole tab and is
+  never removed; step changes, ready, approved and lost are written into it. The Failed alert is
+  the one assertive message. Per-chunk progress is not announced (the bar is `aria-hidden`; its
+  numbers are text), so a screen reader is not flooded.
+- **Responsive.** The progress view is one column at every width, with a measure of at most
+  `--size-panel-wide`; at 2560 px it is left-aligned, not stretched. The action bar is empty
+  while running, so nothing sticks except the tab bar. Buttons keep 36 px height and 24 px
+  targets.
+- **Components.** `PlanningProgressComponent` inputs: stage (`stage`), parts done and total
+  (`chunksAnalysed`, `chunkTotal`), `streamState`, stream text; output `refreshRequested`.
+  `PlanningFailureComponent` inputs: message (`failure.message`), `canRetry`, `notResumable`,
+  `busy`; outputs `retryRequested`, `startNewRequested`. They show values; the API decides
+  whether a retry is allowed.
+
+### 14.2 Skills header actions
+
+The Skills page is the only screen whose actions live in the **page header**, because it has no
+action bar (§6.7) and both actions apply to the whole page, not to a row. The header is a
+`<header>` with the h1 and intro on the left, and the actions on the right, aligned to the
+h1's first-line centre.
+
+| Action | Rank | Form | Why |
+|---|---|---|---|
+| **Suggest aliases** | primary (the page's one primary) | text button, no icon | The AI call the page exists for. Busy text "Suggesting…" with `aria-busy`. |
+| **Create alias group** | secondary | text button, no icon | The manual route. Opens the create form in the details panel. |
+
+Edit, Reject and Confirm are row actions (§6.7); the header never holds them. Both buttons
+are shown only when the skills have loaded (hidden in loading, error and empty-load states).
+Icons are not used: the labels are short and distinct, and one icon beside one of the pair
+would make them unequal.
+
+```
+1280 / 2560:  Skills                                  [Create alias group] [Suggest aliases]
+              Skills that mean the same thing …
+390:          Skills
+              Skills that mean the same thing …
+              [Suggest aliases      ] (full width)
+              [Create alias group   ] (full width)
+```
+
+- **Order.** Visual and tab order: Suggest aliases first, then Create alias group, so the primary
+  is reached first. On wide screens the primary sits at the far right edge (the usual end of the
+  action area); the DOM order is still primary, then secondary, so a row-reversed flex is used
+  for the visual swap only if the order reads the same to a screen reader. To avoid that
+  mismatch, **keep the visual order equal to the DOM order**: [Suggest aliases] [Create alias
+  group], left to right, right-aligned as a pair.
+- **390 px.** The header stacks: h1, intro, then the two buttons stacked, each full width, 40 px
+  tall. The header is not sticky at this width. The page body scrolls in the one scroll root.
+- **1280 px.** Title block left, the pair right on the h1 line; the intro wraps under the title
+  and never under the buttons (max 60 ch).
+- **2560 px.** Same as 1280 px inside the content measure (the 92 rem cap of §6.4); the pair stays
+  at the measure's right edge, not the screen's.
+- **Feedback.** While suggesting, "Suggest aliases" shows "Suggesting…" and is disabled with
+  `aria-busy`; a status line "Asking the assistant for alias suggestions…" appears under the
+  header. When done, the polite live region says "{n} suggestions to review" and the
+  "Suggestions ({n})" filter becomes active; focus stays on the button. If the call fails, one
+  inline alert with "Try again" appears (the Skills error slot) and focus stays on the button.
+  "Create alias group" opens the panel; Escape returns focus to the button.
+- Copy: the intro line is unchanged: "Skills that mean the same thing count as one once you
+  confirm them as an alias group. Planning uses confirmed groups only."
+- Contract: no new data. If the assistant is unavailable the API answers 503; the alert reads
+  "The assistant is not available. Try again later." (existing string family).
+
+### 14.3 Icon set source and licence
+
+**Decision: Lucide (https://lucide.dev), copied as inline SVG paths, not installed as a package.**
+
+- **Licence:** ISC. Lucide also contains parts derived from Feather, which is MIT. Both are
+  permissive: commercial use, modification and redistribution are allowed.
+- **Attribution:** ISC and MIT ask that the copyright and permission notice stay with copies of the
+  software. Do it once: add the Lucide licence text (copied verbatim from the Lucide repository's
+  `LICENSE` file; frontend-dev must copy it from the source, not retype it) to a
+  `THIRD-PARTY-NOTICES.md` at the repo root, and put one comment line at the top of the icon
+  component: `Icons from Lucide (ISC), see THIRD-PARTY-NOTICES.md`, with the Lucide version the
+  paths were copied from. No on-screen credit is needed.
+- **Licence source (pinned):** repository `lucide-icons/lucide`, file `LICENSE` at the repo root,
+  commit `3eed6ae68ecea9ca3534f7ada9833ff9b00cd01a` (main on 2026-12-01). Raw URL:
+  `https://raw.githubusercontent.com/lucide-icons/lucide/3eed6ae68ecea9ca3534f7ada9833ff9b00cd01a/LICENSE`.
+  The file holds the ISC licence ("Copyright (c) 2026 Lucide Icons and Contributors") and the MIT
+  licence for the Feather-derived icons ("Copyright (c) 2013-present Cole Bemis"). Copy the whole
+  file, both sections. Copy the icon paths from the same commit, and name that commit in the
+  notice and the change summary.
+- **How to include (no heavy package):** frontend-dev copies the `<path>`, `<circle>` and
+  `<line>` elements of each icon from the Lucide SVG into the `rm-icon` template (plan §2.2)
+  as one `@switch` on the `name` input. No `innerHTML` and no `bypassSecurityTrust*`, so
+  Angular's sanitiser is not bypassed. The wrapper is
+  `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+  stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+  focusable="false">`. The stroke width 2.4 in the 24-unit box renders as the 1.6 px stroke of
+  §5.6 at 16 px. The package `lucide-angular` is not added; no new dependency, so no
+  `evaluate-dependency` run is needed. The change summary names the source and version.
+- **Name type:** `IconName` is a union of the names below, so a missing icon fails the build.
+
+Icons the spec uses (the whole set; anything else needs a new row here):
+
+| `rm-icon` name | Lucide icon | Used for |
+|---|---|---|
+| `pencil` | `pencil` | Edit (always) |
+| `trash` | `trash-2` | Delete (always) |
+| `more` | `ellipsis` | Overflow menu trigger |
+| `swap` | `arrow-left-right` | Swap technology |
+| `close` | `x` | Close details, close drawer |
+| `menu` | `menu` | Menu button at < 600 px |
+| `back` | `arrow-left` | Back to projects |
+| `upload` | `upload` | Drop zone, Choose files |
+| `warning` | `triangle-alert` | Potential gap, needs review, failed, over capacity |
+| `done` | `circle-check` | Ready, plan ready |
+| `check` | `check` | Reviewed, done step |
+| `chevron` | `chevron-down` | Menu and select affordance (rotated as needed) |
+| `nav-projects` | `folder` | Sidebar: Projects |
+| `nav-pool` | `users` | Sidebar: Resource pool |
+| `nav-skills` | `tags` | Sidebar: Skills |
+| `collapse` | `panel-left-close` and `panel-left-open` | Collapse or expand the sidebar |
+
+Use rules:
+
+- Icons are 16 px, `currentColor`, `aria-hidden`, with the 8 px gap of §5.6. The only icons that
+  stand alone are the icon buttons; every other icon sits beside text that says the same thing.
+- Edit and Delete are icon buttons (`button[rmIconButton]`, 32 px): `label` becomes the
+  `aria-label` "Edit {name}" or "Delete {name}", and a tooltip with the same words shows on hover and
+  on keyboard focus, stays while the pointer is over it, and closes with Escape (WCAG 1.4.13).
+  Under `(hover: none)` the button stays visible and there is no tooltip, as the label is the
+  `aria-label`. The overflow menu and the details panel name the action in text (§5.6).
+- A status that uses an icon also carries text ("⚠ Potential gap"), so colour and icon are never
+  the only signal. Do not add icons to text buttons (Suggest aliases, Approve blueprint, Start
+  planning, Retry).
+- Forced colours: `currentColor` follows the system text colour; no extra rule is needed.
+
+### 14.4 B10: plan version (out)
+
+B10 is out: the API has no plan version number, and the UI never invents or counts one. The Plan
+tab summary (§6.5) starts at "{taskCount} tasks", the Plan page `document.title` has no version,
+and the Projects row text (§6.1) reads "Plan ready". The summary keeps room for a leading
+"Plan version {n} ·" segment so a later backlog item can add it without a layout change (the
+summary is a wrapping line of segments, so one more segment needs no new rule).
+
+### 14.5 Addendum checklist
+
+- [ ] Blueprint tab: each view in the 14.1 table renders with the stated copy; only one view at a
+      time.
+- [ ] Blueprint tab: the polite status region exists once and is never removed; the lost-progress
+      and ready announcements are written into it; Failed uses `role="alert"`.
+- [ ] Blueprint tab: focus rules of 14.1 hold; focus is never moved when it is outside the
+      progress view.
+- [ ] Blueprint tab: Failed shows Retry only when `canRetry`; otherwise Start new run with the
+      not-resumable text.
+- [ ] Tab notes "Planning…", ⚠ "Needs review" and ⚠ "Failed" are text, with hidden text at
+      < 600 px.
+- [ ] Skills: the header holds Suggest aliases (primary) then Create alias group (secondary), text
+      only, DOM order equal to visual order; stacked and full width at 390 px.
+- [ ] Skills: busy text "Suggesting…", result announcement, and focus stay on the button.
+- [ ] Icons: only the names in 14.3 exist in `IconName`; the Lucide notice is in
+      `THIRD-PARTY-NOTICES.md`; stroke renders 1.6 px at 16 px.
+- [ ] Every Edit and Delete is an icon button with `aria-label` and a tooltip on hover and focus.
+- [ ] Plan tab: the summary shows no plan version (B10 is out) and never a constant version.
+- [ ] Blueprint tab, Applying: the table, panel and action bar stay in place, all controls are
+      disabled, the note "Applying your decision…" shows, and the status region announces it.

@@ -1,6 +1,6 @@
 # 0035. Project sections are child routes of a frame page, and every view has one scroll root
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-01
 - **Extends**: [ADR 0018](0018-attribute-selectors-for-components-on-native-elements.md) (new
   shared controls on native elements use attribute selectors)

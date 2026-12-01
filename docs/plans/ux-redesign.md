@@ -7,8 +7,9 @@ scroll area per view, tables with a details panel, and route tabs for a project'
 Blueprint and Plan. Spec: [redesign.md](../ux/redesign.md) (incl. §9.1), tokens:
 [design-system.md](../ux/design-system.md) "Proposed for redesign (approved direction D)",
 preview: [redesign-d-meridian-violet.html](../ux/visual-directions/redesign-d-meridian-violet.html).
-UI only: no backend change. B7 (Projects "Next step") and B10 (plan version) are out, with room
-left for them (§2.6).
+UI only: no backend change. B7 (Projects "Next step") and B10 (plan version in the Plan summary)
+are out, with room left for both (§2.6): the code has no plan version number (only
+`PlanningRun.TopologyVersion`, an internal workflow version), so B10 needs a backend change.
 
 Acceptance rules and where they are met (step numbers from §6, checks from §5):
 
@@ -21,7 +22,7 @@ Acceptance rules and where they are met (step numbers from §6, checks from §5)
 | A5 Edit/Delete are pencil/trash icon buttons with names | 4, 7-18 | component specs, audit C6 |
 | A6 no accordion stacks | all | specs (no `<details>`), audit C7 |
 | A7 at most 4 text sizes | 3 | audit C8 |
-| A8 WCAG 2.2 AA | all | lint, contrast table, keyboard pass, ux-review |
+| A8 WCAG 2.2 AA | all | lint, audit C12 (axe-core), contrast table, keyboard pass, ux-review |
 | A9 "Reviewed" header not truncated at 1280 px | 11 | audit C9 |
 | A10 approve-confirm when items are open (B18) | 10, 11 | store and component specs |
 
@@ -47,8 +48,8 @@ Only `src/web` changes. Domain, Application, Infrastructure, Api and Agents: no 
   600 px rows become grids, so cells carry explicit `role="row"`/`role="cell"` to keep table
   semantics. Clickable rows use the *stretched link* pattern: the name is the one real link or
   button, its `::after` covers the row; icon buttons sit above it.
-- Font: the preview uses Source Sans 3, which is not installed. Default: Inter only (already
-  shipped), Source Serif 4 removed in step 20. See §7 Q2.
+- Font: Inter only (already shipped). The preview's Source Sans 3 is not added; Source Serif 4 is
+  removed in step 20.
 
 ### 2.2 Shared UI (`shared/ui`, presentational only)
 
@@ -70,7 +71,7 @@ re-written; their inputs do not change.
 `AppShellComponent` becomes a two-column grid: `SidebarNavComponent` (Projects, Resource pool,
 Skills; full from 1024 px, icon rail 600-1023, drawer `<dialog>` below 600) and `<main>`, which
 hosts the routed `rm-view`. Skip link and `main#main-content` stay. Collapse state is a local
-signal. The root redirect stays `resource-pool` unless the user decides otherwise (§7 Q5).
+signal. The root `/` keeps redirecting to `resource-pool`, as today.
 
 ### 2.4 Routes (ADR 0035)
 
@@ -111,11 +112,14 @@ gap row by default).
   Technology 22 rem; Reviewed column sized to its content), `ChoiceDetailsComponent` (rationale,
   evidence quotes, swap), `ReviewActionBarComponent` (inputs `reviewedCount`, `total`,
   `swapCount`, `busy`; output `approve`). Approve with `openItems` non-zero opens `ConfirmDialog`
-  "Approve with open items?", "Keep reviewing" (default focus), "Approve anyway". After a
-  successful approve the frame navigates to `plan`. The existing swap dialog is reused.
+  "Approve with open items?", "Keep reviewing" (default focus), "Approve anyway". While the
+  decision is applied (run Running, `stage` ApplyingDecision) the table stays visible read-only
+  (no checkboxes, swap or row actions, empty action bar) under the note "Applying your
+  decision…"; it is not replaced by a progress view. Once the run moves on the frame navigates to
+  `plan`. The existing swap dialog is reused.
 - **Documents:** document table with live status chips, upload and paste in a `DetailsPanel`
   (existing `FileDropZone` and intake store), start-planning action in the action bar.
-- **Plan:** summary line (B10 adds "v{number}" later; `PlanVersion.number` already exists),
+- **Plan:** summary line (its first position is left free so B10 can add a plan version later),
   task table (Status: `NoQualifiedMember` → "Skill gap" chip, `InsufficientCapacity` →
   "Unassigned"), task panel with existing fields only, pencil opens the existing inline estimate
   editor, utilisation table. While the run is in a post-approval stage the tab shows live progress.
@@ -123,8 +127,9 @@ gap row by default).
 - **Resource pool:** table of name, skills count, weekly hours (the spec's role column has no
   field and is left out); panel with skill chips and edit form; Add member in the action bar.
 - **Skills:** skills table with a "Suggestions (n)" filter; suggestion rows show Confirm, pencil,
-  More → Reject; "Suggest aliases" and "Create alias group" stay as header buttons. The
-  suggestion cards are retired.
+  More → Reject. Header actions per redesign.md §14.2: "Suggest aliases" (primary) then "Create
+  alias group" (secondary), both text buttons, stacking at 390 px. The suggestion cards are
+  retired.
 
 Patterns: *Frame page* owning per-project stores (ADR 0035), *stretched link* for rows,
 *Composite layout* via content-projection slots in `rm-view`.
@@ -160,6 +165,10 @@ Vitest (test-engineer, `write-frontend-tests`):
 - `BlueprintReviewStore`: toggle, reset on load, `openItems` with swapped gap rows.
 - Blueprint tab: B11 default selection, confirm shown only with open items, default focus on
   "Keep reviewing", navigation to plan after approve.
+- Blueprint tab while applying: table stays visible and read-only (no checkboxes, swap or row
+  actions) with the "Applying your decision…" note.
+- Plan tab: summary line; gap and unassigned chips per status.
+- Skills: header shows "Suggest aliases" as primary before "Create alias group" as secondary.
 - Each feature: pencil/trash names, row link, empty/loading/error states.
 
 Browser layout audit (ADR 0036; 390/1280/1920/2560, light and dark, all routes):
@@ -168,19 +177,24 @@ rows; C3 sticky backgrounds alpha 1, no backdrop-filter; C4 row children centred
 decoration at rest and on hover/focus; C6 icon buttons named with tooltip; C7 no
 `details`/`summary`; C8 at most 4 computed font sizes, weights 400/600 only; C9 Reviewed and
 Technology headers not truncated from 1280 px; C10 no horizontal overflow at 320 and 390 px; C11
-no `role="alert"` error states.
+no `role="alert"` error states; C12 axe-core with the WCAG 2.2 AA rule tags (`wcag2a`, `wcag2aa`,
+`wcag21a`, `wcag21aa`, `wcag22aa`) finds no violation of `serious` or `critical` impact (lower
+impacts are printed, not failed).
 
-WCAG 2.2 AA: Angular template a11y lint, contrast table of the D tokens, keyboard checklist at
-sprint review, ux-review. axe-core is not added (MPL-2.0, §7 Q4).
+WCAG 2.2 AA: Angular template a11y lint, audit C12, contrast table of the D tokens, keyboard
+checklist at sprint review, ux-review. axe-core is a devDependency of the audit tool in
+`.claude/tools/preview-shots/package.json` only, never of `src/web`, so it is not shipped to
+users; its MPL-2.0 licence is acceptable for a dev-only tool (user decision, ADR 0036).
 
 ## 6. Work breakdown
 
-0. [user · scrum-master] Merge `main` (planning UI and endpoints) into `feat/ux-redesign`; needed
-   before step 9.
+0. [user · scrum-master] Merge `main` (planning UI and endpoints) into `feat/ux-redesign`. Done
+   (commit `de7832c`).
 1. [ux-designer · create-wireframe] Addendum in redesign.md: Blueprint tab during a running plan,
    Skills header actions, icon set source and licence. Parallel with 2-3.
 2. [devex-engineer · author-agent-workflow] `audit-app.mjs`, check module with `node --test`,
-   fixtures, permission rule (ADR 0036). Parallel with 3-5.
+   fixtures, permission rule, `axe-core` as an exact-pinned devDependency of the tool for C12
+   (ADR 0036). Parallel with 3-5.
 3. [frontend-dev · build-ui-component] Tokens, type scale, breakpoints, `_data-table.scss`.
 4. [frontend-dev · build-ui-component] Shared UI of §2.2.
 5. [frontend-dev · add-angular-feature] Shell, sidebar, rail, drawer.
@@ -205,30 +219,31 @@ sprint review, ux-review. axe-core is not added (MPL-2.0, §7 Q4).
 22. [docs-sync · update-codebase-tour, update-adr-index] Tour entries for `rm-view`, the frame
     page and the audit; ADR index.
 
-## 7. Risks and open questions
+## 7. Risks and decisions
 
 Risks:
 
 - **Merge conflicts with `main`:** `styles.scss`, `_breakpoints.scss`, app-shell, `app.routes.ts`,
   `projects.routes.ts`, project-detail page, planning-section and planning components, `shared/ui`,
-  `package.json`/lock (only if fonts change), design-system.md. Mitigation: merge `main` before
-  each slice; keep old shared APIs until step 20; no reformatting of untouched files; tell the
+  `package.json`/lock (step 20 removes the unused font package), design-system.md. Mitigation:
+  merge `main` before each slice; keep old shared APIs until step 20; no reformatting of untouched files; tell the
   developers on `main` which files are moving.
 - **Table semantics** lost when rows become grids below 600 px: explicit ARIA roles, spec-tested.
 - **Fixture drift** in the audit: it fails on error states; fixtures change with models.
 - **Default-tab redirect** adds one request per project open; acceptable, errors fall back.
 
-Open questions for the user:
+Decisions (user, Gate 1, 2026-12-01):
 
-- Q1: Approve merging `main` into this branch (step 0).
-- Q2: Font. Default Inter only; or add `@fontsource/source-sans-3` (OFL-1.1) to match the
-  preview, which needs evaluate-dependency and an ADR amending 0028.
-- Q3: B10 can ship at no backend cost because `PlanVersion.number` exists; keep it out?
-- Q4: axe-core (MPL-2.0) for automated WCAG checks: approve or keep it out?
-- Q5: Root `/` redirect: Resource pool (today) or Projects?
-- Q6: Export deck, Re-plan, Reassign and over-capacity need APIs; confirm they stay out.
+- `main` is merged into `feat/ux-redesign` (step 0 done, `de7832c`).
+- Font: Inter only; no new font package.
+- B10 (plan version) is out; later backlog item, needs a version field on the planning run
+  (the code has only `PlanningRun.TopologyVersion`, an internal workflow version). The Plan
+  summary leaves room for it.
+- axe-core is approved as a dev-only devDependency of the audit tool (audit C12, ADR 0036).
+- Root `/` keeps redirecting to Resource pool.
+- Export deck, Re-plan, Reassign, over-capacity warnings and B7 stay out.
 
 ## 8. ADRs written
 
-- [0035 Project sections as child routes with one scroll root](../adr/0035-project-sections-as-child-routes-with-one-scroll-root.md) (Proposed)
-- [0036 Layout audit of built screens in a real browser](../adr/0036-layout-audit-of-built-screens-in-a-real-browser.md) (Proposed)
+- [0035 Project sections as child routes with one scroll root](../adr/0035-project-sections-as-child-routes-with-one-scroll-root.md) (Accepted)
+- [0036 Layout audit of built screens in a real browser](../adr/0036-layout-audit-of-built-screens-in-a-real-browser.md) (Accepted)
