@@ -5,7 +5,7 @@ using ReqMapper.Infrastructure.Ai.Options;
 namespace ReqMapper.Infrastructure.Ai;
 
 /// <summary>
-/// The cache of the startup probe (cache-aside): written once per endpoint by <see cref="LlmEndpointProbe"/>, read
+/// The cache of the startup probe (cache-aside): written once per used profile by <see cref="LlmEndpointProbe"/>, read
 /// by the status route and the health check. A read never calls an endpoint. It holds names, failure kinds, status
 /// codes and timings, never a key, URL or response body.
 /// </summary>
@@ -21,17 +21,17 @@ internal sealed class LlmEndpointProbeResults : ILlmEndpointStatusReader
         ArgumentNullException.ThrowIfNull(options);
 
         LlmOptions llm = options.Value;
-        _results = llm.Endpoints.ToDictionary(
-            endpoint => endpoint.Key,
-            endpoint => Pending(endpoint.Key, endpoint.Value),
-            StringComparer.OrdinalIgnoreCase);
-
         if (llm.IsConfigured)
         {
+            _results = LlmUsage.UsedProfiles(llm).ToDictionary(
+                profile => profile,
+                profile => Pending(profile, llm.Models[profile]),
+                StringComparer.OrdinalIgnoreCase);
             _state = LlmProbeState.Running;
         }
         else
         {
+            _results = new Dictionary<string, LlmEndpointProbeResult>(StringComparer.OrdinalIgnoreCase);
             _state = LlmProbeState.NotConfigured;
             _completion.SetResult();
         }
@@ -48,14 +48,14 @@ internal sealed class LlmEndpointProbeResults : ILlmEndpointStatusReader
         }
     }
 
-    /// <summary>Stores the outcome of one endpoint.</summary>
+    /// <summary>Stores the outcome of one profile.</summary>
     public void Record(LlmEndpointProbeResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
 
         lock (_lock)
         {
-            _results[result.EndpointName] = result;
+            _results[result.ProfileName] = result;
         }
     }
 
@@ -70,6 +70,6 @@ internal sealed class LlmEndpointProbeResults : ILlmEndpointStatusReader
         _completion.TrySetResult();
     }
 
-    private static LlmEndpointProbeResult Pending(string name, LlmEndpointOptions endpoint) =>
-        new(name, endpoint.Model ?? string.Empty, LlmEndpointReachability.Pending, null, null, null, null);
+    private static LlmEndpointProbeResult Pending(string profileName, LlmModelProfileOptions profile) =>
+        new(profileName, profile.Endpoint ?? string.Empty, profile.ModelId ?? string.Empty, LlmEndpointReachability.Pending, null, null, null, null);
 }

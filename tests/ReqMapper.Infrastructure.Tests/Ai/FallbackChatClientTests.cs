@@ -137,15 +137,15 @@ public sealed class FallbackChatClientTests
 
         LlmChainException error = await Should.ThrowAsync<LlmChainException>(async () => await AskAsync(client));
 
-        error.Message.ShouldContain("Secondary");
+        error.Message.ShouldContain("Reasoning");
         error.Message.ShouldContain(LlmTestKit.AgentName);
         network.Requests.Count.ShouldBe(4);
     }
 
     [Fact]
-    public async Task A_request_with_tools_skips_endpoints_without_tool_calling()
+    public async Task A_request_with_tools_skips_profiles_without_tool_calling()
     {
-        LlmSettings settings = LlmTestKit.NoSdkRetries().With("Llm:Endpoints:Primary:ToolCalling", "false");
+        LlmSettings settings = LlmTestKit.NoSdkRetries().With("Llm:Models:Fast:ToolCalling", "false");
         var network = new StubHttpHandler(_ => Reply.Chat("from the secondary"));
         FallbackChatClient client = LlmTestKit.DefaultChain(settings, network);
         var options = new ChatOptions { Tools = [AIFunctionFactory.Create(() => "ok", "a_tool")] };
@@ -155,11 +155,11 @@ public sealed class FallbackChatClientTests
     }
 
     [Fact]
-    public async Task A_request_with_tools_and_no_tool_calling_endpoint_fails_naming_the_agent()
+    public async Task A_request_with_tools_and_no_tool_calling_profile_fails_naming_the_agent()
     {
         LlmSettings settings = LlmSettings.Valid()
-            .With("Llm:Endpoints:Primary:ToolCalling", "false")
-            .With("Llm:Endpoints:Secondary:ToolCalling", "false");
+            .With("Llm:Models:Fast:ToolCalling", "false")
+            .With("Llm:Models:Reasoning:ToolCalling", "false");
         var network = new StubHttpHandler(_ => Reply.Chat("never"));
         FallbackChatClient client = LlmTestKit.DefaultChain(settings, network);
         var options = new ChatOptions { Tools = [AIFunctionFactory.Create(() => "ok", "a_tool")] };
@@ -171,9 +171,9 @@ public sealed class FallbackChatClientTests
     }
 
     [Fact]
-    public async Task A_request_without_tools_may_use_endpoints_without_tool_calling()
+    public async Task A_request_without_tools_may_use_profiles_without_tool_calling()
     {
-        LlmSettings settings = LlmTestKit.NoSdkRetries().With("Llm:Endpoints:Primary:ToolCalling", "false");
+        LlmSettings settings = LlmTestKit.NoSdkRetries().With("Llm:Models:Fast:ToolCalling", "false");
         var network = new StubHttpHandler(_ => Reply.Chat("from the primary"));
         FallbackChatClient client = LlmTestKit.DefaultChain(settings, network);
 
@@ -203,7 +203,9 @@ public sealed class FallbackChatClientTests
         await client.GetResponseAsync("a prompt that must not be logged", null, Cancellation);
 
         string log = string.Join('\n', logger.Entries.Select(entry => entry.Message));
+        log.ShouldContain("Fast");
         log.ShouldContain("Primary");
+        log.ShouldContain("Reasoning");
         log.ShouldContain("Secondary");
         log.ShouldContain("HTTP status 503");
         log.ShouldNotContain(LlmSettings.PrimaryKey);

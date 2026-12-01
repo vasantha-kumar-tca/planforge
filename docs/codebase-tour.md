@@ -37,7 +37,8 @@ Read in this order. Each entry is one place worth opening, with why.
 - [StructuredOutputChatClient.cs](../src/App/ReqMapper.Infrastructure/Ai/Middleware/StructuredOutputChatClient.cs): adapts each agent's structured-output request to what the endpoint supports.
 - [LlmEndpointProbe.cs](../src/App/ReqMapper.Infrastructure/Ai/LlmEndpointProbe.cs) and [LlmEndpointHealthCheck.cs](../src/App/ReqMapper.Infrastructure/Ai/LlmEndpointHealthCheck.cs): the startup probe of each endpoint and its health check.
 - [LlmOptions.cs](../src/App/ReqMapper.Infrastructure/Ai/Options/LlmOptions.cs) and [LlmOptionsValidator.cs](../src/App/ReqMapper.Infrastructure/Ai/Options/LlmOptionsValidator.cs): the typed `Llm:` settings and the checks that fail startup on bad values.
-- [LLM user secrets example](setup/llm-user-secrets.example.json): how to put endpoint keys in user secrets, not in checked-in settings. The [README](../README.md) has the matching section.
+- [LlmModelProfileOptions.cs](../src/App/ReqMapper.Infrastructure/Ai/Options/LlmModelProfileOptions.cs): the named model profiles (such as Fast and Reasoning) that each agent's chain refers to (ADR 0030).
+- [appsettings.json](../src/App/ReqMapper.Api/appsettings.json): the checked-in `Llm` section, with endpoints, profiles and chains; only the `ApiKey` is secret, set in user secrets or `.env.llm`.
 - [LlmRegistrationTests.cs](../tests/ReqMapper.Infrastructure.Tests/Ai/LlmRegistrationTests.cs): the tests that show how the per-agent clients are wired.
 - Decisions: [ADR 0010](adr/0010-openai-compatible-endpoints-with-per-agent-models.md) and [ADR 0017](adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md).
 

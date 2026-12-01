@@ -51,7 +51,7 @@ public sealed class LlmRegistrationTests
         await analyst.GetResponseAsync("hello", cancellationToken: Cancellation);
         await fallbackForOthers.GetResponseAsync("hello", cancellationToken: Cancellation);
 
-        // The analyst's route starts at the secondary endpoint; the default chain starts at the primary.
+        // The analyst's route starts at the Reasoning profile (Secondary endpoint); the default chain starts at Fast (Primary).
         network.Requests.Select(request => request.Uri.Host).ShouldBe([LlmTestKit.SecondaryHost, LlmTestKit.PrimaryHost]);
         analyst.ShouldNotBeSameAs(fallbackForOthers);
     }
@@ -66,7 +66,7 @@ public sealed class LlmRegistrationTests
     }
 
     [Fact]
-    public void Logging_and_telemetry_wrap_the_fallback_client_once_and_never_an_endpoint_client()
+    public void Logging_and_telemetry_wrap_the_fallback_client_once_and_never_a_profile_client()
     {
         using ServiceProvider provider = Build(LlmSettings.Valid());
         IChatClient client = provider.GetRequiredService<IChatClient>();
@@ -93,6 +93,18 @@ public sealed class LlmRegistrationTests
         provider.GetService<IChatClient>().ShouldBeNull();
         provider.GetRequiredService<ILlmEndpointStatusReader>().Read().State.ShouldBe(LlmProbeState.NotConfigured);
         provider.GetServices<IHostedService>().ShouldContain(service => service is LlmEndpointProbe);
+    }
+
+    [Fact]
+    public void The_checked_in_shape_without_any_key_starts_but_registers_no_chat_client_and_reports_not_configured()
+    {
+        LlmSettings settings = LlmSettings.Valid().Without("Llm:Endpoints:Primary:ApiKey").Without("Llm:Endpoints:Secondary:ApiKey");
+        ServiceCollection services = NewServices(settings);
+
+        services.ShouldNotContain(descriptor => descriptor.ServiceType == typeof(IChatClient));
+        using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        provider.GetRequiredService<IOptions<LlmOptions>>().Value.IsConfigured.ShouldBeFalse();
+        provider.GetRequiredService<ILlmEndpointStatusReader>().Read().State.ShouldBe(LlmProbeState.NotConfigured);
     }
 
     [Fact]

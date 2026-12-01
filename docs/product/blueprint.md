@@ -182,16 +182,17 @@ Requirements are numbered so plans, tests and reviews can refer to them.
 - **FR-15 Plan versions.** Every applied change set creates a new, immutable plan version. The
   user can list versions, compare two (tasks moved, hours per person, gaps added/removed), and
   undo back to an earlier version.
-- **FR-16 Model per agent, with fallback.** Endpoints are named OpenAI-compatible base URLs in
-  configuration. Every LLM endpoint has an API key (required), a default model and its
-  capabilities: structured-output mode and tool calling (`ToolCalling: true|false`). The
-  endpoint, model and an ordered list of fallback endpoints (each with an optional model) are
-  configurable per agent, with a default for agents that have no setting.
+- **FR-16 Model per agent, with fallback.** Endpoints are named OpenAI-compatible base URLs
+  with an API key. Named model profiles (for example `Fast`, `Reasoning`) each pick an endpoint,
+  a model id and its capabilities: structured-output mode and tool calling
+  (`ToolCalling: true|false`). A primary profile and an ordered list of fallback profiles are
+  configurable per agent, with a default for agents that have no setting. Everything except the
+  API key is checked in; without a key the app starts and reports the LLM as not configured.
   - A fallback is used when the primary fails transiently (connection error, timeout, HTTP 408,
-    429, 500, 502, 503, 504, or blank content) after a bounded number of retries, and when an
-    endpoint lacks a capability the call needs (calls with tools skip endpoints without tool
+    429, 500, 502, 503, 504, or blank content) after a bounded number of retries, and when a
+    profile lacks a capability the call needs (calls with tools skip profiles without tool
     calling). Other 4xx errors are neither retried nor sent to a fallback.
-  - Startup fails if an agent that needs tools has no endpoint with tool calling in its chain.
+  - Startup fails if an agent that needs tools has no profile with tool calling in its chain.
     This includes an agent that is granted external tools (FR-18).
   - An MCP server key is optional (Microsoft Learn needs none). When a server needs one
     (`ApiKeyHeader`), the key comes from user secrets or environment variables and is never

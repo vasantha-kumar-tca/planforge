@@ -14,8 +14,8 @@ public sealed class GetLlmEndpointStatusHandlerTests
     }
 
     private static LlmEndpointProbeResult Failed(
-        LlmProbeFailureKind kind, int? httpStatus = null, TimeSpan? duration = null, string name = "Gemini") =>
-        new(name, "model-x", LlmEndpointReachability.Unreachable, kind, httpStatus, DateTimeOffset.UnixEpoch, duration);
+        LlmProbeFailureKind kind, int? httpStatus = null, TimeSpan? duration = null, string profile = "Fast", string endpoint = "Gemini") =>
+        new(profile, endpoint, "model-x", LlmEndpointReachability.Unreachable, kind, httpStatus, DateTimeOffset.UnixEpoch, duration);
 
     [Fact]
     public void Not_configured_gives_the_state_and_an_empty_list()
@@ -31,11 +31,12 @@ public sealed class GetLlmEndpointStatusHandlerTests
     {
         var checkedAt = new DateTimeOffset(2026, 11, 27, 10, 0, 0, TimeSpan.Zero);
         var result = new LlmEndpointProbeResult(
-            "Gemini", "gemini-flash", LlmEndpointReachability.Reachable, null, null, checkedAt, TimeSpan.FromMilliseconds(420));
+            "Fast", "Gemini", "gemini-flash", LlmEndpointReachability.Reachable, null, null, checkedAt, TimeSpan.FromMilliseconds(420));
 
         LlmEndpointStatusItem item = Handle(LlmProbeState.Completed, result).Endpoints.Single();
 
-        item.Name.ShouldBe("Gemini");
+        item.Profile.ShouldBe("Fast");
+        item.Endpoint.ShouldBe("Gemini");
         item.Model.ShouldBe("gemini-flash");
         item.Status.ShouldBe(LlmEndpointReachability.Reachable);
         item.Reason.ShouldBe("Reachable.");
@@ -46,7 +47,7 @@ public sealed class GetLlmEndpointStatusHandlerTests
     [Fact]
     public void A_pending_endpoint_has_no_reason()
     {
-        var pending = new LlmEndpointProbeResult("Gemini", "m", LlmEndpointReachability.Pending, null, null, null, null);
+        var pending = new LlmEndpointProbeResult("Fast", "Gemini", "m", LlmEndpointReachability.Pending, null, null, null, null);
 
         LlmEndpointStatusItem item = Handle(LlmProbeState.Running, pending).Endpoints.Single();
 
@@ -73,7 +74,7 @@ public sealed class GetLlmEndpointStatusHandlerTests
     }
 
     [Fact]
-    public void A_rejected_key_names_the_setting_to_check()
+    public void A_rejected_key_names_the_endpoint_key_to_check()
     {
         LlmEndpointStatusItem item = Handle(
             LlmProbeState.Completed, Failed(LlmProbeFailureKind.Unauthorized, httpStatus: 401)).Endpoints.Single();
@@ -83,12 +84,12 @@ public sealed class GetLlmEndpointStatusHandlerTests
     }
 
     [Fact]
-    public void Another_http_error_points_at_base_url_and_model()
+    public void Another_http_error_points_at_the_endpoint_base_url_and_the_profile_model_id()
     {
         LlmEndpointStatusItem item = Handle(
             LlmProbeState.Completed, Failed(LlmProbeFailureKind.HttpError, httpStatus: 404)).Endpoints.Single();
 
-        item.Reason.ShouldBe("The endpoint answered HTTP 404; check BaseUrl and Model.");
+        item.Reason.ShouldBe("The endpoint answered HTTP 404; check Llm:Endpoints:Gemini:BaseUrl and Llm:Models:Fast:ModelId.");
     }
 
     [Fact]
@@ -100,14 +101,14 @@ public sealed class GetLlmEndpointStatusHandlerTests
     }
 
     [Fact]
-    public void Endpoints_are_ordered_by_name_ignoring_case()
+    public void Items_are_ordered_by_profile_name_ignoring_case()
     {
         LlmEndpointStatusResponse response = Handle(
             LlmProbeState.Completed,
-            Failed(LlmProbeFailureKind.Timeout, name: "gemini"),
-            Failed(LlmProbeFailureKind.Timeout, name: "DeepSeek"),
-            Failed(LlmProbeFailureKind.Timeout, name: "Azure"));
+            Failed(LlmProbeFailureKind.Timeout, profile: "reasoning"),
+            Failed(LlmProbeFailureKind.Timeout, profile: "Fast"),
+            Failed(LlmProbeFailureKind.Timeout, profile: "Analyst"));
 
-        response.Endpoints.Select(item => item.Name).ShouldBe(["Azure", "DeepSeek", "gemini"]);
+        response.Endpoints.Select(item => item.Profile).ShouldBe(["Analyst", "Fast", "reasoning"]);
     }
 }

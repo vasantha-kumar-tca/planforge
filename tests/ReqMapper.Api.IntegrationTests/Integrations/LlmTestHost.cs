@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -17,20 +18,22 @@ internal static class LlmTestHost
     public const string PrimaryHost = "primary.example.test";
     public const string SecondaryHost = "secondary.example.test";
 
-    /// <summary>Two endpoints, a default chain primary then secondary, and one agent route.</summary>
+    /// <summary>Two endpoints with one profile each (Fast, Reasoning), a default chain Fast then Reasoning, and one agent route.</summary>
     public static Dictionary<string, string?> ValidSettings() => new()
     {
         ["Llm:Endpoints:Primary:BaseUrl"] = $"https://{PrimaryHost}/v1/",
         ["Llm:Endpoints:Primary:ApiKey"] = PrimaryKey,
-        ["Llm:Endpoints:Primary:Model"] = "primary-model",
-        ["Llm:Endpoints:Primary:ToolCalling"] = "true",
         ["Llm:Endpoints:Secondary:BaseUrl"] = $"https://{SecondaryHost}/v1/",
         ["Llm:Endpoints:Secondary:ApiKey"] = SecondaryKey,
-        ["Llm:Endpoints:Secondary:Model"] = "secondary-model",
-        ["Llm:Endpoints:Secondary:ToolCalling"] = "true",
-        ["Llm:Default:Endpoint"] = "Primary",
-        ["Llm:Default:Fallbacks:0:Endpoint"] = "Secondary",
-        ["Llm:Agents:RequirementsAnalyst:Endpoint"] = "Secondary",
+        ["Llm:Models:Fast:Endpoint"] = "Primary",
+        ["Llm:Models:Fast:ModelId"] = "primary-model",
+        ["Llm:Models:Fast:ToolCalling"] = "true",
+        ["Llm:Models:Reasoning:Endpoint"] = "Secondary",
+        ["Llm:Models:Reasoning:ModelId"] = "secondary-model",
+        ["Llm:Models:Reasoning:ToolCalling"] = "true",
+        ["Llm:Default:Model"] = "Fast",
+        ["Llm:Default:Fallbacks:0"] = "Reasoning",
+        ["Llm:Agents:RequirementsAnalyst:Model"] = "Reasoning",
     };
 
     /// <summary>
@@ -59,6 +62,9 @@ internal static class LlmTestHost
             .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 }
 
+/// <summary>One request that reached the fake network.</summary>
+internal sealed record RecordedLlmRequest(string Host, int Port, string BearerToken, string Body);
+
 /// <summary>The fake network: answers per host, or never.</summary>
 internal sealed class FakeLlmNetwork(Func<string, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
 {
@@ -67,8 +73,17 @@ internal sealed class FakeLlmNetwork(Func<string, CancellationToken, Task<HttpRe
     {
     }
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-        respond(request.RequestUri?.Host ?? string.Empty, cancellationToken);
+    /// <summary>Every request seen so far, with the pieces tests assert on (never the key of a checked-in file).</summary>
+    public ConcurrentQueue<RecordedLlmRequest> Requests { get; } = new();
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        string body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+        Requests.Enqueue(new RecordedLlmRequest(
+            request.RequestUri?.Host ?? string.Empty, request.RequestUri?.Port ?? 0, request.Headers.Authorization?.Parameter ?? string.Empty, body));
+
+        return await respond(request.RequestUri?.Host ?? string.Empty, cancellationToken);
+    }
 
     private static HttpResponseMessage Answer(HttpStatusCode status) => status == HttpStatusCode.OK
         ? new HttpResponseMessage(status)

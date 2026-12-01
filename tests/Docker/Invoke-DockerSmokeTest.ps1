@@ -321,6 +321,17 @@ try {
         Assert-That ($effective -eq '65534') "litellm process runs as uid '$effective'"
     }
 
+    Invoke-Check '10. without .env.llm the api starts and reports the language model as NotConfigured (ADR 0030)' {
+        # The api reads .env.llm from the repository root; a developer's real key there would make this check meaningless, so it is not run then.
+        Assert-That (-not (Test-Path (Join-Path $repositoryRoot '.env.llm'))) '.env.llm exists in the repository root; move it away so the check runs without a key (its content is never read)'
+        $status = Invoke-Curl @("$baseUrl/api/integrations/llm-endpoints")
+        Assert-That ($status.Status -eq 200) "GET llm-endpoints returned $($status.Status): $($status.Body)"
+        $probe = ($status.Body | ConvertFrom-Json).probe
+        Assert-That ($probe -eq 'NotConfigured') "Probe was '$probe'"
+        $logs = docker compose -p $projectName -f (Join-Path $repositoryRoot 'compose.yaml') --profile app logs api 2>&1 | Out-String
+        Assert-That ($logs.Contains('Llm:Endpoints:LiteLlm:ApiKey')) 'The api log has no warning naming Llm:Endpoints:LiteLlm:ApiKey'
+    }
+
     Invoke-Check 'L2. a model and a virtual key survive down and up, and setup runs again without harm' {
         $model = '{"model_name":"smoke-test-model","litellm_params":{"model":"openai/smoke-test","api_key":"sk-dummy-never-used","api_base":"http://127.0.0.1:1"}}'
         $created = Invoke-LiteLlm '/model/new' $masterKey $model

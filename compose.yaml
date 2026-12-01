@@ -97,7 +97,9 @@ services:
       Persistence__ConnectionString: Host=postgres;Port=5432;Database=reqmapper_demo;Username=reqmapper;Password=${REQMAPPER_POSTGRES_PASSWORD:-reqmapper-dev-only}
       Persistence__SeedSampleTeam: "true"
       Ingestion__DataFolder: /app/data
-    # Optional language model settings (ADR 0017): copy docs/setup/llm.env.example to .env.llm.
+      # Inside the compose network the proxy is reached by service name (ADR 0030).
+      Llm__Endpoints__LiteLlm__BaseUrl: http://litellm:4000/v1
+    # The one language model secret, the LiteLLM virtual key (ADR 0030): copy docs/setup/llm.env.example to .env.llm.
     env_file:
       - path: .env.llm
         required: false

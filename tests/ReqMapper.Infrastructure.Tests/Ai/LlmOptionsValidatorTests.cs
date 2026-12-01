@@ -24,42 +24,65 @@ public sealed class LlmOptionsValidatorTests
     }
 
     [Fact]
-    public void A_complete_multi_endpoint_configuration_with_agent_routes_and_fallbacks_is_valid()
+    public void A_complete_multi_profile_configuration_with_agent_routes_and_fallbacks_is_valid()
     {
         Failures(LlmSettings.Valid()).ShouldBeEmpty();
     }
 
     [Fact]
-    public void Endpoints_without_a_default_route_are_rejected()
+    public void The_shape_without_any_key_is_valid_and_not_configured()
+    {
+        LlmSettings settings = LlmSettings.Valid().Without("Llm:Endpoints:Primary:ApiKey").Without("Llm:Endpoints:Secondary:ApiKey");
+
+        Failures(settings).ShouldBeEmpty();
+        settings.Bind().IsConfigured.ShouldBeFalse();
+        settings.Bind().HasShape.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_key_without_a_default_route_is_rejected()
     {
         ShouldFailWith(LlmSettings.Valid().Without("Llm:Default"), "Llm:Default is required when Llm:Endpoints has entries.");
     }
 
     [Fact]
-    public void A_default_route_without_endpoints_is_rejected()
+    public void A_shape_without_a_default_route_is_rejected_even_when_no_key_is_set()
     {
-        LlmSettings settings = LlmSettings.Valid().Without("Llm:Endpoints").Without("Llm:Agents");
+        LlmSettings settings = LlmSettings.Valid()
+            .Without("Llm:Endpoints:Primary:ApiKey")
+            .Without("Llm:Endpoints:Secondary:ApiKey")
+            .Without("Llm:Default");
 
-        ShouldFailWith(settings, "Llm:Endpoints is required when Llm:Default is set");
+        ShouldFailWith(settings, "Llm:Default is required");
     }
 
     [Fact]
-    public void Agent_routes_without_endpoints_are_rejected()
+    public void Profiles_without_endpoints_are_rejected_with_the_known_endpoints_none()
     {
-        LlmSettings settings = LlmSettings.Valid().Without("Llm:Endpoints").Without("Llm:Default");
+        LlmSettings settings = LlmSettings.Valid().Without("Llm:Endpoints");
 
-        ShouldFailWith(settings, "Llm:Endpoints is required when Llm:Agents is set");
+        ShouldFailWith(settings, "Llm:Models:Fast:Endpoint names 'Primary', which is not in Llm:Endpoints (known: none).");
+    }
+
+    [Fact]
+    public void An_endpoint_without_a_key_that_no_chain_uses_is_valid_when_another_endpoint_has_one()
+    {
+        LlmSettings settings = LlmSettings.Valid()
+            .With("Llm:Endpoints:Spare:BaseUrl", "https://spare.example.test/v1/");
+
+        Failures(settings).ShouldBeEmpty();
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void A_missing_or_blank_api_key_is_rejected_with_the_command_that_sets_it(string? apiKey)
+    public void A_used_endpoint_without_a_key_is_rejected_when_another_endpoint_has_one_with_the_command_that_sets_it(string? apiKey)
     {
         LlmSettings settings = LlmSettings.Valid().With("Llm:Endpoints:Primary:ApiKey", apiKey);
 
-        ShouldFailWith(settings, "Llm:Endpoints:Primary:ApiKey is required. Set it with dotnet user-secrets set \"Llm:Endpoints:Primary:ApiKey\"");
+        ShouldFailWith(settings, "Llm:Endpoints:Primary:ApiKey is required, because a profile in a chain uses endpoint 'Primary'.");
+        ShouldFailWith(settings, "dotnet user-secrets set \"Llm:Endpoints:Primary:ApiKey\"");
         ShouldFailWith(settings, "Llm__Endpoints__Primary__ApiKey");
     }
 
@@ -80,67 +103,82 @@ public sealed class LlmOptionsValidatorTests
     }
 
     [Fact]
-    public void An_endpoint_without_a_model_is_rejected()
-    {
-        ShouldFailWith(LlmSettings.Valid().Without("Llm:Endpoints:Primary:Model"), "Llm:Endpoints:Primary:Model is required");
-    }
-
-    [Fact]
-    public void A_default_route_naming_an_unknown_endpoint_is_rejected_with_the_known_names()
+    public void A_profile_naming_an_unknown_endpoint_is_rejected_with_the_known_endpoints()
     {
         ShouldFailWith(
-            LlmSettings.Valid().With("Llm:Default:Endpoint", "Missing"),
-            "Llm:Default:Endpoint names 'Missing', which is not in Llm:Endpoints (known: Primary, Secondary).");
+            LlmSettings.Valid().With("Llm:Models:Reasoning:Endpoint", "LiteLLM2"),
+            "Llm:Models:Reasoning:Endpoint names 'LiteLLM2', which is not in Llm:Endpoints (known: Primary, Secondary).");
     }
 
     [Fact]
-    public void An_agent_route_naming_an_unknown_endpoint_is_rejected()
+    public void A_profile_without_an_endpoint_is_rejected()
+    {
+        ShouldFailWith(LlmSettings.Valid().Without("Llm:Models:Fast:Endpoint"), "Llm:Models:Fast:Endpoint is required.");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public void A_profile_without_a_model_id_is_rejected(string? modelId)
+    {
+        ShouldFailWith(LlmSettings.Valid().With("Llm:Models:Fast:ModelId", modelId), "Llm:Models:Fast:ModelId is required");
+    }
+
+    [Fact]
+    public void A_default_route_naming_an_unknown_profile_is_rejected_with_the_known_profiles()
     {
         ShouldFailWith(
-            LlmSettings.Valid().With("Llm:Agents:RequirementsAnalyst:Endpoint", "Missing"),
-            "Llm:Agents:RequirementsAnalyst:Endpoint names 'Missing'");
+            LlmSettings.Valid().With("Llm:Default:Model", "Missing"),
+            "Llm:Default:Model names 'Missing', which is not in Llm:Models (known: Fast, Reasoning).");
     }
 
     [Fact]
-    public void A_fallback_naming_an_unknown_endpoint_is_rejected_with_its_position()
+    public void A_default_route_without_a_profile_is_rejected()
+    {
+        ShouldFailWith(LlmSettings.Valid().Without("Llm:Default:Model"), "Llm:Default:Model is required");
+    }
+
+    [Fact]
+    public void An_agent_route_naming_an_unknown_profile_is_rejected()
     {
         ShouldFailWith(
-            LlmSettings.Valid().With("Llm:Default:Fallbacks:0:Endpoint", "Missing"),
-            "Llm:Default:Fallbacks:0:Endpoint names 'Missing'");
+            LlmSettings.Valid().With("Llm:Agents:RequirementsAnalyst:Model", "Missing"),
+            "Llm:Agents:RequirementsAnalyst:Model names 'Missing'");
     }
 
     [Fact]
-    public void A_blank_route_model_is_rejected_but_an_absent_one_means_the_endpoint_model()
+    public void A_fallback_naming_an_unknown_profile_is_rejected_with_its_position()
     {
-        ShouldFailWith(LlmSettings.Valid().With("Llm:Default:Model", " "), "Llm:Default:Model is blank");
-        Failures(LlmSettings.Valid().Without("Llm:Default:Model")).ShouldBeEmpty();
+        ShouldFailWith(
+            LlmSettings.Valid().With("Llm:Default:Fallbacks:0", "Missing"),
+            "Llm:Default:Fallbacks:0 names 'Missing', which is not in Llm:Models");
     }
 
     [Fact]
     public void An_unknown_agent_name_is_rejected_with_the_known_agents()
     {
         ShouldFailWith(
-            LlmSettings.Valid().With("Llm:Agents:Archtect:Endpoint", "Primary"),
+            LlmSettings.Valid().With("Llm:Agents:Archtect:Model", "Fast"),
             "Llm:Agents:Archtect is not a known agent (known: RequirementsAnalyst, ");
     }
 
     [Fact]
-    public void An_agent_that_requires_tool_calling_needs_a_tool_calling_endpoint_in_its_chain()
+    public void An_agent_that_requires_tool_calling_needs_a_tool_calling_profile_in_its_chain()
     {
         LlmSettings settings = LlmSettings.Valid()
-            .With("Llm:Endpoints:Secondary:ToolCalling", "false")
-            .With("Llm:Agents:SolutionArchitect:Endpoint", "Secondary");
+            .With("Llm:Models:Reasoning:ToolCalling", "false")
+            .With("Llm:Agents:SolutionArchitect:Model", "Reasoning");
 
-        ShouldFailWith(settings, "Llm:Agents:SolutionArchitect has no endpoint with ToolCalling: true in its chain");
+        ShouldFailWith(settings, "Llm:Agents:SolutionArchitect has no profile with ToolCalling: true in its chain");
     }
 
     [Fact]
     public void An_agent_that_requires_tool_calling_is_valid_when_a_fallback_supports_it()
     {
         LlmSettings settings = LlmSettings.Valid()
-            .With("Llm:Endpoints:Secondary:ToolCalling", "false")
-            .With("Llm:Agents:SolutionArchitect:Endpoint", "Secondary")
-            .With("Llm:Agents:SolutionArchitect:Fallbacks:0:Endpoint", "Primary");
+            .With("Llm:Models:Reasoning:ToolCalling", "false")
+            .With("Llm:Agents:SolutionArchitect:Model", "Reasoning")
+            .With("Llm:Agents:SolutionArchitect:Fallbacks:0", "Fast");
 
         Failures(settings).ShouldBeEmpty();
     }
@@ -149,10 +187,10 @@ public sealed class LlmOptionsValidatorTests
     public void Tool_calling_agents_without_a_route_use_the_default_chain_and_it_must_support_tool_calling()
     {
         LlmSettings settings = LlmSettings.Valid()
-            .With("Llm:Endpoints:Primary:ToolCalling", "false")
-            .With("Llm:Endpoints:Secondary:ToolCalling", "false");
+            .With("Llm:Models:Fast:ToolCalling", "false")
+            .With("Llm:Models:Reasoning:ToolCalling", "false");
 
-        ShouldFailWith(settings, "Llm:Default has no endpoint with ToolCalling: true in its chain");
+        ShouldFailWith(settings, "Llm:Default has no profile with ToolCalling: true in its chain");
     }
 
     [Theory]
@@ -203,9 +241,9 @@ public sealed class LlmOptionsValidatorTests
     public void No_failure_message_contains_an_api_key_value()
     {
         LlmSettings settings = LlmSettings.Valid()
-            .With("Llm:Default:Endpoint", "Missing")
+            .With("Llm:Default:Model", "Missing")
             .With("Llm:Endpoints:Primary:BaseUrl", "ftp://primary.example.test/")
-            .With("Llm:Agents:Archtect:Endpoint", "Primary");
+            .With("Llm:Agents:Archtect:Model", "Fast");
 
         string[] failures = Failures(settings);
 
@@ -213,6 +251,15 @@ public sealed class LlmOptionsValidatorTests
         failures.ShouldAllBe(failure =>
             !failure.Contains(LlmSettings.PrimaryKey, StringComparison.Ordinal)
             && !failure.Contains(LlmSettings.SecondaryKey, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_missing_key_message_never_contains_the_key_of_the_other_endpoint()
+    {
+        string[] failures = Failures(LlmSettings.Valid().Without("Llm:Endpoints:Primary:ApiKey"));
+
+        failures.ShouldNotBeEmpty();
+        failures.ShouldAllBe(failure => !failure.Contains(LlmSettings.SecondaryKey, StringComparison.Ordinal));
     }
 
     private static void AssertBoundary(LlmSettings settings, bool accepted, string settingPath)

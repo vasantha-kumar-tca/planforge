@@ -39,9 +39,9 @@ Arrows point from a project to what it depends on. The rules (enforced by
 - **Application** depends on Domain and on the agents library's *contracts* only. It declares
   the ports it needs (e.g. repositories) and orchestrates use cases.
 - **Infrastructure** implements Application's ports and the agents library's ports
-  (adapters), registers the LLM clients from the configured endpoints (one keyed `IChatClient`
+  (adapters), registers the LLM clients from the configured model profiles (one keyed `IChatClient`
   per agent that has an `Llm:Agents` entry, plus the unkeyed default for all others, or none
-  when the LLM is not configured), probes each endpoint once at startup, runs the
+  when the LLM is not configured), probes each used profile once at startup, runs the
   document ingestion worker and the planning worker, and calls `AddReqMapperAgents()`. The
   adapters for the agents library's ports live in `ReqMapper.Infrastructure/Agents/` (MCP in
   `Agents/ExternalTools/`).
@@ -85,44 +85,55 @@ adapter is named `Ef<Port name without the I>`, so the port it implements is obv
 
 Every model is reached through an **OpenAI-compatible endpoint** named in configuration (for
 example DeepSeek, Google Gemini, or a LiteLLM proxy in front of them). There is no
-provider-specific code. Each endpoint has a base URL, an API key (always required), a default
-model and two capabilities: structured-output mode and tool calling. Each agent (or the
-default) names a primary endpoint and model plus an ordered list of fallbacks.
+provider-specific code. An endpoint is only a connection: a base URL and an API key. A
+**model profile** (`Llm:Models:<Profile>`, named after a role such as `Fast` or `Reasoning`)
+names an endpoint, the `ModelId` that endpoint knows, and two capabilities: structured-output
+mode and tool calling. Several profiles can share one endpoint. Each agent (or the default)
+names a primary profile plus an ordered list of fallback profiles.
 
 ```mermaid
 flowchart LR
     Agent["Agent in the library"] --> Keyed["Keyed IChatClient<br/>(OpenTelemetry, logging)"]
     Keyed --> Fallback["FallbackChatClient<br/>chain in configured order"]
-    Fallback --> E1["Primary endpoint<br/>StructuredOutputChatClient<br/>SDK client with bounded retries"]
-    Fallback -. "transient failure or<br/>missing tool calling" .-> E2["Fallback endpoint<br/>StructuredOutputChatClient<br/>SDK client with bounded retries"]
+    Fallback --> E1["Primary profile<br/>StructuredOutputChatClient<br/>SDK client with bounded retries"]
+    Fallback -. "transient failure or<br/>missing tool calling" .-> E2["Fallback profile<br/>StructuredOutputChatClient<br/>SDK client with bounded retries"]
 ```
 
 HTTP-level transient failures (timeouts, connection errors, 408, 429, 500, 502, 503, 504) are
 retried by the SDK's retry policy; blank content in a successful response is retried by
-`FallbackChatClient` on the same endpoint. Both are bounded by `MaxRetriesPerEndpoint`, then the
-next endpoint is tried. 401, 403, other 4xx and caller cancellation fail at once.
-Calls with tools skip endpoints without tool calling, and startup fails if an agent that needs
-tools has none in its chain. Logs and traces name the endpoint and model that served each call.
-Why: [ADR 0003](adr/0003-llm-access-through-ichatclient.md) (IChatClient only), superseded in
-part by [ADR 0010](adr/0010-openai-compatible-endpoints-with-per-agent-models.md) (endpoints,
-models per agent, fallback).
+`FallbackChatClient` on the same profile. Both are bounded by `MaxRetriesPerEndpoint`, then the
+next profile is tried. 401, 403, other 4xx and caller cancellation fail at once.
+Calls with tools skip profiles without tool calling, and startup fails if an agent that needs
+tools has none in its chain. Logs and traces name the profile, endpoint and model that served
+each call. Why: [ADR 0003](adr/0003-llm-access-through-ichatclient.md) (IChatClient only),
+[ADR 0010](adr/0010-openai-compatible-endpoints-with-per-agent-models.md) (endpoints,
+capabilities, fallback) and [ADR 0030](adr/0030-named-model-profiles-and-checked-in-llm-settings.md)
+(model profiles, configuration shape).
 
-**Configuration is opt-in.** Checked-in `appsettings*.json` hold only `Llm:Resilience` and
-`Llm:StartupProbe`. `Llm:Endpoints`, `Llm:Default` and `Llm:Agents` live in user secrets (or
-environment variables), applied from the
-checked-in example `docs/setup/llm-user-secrets.example.json` (no keys) as the README shows. It is all or nothing:
+**Everything except the key is checked in.** The `Llm` section of
+[`appsettings.json`](../src/App/ReqMapper.Api/appsettings.json) holds the endpoints (without
+keys), the model profiles, `Llm:Default`, `Llm:Agents`, `Llm:Resilience` and
+`Llm:StartupProbe`. Today it has one endpoint, `LiteLlm` (the LiteLLM proxy at
+`http://127.0.0.1:4000/v1`), and two profiles on it: `Fast` (`planner-fast`) and `Reasoning`
+(`planner-reasoning`). The default chain is Fast → Reasoning; only `SolutionArchitect` uses
+Reasoning → Fast. `compose.yaml` overrides just the base URL for the API container
+(`http://litellm:4000/v1`). The one secret is `Llm:Endpoints:LiteLlm:ApiKey`: user secrets on
+the host, `.env.llm` in compose. The capability values of both profiles are provisional until
+the [provider spike](plans/day4-spikes.md) measures them; each is one line in that file.
 
 | Situation | What happens |
 |---|---|
-| All three sections empty (a fresh clone) | The LLM is *not configured*: the app starts, logs one warning, registers no `IChatClient`, and the endpoint status reports `NotConfigured`. |
-| Anything present | Every ADR 0010 rule applies: `Llm:Default` is required, each endpoint needs a base URL, a key and a model, each route names a known endpoint and agent. A broken rule stops startup with the setting named. |
+| No endpoint has a key (a fresh clone, the test host, the first compose start) | The LLM is *not configured*: the app starts, logs one warning naming each key to set and the `dotnet user-secrets` command, registers no `IChatClient`, and the endpoint status reports `NotConfigured`. |
+| Any time | Shape rules apply: a profile names a known endpoint, every route and fallback names a known profile, `Llm:Default` exists, `Llm:Agents` names known agents, base URLs are absolute http(s), `ModelId` is not blank, an agent that needs tools has a `ToolCalling: true` profile in its chain. A broken rule stops startup with the setting named. |
+| At least one key set | Additionally, every endpoint used by a profile in some chain must have a key. |
 
 From Day 2, a feature that needs a model treats "not configured" as an expected failure
 (a `Result` mapped to ProblemDetails), never a crash or a fake answer.
 
 **Startup probe.** Once per start, in the background, `LlmEndpointProbe`
-(`ReqMapper.Infrastructure/Ai/`) sends one tiny chat completion to each endpoint within
-`Llm:StartupProbe:Timeout` and caches the outcome. It never blocks or fails startup.
+(`ReqMapper.Infrastructure/Ai/`) sends one tiny chat completion to each profile used by a chain
+within `Llm:StartupProbe:Timeout` and caches the outcome, so a wrong URL, key or model alias all
+show up. It never blocks or fails startup.
 `GET /api/integrations/llm-endpoints` and the `/health` check only read that cache, so polling
 them sends nothing to a provider. Why: [ADR 0017](adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md)
 (extends 0010). Details: [Day 1 plan](plans/day1-foundation.md).
@@ -342,8 +353,8 @@ projects is planned for the next release ([ADR 0016](adr/0016-knowledge-base-of-
 | Concern | Decision | ADR |
 |---|---|---|
 | LLM access | `Microsoft.Extensions.AI.IChatClient` only | [0003](adr/0003-llm-access-through-ichatclient.md) |
-| LLM endpoints | OpenAI-compatible endpoints; endpoint, model, capabilities and fallbacks per agent by configuration | [0010](adr/0010-openai-compatible-endpoints-with-per-agent-models.md) |
-| LLM configuration | Opt-in, all or nothing; endpoints and routes in user secrets, none checked in; "not configured" is a valid state | [0017](adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md) |
+| LLM endpoints | OpenAI-compatible endpoints; capabilities and fallbacks per agent by configuration | [0010](adr/0010-openai-compatible-endpoints-with-per-agent-models.md) (superseded in part by [0030](adr/0030-named-model-profiles-and-checked-in-llm-settings.md)) |
+| LLM configuration | Named model profiles over shared endpoints; everything checked in except the API key; no key means "not configured", a valid state | [0030](adr/0030-named-model-profiles-and-checked-in-llm-settings.md), [0017](adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md) (superseded in part) |
 | Document ingestion | Streamed upload, background extraction and chunking, map-reduce analysis with verified quotes | [0011](adr/0011-large-document-ingestion-pipeline.md) (superseded in part by [0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) and [0019](adr/0019-postgresql-on-localhost-for-the-app-database.md)) |
 | Database | PostgreSQL on localhost via Docker Compose; EF Core migrations at startup; one database per test class on the same local server, no Testcontainers | [0019](adr/0019-postgresql-on-localhost-for-the-app-database.md) |
 | Ownership | Single user in v1; owner on every record, global owner query filter | [0012](adr/0012-single-user-v1-with-ownership-seam.md) |

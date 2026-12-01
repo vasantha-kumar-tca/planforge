@@ -10,31 +10,31 @@ namespace ReqMapper.Infrastructure.Ai;
 internal static partial class LlmLog
 {
     [LoggerMessage(EventId = 1, Level = LogLevel.Warning,
-        Message = "LLM endpoints are not configured; set Llm:Endpoints and Llm:Default (see README).")]
-    public static partial void NotConfigured(ILogger logger);
+        Message = "The LLM is not configured: no endpoint has an API key. {HowToSet}")]
+    public static partial void NotConfigured(ILogger logger, string howToSet);
 
     [LoggerMessage(EventId = 2, Level = LogLevel.Information,
-        Message = "LLM endpoint {EndpointName} is reachable ({DurationMilliseconds} ms).")]
-    public static partial void EndpointReachable(ILogger logger, string endpointName, long durationMilliseconds);
+        Message = "LLM profile {ProfileName} (endpoint {EndpointName}) is reachable ({DurationMilliseconds} ms).")]
+    public static partial void EndpointReachable(ILogger logger, string profileName, string endpointName, long durationMilliseconds);
 
     [LoggerMessage(EventId = 3, Level = LogLevel.Warning,
-        Message = "LLM endpoint {EndpointName} is not reachable: {FailureKind} (HTTP status {HttpStatusCode}).")]
-    public static partial void EndpointUnreachable(ILogger logger, string endpointName, LlmProbeFailureKind failureKind, int? httpStatusCode);
+        Message = "LLM profile {ProfileName} (endpoint {EndpointName}) is not reachable: {FailureKind} (HTTP status {HttpStatusCode}).")]
+    public static partial void EndpointUnreachable(ILogger logger, string profileName, string endpointName, LlmProbeFailureKind failureKind, int? httpStatusCode);
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Information,
-        Message = "Agent {AgentName} skips endpoint {EndpointName} (model {Model}): the request uses tools and the endpoint has ToolCalling: false.")]
-    public static partial void EndpointSkipped(ILogger logger, string agentName, string endpointName, string model);
+        Message = "Agent {AgentName} skips profile {ProfileName} (endpoint {EndpointName}, model {Model}): the request uses tools and the profile has ToolCalling: false.")]
+    public static partial void EndpointSkipped(ILogger logger, string agentName, string profileName, string endpointName, string model);
 
     [LoggerMessage(EventId = 5, Level = LogLevel.Warning,
-        Message = "Agent {AgentName}: endpoint {EndpointName} (model {Model}) failed with {FailureKind} (HTTP status {HttpStatusCode}) on attempt {Attempt}; trying the next endpoint.")]
+        Message = "Agent {AgentName}: profile {ProfileName} (endpoint {EndpointName}, model {Model}) failed with {FailureKind} (HTTP status {HttpStatusCode}) on attempt {Attempt}; trying the next profile.")]
     public static partial void EndpointFailedTransiently(
-        ILogger logger, string agentName, string endpointName, string model, LlmProbeFailureKind failureKind, int? httpStatusCode, int attempt);
+        ILogger logger, string agentName, string profileName, string endpointName, string model, LlmProbeFailureKind failureKind, int? httpStatusCode, int attempt);
 
     [LoggerMessage(EventId = 6, Level = LogLevel.Warning,
-        Message = "Agent {AgentName}: endpoint {EndpointName} (model {Model}) returned blank content on attempt {Attempt} of {MaxAttempts}.")]
-    public static partial void BlankContent(ILogger logger, string agentName, string endpointName, string model, int attempt, int maxAttempts);
+        Message = "Agent {AgentName}: profile {ProfileName} (endpoint {EndpointName}, model {Model}) returned blank content on attempt {Attempt} of {MaxAttempts}.")]
+    public static partial void BlankContent(ILogger logger, string agentName, string profileName, string endpointName, string model, int attempt, int maxAttempts);
 
     [LoggerMessage(EventId = 7, Level = LogLevel.Debug,
-        Message = "Agent {AgentName}: endpoint {EndpointName} (model {Model}) answered on attempt {Attempt}.")]
-    public static partial void EndpointAnswered(ILogger logger, string agentName, string endpointName, string model, int attempt);
+        Message = "Agent {AgentName}: profile {ProfileName} (endpoint {EndpointName}, model {Model}) answered on attempt {Attempt}.")]
+    public static partial void EndpointAnswered(ILogger logger, string agentName, string profileName, string endpointName, string model, int attempt);
 }

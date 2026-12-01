@@ -14,12 +14,13 @@ public sealed class GetLlmEndpointStatusHandler(ILlmEndpointStatusReader reader)
             snapshot.State,
             [
                 .. snapshot.Endpoints
-                    .OrderBy(endpoint => endpoint.EndpointName, StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(result => result.ProfileName, StringComparer.OrdinalIgnoreCase)
                     .Select(ToItem),
             ]);
     }
 
     private static LlmEndpointStatusItem ToItem(LlmEndpointProbeResult result) => new(
+        result.ProfileName,
         result.EndpointName,
         result.Model,
         result.Reachability,
@@ -43,7 +44,7 @@ public sealed class GetLlmEndpointStatusHandler(ILlmEndpointStatusReader reader)
         LlmProbeFailureKind.Unauthorized =>
             $"The endpoint rejected the API key (HTTP {StatusText(result.HttpStatusCode)}). Check Llm:Endpoints:{result.EndpointName}:ApiKey.",
         LlmProbeFailureKind.HttpError =>
-            $"The endpoint answered HTTP {StatusText(result.HttpStatusCode)}; check BaseUrl and Model.",
+            $"The endpoint answered HTTP {StatusText(result.HttpStatusCode)}; check Llm:Endpoints:{result.EndpointName}:BaseUrl and Llm:Models:{result.ProfileName}:ModelId.",
         _ => "Unexpected error; see the log.",
     };
 

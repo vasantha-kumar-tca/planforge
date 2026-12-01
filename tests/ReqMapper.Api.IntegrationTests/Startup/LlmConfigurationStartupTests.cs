@@ -33,7 +33,7 @@ public sealed class LlmConfigurationStartupTests(ReqMapperApiFactory factory) : 
 
         string message = StartupFailureMessage(host);
 
-        message.ShouldContain("Llm:Endpoints:Primary:ApiKey is required. Set it with dotnet user-secrets set");
+        message.ShouldContain("Llm:Endpoints:Primary:ApiKey is required, because a profile in a chain uses endpoint 'Primary'. Set it with dotnet user-secrets set");
         message.ShouldNotContain(LlmTestHost.SecondaryKey);
     }
 
@@ -48,12 +48,12 @@ public sealed class LlmConfigurationStartupTests(ReqMapperApiFactory factory) : 
     }
 
     [Fact]
-    public void An_agent_naming_an_unknown_endpoint_stops_the_app_and_names_the_setting()
+    public void An_agent_naming_an_unknown_profile_stops_the_app_and_names_the_setting()
     {
         Dictionary<string, string?> settings = LlmTestHost.ValidSettings();
-        settings["Llm:Agents:RequirementsAnalyst:Endpoint"] = "Missing";
+        settings["Llm:Agents:RequirementsAnalyst:Model"] = "Missing";
         using WebApplicationFactory<Program> host = LlmTestHost.With(factory, settings);
 
-        StartupFailureMessage(host).ShouldContain("Llm:Agents:RequirementsAnalyst:Endpoint names 'Missing', which is not in Llm:Endpoints");
+        StartupFailureMessage(host).ShouldContain("Llm:Agents:RequirementsAnalyst:Model names 'Missing', which is not in Llm:Models");
     }
 }

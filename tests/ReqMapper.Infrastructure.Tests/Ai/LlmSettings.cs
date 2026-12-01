@@ -6,7 +6,7 @@ namespace ReqMapper.Infrastructure.Tests.Ai;
 
 /// <summary>
 /// Flat configuration keys for the <c>Llm</c> section, the way user secrets and environment variables
-/// provide them. Starts from a valid two-endpoint setup; tests change or remove single keys.
+/// provide them (ADR 0030). Starts from a valid two-endpoint setup; tests change or remove single keys.
 /// </summary>
 internal sealed class LlmSettings
 {
@@ -19,21 +19,26 @@ internal sealed class LlmSettings
 
     private LlmSettings(Dictionary<string, string?> values) => _values = values;
 
-    /// <summary>Two tool-calling endpoints, a default chain primary then secondary, and a route for one agent.</summary>
+    /// <summary>
+    /// Two endpoints with a key each, a tool-calling profile on each (<c>Fast</c> on Primary, <c>Reasoning</c> on
+    /// Secondary), a default chain Fast then Reasoning, and a route for one agent that reverses it.
+    /// </summary>
     public static LlmSettings Valid() => new(new Dictionary<string, string?>
     {
         ["Llm:Endpoints:Primary:BaseUrl"] = PrimaryBaseUrl,
         ["Llm:Endpoints:Primary:ApiKey"] = PrimaryKey,
-        ["Llm:Endpoints:Primary:Model"] = "primary-model",
-        ["Llm:Endpoints:Primary:ToolCalling"] = "true",
         ["Llm:Endpoints:Secondary:BaseUrl"] = SecondaryBaseUrl,
         ["Llm:Endpoints:Secondary:ApiKey"] = SecondaryKey,
-        ["Llm:Endpoints:Secondary:Model"] = "secondary-model",
-        ["Llm:Endpoints:Secondary:ToolCalling"] = "true",
-        ["Llm:Default:Endpoint"] = "Primary",
-        ["Llm:Default:Fallbacks:0:Endpoint"] = "Secondary",
-        ["Llm:Agents:RequirementsAnalyst:Endpoint"] = "Secondary",
-        ["Llm:Agents:RequirementsAnalyst:Fallbacks:0:Endpoint"] = "Primary",
+        ["Llm:Models:Fast:Endpoint"] = "Primary",
+        ["Llm:Models:Fast:ModelId"] = "primary-model",
+        ["Llm:Models:Fast:ToolCalling"] = "true",
+        ["Llm:Models:Reasoning:Endpoint"] = "Secondary",
+        ["Llm:Models:Reasoning:ModelId"] = "secondary-model",
+        ["Llm:Models:Reasoning:ToolCalling"] = "true",
+        ["Llm:Default:Model"] = "Fast",
+        ["Llm:Default:Fallbacks:0"] = "Reasoning",
+        ["Llm:Agents:RequirementsAnalyst:Model"] = "Reasoning",
+        ["Llm:Agents:RequirementsAnalyst:Fallbacks:0"] = "Fast",
     });
 
     /// <summary>Nothing under <c>Llm</c> except the checked-in sections.</summary>

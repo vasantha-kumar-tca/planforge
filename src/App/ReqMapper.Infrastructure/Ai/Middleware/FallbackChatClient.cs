@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace ReqMapper.Infrastructure.Ai.Middleware;
 
 /// <summary>
-/// One agent's model chain (ADR 0010, Chain of Responsibility): tries the primary endpoint, then each fallback,
+/// One agent's model chain (ADR 0010, Chain of Responsibility): tries the primary profile, then each fallback,
 /// moving on only for transient failures and blank content. A wrong key or a bad request (401, 403, any other
 /// 4xx) and caller cancellation propagate at once, so a mistake is fixed and not hidden.
 /// </summary>
@@ -25,6 +25,7 @@ internal sealed class FallbackChatClient(
     int maxBlankRetriesPerEndpoint,
     ILogger<FallbackChatClient> logger) : IChatClient
 {
+    public const string ProfileTag = "reqmapper.llm.profile";
     public const string EndpointTag = "reqmapper.llm.endpoint";
     public const string ModelTag = "reqmapper.llm.model";
 
@@ -59,8 +60,8 @@ internal sealed class FallbackChatClient(
                     return response;
                 }
 
-                LlmLog.BlankContent(logger, agentName, entry.EndpointName, entry.Model, attempt, MaxAttempts);
-                lastError = attempt == MaxAttempts ? LlmChainException.BlankContent(agentName, entry.EndpointName) : lastError;
+                LlmLog.BlankContent(logger, agentName, entry.ProfileName, entry.EndpointName, entry.Model, attempt, MaxAttempts);
+                lastError = attempt == MaxAttempts ? LlmChainException.BlankContent(agentName, entry.ProfileName) : lastError;
             }
         }
 
@@ -108,8 +109,8 @@ internal sealed class FallbackChatClient(
 
                 if (!meaningful)
                 {
-                    LlmLog.BlankContent(logger, agentName, entry.EndpointName, entry.Model, attempt, MaxAttempts);
-                    lastError = attempt == MaxAttempts ? LlmChainException.BlankContent(agentName, entry.EndpointName) : lastError;
+                    LlmLog.BlankContent(logger, agentName, entry.ProfileName, entry.EndpointName, entry.Model, attempt, MaxAttempts);
+                    lastError = attempt == MaxAttempts ? LlmChainException.BlankContent(agentName, entry.ProfileName) : lastError;
                     continue;
                 }
 
@@ -152,7 +153,7 @@ internal sealed class FallbackChatClient(
         {
             if (usesTools && !entry.ToolCalling)
             {
-                LlmLog.EndpointSkipped(logger, agentName, entry.EndpointName, entry.Model);
+                LlmLog.EndpointSkipped(logger, agentName, entry.ProfileName, entry.EndpointName, entry.Model);
             }
             else
             {
@@ -167,13 +168,14 @@ internal sealed class FallbackChatClient(
         LlmFailureClassifier.Classify(error, cancellationToken) is { IsTransient: true } failure ? failure : null;
 
     private void LogTransientFailure(LlmChainEntry entry, LlmFailure failure, int attempt) =>
-        LlmLog.EndpointFailedTransiently(logger, agentName, entry.EndpointName, entry.Model, failure.Kind, failure.HttpStatusCode, attempt);
+        LlmLog.EndpointFailedTransiently(logger, agentName, entry.ProfileName, entry.EndpointName, entry.Model, failure.Kind, failure.HttpStatusCode, attempt);
 
     private void TagAnsweringEndpoint(LlmChainEntry entry, int attempt)
     {
+        Activity.Current?.SetTag(ProfileTag, entry.ProfileName);
         Activity.Current?.SetTag(EndpointTag, entry.EndpointName);
         Activity.Current?.SetTag(ModelTag, entry.Model);
-        LlmLog.EndpointAnswered(logger, agentName, entry.EndpointName, entry.Model, attempt);
+        LlmLog.EndpointAnswered(logger, agentName, entry.ProfileName, entry.EndpointName, entry.Model, attempt);
     }
 
     // Tool calls are an answer even without text.

@@ -14,7 +14,7 @@ public sealed class LlmEndpointRegistryTests
         settings.Bind().Default ?? throw new InvalidOperationException("No default route.");
 
     [Fact]
-    public async Task The_base_url_model_and_key_of_an_endpoint_reach_the_network()
+    public async Task The_base_url_model_id_and_key_of_a_profile_reach_the_network()
     {
         var handler = new StubHttpHandler(_ => Reply.Chat("ok"));
         LlmEndpointRegistry registry = LlmTestKit.Registry(LlmSettings.Valid(), handler);
@@ -30,7 +30,7 @@ public sealed class LlmEndpointRegistryTests
     }
 
     [Fact]
-    public async Task Every_endpoint_of_a_chain_is_built_the_same_way_with_its_own_url_key_and_model()
+    public async Task Every_profile_of_a_chain_is_built_the_same_way_with_its_own_url_key_and_model()
     {
         var handler = new StubHttpHandler(_ => Reply.Chat("ok"));
         LlmEndpointRegistry registry = LlmTestKit.Registry(LlmSettings.Valid(), handler);
@@ -41,6 +41,7 @@ public sealed class LlmEndpointRegistryTests
             await entry.Client.GetResponseAsync("hello", cancellationToken: Cancellation);
         }
 
+        chain.Select(entry => entry.ProfileName).ShouldBe(["Fast", "Reasoning"]);
         chain.Select(entry => entry.EndpointName).ShouldBe(["Primary", "Secondary"]);
         RecordedRequest[] requests = [.. handler.Requests];
         requests[1].Uri.Host.ShouldBe(LlmTestKit.SecondaryHost);
@@ -49,22 +50,34 @@ public sealed class LlmEndpointRegistryTests
     }
 
     [Fact]
-    public async Task A_model_named_by_the_route_wins_over_the_endpoint_model()
+    public async Task Two_profiles_on_one_endpoint_share_its_url_and_key_but_keep_their_own_model_and_structured_output_mode()
     {
-        LlmSettings settings = LlmSettings.Valid().With("Llm:Default:Model", "route-model");
-        var handler = new StubHttpHandler(_ => Reply.Chat("ok"));
-        LlmChainEntry primary = LlmTestKit.Registry(settings, handler).BuildChain(DefaultRoute(settings))[0];
+        LlmSettings settings = LlmSettings.Valid()
+            .With("Llm:Models:Reasoning:Endpoint", "Primary")
+            .With("Llm:Models:Reasoning:StructuredOutput", nameof(StructuredOutputSupport.JsonObject));
+        var handler = new StubHttpHandler(_ => Reply.Chat("{}"));
+        IReadOnlyList<LlmChainEntry> chain = LlmTestKit.Registry(settings, handler).BuildChain(DefaultRoute(settings));
 
-        await primary.Client.GetResponseAsync("hello", cancellationToken: Cancellation);
+        foreach (LlmChainEntry entry in chain)
+        {
+            await entry.Client.GetResponseAsync(
+                [new ChatMessage(ChatRole.User, "hello")],
+                new ChatOptions { ResponseFormat = ChatResponseFormat.ForJsonSchema(System.Text.Json.JsonElement.Parse("{\"type\":\"object\"}"), "Answer") },
+                Cancellation);
+        }
 
-        primary.Model.ShouldBe("route-model");
-        handler.Requests.Single().Body.ShouldContain("\"model\":\"route-model\"");
+        RecordedRequest[] requests = [.. handler.Requests];
+        requests.ShouldAllBe(request => request.Uri.Host == LlmTestKit.PrimaryHost && request.Authorization == $"Bearer {LlmSettings.PrimaryKey}");
+        requests[0].Body.ShouldContain("\"model\":\"primary-model\"");
+        requests[0].Body.ShouldContain("\"type\":\"json_schema\"");
+        requests[1].Body.ShouldContain("\"model\":\"secondary-model\"");
+        requests[1].Body.ShouldContain("\"type\":\"json_object\"");
     }
 
     [Fact]
-    public void The_chain_carries_the_tool_calling_capability_of_each_endpoint()
+    public void The_chain_carries_the_tool_calling_capability_of_each_profile()
     {
-        LlmSettings settings = LlmSettings.Valid().With("Llm:Endpoints:Secondary:ToolCalling", "false");
+        LlmSettings settings = LlmSettings.Valid().With("Llm:Models:Reasoning:ToolCalling", "false");
         var handler = new StubHttpHandler(_ => Reply.Chat("ok"));
 
         IReadOnlyList<LlmChainEntry> chain = LlmTestKit.Registry(settings, handler).BuildChain(DefaultRoute(settings));
@@ -73,7 +86,7 @@ public sealed class LlmEndpointRegistryTests
     }
 
     [Fact]
-    public async Task Every_endpoint_sends_through_the_named_Llm_http_client()
+    public async Task Every_profile_sends_through_the_named_Llm_http_client()
     {
         var handler = new StubHttpHandler(_ => Reply.Chat("ok"));
         var factory = new StubHttpClientFactory(handler);
@@ -113,10 +126,10 @@ public sealed class LlmEndpointRegistryTests
     }
 
     [Fact]
-    public async Task The_probe_client_uses_the_endpoint_model_and_never_retries()
+    public async Task The_probe_client_uses_the_profile_model_id_and_never_retries()
     {
         var handler = new StubHttpHandler(_ => Reply.Status(HttpStatusCode.ServiceUnavailable));
-        IChatClient probe = LlmTestKit.Registry(LlmSettings.Valid(), handler).CreateProbeClient("Secondary");
+        IChatClient probe = LlmTestKit.Registry(LlmSettings.Valid(), handler).CreateProbeClient("Reasoning");
 
         await Should.ThrowAsync<ClientResultException>(async () => await probe.GetResponseAsync("hello", cancellationToken: Cancellation));
 
