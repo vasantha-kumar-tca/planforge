@@ -40,6 +40,7 @@ dotnet build ReqMapper.slnx                 # backend build (warnings are errors
 dotnet test --solution ReqMapper.slnx        # backend tests
 dotnet run --project src/App/ReqMapper.Api   # API on :5080
 dotnet format ReqMapper.slnx                 # apply .editorconfig style
+./cleanup.ps1   # format + safe style/analyzer fixes, then verify and build
 
 cd src/web
 npm start                                    # Angular on :4200, proxies /api
