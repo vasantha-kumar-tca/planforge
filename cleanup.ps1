@@ -5,7 +5,8 @@
 .DESCRIPTION
     Fix steps use only 'warn' severity, so 'suggestion' rules are never applied. Fixes that
     delete code (IDE0051 unused private member, IDE0052 unread private member, IDE0060 unused
-    parameter) are excluded; they still surface in verification and the build.
+    parameter) are excluded from BOTH the style and the analyzers step (code-style analyzers
+    also run in the analyzers step); they still surface in verification and the build.
     dotnet format works from the solution's projects and skips generated code (including
     Persistence/Migrations) and bin/obj. --include-generated is never passed.
 
@@ -23,6 +24,9 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+# Fixes for these diagnostics delete code, so the fix steps never apply them.
+$codeDeletingDiagnostics = @('IDE0051', 'IDE0052', 'IDE0060')
 
 function Invoke-Step {
     param(
@@ -47,10 +51,10 @@ $Solution = (Resolve-Path -LiteralPath $Solution).Path
 
 if (-not $VerifyOnly) {
     Invoke-Step 'dotnet format whitespace' @('format', 'whitespace', $Solution)
-    Invoke-Step 'dotnet format style (warn, no code-deleting fixes)' @(
-        'format', 'style', $Solution, '--severity', 'warn',
-        '--exclude-diagnostics', 'IDE0051', 'IDE0052', 'IDE0060')
-    Invoke-Step 'dotnet format analyzers (warn)' @('format', 'analyzers', $Solution, '--severity', 'warn')
+    Invoke-Step 'dotnet format style (warn, no code-deleting fixes)' (
+        @('format', 'style', $Solution, '--severity', 'warn', '--exclude-diagnostics') + $codeDeletingDiagnostics)
+    Invoke-Step 'dotnet format analyzers (warn, no code-deleting fixes)' (
+        @('format', 'analyzers', $Solution, '--severity', 'warn', '--exclude-diagnostics') + $codeDeletingDiagnostics)
 }
 
 Invoke-Step 'Verify: dotnet format --verify-no-changes' @(

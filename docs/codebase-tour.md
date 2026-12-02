@@ -178,6 +178,7 @@ Read the domain first, then the library facade, then the request path.
 - [ApplicationLayoutTests.cs](../tests/ReqMapper.ArchitectureTests/ApplicationLayoutTests.cs): the folder rules for Application and Contracts (`Services/`, `Models/`, `Helpers/`, and the Contracts categories).
 - [.editorconfig](../.editorconfig) and [Directory.Build.props](../Directory.Build.props): style
   and analyzer rules; warnings fail the build.
+- [cleanup.ps1](../cleanup.ps1): the routine C# cleanup without an IDE; it runs `dotnet format`, checks that nothing is left to change, then builds the solution.
 
 ## 8. The frontend
 
