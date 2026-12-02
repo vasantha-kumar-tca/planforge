@@ -57,11 +57,12 @@
       } @else if (blueprint.blueprint(); as loaded) {
         @if (isApproved()) {
           @if (planning.error(); as errorText) {
-            <p class="error" role="alert">
+            <p class="error" role="alert" [id]="blueprintStartErrorId">
               <span class="visually-hidden">Error: </span>{{ errorText }}
             </p>
           }
           <rm-blueprint-summary
+            [startError]="planning.error()"
             [choices]="loaded.choices"
             [approvedAt]="loaded.approvedAt"
             [busy]="planning.busy() === 'starting'"

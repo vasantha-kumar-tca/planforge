@@ -9,6 +9,7 @@ import {
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Button } from '../../../../shared/ui/button/button';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
@@ -44,6 +45,8 @@ export class BlueprintReviewComponent {
   readonly approveRequested = output();
   readonly refreshRequested = output();
 
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+
   protected readonly swappingLayer = signal<string | null>(null);
   protected readonly pendingConfirm = signal<SwapDraft | null>(null);
 
@@ -69,6 +72,10 @@ export class BlueprintReviewComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+
+  focusHeading(): void {
+    this.heading()?.nativeElement.focus();
+  }
 
   protected openSwap(layer: string): void {
     this.swappingLayer.set(layer);

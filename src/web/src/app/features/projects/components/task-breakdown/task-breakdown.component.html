@@ -80,7 +80,7 @@
           variant="primary"
           busyLabel="Saving…"
           [busy]="saving()"
-          [attr.aria-label]="row.saveLabel"
+          [attr.aria-label]="saving() ? null : row.saveLabel"
           (click)="save(row.taskId)"
         >
           Save

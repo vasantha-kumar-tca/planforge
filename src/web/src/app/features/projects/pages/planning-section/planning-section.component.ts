@@ -16,7 +16,10 @@ import { RouterLink } from '@angular/router';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { LoadingState } from '../../../../shared/ui/loading-state/loading-state';
 import { BlueprintReviewComponent } from '../../components/blueprint-review/blueprint-review.component';
-import { BlueprintSummaryComponent } from '../../components/blueprint-summary/blueprint-summary.component';
+import {
+  BLUEPRINT_START_ERROR_ID,
+  BlueprintSummaryComponent,
+} from '../../components/blueprint-summary/blueprint-summary.component';
 import {
   PLAN_START_ERROR_ID,
   PlanSummaryComponent,
@@ -79,6 +82,7 @@ export class PlanningSectionComponent {
   protected readonly plan = inject(PlanStore);
 
   protected readonly startErrorId = PLAN_START_ERROR_ID;
+  protected readonly blueprintStartErrorId = BLUEPRINT_START_ERROR_ID;
   protected readonly planLoadingLabel = PLAN_LOADING_LABEL;
   protected readonly planFailedHeading = PLAN_LOAD_FAILED_HEADING;
   protected readonly planMissingHeading = PLAN_MISSING_HEADING;
@@ -142,15 +146,20 @@ export class PlanningSectionComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly runPanel = viewChild(PlanningRunPanelComponent);
   private readonly planSummary = viewChild(PlanSummaryComponent);
+  private readonly blueprintSummary = viewChild(BlueprintSummaryComponent);
+  private readonly blueprintReview = viewChild(BlueprintReviewComponent);
   private readonly taskBreakdown = viewChild(TaskBreakdownComponent);
   private readonly errorState = viewChild(ErrorState);
   /** The run whose arrival already got its focus decision, so an edit does not repeat it. */
   private focusedRunId: string | null = null;
+  /** Approve ended on a view other than the run panel: its heading takes focus when it renders. */
+  private readonly headingFocusPending = signal(false);
 
   constructor() {
     effect(() => {
       const projectId = this.projectId();
       untracked(() => {
+        this.headingFocusPending.set(false);
         void this.planning.loadLatest(projectId);
       });
     });
@@ -187,6 +196,24 @@ export class PlanningSectionComponent {
       }
     });
     effect(() => {
+      // No heading owner renders for these views: end the wait rather than hijack focus later.
+      const noOwnerView = this.view() === 'run' || this.view() === 'empty';
+      if (noOwnerView && this.headingFocusPending()) {
+        this.headingFocusPending.set(false);
+      } else if (this.shownHeadingOwner() !== undefined && this.headingFocusPending()) {
+        afterNextRender(
+          () => {
+            const owner = this.shownHeadingOwner();
+            if (owner !== undefined) {
+              this.headingFocusPending.set(false);
+              owner.focusHeading();
+            }
+          },
+          { injector: this.injector },
+        );
+      }
+    });
+    effect(() => {
       const key = this.blueprintKey();
       const run = untracked(() => this.planning.run());
       untracked(() => {
@@ -220,7 +247,16 @@ export class PlanningSectionComponent {
 
   protected async approve(): Promise<void> {
     await this.blueprint.approve();
-    this.focusRunPanelUnless(this.blueprint.approveError());
+    if (this.blueprint.approveError() !== null) {
+      return;
+    }
+    if (this.view() === 'run') {
+      this.focusRunPanelUnless(null);
+    } else {
+      // The run read back as something other than Running: its view renders once its data is
+      // read, so the focus waits for that heading.
+      this.headingFocusPending.set(true);
+    }
   }
 
   protected addSwap(swap: ChoiceSwap): void {
@@ -244,6 +280,7 @@ export class PlanningSectionComponent {
   }
 
   protected async saveEstimate(change: EstimateChangeRequest): Promise<void> {
+    this.planning.dismissError();
     const outcome = await this.plan.changeEstimate(change.taskId, change.estimatedHours);
     if (outcome === 'saved') {
       this.taskBreakdown()?.focusEditButton(change.taskId);
@@ -278,6 +315,12 @@ export class PlanningSectionComponent {
     } else {
       this.planSummary()?.focusHeading();
     }
+  }
+
+  private shownHeadingOwner(): { focusHeading(): void } | undefined {
+    return (
+      this.blueprintSummary() ?? this.blueprintReview() ?? this.planSummary() ?? this.errorState()
+    );
   }
 
   private focusBackToProjects(): void {

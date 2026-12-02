@@ -57,6 +57,36 @@ describe('BlueprintSummaryComponent', () => {
     expect(root(fixture).textContent).toContain('Approved 5 Mar 2026, 14:30');
   });
 
+  it('describes Start new run by its hint, and by the start error only while there is one', async () => {
+    const fixture = await render();
+    const start = (): HTMLButtonElement =>
+      requireElement(root(fixture), '.actions button', HTMLButtonElement);
+
+    expect(start().getAttribute('aria-describedby')).toBe('blueprint-start-hint');
+
+    fixture.componentRef.setInput('startError', 'Add a ready document first.');
+    await fixture.whenStable();
+
+    expect(start().getAttribute('aria-describedby')).toBe(
+      'blueprint-start-hint blueprint-start-error',
+    );
+
+    fixture.componentRef.setInput('startError', null);
+    await fixture.whenStable();
+
+    expect(start().getAttribute('aria-describedby')).toBe('blueprint-start-hint');
+  });
+
+  it('takes focus on its heading when asked', async () => {
+    const fixture = await render();
+    document.body.append(root(fixture));
+
+    fixture.componentInstance.focusHeading();
+
+    expect(document.activeElement).toBe(requireElement(root(fixture), 'h3', HTMLElement));
+    root(fixture).remove();
+  });
+
   it('asks to start a new run', async () => {
     const fixture = await render();
     let requested = 0;

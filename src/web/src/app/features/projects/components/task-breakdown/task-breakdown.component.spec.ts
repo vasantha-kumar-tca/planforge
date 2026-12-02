@@ -302,6 +302,20 @@ describe('TaskBreakdownComponent', () => {
       expect(cancelled).toBe(0);
     });
 
+    it('lets the Save button be named by its busy text while saving, and by the row otherwise', async () => {
+      await render({ editingTaskId: 'T2' });
+      const save = (): HTMLButtonElement =>
+        requireElement(root, '.editor-actions button', HTMLButtonElement);
+
+      expect(save().getAttribute('aria-label')).toContain('T2');
+
+      fixture.componentRef.setInput('saving', true);
+      await fixture.whenStable();
+
+      expect(save().hasAttribute('aria-label')).toBe(false);
+      expect(save().textContent).toContain('Saving…');
+    });
+
     it('works in the card layout too', async () => {
       setViewport('narrow');
       await render({ editingTaskId: 'T1' });

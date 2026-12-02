@@ -269,6 +269,72 @@ describe('PlanningSectionComponent', () => {
       expect(document.activeElement).toBe(title);
     });
 
+    it('focuses the heading of the shown view when the run reads back as already approved', async () => {
+      await openAwaitingReview();
+
+      await click('Approve blueprint');
+      http
+        .expectOne({ method: 'POST', url: `${RUN_URL}/blueprint-decision` })
+        .flush({ runId: RUN_ID }, { status: 202, statusText: 'Accepted' });
+      await settle();
+      http.expectOne(RUN_URL).flush(planningRun({ status: 'BlueprintApproved' }));
+      await settle();
+      http
+        .expectOne(`${RUN_URL}/blueprint`)
+        .flush(blueprint(undefined, { status: 'BlueprintApproved' }));
+      await settle();
+
+      const title = requireElement(root, 'h3', HTMLElement);
+      expect(title.textContent.trim()).toBe('Blueprint approved');
+      expect(document.activeElement).toBe(title);
+    });
+
+    async function approveReadingBackAsApproved(): Promise<void> {
+      await openAwaitingReview();
+      await click('Approve blueprint');
+      http
+        .expectOne({ method: 'POST', url: `${RUN_URL}/blueprint-decision` })
+        .flush({ runId: RUN_ID }, { status: 202, statusText: 'Accepted' });
+      await settle();
+      http.expectOne(RUN_URL).flush(planningRun({ status: 'BlueprintApproved' }));
+      await settle();
+    }
+
+    it('focuses the error heading when the blueprint cannot be read after approving', async () => {
+      await approveReadingBackAsApproved();
+      http.expectOne(`${RUN_URL}/blueprint`).flush(null, SERVER_ERROR);
+      await settle();
+
+      const title = requireElement(root, 'h3', HTMLElement);
+      expect(title.textContent.trim()).toBe('Could not load the blueprint');
+      expect(document.activeElement).toBe(title);
+    });
+
+    it('does not move focus to a heading rendered after the section was reset to another project', async () => {
+      const otherProjectId = 'other-project';
+      await approveReadingBackAsApproved();
+
+      fixture.componentRef.setInput('projectId', otherProjectId);
+      fixture.detectChanges();
+      http.expectOne(`/api/projects/${otherProjectId}/planning-runs/latest`).flush(null, NOT_FOUND);
+      await settle();
+      expect(heading('h3')).toBe('No planning run yet');
+
+      fixture.componentRef.setInput('projectId', PROJECT_ID);
+      fixture.detectChanges();
+      http
+        .expectOne(`${RUNS_URL}/latest`)
+        .flush(planningRun({ status: 'AwaitingBlueprintReview' }));
+      await settle();
+      // The read the approval started is still open (its project was left); the newest one is current.
+      http.match(`${RUN_URL}/blueprint`).at(-1)?.flush(blueprint());
+      await settle();
+
+      const title = requireElement(root, 'h3', HTMLElement);
+      expect(title.textContent.trim()).toBe('Review the technology blueprint');
+      expect(document.activeElement).not.toBe(title);
+    });
+
     it('shows the API message and keeps the review when approving fails', async () => {
       await openAwaitingReview();
 
@@ -343,6 +409,26 @@ describe('PlanningSectionComponent', () => {
         .flush(blueprint(undefined, { status: 'BlueprintApproved' }));
       await settle();
       expect(heading('h3')).toBe('Blueprint approved');
+    });
+
+    it('links a refused start to the Start new run button of the older approved run', async () => {
+      await openApproved();
+
+      await click('Start new run');
+      http
+        .expectOne({ method: 'POST', url: RUNS_URL })
+        .flush(
+          { title: 'No documents', status: 422, detail: 'Add a ready document first.' },
+          { status: 422, statusText: 'Unprocessable Entity' },
+        );
+      await settle();
+
+      expect(requireElement(root, '#blueprint-start-error', HTMLElement).textContent).toContain(
+        'Add a ready document first.',
+      );
+      expect(button('Start new run').getAttribute('aria-describedby')).toContain(
+        'blueprint-start-error',
+      );
     });
 
     it('says an older approved run has no tasks and offers a new run', async () => {
@@ -487,6 +573,30 @@ describe('PlanningSectionComponent', () => {
     function planAlert(): string {
       return requireElement(root, '.alerts', HTMLElement).textContent;
     }
+
+    it('clears an old Start new run error when an estimate save starts', async () => {
+      await openReady();
+      await click('Start new run');
+      http
+        .expectOne({ method: 'POST', url: RUNS_URL })
+        .flush(
+          { title: 'No documents', status: 422, detail: 'Add a ready document first.' },
+          { status: 422, statusText: 'Unprocessable Entity' },
+        );
+      await settle();
+      expect(planAlert()).toContain('Add a ready document first.');
+
+      await click('Edit');
+      await click('Save');
+
+      expect(planAlert()).not.toContain('Add a ready document first.');
+      expect(root.querySelector('#plan-start-error')).toBeNull();
+      http.expectOne(CHANGE_URL).flush(planVersion({ number: 2 }), {
+        status: 201,
+        statusText: 'Created',
+      });
+      await settle();
+    });
 
     it('returns focus to the hours field on a 400, so its message is read', async () => {
       await openReady();

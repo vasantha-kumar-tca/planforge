@@ -153,6 +153,11 @@ export class PlanningRunStore {
     }
   }
 
+  /** Drops the message of the last failed action, for when the user moves on to something else. */
+  dismissError(): void {
+    this.patch({ error: null, projectGone: false });
+  }
+
   /** The run is gone: back to the empty state with the reason. */
   markGone(): void {
     this.stopStream();

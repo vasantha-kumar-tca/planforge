@@ -88,7 +88,7 @@ describe('BlueprintReviewComponent', () => {
   it('shows the heading, intro and every choice in order', async () => {
     const fixture = await render();
 
-    expect(requireElement(root(fixture), 'h3', HTMLElement).textContent).toBe(
+    expect(requireElement(root(fixture), 'h3', HTMLElement).textContent.trim()).toBe(
       'Review the technology blueprint',
     );
     expect(root(fixture).textContent).toContain('Check each choice.');
