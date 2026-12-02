@@ -1,4 +1,3 @@
-using PlanningRunId = ReqMapper.Domain.Planning.PlanningRunId;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Handlers.Planning;
 using ReqMapper.Application.Contracts.Models.Planning;
@@ -6,6 +5,7 @@ using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Application.Contracts.Services.Planning;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Results;
+using PlanningRunId = ReqMapper.Domain.Planning.PlanningRunId;
 
 namespace ReqMapper.Application.Services.Planning;
 

@@ -1,6 +1,6 @@
 # 0005. Minimal APIs with explicit use cases, no mediator
 
-- **Status**: Accepted
+- **Status**: Superseded in part by [0038](0038-application-contracts-project-and-category-feature-layout.md)
 - **Date**: 2026-11-26
 
 ## Context

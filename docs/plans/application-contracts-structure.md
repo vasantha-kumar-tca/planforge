@@ -225,5 +225,5 @@ Decisions (gate 1, user chose the recommended option each time):
 
 ## 8. ADRs
 
-- New: [0038](../adr/0038-application-contracts-project-and-category-feature-layout.md), Proposed.
+- New: [0038](../adr/0038-application-contracts-project-and-category-feature-layout.md), Accepted.
   It supersedes the feature-folder rule of ADR 0001 and the use-case folder location of ADR 0005.

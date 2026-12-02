@@ -3,8 +3,8 @@ using ReqMapper.Application.Contracts.Handlers.Documents;
 using ReqMapper.Application.Contracts.Models.Documents;
 using ReqMapper.Application.Contracts.Repositories.Documents;
 using ReqMapper.Application.Contracts.Services.Documents;
-using ReqMapper.Application.Helpers.Documents.Chunking;
 using ReqMapper.Application.Helpers.Documents;
+using ReqMapper.Application.Helpers.Documents.Chunking;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Results;
 

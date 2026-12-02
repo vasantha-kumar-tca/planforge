@@ -1,5 +1,4 @@
 using Microsoft.Agents.AI.Workflows;
-using MafWorkflow = Microsoft.Agents.AI.Workflows.Workflow;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents.Abstractions.Allocation;
@@ -8,9 +7,10 @@ using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Agents.RequirementsAnalyst;
 using ReqMapper.Agents.Agents.SolutionArchitect;
 using ReqMapper.Agents.Agents.TaskDecomposer;
-using ReqMapper.Agents.Blueprint;
 using ReqMapper.Agents.Analysis;
+using ReqMapper.Agents.Blueprint;
 using ReqMapper.Agents.Workflow.Executors;
+using MafWorkflow = Microsoft.Agents.AI.Workflows.Workflow;
 
 namespace ReqMapper.Agents.Workflow;
 

@@ -5,11 +5,11 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 
 | # | Decision | Status |
 |---|---|---|
-| 0001 | [Clean Architecture for the application](0001-clean-architecture.md) | Accepted |
+| 0001 | [Clean Architecture for the application](0001-clean-architecture.md) | Superseded in part by 0038 |
 | 0002 | [Agents as a reusable, host-independent library](0002-reusable-agents-library.md) | Accepted |
 | 0003 | [LLM access through Microsoft.Extensions.AI IChatClient](0003-llm-access-through-ichatclient.md) | Superseded in part by 0010 |
 | 0004 | [Testing stack](0004-testing-stack.md) | Accepted |
-| 0005 | [Minimal APIs with explicit use cases, no mediator](0005-minimal-apis-and-explicit-use-cases.md) | Accepted |
+| 0005 | [Minimal APIs with explicit use cases, no mediator](0005-minimal-apis-and-explicit-use-cases.md) | Superseded in part by 0038 |
 | 0006 | [Strict build, central package versions, and SDK choice](0006-strict-build-and-sdk.md) | Accepted |
 | 0007 | [Claude Code workspace: rules, subagents, skills and hooks](0007-claude-code-workspace.md) | Superseded in part by 0022 and 0025 (hooks) |
 | 0008 | [Agent board as a workspace-neutral developer tool](0008-workspace-neutral-agent-board.md) | Accepted |
@@ -42,4 +42,4 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0035 | [Project sections are child routes of a frame page, and every view has one scroll root](0035-project-sections-as-child-routes-with-one-scroll-root.md) (extends 0018) | Accepted |
 | 0036 | [Built screens are checked by a layout audit in a real browser](0036-layout-audit-of-built-screens-in-a-real-browser.md) (extends 0004, 0034) | Accepted |
 | 0037 | [Decorated Angular classes may have an empty body](0037-decorated-angular-classes-may-be-empty.md) (extends 0006) | Accepted |
-| 0038 | [An Application.Contracts project, and Application grouped by category, then feature](0038-application-contracts-project-and-category-feature-layout.md) (supersedes 0001 and 0005 in part) | Proposed |
+| 0038 | [An Application.Contracts project, and Application grouped by category, then feature](0038-application-contracts-project-and-category-feature-layout.md) (supersedes 0001 and 0005 in part) | Accepted |

@@ -1,6 +1,6 @@
 # 0038. An Application.Contracts project, and Application grouped by category, then feature
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-02
 - **Supersedes in part:** [0001](0001-clean-architecture.md) (feature folders inside Application),
   [0005](0005-minimal-apis-and-explicit-use-cases.md) (the use-case folder `Application/<Feature>/<UseCase>/`)
