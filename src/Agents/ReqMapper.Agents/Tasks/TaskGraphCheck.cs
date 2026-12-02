@@ -5,7 +5,7 @@ namespace ReqMapper.Agents.Tasks;
 /// <param name="DependsOn">The key it points at.</param>
 internal sealed record UnknownDependency(string TaskKey, string DependsOn);
 
-/// <summary>What <see cref="TaskGraphValidator"/> found. It is also the result the <c>validate_task_graph</c> tool shows the model.</summary>
+/// <summary>What <see cref="TaskGraphValidator"/> found. The hierarchy validator reuses its unknown dependencies and cycles.</summary>
 /// <param name="Valid">Whether the graph has unique keys, only known dependencies and no cycle.</param>
 /// <param name="DuplicateKeys">Keys used by more than one task.</param>
 /// <param name="UnknownDependencies">Dependencies on tasks that do not exist.</param>

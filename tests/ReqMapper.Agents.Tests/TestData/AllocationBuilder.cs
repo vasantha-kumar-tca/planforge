@@ -21,8 +21,8 @@ internal static class AllocationBuilder
     public static MemberAvailability Person(int number, decimal weeklyHours, decimal leaveHours, params (string Skill, int Proficiency)[] skills) =>
         new(Id(number), [.. skills.Select(skill => new SkillLevel(PoolBuilder.Key(skill.Skill), skill.Proficiency))], weeklyHours, leaveHours);
 
-    public static PlanTask Task(string taskId, string skill, decimal hours, int minimumProficiency = 1) =>
-        new(taskId, $"Task {taskId}", "Backend", skill, PoolBuilder.Key(skill), minimumProficiency, hours, []);
+    public static PlanTask Task(string taskId, string skill, decimal hours, int minimumProficiency = 1, string storyId = "S1.1") =>
+        new(taskId, storyId, $"Task {taskId}", "Backend", skill, PoolBuilder.Key(skill), minimumProficiency, hours, []);
 
     public static PoolAvailability Pool(params MemberAvailability[] members) => new(members, []);
 

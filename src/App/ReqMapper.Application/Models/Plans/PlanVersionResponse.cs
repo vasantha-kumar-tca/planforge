@@ -1,7 +1,8 @@
 namespace ReqMapper.Application.Models.Plans;
 
 /// <summary>
-/// One version of a project's plan: its tasks, who works on them, and how loaded each member is. Version 1 comes
+/// One version of a project's plan: its tasks, who works on them, how loaded each member is, and the tree of epics
+/// and stories with roll-ups (<paramref name="Epics"/>). Version 1 comes
 /// from the planning run; every later version is one estimate edit of the version before it, so the based-on
 /// fields and the estimate change are null for version 1.
 /// </summary>
@@ -17,4 +18,5 @@ public sealed record PlanVersionResponse(
     AllocationPolicyResponse Policy,
     IReadOnlyList<PlanTaskResponse> Tasks,
     IReadOnlyList<MemberUtilisationResponse> Members,
-    PlanTotalsResponse Totals);
+    PlanTotalsResponse Totals,
+    IReadOnlyList<PlanEpicNodeResponse> Epics);

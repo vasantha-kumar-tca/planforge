@@ -164,7 +164,7 @@ public sealed class RegistrationTests
         using ServiceProvider provider = services.BuildServiceProvider();
         using IServiceScope scope = provider.CreateScope();
 
-        scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>().TopologyVersion.ShouldBe(3);
+        scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>().TopologyVersion.ShouldBe(4);
     }
 
     [Fact]

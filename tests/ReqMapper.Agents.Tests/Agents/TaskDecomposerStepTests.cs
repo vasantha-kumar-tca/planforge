@@ -12,15 +12,15 @@ namespace ReqMapper.Agents.Tests.Agents;
 public sealed class TaskDecomposerStepTests
 {
     private const string ValidAnswer =
-        """{"tasks":[{"taskKey":"api","title":"Build the API","layer":"Backend","skillName":"ASP.NET Core","minimumProficiency":3,"estimatedHours":24,"dependsOn":[]}]}""";
+        """{"epics":[{"epicKey":"core","title":"Core","description":null,"stories":[{"storyKey":"api-story","title":"The API","description":"Serve the data.","tasks":[{"taskKey":"api","title":"Build the API","layer":"Backend","skillName":"ASP.NET Core","minimumProficiency":3,"estimatedHours":24,"dependsOn":[]}]}]}]}""";
 
-    private static async Task<(ChatRequest Request, AgentStepResult<TaskBreakdownProposal> Result)> AskAsync(
+    private static async Task<(ChatRequest Request, AgentStepResult<PlanHierarchyProposal> Result)> AskAsync(
         RequirementsDigest digest, string[]? previousErrors = null, string answer = ValidAnswer)
     {
         using ServiceProvider provider = AgentServices.Build();
         ArchitectChatClient model = new() { ReplyFor = _ => answer };
 
-        AgentStepResult<TaskBreakdownProposal> result = await provider.GetRequiredService<TaskDecomposerStep>().ProposeAsync(
+        AgentStepResult<PlanHierarchyProposal> result = await provider.GetRequiredService<TaskDecomposerStep>().ProposeAsync(
             model, TaskBuilder.Blueprint, digest, TaskBuilder.Vocabulary, TaskBuilder.Policy, previousErrors ?? [], TestContext.Current.CancellationToken);
 
         return (model.Requests[0], result);
@@ -58,12 +58,14 @@ public sealed class TaskDecomposerStepTests
         (ChatRequest request, _) = await AskAsync(DigestBuilder.Sample);
 
         request.SystemText.ShouldNotContain("{{");
-        request.SystemText.ShouldContain("between 1 and 60");
+        request.SystemText.ShouldContain("between 1 and 12 epics");
+        request.SystemText.ShouldContain("at most 40 stories");
+        request.SystemText.ShouldContain("at most 60 tasks");
         request.SystemText.ShouldContain("at most 80");
         request.SystemText.ShouldContain(ListSkillVocabularyTool.Name);
-        request.SystemText.ShouldContain(ValidateTaskGraphTool.Name);
+        request.SystemText.ShouldContain(ValidatePlanHierarchyTool.Name);
         request.Options.ShouldNotBeNull().Tools.ShouldNotBeNull().Select(tool => tool.Name)
-            .ShouldBe([ListSkillVocabularyTool.Name, ValidateTaskGraphTool.Name], ignoreOrder: true);
+            .ShouldBe([ListSkillVocabularyTool.Name, ValidatePlanHierarchyTool.Name], ignoreOrder: true);
     }
 
     [Fact]
@@ -77,20 +79,21 @@ public sealed class TaskDecomposerStepTests
     [Fact]
     public async Task A_valid_answer_becomes_a_proposal_the_verifier_accepts()
     {
-        (_, AgentStepResult<TaskBreakdownProposal> result) = await AskAsync(DigestBuilder.Sample);
+        (_, AgentStepResult<PlanHierarchyProposal> result) = await AskAsync(DigestBuilder.Sample);
 
-        TaskBreakdownProposal proposal = result.Output.ShouldNotBeNull();
-        TaskBreakdownVerifier.Verify(proposal, TaskBuilder.Blueprint, TaskBuilder.Vocabulary, TaskBuilder.Policy).IsValid.ShouldBeTrue();
+        PlanHierarchyProposal proposal = result.Output.ShouldNotBeNull();
+        PlanHierarchyVerifier.Verify(proposal, TaskBuilder.Blueprint, TaskBuilder.Vocabulary, TaskBuilder.Policy).IsValid.ShouldBeTrue();
     }
 
     [Theory]
     [InlineData("not json")]
-    [InlineData("""{"tasks":null}""")]
-    [InlineData("""{"tasks":[{"taskKey":"api"}]}""")]
-    [InlineData("""{"tasks":[{"taskKey":"api","title":"t","layer":"Backend","skillName":"x","minimumProficiency":"high","estimatedHours":1,"dependsOn":[]}]}""")]
+    [InlineData("""{"epics":null}""")]
+    [InlineData("""{"epics":[{"epicKey":"e","title":"E","description":null}]}""")]
+    [InlineData("""{"epics":[{"epicKey":"e","title":"E","description":null,"stories":[{"storyKey":"s","title":"S","description":null,"tasks":[{"taskKey":"api"}]}]}]}""")]
+    [InlineData("""{"epics":[{"epicKey":"e","title":"E","description":null,"stories":[{"storyKey":"s","title":"S","description":null,"tasks":[{"taskKey":"api","title":"t","layer":"Backend","skillName":"x","minimumProficiency":"high","estimatedHours":1,"dependsOn":[]}]}]}]}""")]
     public async Task An_answer_that_is_not_the_schema_is_reported_as_a_problem(string answer)
     {
-        (_, AgentStepResult<TaskBreakdownProposal> result) = await AskAsync(DigestBuilder.Sample, answer: answer);
+        (_, AgentStepResult<PlanHierarchyProposal> result) = await AskAsync(DigestBuilder.Sample, answer: answer);
 
         result.Output.ShouldBeNull();
         result.Problem.ShouldNotBeNullOrWhiteSpace();

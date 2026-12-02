@@ -61,6 +61,18 @@ public sealed class ChangeTaskEstimateHandlerTests
     }
 
     [Fact]
+    public async Task The_edit_refreshes_the_roll_ups_of_the_story_and_the_epic()
+    {
+        Result<PlanVersionResponse> result = await ChangeAsync("T1", 30m);
+
+        PlanEpicNodeResponse epic = result.Value.Epics.Single(node => node.EpicId == "E1");
+        epic.Rollup.EstimatedHours.ShouldBe(40m);
+        epic.Rollup.AssignedHours.ShouldBe(30m);
+        epic.Stories.Single().Rollup.AssignedHours.ShouldBe(30m);
+        result.Value.Totals.EstimatedHours.ShouldBe(45m);
+    }
+
+    [Fact]
     public async Task Editing_a_task_to_its_current_hours_still_creates_the_next_version_with_equal_from_and_to_hours()
     {
         Result<PlanVersionResponse> result = await ChangeAsync("T1", 20m);

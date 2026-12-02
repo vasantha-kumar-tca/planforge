@@ -29,8 +29,10 @@ internal static class PlanningData
     /// <summary>A plan with one task that nobody can do, so it needs no pool.</summary>
     public static PlanProposal Proposal { get; } = new(
         Blueprint,
-        [new PlanTask("T1", "Build invoices", "Backend", "Go", "GO", 3, 20m, [])],
-        new AllocationResult([], [new UnassignedTask("T1", UnassignedReason.NoQualifiedMember)], []),
+        [new PlanEpic("E1", "Invoicing", null)],
+        [new PlanStory("S1.1", "E1", "Invoices", null)],
+        [new PlanTask("T1", "S1.1", "Build invoices", "Backend", "Go", "GO", 3, 20m, [])],
+        new AllocationResult([], [new UnassignedTask("T1", UnassignedReason.NoQualifiedMember)], [], []),
         new PoolAvailability([], []),
         new AllocationPolicy(0.8m, 4m, 400m),
         8);

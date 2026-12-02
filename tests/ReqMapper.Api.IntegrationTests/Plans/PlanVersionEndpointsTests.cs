@@ -34,7 +34,16 @@ public sealed class PlanVersionEndpointsTests(ReqMapperApiFactory factory) : ICl
         JsonElement task = plan.GetProperty("tasks").EnumerateArray().ShouldHaveSingleItem();
         task.GetProperty("taskId").GetString().ShouldBe("T1");
         task.GetProperty("estimatedHours").GetDecimal().ShouldBe(20m);
-        plan.GetProperty("totals").GetProperty("unassignedTaskCount").GetInt32().ShouldBe(1);
+        task.GetProperty("status").GetString().ShouldBe("SkillGap");
+        task.GetProperty("storyId").GetString().ShouldBe("S1.1");
+        JsonElement totals = plan.GetProperty("totals");
+        totals.GetProperty("unassignedTaskCount").GetInt32().ShouldBe(0);
+        totals.GetProperty("skillGapTaskCount").GetInt32().ShouldBe(1);
+        totals.GetProperty("skillGapHours").GetDecimal().ShouldBe(20m);
+        JsonElement epic = plan.GetProperty("epics").EnumerateArray().ShouldHaveSingleItem();
+        epic.GetProperty("epicId").GetString().ShouldBe("E1");
+        epic.GetProperty("rollup").GetProperty("skillGapHours").GetDecimal().ShouldBe(20m);
+        epic.GetProperty("stories").EnumerateArray().ShouldHaveSingleItem().GetProperty("owner").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
     [Fact]

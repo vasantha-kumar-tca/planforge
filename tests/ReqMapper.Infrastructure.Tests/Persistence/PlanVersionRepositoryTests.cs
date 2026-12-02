@@ -35,6 +35,10 @@ public sealed class PlanVersionRepositoryTests(PostgresDatabaseFixture database)
         // Records compare lists by reference, so the whole content is compared as JSON.
         JsonSerializer.Serialize(loaded.Content).ShouldBe(JsonSerializer.Serialize(content));
         loaded.Content.Tasks[1].DependsOn.ShouldBe(["T1"]);
+        loaded.Content.Epics.Select(epic => epic.Description).ShouldBe(["Customers receive invoices.", null]);
+        loaded.Content.Stories.Select(story => story.StoryId).ShouldBe(["S1.1", "S1.10"]);
+        loaded.Content.Tasks.Select(task => task.StoryId).ShouldBe(["S1.1", "S1.10"]);
+        loaded.Content.Allocation.StoryOwners.ShouldHaveSingleItem().StoryId.ShouldBe("S1.1");
     }
 
     [Fact]
@@ -172,11 +176,14 @@ public sealed class PlanVersionRepositoryTests(PostgresDatabaseFixture database)
         var member = new MemberId(Guid.Parse("c1b2a3d4-0000-4000-8000-000000000001"));
         return new PlanContent(
             PlanningData.Blueprint,
-            [new PlanTask("T1", "Build invoices", "Backend", "C#", "C#", 3, 20m, []), new PlanTask("T2", "Screens", "Frontend", "Angular", "ANGULAR", 2, 12.25m, ["T1"])],
+            [new PlanEpic("E1", "Invoicing", "Customers receive invoices."), new PlanEpic("E2", "Reporting", null)],
+            [new PlanStory("S1.1", "E1", "Create invoices", "One sentence."), new PlanStory("S1.10", "E1", "Invoice screens", null)],
+            [new PlanTask("T1", "S1.1", "Build invoices", "Backend", "C#", "C#", 3, 20m, []), new PlanTask("T2", "S1.10", "Screens", "Frontend", "Angular", "ANGULAR", 2, 12.25m, ["T1"])],
             new AllocationResult(
                 [new Assignment("T1", member, 20m)],
                 [new UnassignedTask("T2", UnassignedReason.InsufficientCapacity)],
-                [new MemberLoad(member, 256m, 20m)]),
+                [new MemberLoad(member, 256m, 20m)],
+                [new StoryOwner("S1.1", member, 20m)]),
             new PoolAvailability([new MemberAvailability(member, [new SkillLevel("C#", 5)], 40m, 0m)], []),
             new AllocationPolicy(0.8m, 4m, 400m),
             8);

@@ -334,6 +334,15 @@ public sealed class PlanAllocatorTests
             .Message.ShouldContain("T1");
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void A_task_without_a_story_is_rejected(string storyId)
+    {
+        Should.Throw<ArgumentException>(() => Allocate(Pool(Person(1, 40m, "Angular")), Task("T1", "Angular", 8m, storyId: storyId)))
+            .Message.ShouldContain("T1");
+    }
+
     [Fact]
     public void A_task_id_used_twice_is_rejected()
     {
@@ -385,5 +394,43 @@ public sealed class PlanAllocatorTests
     public void A_member_listed_twice_is_rejected()
     {
         Should.Throw<ArgumentException>(() => Allocate(Pool(Person(1, 40m, "Angular"), Person(1, 40m, "Rust"))));
+    }
+
+    [Fact]
+    public void Each_story_with_an_assigned_task_gets_the_member_with_most_hours_as_owner()
+    {
+        AllocationResult result = Allocate(
+            Pool(Person(1, 40m, "Angular"), Person(2, 40m, "Rust")),
+            Task("T1", "Angular", 30m, storyId: "S1.1"),
+            Task("T2", "Rust", 8m, storyId: "S1.1"),
+            Task("T3", "Rust", 20m, storyId: "S1.2"));
+
+        result.StoryOwners.ShouldBe([new StoryOwner("S1.1", Id(1), 30m), new StoryOwner("S1.2", Id(2), 20m)]);
+    }
+
+    [Fact]
+    public void A_story_whose_tasks_are_all_unassigned_has_no_owner()
+    {
+        AllocationResult result = Allocate(
+            Pool(Person(1, 40m, "Angular")),
+            Task("T1", "Angular", 8m, storyId: "S1.1"),
+            Task("T2", "Cobol", 8m, storyId: "S1.2"));
+
+        result.StoryOwners.Select(owner => owner.StoryId).ShouldBe(["S1.1"]);
+    }
+
+    [Fact]
+    public void Owning_a_story_does_not_change_the_assignments_or_the_loads()
+    {
+        PoolAvailability pool = Pool(Person(1, 40m, "Angular"), Person(2, 40m, "Angular"));
+        PlanTask[] grouped = [Task("T1", "Angular", 30m, storyId: "S1.1"), Task("T2", "Angular", 30m, storyId: "S1.1")];
+        PlanTask[] spread = [Task("T1", "Angular", 30m, storyId: "S1.1"), Task("T2", "Angular", 30m, storyId: "S2.1")];
+
+        AllocationResult together = Allocate(pool, grouped);
+        AllocationResult apart = Allocate(pool, spread);
+
+        apart.Assignments.ShouldBe(together.Assignments);
+        apart.Loads.ShouldBe(together.Loads);
+        together.Loads.Sum(load => load.AssignedHours).ShouldBe(60m);
     }
 }

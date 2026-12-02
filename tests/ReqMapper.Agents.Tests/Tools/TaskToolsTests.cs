@@ -10,18 +10,50 @@ public sealed class TaskToolsTests
 {
     private static TaskDependencyArgument Task(string key, params string[] dependsOn) => new(key, dependsOn);
 
+    private static StoryArgument Story(string key, params TaskDependencyArgument[] tasks) => new(key, tasks);
+
+    private static EpicArgument Epic(string key, params StoryArgument[] stories) => new(key, stories);
+
+    private static PlanHierarchyCheck Check(params EpicArgument[] epics) => ValidatePlanHierarchyTool.Validate(epics).ShouldBeOfType<PlanHierarchyCheck>();
+
     [Fact]
     public void A_valid_draft_is_reported_valid()
     {
-        TaskGraphCheck check = ValidateTaskGraphTool.Validate([Task("a"), Task("b", "a")]).ShouldBeOfType<TaskGraphCheck>();
+        Check(Epic("e", Story("s1", Task("a")), Story("s2", Task("b", "a")))).Valid.ShouldBeTrue();
+    }
 
-        check.Valid.ShouldBeTrue();
+    [Fact]
+    public void A_task_in_two_stories_is_reported_with_both_stories()
+    {
+        PlanHierarchyCheck check = Check(Epic("e", Story("s1", Task("a")), Story("s2", Task("a"))));
+
+        check.Valid.ShouldBeFalse();
+        TaskInSeveralStories finding = check.TasksInSeveralStories.ShouldHaveSingleItem();
+        finding.TaskKey.ShouldBe("a");
+        finding.StoryKeys.ShouldBe(["s1", "s2"]);
+    }
+
+    [Fact]
+    public void An_empty_story_and_an_empty_epic_are_reported()
+    {
+        PlanHierarchyCheck check = Check(Epic("e1", Story("s1")), Epic("e2"));
+
+        check.EmptyStories.ShouldBe(["s1"]);
+        check.EmptyEpics.ShouldBe(["e2"]);
+    }
+
+    [Fact]
+    public void A_duplicate_epic_story_or_task_key_is_reported()
+    {
+        PlanHierarchyCheck check = Check(Epic("e", Story("s", Task("a"), Task("a"))), Epic("e", Story("s2", Task("b"))), Epic("e3", Story("s2", Task("c"))));
+
+        check.DuplicateKeys.ShouldBe(["e", "s2", "a"], ignoreOrder: true);
     }
 
     [Fact]
     public void A_draft_with_a_cycle_and_an_unknown_dependency_reports_both()
     {
-        TaskGraphCheck check = ValidateTaskGraphTool.Validate([Task("a", "b"), Task("b", "a", "ghost")]).ShouldBeOfType<TaskGraphCheck>();
+        PlanHierarchyCheck check = Check(Epic("e", Story("s", Task("a", "b"), Task("b", "a", "ghost"))));
 
         check.Valid.ShouldBeFalse();
         check.Cycles.ShouldNotBeEmpty();
@@ -31,62 +63,52 @@ public sealed class TaskToolsTests
     [Fact]
     public void A_task_without_a_dependency_list_has_no_dependencies()
     {
-        ValidateTaskGraphTool.Validate([new TaskDependencyArgument("a", null)]).ShouldBeOfType<TaskGraphCheck>().Valid.ShouldBeTrue();
+        Check(Epic("e", Story("s", new TaskDependencyArgument("a", null)))).Valid.ShouldBeTrue();
     }
 
     [Fact]
-    public void No_tasks_returns_an_error_result_not_an_exception()
-    {
-        ValidateTaskGraphTool.Validate(null).ShouldBeOfType<ToolError>().Error.ShouldContain("at least one");
-        ValidateTaskGraphTool.Validate([]).ShouldBeOfType<ToolError>();
-    }
-
-    [Fact]
-    public void Too_many_tasks_return_an_error_result()
+    public void Too_many_tasks_are_reported_as_over_the_limit()
     {
         TaskDependencyArgument[] tasks = [.. Enumerable.Range(1, 61).Select(number => Task($"k{number}"))];
 
-        ValidateTaskGraphTool.Validate(tasks).ShouldBeOfType<ToolError>().Error.ShouldContain("60");
+        Check(Epic("e", Story("s", tasks))).OverLimits.ShouldHaveSingleItem().ShouldContain("61 tasks");
     }
 
     [Fact]
-    public void A_task_with_a_blank_key_returns_an_error_result()
+    public void No_epics_returns_an_error_result_not_an_exception()
     {
-        ValidateTaskGraphTool.Validate([Task(" ")]).ShouldBeOfType<ToolError>().Error.ShouldContain("taskKey");
+        ValidatePlanHierarchyTool.Validate(null).ShouldBeOfType<ToolError>().Error.ShouldContain("at least one");
+        ValidatePlanHierarchyTool.Validate([]).ShouldBeOfType<ToolError>();
     }
 
     [Theory]
-    [InlineData("""[{"taskKey":null,"dependsOn":[]}]""")]
-    [InlineData("""[{"dependsOn":[]}]""")]
-    [InlineData("""[null]""")]
-    public void A_null_key_or_null_task_returns_an_error_result_not_an_exception(string tasksJson)
+    [InlineData("""[{"epicKey":" ","stories":[]}]""", "epicKey")]
+    [InlineData("""[{"stories":[]}]""", "epicKey")]
+    [InlineData("""[null]""", "epicKey")]
+    [InlineData("""[{"epicKey":"e","stories":[{"tasks":[]}]}]""", "storyKey")]
+    [InlineData("""[{"epicKey":"e","stories":[null]}]""", "storyKey")]
+    [InlineData("""[{"epicKey":"e","stories":[{"storyKey":"s","tasks":[{"dependsOn":[]}]}]}]""", "taskKey")]
+    [InlineData("""[{"epicKey":"e","stories":[{"storyKey":"s","tasks":[null]}]}]""", "taskKey")]
+    [InlineData("""[{"epicKey":"e","stories":[{"storyKey":"s","tasks":[{"taskKey":"a","dependsOn":[null]}]}]}]""", "dependsOn")]
+    [InlineData("""[{"epicKey":"e","stories":[{"storyKey":"s","tasks":[{"taskKey":"a","dependsOn":[" "]}]}]}]""", "dependsOn")]
+    public void An_unusable_argument_returns_an_error_result_naming_the_rule_not_an_exception(string epicsJson, string rule)
     {
-        IReadOnlyList<TaskDependencyArgument> tasks = JsonSerializer.Deserialize<List<TaskDependencyArgument>>(tasksJson, JsonSerializerOptions.Web).ShouldNotBeNull();
+        IReadOnlyList<EpicArgument> epics = JsonSerializer.Deserialize<List<EpicArgument>>(epicsJson, JsonSerializerOptions.Web).ShouldNotBeNull();
 
-        ValidateTaskGraphTool.Validate(tasks).ShouldBeOfType<ToolError>().Error.ShouldContain("taskKey");
-    }
-
-    [Theory]
-    [InlineData("""[{"taskKey":"a","dependsOn":[null]}]""")]
-    [InlineData("""[{"taskKey":"a","dependsOn":[" "]}]""")]
-    public void A_null_or_blank_dependency_returns_an_error_result_not_an_exception(string tasksJson)
-    {
-        IReadOnlyList<TaskDependencyArgument> tasks = JsonSerializer.Deserialize<List<TaskDependencyArgument>>(tasksJson, JsonSerializerOptions.Web).ShouldNotBeNull();
-
-        ValidateTaskGraphTool.Validate(tasks).ShouldBeOfType<ToolError>().Error.ShouldContain("dependsOn");
+        ValidatePlanHierarchyTool.Validate(epics).ShouldBeOfType<ToolError>().Error.ShouldContain(rule);
     }
 
     [Fact]
-    public async Task The_model_can_call_validate_task_graph_with_json_arguments()
+    public async Task The_model_can_call_validate_plan_hierarchy_with_json_arguments()
     {
-        AIFunction tool = ValidateTaskGraphTool.Create();
-        string json = """{"tasks":[{"taskKey":"a","dependsOn":["b"]},{"taskKey":"b","dependsOn":["a"]}]}""";
+        AIFunction tool = ValidatePlanHierarchyTool.Create();
+        string json = """{"epics":[{"epicKey":"e","stories":[{"storyKey":"s","tasks":[{"taskKey":"a","dependsOn":["b"]},{"taskKey":"b","dependsOn":["a"]}]}]}]}""";
         var arguments = new AIFunctionArguments(JsonSerializer.Deserialize<Dictionary<string, object?>>(json));
 
         object? result = await tool.InvokeAsync(arguments, TestContext.Current.CancellationToken);
 
         JsonSerializer.Serialize(result).ShouldContain("cycles");
-        tool.Name.ShouldBe("validate_task_graph");
+        tool.Name.ShouldBe("validate_plan_hierarchy");
     }
 
     [Fact]

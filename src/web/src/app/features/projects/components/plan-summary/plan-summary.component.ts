@@ -31,6 +31,13 @@ export class PlanSummaryComponent {
         icon: 'warning',
       });
     }
+    if (totals.skillGapTaskCount > 0) {
+      items.push({
+        key: 'skill-gap',
+        text: formatCount(totals.skillGapTaskCount, 'skill gap', 'skill gaps'),
+        icon: 'warning',
+      });
+    }
     items.push({
       key: 'hours',
       text: `${String(totals.estimatedHours)} h estimated`,

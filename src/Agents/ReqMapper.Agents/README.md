@@ -20,7 +20,7 @@ Available now:
 - The `SolutionArchitect` agent proposes the technology blueprint. It pauses the run for the user's
   decision, then `ResumeWithBlueprintDecisionAsync` continues it. `RetryFailedRunAsync` re-runs a
   failed step from the latest checkpoint.
-- After approval the `TaskDecomposer` agent (keyed `IChatClient` required, else `LlmNotConfigured`) breaks the blueprint into tasks. C# verifies them (one repair round), then `IPlanAllocator` assigns them within capacity and the run ends with `PlanProposed`. The host passes `StartPlanning.Policy` and `ProjectWeeks`. Topology version is 3.
+- After approval the `TaskDecomposer` agent (keyed `IChatClient` required, else `LlmNotConfigured`) breaks the blueprint into epics, stories and tasks (nested answer). C# verifies them (one repair round), then `IPlanAllocator` assigns them within capacity and the run ends with `PlanProposed`. A plan is a hierarchy: `PlanProposal` holds `Epics` (`E1`), `Stories` (`S1.2`, each in one epic) and `Tasks` (`T3`, each in one story). The host passes `StartPlanning.Policy` and `ProjectWeeks`. Topology version is 4.
 - Two in-process tools, `ListPoolSkillsTool` and `CountSkillHoldersTool`, let the architect read
   the pool's skills and holder counts.
 - For the blueprint step the host must also register `IResourcePoolSource` and `ISkillAliasSource`
@@ -75,7 +75,7 @@ The host calls these; the Application layer never sees Agent Framework types.
   explanations and review.
 - `ISkillAliasSuggester`: proposes skill alias groups for the user to confirm and returns `AliasSuggestions`.
 - `ISkillHolderCounter`: counts the pool members who hold each skill, with each confirmed alias group counted as one skill.
-- `IPlanAllocator`: assigns tasks to pool members within capacity. It is pure C# with no model call, so the host can call it on demand (for example when a user edits an estimate). It throws `ArgumentException` for an invalid request.
+- `IPlanAllocator`: assigns tasks to pool members within capacity. It is pure C# with no model call, so the host can call it on demand (for example when a user edits an estimate). It throws `ArgumentException` for an invalid request, for example a task with a blank `StoryId`. After the capacity rule it names the owner of each story (`AllocationResult.StoryOwners`): the member with the most assigned hours in the story, then the one with more of its tasks, then the lowest member id. Owning a story uses no capacity, and a story with no assigned task has no owner.
 - `IWhatIfParser` (planned): turns a What-If sentence into a structured change set that C# then checks.
 
 ## Options

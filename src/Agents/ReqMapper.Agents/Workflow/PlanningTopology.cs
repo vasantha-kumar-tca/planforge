@@ -11,9 +11,9 @@ internal static class PlanningTopology
     /// <summary>
     /// The current version. Version 1 was the analysis stage alone. Version 2 adds the Solution Architect, the
     /// blueprint review port, the decision step and the retry port. Version 3 adds the Task Decomposer and the capacity
-    /// allocator after the decision step.
+    /// allocator after the decision step. Version 4 changes the Task Decomposer's answer and the breakdown message to epics, stories and tasks.
     /// </summary>
-    public const int Version = 3;
+    public const int Version = 4;
 
     /// <summary>The scope of state that several executors share. Every reader and writer must name it.</summary>
     public const string SharedStateScope = "planning";

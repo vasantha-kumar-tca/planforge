@@ -43,6 +43,11 @@ internal static class AllocationRequestValidator
 
         foreach (PlanTask task in tasks)
         {
+            if (string.IsNullOrWhiteSpace(task.StoryId))
+            {
+                throw new ArgumentException($"Task '{task.TaskId}' must belong to a story.", nameof(tasks));
+            }
+
             if (task.EstimatedHours <= 0m)
             {
                 throw new ArgumentException($"Task '{task.TaskId}' must have an estimate above 0 hours.", nameof(tasks));

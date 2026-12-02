@@ -22,10 +22,10 @@ internal sealed class TaskDecomposerStep(PromptLibrary prompts, AgentStepRunner 
     private const string ErrorsBlockName = "verification_errors";
 
     /// <summary>
-    /// Asks the model for a task breakdown. <paramref name="previousErrors"/> is empty on the first round; on the repair
+    /// Asks the model for an epic, story and task breakdown. <paramref name="previousErrors"/> is empty on the first round; on the repair
     /// round it lists what the verifier found wrong. Client exceptions propagate to the caller, who owns them.
     /// </summary>
-    public Task<AgentStepResult<TaskBreakdownProposal>> ProposeAsync(
+    public Task<AgentStepResult<PlanHierarchyProposal>> ProposeAsync(
         IChatClient client,
         TechBlueprint blueprint,
         RequirementsDigest digest,
@@ -41,14 +41,14 @@ internal sealed class TaskDecomposerStep(PromptLibrary prompts, AgentStepRunner 
         ArgumentNullException.ThrowIfNull(policy);
         ArgumentNullException.ThrowIfNull(previousErrors);
 
-        AgentStep<TaskBreakdownProposal> step = new(
+        AgentStep<PlanHierarchyProposal> step = new(
             AgentNames.TaskDecomposer,
             client,
             Instructions(policy),
             UserMessage(blueprint, digest, previousErrors),
-            AgentsJsonContext.Default.TaskBreakdownProposal)
+            AgentsJsonContext.Default.PlanHierarchyProposal)
         {
-            Tools = [ListSkillVocabularyTool.Create(vocabulary), ValidateTaskGraphTool.Create()],
+            Tools = [ListSkillVocabularyTool.Create(vocabulary), ValidatePlanHierarchyTool.Create()],
         };
 
         return runner.RunAsync(step, cancellationToken);
@@ -59,12 +59,15 @@ internal sealed class TaskDecomposerStep(PromptLibrary prompts, AgentStepRunner 
             AgentNames.TaskDecomposer,
             new Dictionary<string, string>
             {
-                ["max_tasks"] = Text(TaskBreakdownVerifier.MaxTasks),
-                ["max_title_characters"] = Text(TaskBreakdownVerifier.MaxTitleLength),
-                ["min_proficiency"] = Text(TaskBreakdownVerifier.MinProficiency),
-                ["max_proficiency"] = Text(TaskBreakdownVerifier.MaxProficiency),
+                ["max_epics"] = Text(PlanHierarchyVerifier.MaxEpics),
+                ["max_stories"] = Text(PlanHierarchyVerifier.MaxStories),
+                ["max_tasks"] = Text(PlanHierarchyVerifier.MaxTasks),
+                ["max_description_characters"] = Text(PlanHierarchyVerifier.MaxDescriptionLength),
+                ["max_title_characters"] = Text(PlanHierarchyVerifier.MaxTitleLength),
+                ["min_proficiency"] = Text(PlanHierarchyVerifier.MinProficiency),
+                ["max_proficiency"] = Text(PlanHierarchyVerifier.MaxProficiency),
                 ["max_task_hours"] = policy.MaxTaskHours.ToString(CultureInfo.InvariantCulture),
-                ["max_decimals"] = Text(TaskBreakdownVerifier.MaxHourDecimals),
+                ["max_decimals"] = Text(PlanHierarchyVerifier.MaxHourDecimals),
             });
 
     internal static string UserMessage(TechBlueprint blueprint, RequirementsDigest digest, IReadOnlyList<string> previousErrors)

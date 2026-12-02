@@ -1,4 +1,16 @@
 namespace ReqMapper.Application.Models.Plans;
 
-/// <summary>Hour sums over the whole plan, so the page does not add them up.</summary>
-public sealed record PlanTotalsResponse(decimal EstimatedHours, decimal AssignedHours, decimal UnassignedHours, int UnassignedTaskCount);
+/// <summary>
+/// Counts and hour sums over the whole plan, so the page does not add them up. Each task is exactly one of
+/// assigned, unassigned or skill gap, so <c>EstimatedHours = AssignedHours + UnassignedHours + SkillGapHours</c>.
+/// </summary>
+public sealed record PlanTotalsResponse(
+    int EpicCount,
+    int StoryCount,
+    int TaskCount,
+    decimal EstimatedHours,
+    decimal AssignedHours,
+    decimal UnassignedHours,
+    decimal SkillGapHours,
+    int UnassignedTaskCount,
+    int SkillGapTaskCount);

@@ -25,8 +25,10 @@ internal static class PlanningUpdates
     /// <summary>A plan with one unassigned task and an empty pool: enough for the job to store as version 1.</summary>
     public static PlanProposal Proposal { get; } = new(
         Blueprint,
-        [new PlanTask("T1", "Build invoices", "Backend", "C#", "C#", 3, 20m, [])],
-        new AllocationResult([], [new UnassignedTask("T1", UnassignedReason.NoQualifiedMember)], []),
+        [new PlanEpic("E1", "Invoicing", null)],
+        [new PlanStory("S1.1", "E1", "Invoices", null)],
+        [new PlanTask("T1", "S1.1", "Build invoices", "Backend", "C#", "C#", 3, 20m, [])],
+        new AllocationResult([], [new UnassignedTask("T1", UnassignedReason.NoQualifiedMember)], [], []),
         new PoolAvailability([], []),
         Policy,
         9);

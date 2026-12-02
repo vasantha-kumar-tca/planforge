@@ -49,7 +49,8 @@ internal static class CapacityAllocator
             [.. unassigned.OrderBy(u => u.TaskId, StringComparer.Ordinal)],
             [.. pool.Members
                 .OrderBy(member => OrdinalKey(member.MemberId), StringComparer.Ordinal)
-                .Select(member => new MemberLoad(member.MemberId, available[member.MemberId], available[member.MemberId] - free[member.MemberId]))]);
+                .Select(member => new MemberLoad(member.MemberId, available[member.MemberId], available[member.MemberId] - free[member.MemberId]))],
+            []); // Story owners are left empty here; PlanAllocator fills them in.
     }
 
     private static Dictionary<MemberId, int> CountQualifications(

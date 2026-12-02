@@ -14,11 +14,14 @@ public sealed class PlanContractsTests
         var member = new MemberId(Guid.Parse("11111111-1111-1111-1111-111111111111"));
         var proposal = new PlanProposal(
             new TechBlueprint([]),
-            [new PlanTask("T1", "Build API", "Backend", "C#", "csharp", 3, 40m, [])],
+            [new PlanEpic("E1", "Billing", "Invoices and payments.")],
+            [new PlanStory("S1.1", "E1", "Invoice API", null)],
+            [new PlanTask("T1", "S1.1", "Build API", "Backend", "C#", "csharp", 3, 40m, [])],
             new AllocationResult(
                 [new Assignment("T1", member, 40m)],
                 [new UnassignedTask("T2", UnassignedReason.InsufficientCapacity)],
-                [new MemberLoad(member, 100m, 40m)]),
+                [new MemberLoad(member, 100m, 40m)],
+                [new StoryOwner("S1.1", member, 40m)]),
             new PoolAvailability(
                 [new MemberAvailability(member, [new SkillLevel("csharp", 4)], 40m, 0m)],
                 [new ConfirmedAliasGroup("csharp", ["csharp", "c#"])]),
@@ -30,6 +33,10 @@ public sealed class PlanContractsTests
         Assert.NotNull(restored);
         Assert.Equal(member, restored.Allocation.Assignments[0].MemberId);
         Assert.Equal(40m, restored.Tasks[0].EstimatedHours);
+        Assert.Equal("S1.1", restored.Tasks[0].StoryId);
+        Assert.Equal(new PlanEpic("E1", "Billing", "Invoices and payments."), restored.Epics[0]);
+        Assert.Equal(new PlanStory("S1.1", "E1", "Invoice API", null), restored.Stories[0]);
+        Assert.Equal(new StoryOwner("S1.1", member, 40m), restored.Allocation.StoryOwners[0]);
         Assert.Equal(UnassignedReason.InsufficientCapacity, restored.Allocation.Unassigned[0].Reason);
         Assert.Equal(0.85m, restored.Policy.CapacityCeiling);
         Assert.Equal(["csharp", "c#"], restored.Pool.AliasGroups[0].SkillKeys);

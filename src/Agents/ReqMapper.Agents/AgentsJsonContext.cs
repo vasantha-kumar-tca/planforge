@@ -19,7 +19,7 @@ namespace ReqMapper.Agents;
 [JsonSerializable(typeof(BlueprintProposal))]
 [JsonSerializable(typeof(ChunkAnalysis))]
 [JsonSerializable(typeof(DecomposerBlueprint))]
-[JsonSerializable(typeof(TaskBreakdownProposal))]
+[JsonSerializable(typeof(PlanHierarchyProposal))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(string[]))]
 internal sealed partial class AgentsJsonContext : JsonSerializerContext;

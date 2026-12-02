@@ -56,6 +56,7 @@ export interface PlanTotals {
   readonly assignedHours: number;
   readonly unassignedHours: number;
   readonly unassignedTaskCount: number;
+  readonly skillGapTaskCount: number;
 }
 
 /** `PlanVersionResponse`: every number in it was computed by the API, none by the UI. */

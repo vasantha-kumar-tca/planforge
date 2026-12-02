@@ -27,6 +27,6 @@ internal sealed class CapacityAllocatorExecutor(IPlanAllocator allocator, IResou
 
         await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.AllocatingCapacity, agentName: null, StepCount, StepCount), cancellationToken);
         await context.YieldOutputAsync(
-            new PlanProposal(message.Blueprint, message.Tasks, allocation, availability, run.Policy, run.ProjectWeeks), cancellationToken);
+            new PlanProposal(message.Blueprint, message.Epics, message.Stories, message.Tasks, allocation, availability, run.Policy, run.ProjectWeeks), cancellationToken);
     }
 }

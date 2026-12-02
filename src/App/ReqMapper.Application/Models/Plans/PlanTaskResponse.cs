@@ -1,8 +1,9 @@
 namespace ReqMapper.Application.Models.Plans;
 
 /// <summary>
-/// A task of the plan with who works on it. A task is split when it has more than one assignment; it is
-/// unassigned when it has none, and then <paramref name="UnassignedReason"/> says why.
+/// A task of the plan with who works on it and where it sits in the tree. A task is split when it has more than
+/// one assignment; it is unassigned when it has none, and then <paramref name="UnassignedReason"/> says why.
+/// <paramref name="Status"/> is the <see cref="PlanTaskStatus"/> name.
 /// </summary>
 public sealed record PlanTaskResponse(
     string TaskId,
@@ -13,4 +14,7 @@ public sealed record PlanTaskResponse(
     decimal EstimatedHours,
     IReadOnlyList<string> DependsOn,
     IReadOnlyList<TaskAssignmentResponse> Assignments,
-    string? UnassignedReason);
+    string? UnassignedReason,
+    string StoryId,
+    string EpicId,
+    string Status);

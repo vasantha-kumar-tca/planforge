@@ -1,7 +1,8 @@
 namespace ReqMapper.Agents.Abstractions.Planning;
 
-/// <summary>One technical task of the plan.</summary>
+/// <summary>One technical task of the plan. A task belongs to exactly one story.</summary>
 /// <param name="TaskId">The identifier of the task within the plan, for example <c>T3</c>.</param>
+/// <param name="StoryId">The story the task belongs to.</param>
 /// <param name="Title">A short title.</param>
 /// <param name="Layer">The layer of the system the task belongs to.</param>
 /// <param name="SkillName">The skill the task needs, as a person reads it.</param>
@@ -11,6 +12,7 @@ namespace ReqMapper.Agents.Abstractions.Planning;
 /// <param name="DependsOn">The identifiers of the tasks that must finish first.</param>
 public sealed record PlanTask(
     string TaskId,
+    string StoryId,
     string Title,
     string Layer,
     string SkillName,

@@ -7,6 +7,7 @@ const totals: PlanTotals = {
   assignedHours: 40,
   unassignedHours: 0,
   unassignedTaskCount: 0,
+  skillGapTaskCount: 0,
 };
 
 describe('PlanSummaryComponent', () => {
@@ -40,6 +41,26 @@ describe('PlanSummaryComponent', () => {
 
     expect(texts(root)).toEqual(['3 tasks', '2 unassigned', '40 h estimated']);
     expect(root.querySelectorAll('.gap')).toHaveLength(1);
+  });
+
+  it('flags skill-gap tasks without an unassigned item when they are the only unplaced work', async () => {
+    const root = await render(3, { ...totals, skillGapTaskCount: 2 });
+
+    expect(texts(root)).toEqual(['3 tasks', '2 skill gaps', '40 h estimated']);
+    expect(root.querySelectorAll('.gap')).toHaveLength(1);
+  });
+
+  it('says 1 skill gap in the singular', async () => {
+    const root = await render(3, { ...totals, skillGapTaskCount: 1 });
+
+    expect(texts(root)[1]).toBe('1 skill gap');
+  });
+
+  it('shows unassigned, then skill gaps, then hours when both are present', async () => {
+    const root = await render(5, { ...totals, unassignedTaskCount: 1, skillGapTaskCount: 2 });
+
+    expect(texts(root)).toEqual(['5 tasks', '1 unassigned', '2 skill gaps', '40 h estimated']);
+    expect(root.querySelectorAll('.gap')).toHaveLength(2);
   });
 
   it('says when the plan is being updated', async () => {

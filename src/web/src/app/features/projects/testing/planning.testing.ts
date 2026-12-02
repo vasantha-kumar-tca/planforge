@@ -91,7 +91,13 @@ export function planVersion(overrides: Partial<PlanVersion> = {}): PlanVersion {
         utilisationPercent: null,
       }),
     ],
-    totals: { estimatedHours: 46, assignedHours: 36, unassignedHours: 10, unassignedTaskCount: 1 },
+    totals: {
+      estimatedHours: 46,
+      assignedHours: 36,
+      unassignedHours: 10,
+      unassignedTaskCount: 1,
+      skillGapTaskCount: 0,
+    },
     ...overrides,
   };
 }

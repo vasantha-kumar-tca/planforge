@@ -11,7 +11,7 @@ namespace ReqMapper.Application.Helpers.Plans;
 /// <summary>
 /// Turns a stored plan version into its response. Member names are looked up now, not stored, so a renamed member
 /// shows the new name and a deleted one shows none. Every figure comes from the stored allocation; nothing is
-/// recomputed here except the display percentage.
+/// recomputed here except the display percentage. The tree and its roll-ups come from <see cref="PlanBreakdownBuilder"/>.
 /// </summary>
 public sealed class PlanVersionPresenter(ITeamMemberRepository members)
 {
@@ -27,7 +27,8 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members)
         IReadOnlyList<TeamMember> team = await members.ListAsync(cancellationToken);
         Dictionary<Guid, string> names = team.ToDictionary(member => member.Id.Value, member => member.Name);
 
-        List<PlanTaskResponse> tasks = [.. content.Tasks.Select(task => ViewTask(task, content.Allocation, names))];
+        Dictionary<string, PlanStory> stories = content.Stories.ToDictionary(story => story.StoryId);
+        List<ClassifiedTask> classified = [.. content.Tasks.Select(task => TaskStatusClassifier.Classify(task, content.Allocation))];
 
         return new PlanVersionResponse(
             version.Id.Value,
@@ -41,27 +42,34 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members)
                 ? null
                 : new EstimateChangeResponse(version.EstimateChange.TaskId, version.EstimateChange.FromHours, version.EstimateChange.ToHours),
             new AllocationPolicyResponse(content.Policy.CapacityCeiling, content.Policy.MinimumSplitHours, content.Policy.MaxTaskHours),
-            tasks,
+            [.. classified.Select(task => ViewTask(task, stories[task.Task.StoryId].EpicId, names))],
             [.. content.Pool.Members.Select(member => ViewMember(member, content.Allocation, names))],
-            Totals(tasks));
+            Totals(content, classified),
+            PlanBreakdownBuilder.Build(content, classified, PlanBreakdownFilter.None, names));
     }
 
     // A version is always based on the one just before it, so its number says which one that is.
     private static int? BasedOnNumber(PlanVersion version) => version.BasedOnVersionId is null ? null : version.Number - 1;
 
-    private static PlanTaskResponse ViewTask(PlanTask task, AllocationResult allocation, Dictionary<Guid, string> names) => new(
-        task.TaskId,
-        task.Title,
-        task.Layer,
-        task.SkillName,
-        task.MinimumProficiency,
-        task.EstimatedHours,
-        task.DependsOn,
-        [.. allocation.Assignments
-            .Where(assignment => assignment.TaskId == task.TaskId)
-            .Select(assignment => new TaskAssignmentResponse(
+    private static PlanTaskResponse ViewTask(ClassifiedTask classified, string epicId, Dictionary<Guid, string> names)
+    {
+        PlanTask task = classified.Task;
+
+        return new PlanTaskResponse(
+            task.TaskId,
+            task.Title,
+            task.Layer,
+            task.SkillName,
+            task.MinimumProficiency,
+            task.EstimatedHours,
+            task.DependsOn,
+            [.. classified.Assignments.Select(assignment => new TaskAssignmentResponse(
                 assignment.MemberId.Value, NameOf(assignment.MemberId, names), assignment.Hours))],
-        allocation.Unassigned.FirstOrDefault(unassigned => unassigned.TaskId == task.TaskId)?.Reason.ToString());
+            classified.UnassignedReason?.ToString(),
+            task.StoryId,
+            epicId,
+            classified.Status.ToString());
+    }
 
     private static MemberUtilisationResponse ViewMember(MemberAvailability member, AllocationResult allocation, Dictionary<Guid, string> names)
     {
@@ -79,13 +87,20 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members)
             available > 0m ? Math.Round(assigned / available * Hundred, PercentDecimals) : null);
     }
 
-    private static PlanTotalsResponse Totals(IReadOnlyList<PlanTaskResponse> tasks)
+    private static PlanTotalsResponse Totals(PlanContent content, IReadOnlyList<ClassifiedTask> classified)
     {
-        List<PlanTaskResponse> unassigned = [.. tasks.Where(task => task.Assignments.Count == 0)];
-        decimal estimated = tasks.Sum(task => task.EstimatedHours);
-        decimal unassignedHours = unassigned.Sum(task => task.EstimatedHours);
+        PlanRollupResponse all = PlanRollupCalculator.Rollup(classified);
 
-        return new PlanTotalsResponse(estimated, estimated - unassignedHours, unassignedHours, unassigned.Count);
+        return new PlanTotalsResponse(
+            content.Epics.Count,
+            content.Stories.Count,
+            all.TaskCount,
+            all.EstimatedHours,
+            all.AssignedHours,
+            all.UnassignedHours,
+            all.SkillGapHours,
+            all.UnassignedTaskCount,
+            all.SkillGapTaskCount);
     }
 
     private static string? NameOf(Agents.Abstractions.Matching.MemberId member, Dictionary<Guid, string> names) =>

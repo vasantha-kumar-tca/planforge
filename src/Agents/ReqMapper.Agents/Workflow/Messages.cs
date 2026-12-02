@@ -63,8 +63,11 @@ internal sealed record TaskBreakdownRequest(TechBlueprint Blueprint, Requirement
 
 /// <summary>The tasks are verified: asks the allocator to assign them.</summary>
 /// <param name="Blueprint">The approved blueprint.</param>
+/// <param name="Epics">The epics.</param>
+/// <param name="Stories">The stories, each in one epic.</param>
 /// <param name="Tasks">The verified tasks, with ids and dependencies assigned by C#.</param>
-internal sealed record TaskBreakdown(TechBlueprint Blueprint, IReadOnlyList<PlanTask> Tasks);
+internal sealed record TaskBreakdown(
+    TechBlueprint Blueprint, IReadOnlyList<PlanEpic> Epics, IReadOnlyList<PlanStory> Stories, IReadOnlyList<PlanTask> Tasks);
 
 /// <summary>The blueprint is verified and waits for the user. It goes to the review port, which pauses the run.</summary>
 /// <param name="Blueprint">The proposed blueprint.</param>

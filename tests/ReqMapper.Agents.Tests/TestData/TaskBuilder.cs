@@ -33,10 +33,20 @@ internal static class TaskBuilder
         params string[] dependsOn) =>
         new(key, $"Task {key}", layer, skill, proficiency, hours, dependsOn);
 
-    public static TaskBreakdownProposal Proposal(params ProposedTask[] tasks) => new(tasks);
+    /// <summary>One epic holding one story that holds <paramref name="tasks"/>.</summary>
+    public static PlanHierarchyProposal Proposal(params ProposedTask[] tasks) => Tree(Epic("e1", Story("s1", tasks)));
 
-    public static TaskBreakdownVerification Verify(params ProposedTask[] tasks) =>
-        TaskBreakdownVerifier.Verify(Proposal(tasks), Blueprint, Vocabulary, Policy);
+    public static ProposedEpic Epic(string key, params ProposedStory[] stories) => new(key, $"Epic {key}", null, stories);
+
+    public static ProposedStory Story(string key, params ProposedTask[] tasks) => new(key, $"Story {key}", null, tasks);
+
+    public static PlanHierarchyProposal Tree(params ProposedEpic[] epics) => new(epics);
+
+    public static PlanHierarchyVerification VerifyTree(params ProposedEpic[] epics) =>
+        PlanHierarchyVerifier.Verify(Tree(epics), Blueprint, Vocabulary, Policy);
+
+    public static PlanHierarchyVerification Verify(params ProposedTask[] tasks) =>
+        PlanHierarchyVerifier.Verify(Proposal(tasks), Blueprint, Vocabulary, Policy);
 
     private static TechChoice Choice(string layer, string technology, string skill) =>
         new(layer, technology, skill, PoolBuilder.Key(skill), OriginTag.PoolAligned, 1, false, "Because.", [], null);
