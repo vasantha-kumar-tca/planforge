@@ -13,6 +13,7 @@ COPY src/Agents/ReqMapper.Agents.Abstractions/*.csproj src/Agents/ReqMapper.Agen
 COPY src/Agents/ReqMapper.Agents/*.csproj src/Agents/ReqMapper.Agents/
 COPY src/Agents/ReqMapper.Agents.Presentation/*.csproj src/Agents/ReqMapper.Agents.Presentation/
 COPY src/App/ReqMapper.Domain/*.csproj src/App/ReqMapper.Domain/
+COPY src/App/ReqMapper.Application.Contracts/*.csproj src/App/ReqMapper.Application.Contracts/
 COPY src/App/ReqMapper.Application/*.csproj src/App/ReqMapper.Application/
 COPY src/App/ReqMapper.Infrastructure/*.csproj src/App/ReqMapper.Infrastructure/
 COPY src/App/ReqMapper.Api/*.csproj src/App/ReqMapper.Api/
