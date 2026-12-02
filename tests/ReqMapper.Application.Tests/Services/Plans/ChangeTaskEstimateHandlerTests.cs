@@ -2,18 +2,21 @@ using Microsoft.Extensions.Time.Testing;
 using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
+using ReqMapper.Application.Contracts.Repositories.Projects;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
 using ReqMapper.Application.Helpers.Plans;
 using ReqMapper.Application.Models.Plans;
 using ReqMapper.Application.Services.Plans;
 using ReqMapper.Application.Tests.TestData;
 using ReqMapper.Domain.Planning;
+using ReqMapper.Domain.Projects;
 using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Application.Tests.Services.Plans;
 
 public sealed class ChangeTaskEstimateHandlerTests
 {
+    private readonly IProjectRepository _projects = Substitute.For<IProjectRepository>();
     private readonly IPlanVersionRepository _plans = Substitute.For<IPlanVersionRepository>();
     private readonly IPlanAllocator _allocator = Substitute.For<IPlanAllocator>();
     private readonly FakeTimeProvider _time = new(ProjectBuilder.Now.AddDays(1));
@@ -26,8 +29,9 @@ public sealed class ChangeTaskEstimateHandlerTests
         _plans.NextNumberAsync(_stored.Version.ProjectId, Arg.Any<CancellationToken>()).Returns(2);
         _plans.TryAddAsync(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>(), Arg.Any<CancellationToken>()).Returns(true);
         _allocator.Allocate(Arg.Any<AllocationRequest>()).Returns(_stored.Content.Allocation);
+        _projects.FindAsync(_stored.Version.ProjectId, Arg.Any<CancellationToken>()).Returns(ProjectBuilder.Valid());
         _handler = new ChangeTaskEstimateHandler(
-            _plans, _allocator, new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>()), _time);
+            _projects, _plans, _allocator, new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>()), _time);
     }
 
     [Fact]
@@ -52,6 +56,20 @@ public sealed class ChangeTaskEstimateHandlerTests
         seen.ProjectWeeks.ShouldBe(8);
         await _plans.Received(1).TryAddAsync(
             Arg.Is<PlanVersion>(version => version.Number == 2 && version.BasedOnVersionId == _stored.Version.Id),
+            Arg.Any<PlanContent>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Editing_a_task_to_its_current_hours_still_creates_the_next_version_with_equal_from_and_to_hours()
+    {
+        Result<PlanVersionResponse> result = await ChangeAsync("T1", 20m);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Number.ShouldBe(2);
+        result.Value.EstimateChange.ShouldBe(new EstimateChangeResponse("T1", 20m, 20m));
+        await _plans.Received(1).TryAddAsync(
+            Arg.Is<PlanVersion>(version => version.Number == 2),
             Arg.Any<PlanContent>(),
             Arg.Any<CancellationToken>());
     }
@@ -117,6 +135,19 @@ public sealed class ChangeTaskEstimateHandlerTests
     }
 
     [Fact]
+    public async Task A_missing_or_other_owners_project_is_project_not_found_before_any_version_lookup()
+    {
+        Guid unknownProjectId = Guid.NewGuid();
+
+        Result<PlanVersionResponse> result = await _handler.HandleAsync(
+            new ChangeTaskEstimateCommand(unknownProjectId, _stored.Version.Id.Value, "T1", 5m),
+            TestContext.Current.CancellationToken);
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(ProjectErrors.ProjectNotFound);
+        await _plans.DidNotReceiveWithAnyArgs().FindAsync(default, default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task A_version_that_is_not_the_latest_is_stale()
     {
         _plans.NextNumberAsync(_stored.Version.ProjectId, Arg.Any<CancellationToken>()).Returns(3);
@@ -124,7 +155,7 @@ public sealed class ChangeTaskEstimateHandlerTests
         Result<PlanVersionResponse> result = await ChangeAsync("T1", 5m);
 
         result.Errors.ShouldHaveSingleItem().ShouldBe(PlanVersionErrors.VersionStale);
-        _allocator.DidNotReceiveWithAnyArgs().Allocate(default!);
+        _allocator.DidNotReceive().Allocate(Arg.Any<AllocationRequest>());
     }
 
     [Fact]

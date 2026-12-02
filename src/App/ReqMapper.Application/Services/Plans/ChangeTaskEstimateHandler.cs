@@ -2,7 +2,9 @@ using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
+using ReqMapper.Application.Contracts.Repositories.Projects;
 using ReqMapper.Application.Helpers.Plans;
+using ReqMapper.Application.Helpers.Projects;
 using ReqMapper.Application.Models.Plans;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
@@ -13,11 +15,13 @@ namespace ReqMapper.Application.Services.Plans;
 /// <summary>
 /// Changes one task's hours and allocates the whole plan again, as a new version. The model is not involved: the
 /// allocation is the deterministic allocator over the pool and the policy stored with the version, so the same
-/// edit always gives the same plan, whatever the team looks like by now. Only the latest version can be edited
+/// edit always gives the same plan, whatever the team looks like by now. A project that does not exist or is
+/// another owner's is ProjectNotFound; an existing project without that version is VersionNotFound. Only the latest version can be edited
 /// (VersionStale otherwise); when two edits race for the same number, the one that saves second gets VersionStale
 /// too. The edited version stays as it was.
 /// </summary>
 public sealed class ChangeTaskEstimateHandler(
+    IProjectRepository projects,
     IPlanVersionRepository plans,
     IPlanAllocator allocator,
     PlanVersionPresenter presenter,
@@ -31,6 +35,13 @@ public sealed class ChangeTaskEstimateHandler(
         if (invalid.Count > 0)
         {
             return Result.Failure<PlanVersionResponse>(invalid);
+        }
+
+        // Plan versions go with their project, so a missing project must be told apart from a missing version.
+        Result<Project> project = await projects.FindAsync(command.ProjectId, cancellationToken);
+        if (project.IsFailure)
+        {
+            return Result.Failure<PlanVersionResponse>(project.Errors);
         }
 
         StoredPlanVersion? stored = command.ProjectId == Guid.Empty || command.VersionId == Guid.Empty

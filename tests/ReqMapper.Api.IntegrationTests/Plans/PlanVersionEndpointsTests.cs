@@ -135,6 +135,23 @@ public sealed class PlanVersionEndpointsTests(ReqMapperApiFactory factory) : ICl
         problem.TryGetProperty("code", out _).ShouldBeFalse();
     }
 
+    [Fact]
+    public async Task A_body_without_estimated_hours_returns_400_with_an_error_on_estimated_hours()
+    {
+        using WebApplicationFactory<Program> host = HostWith(new GatedPlanningWorkflow());
+        using HttpClient client = host.CreateClient();
+        string projectId = await PlannedProjectAsync(client, host, "Missing hours");
+        string versionId = (await LatestAsync(client, projectId)).RequiredString("versionId");
+
+        HttpResponseMessage response = await client.PostAsJsonAsync(
+            Route($"{VersionsRoute(projectId)}/{versionId}/estimate-changes"), new { taskId = "T1" }, Cancellation);
+        JsonElement problem = await ReadAsync(response);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        problem.GetProperty("errors").GetProperty("estimatedHours").GetArrayLength().ShouldBeGreaterThan(0);
+        problem.TryGetProperty("code", out _).ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -181,6 +198,21 @@ public sealed class PlanVersionEndpointsTests(ReqMapperApiFactory factory) : ICl
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await ReadAsync(response)).RequiredString("code").ShouldBe("Plans.VersionNotFound");
+    }
+
+    [Fact]
+    public async Task Changing_an_estimate_of_a_deleted_project_returns_404_project_not_found()
+    {
+        using WebApplicationFactory<Program> host = HostWith(new GatedPlanningWorkflow());
+        using HttpClient client = host.CreateClient();
+        string projectId = await PlannedProjectAsync(client, host, "Deleted project");
+        string versionId = (await LatestAsync(client, projectId)).RequiredString("versionId");
+        (await client.DeleteAsync(Route($"{ProjectsRoute}/{projectId}"), Cancellation)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        HttpResponseMessage response = await ChangeAsync(client, projectId, versionId, "T1", 5m);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ReadAsync(response)).RequiredString("code").ShouldBe("Projects.ProjectNotFound");
     }
 
     private WebApplicationFactory<Program> HostWith(GatedPlanningWorkflow workflow) =>
