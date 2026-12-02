@@ -1,6 +1,7 @@
 // The words the store shows after an alias action. They follow docs/ux/resource-pool.md section 8.
 // Messages that name skills in a conflict come from the API (ProblemDetails `detail`), not from here.
 
+import { formatCount } from '../../../shared/format/format-count';
 import { type SkillAliasSuggestionsResponse } from '../models/skill-alias.model';
 
 /** The top-level `code` values the API sends for alias problems (plan section 3). */
@@ -105,10 +106,6 @@ export function aliasDeleteFailedMessage(name: string): string {
   return `Could not delete the alias group ${name}. Try again.`;
 }
 
-function plural(count: number, one: string, many: string): string {
-  return count === 1 ? one : many;
-}
-
 function suggestedPart(created: number): string {
   return created === 1
     ? 'The assistant suggested 1 alias group. Review it under Alias suggestions to review.'
@@ -119,7 +116,7 @@ function noneSuggestedPart(considered: number): string {
   if (considered === 0) {
     return 'No new suggestions. Every skill is already in a confirmed group or waiting for your review.';
   }
-  return `No new suggestions for the ${String(considered)} ${plural(considered, 'skill', 'skills')} not yet in a group.`;
+  return `No new suggestions for the ${formatCount(considered, 'skill', 'skills')} not yet in a group.`;
 }
 
 function leftOutPart(discarded: number): string {

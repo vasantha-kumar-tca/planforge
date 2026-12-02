@@ -1,25 +1,47 @@
 <a class="skip-link" href="#main-content" (click)="skipToMain($event)">Skip to main content</a>
 
-<header class="app-header">
-  <span class="product-name">ReqMapper</span>
-  <nav aria-label="Main">
-    <ul class="nav-list" role="list">
-      @for (link of links; track link.path) {
-        <li>
-          <a
-            class="nav-link"
-            [routerLink]="link.path"
-            routerLinkActive="nav-link--current"
-            ariaCurrentWhenActive="page"
-          >
-            {{ link.label }}
-          </a>
-        </li>
-      }
-    </ul>
-  </nav>
-</header>
+@if (isDrawer()) {
+  <header class="topbar">
+    <button
+      #menuButton
+      class="menu-button"
+      type="button"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="drawerOpen()"
+      [attr.aria-controls]="drawerId"
+      (click)="openDrawer()"
+    >
+      <rm-icon name="menu" />
+      Menu
+    </button>
+    <span class="product-name">ReqMapper</span>
+  </header>
+  <dialog
+    #drawer
+    class="drawer-sheet"
+    aria-label="Menu"
+    [id]="drawerId"
+    (cancel)="cancelDrawer($event)"
+  >
+    <rm-sidebar-nav
+      variant="drawer"
+      (closeRequested)="closeDrawer()"
+      (navigated)="closeDrawerAfterNavigation()"
+    />
+  </dialog>
+} @else {
+  <aside class="sidebar" aria-label="Sidebar" [id]="sidebarId">
+    <rm-sidebar-nav
+      [variant]="variant()"
+      [collapsible]="isDesktop()"
+      [controlsId]="sidebarId"
+      (collapseToggled)="toggleCollapsed()"
+    />
+  </aside>
+}
 
-<main id="main-content" class="app-content" tabindex="-1" #main>
-  <router-outlet />
+<main id="main-content" class="workspace" tabindex="-1" #main>
+  <div class="sheet">
+    <router-outlet />
+  </div>
 </main>

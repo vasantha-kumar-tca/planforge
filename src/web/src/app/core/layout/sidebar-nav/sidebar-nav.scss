@@ -1,0 +1,130 @@
+// The sidebar shares the canvas colour; the edge of the sheet is its divider. Focus rings are
+// inset so the container never clips them.
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: var(--space-4) var(--space-3);
+  background: var(--color-sidebar);
+  color: var(--color-sidebar-text);
+}
+
+:focus-visible {
+  outline-offset: var(--size-focus-offset-inset);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--size-control-height);
+  margin-bottom: var(--space-5);
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-brand-mark);
+  height: var(--size-brand-mark);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.close {
+  margin-left: auto;
+  color: var(--color-sidebar-text);
+}
+
+.links {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-link,
+.collapse {
+  display: flex;
+  align-items: center;
+  gap: var(--space-icon-gap);
+  width: 100%;
+  min-height: var(--size-nav-item-height);
+  padding: 0 var(--space-4);
+  border: var(--size-border) solid transparent;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--color-sidebar-muted);
+  font: inherit;
+  font-weight: var(--font-weight-regular);
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-sidebar-current);
+    color: var(--color-sidebar-text);
+  }
+}
+
+// Links are underlined on hover and keyboard focus, never at rest (design-system link rule; the
+// layout audit's C5 checks it on the nav links).
+.nav-link:hover,
+.nav-link:focus-visible {
+  text-decoration: underline;
+}
+
+// The current item is shown by fill, border, weight and the accent icon, not by colour alone.
+.nav-link--current {
+  border-color: var(--color-sidebar-divider);
+  background: var(--color-sidebar-current);
+  color: var(--color-sidebar-text);
+  font-weight: var(--font-weight-semibold);
+
+  rm-icon {
+    color: var(--color-primary);
+  }
+}
+
+.foot {
+  margin-top: auto;
+  padding-top: var(--space-3);
+}
+
+:host(.rail) {
+  padding-inline: var(--space-2);
+
+  .brand {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .nav-link {
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-half);
+    min-height: var(--size-rail-item-height);
+    padding: 0 var(--space-half);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-sm);
+    text-align: center;
+  }
+
+  .collapse {
+    justify-content: center;
+    padding: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .nav-link--current {
+    border-color: Highlight;
+  }
+}

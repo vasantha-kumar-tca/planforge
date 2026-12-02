@@ -7,6 +7,12 @@ import { DestroyRef, type Signal, inject, signal } from '@angular/core';
  */
 export const MEDIUM_AND_UP_QUERY = '(min-width: 600px)';
 
+/**
+ * Mirrors `$breakpoint-wide` (1024px); unrelated to `WIDE_QUERY`. From here the sidebar can be
+ * expanded; below it the sidebar is a rail.
+ */
+export const DESKTOP_QUERY = '(min-width: 1024px)';
+
 /** `$breakpoint-wide-panel`: from here the details panel is a column instead of a sheet. */
 export const WIDE_PANEL_QUERY = '(min-width: 1200px)';
 

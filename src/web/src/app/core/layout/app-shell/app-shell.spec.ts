@@ -1,104 +1,221 @@
 import { Component } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { requireElement } from '../../../shared/ui/testing/dom.testing';
+import { setViewport } from '../../../shared/ui/testing/viewport.testing';
 import { AppShell } from './app-shell';
 
 @Component({ template: '<h1>{{ title }}</h1>' })
 class StubPage {
-  protected readonly title = 'Resource pool';
+  protected readonly title = 'Projects';
 }
 
 describe('AppShell', () => {
-  async function render(url = '/resource-pool'): Promise<HTMLElement> {
+  let fixture: ComponentFixture<AppShell>;
+  let root: HTMLElement;
+
+  async function render(
+    viewport: Parameters<typeof setViewport>[0],
+    url = '/projects',
+  ): Promise<void> {
+    setViewport(viewport);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
+          { path: 'projects', component: StubPage },
           { path: 'resource-pool', component: StubPage },
           { path: 'skills', component: StubPage },
         ]),
       ],
     });
-    const fixture = TestBed.createComponent(AppShell);
+    fixture = TestBed.createComponent(AppShell);
+    root = fixture.nativeElement as HTMLElement;
+    document.body.append(root);
     await TestBed.inject(Router).navigateByUrl(url);
     await fixture.whenStable();
-    return fixture.nativeElement as HTMLElement;
   }
 
-  it('shows the product name as plain text, not a heading', async () => {
-    const element = await render();
-
-    expect(element.querySelector('.product-name')?.textContent).toBe('ReqMapper');
-    expect(element.querySelector('header h1')).toBeNull();
+  afterEach(() => {
+    setViewport('narrow');
+    document.body.replaceChildren();
   });
 
   it('offers the skip link as the first focusable element', async () => {
-    const element = await render();
+    await render('desktop');
 
-    const first = element.querySelector('a, button');
-
-    expect(first?.textContent).toContain('Skip to main content');
+    expect(root.querySelector('a, button')?.textContent).toContain('Skip to main content');
   });
 
   it('moves focus to the main landmark when the skip link is activated', async () => {
-    const element = await render();
-    const main = element.querySelector<HTMLElement>('main#main-content');
+    await render('desktop');
+    const main = requireElement(root, 'main#main-content', HTMLElement);
 
-    element.querySelector<HTMLAnchorElement>('.skip-link')?.click();
+    requireElement(root, '.skip-link', HTMLAnchorElement).click();
 
-    expect(main?.getAttribute('tabindex')).toBe('-1');
+    expect(main.getAttribute('tabindex')).toBe('-1');
     expect(document.activeElement).toBe(main);
   });
 
-  it('labels the navigation "Main" and links to the resource pool', async () => {
-    const element = await render();
+  it('renders the routed page inside main, with no heading of its own in the frame', async () => {
+    await render('desktop');
 
-    const nav = element.querySelector('nav');
-    const link = nav?.querySelector('a');
-
-    expect(nav?.getAttribute('aria-label')).toBe('Main');
-    expect(link?.textContent.trim()).toBe('Resource pool');
-    expect(link?.getAttribute('href')).toBe('/resource-pool');
+    expect(root.querySelector('main h1')?.textContent).toBe('Projects');
+    expect(root.querySelectorAll('h1')).toHaveLength(1);
   });
 
-  it('links to projects last', async () => {
-    const element = await render();
+  describe('from 1024px', () => {
+    it('shows a full sidebar landmark with the navigation and the current page marked', async () => {
+      await render('desktop', '/resource-pool');
 
-    const links = Array.from(element.querySelectorAll('nav a'));
+      const sidebar = root.querySelector('aside');
+      const current = sidebar?.querySelector('a[aria-current="page"]');
 
-    expect(links[2]?.textContent.trim()).toBe('Projects');
-    expect(links[2]?.getAttribute('href')).toBe('/projects');
+      expect(sidebar?.getAttribute('aria-label')).toBe('Sidebar');
+      expect(current?.textContent.trim()).toBe('Resource pool');
+      expect(root.querySelector('.menu-button')).toBeNull();
+    });
+
+    it('collapses to a rail and expands again', async () => {
+      await render('desktop');
+      const toggle = requireElement(root, 'button.collapse', HTMLButtonElement);
+
+      toggle.click();
+      await fixture.whenStable();
+      expect(root.classList.contains('rail')).toBe(true);
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(toggle.getAttribute('title')).toBe('Expand sidebar');
+      expect(toggle.getAttribute('aria-controls')).toBe(
+        requireElement(root, 'aside', HTMLElement).id,
+      );
+
+      toggle.click();
+      await fixture.whenStable();
+      expect(root.classList.contains('rail')).toBe(false);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    });
   });
 
-  it('lists Resource pool, Skills and Projects in that order', async () => {
-    const element = await render();
+  describe('from 600 to 1023px', () => {
+    it('shows the rail with no collapse button, keeping accessible link names', async () => {
+      await render('medium');
 
-    const links = Array.from(element.querySelectorAll('nav a'));
+      const names = Array.from(root.querySelectorAll('aside nav a')).map((link) =>
+        link.textContent.replace(/\s+/g, ' ').trim(),
+      );
 
-    expect(links.map((link) => link.textContent.trim())).toEqual([
-      'Resource pool',
-      'Skills',
-      'Projects',
-    ]);
-    expect(links[1]?.getAttribute('href')).toBe('/skills');
+      expect(root.classList.contains('rail')).toBe(true);
+      expect(root.querySelector('button.collapse')).toBeNull();
+      expect(names[0]).toContain('Projects');
+    });
   });
 
-  it('marks only Skills as current on /skills', async () => {
-    const element = await render('/skills');
+  describe('below 600px', () => {
+    it('shows a top bar with a Menu button that is collapsed at first', async () => {
+      await render('narrow');
 
-    const current = Array.from(element.querySelectorAll('nav a[aria-current="page"]'));
+      const menu = requireElement(root, '.menu-button', HTMLButtonElement);
 
-    expect(current.map((link) => link.textContent.trim())).toEqual(['Skills']);
-  });
+      expect(root.querySelector('aside')).toBeNull();
+      expect(menu.textContent).toContain('Menu');
+      expect(menu.getAttribute('aria-expanded')).toBe('false');
+    });
 
-  it('marks the link of the current route with aria-current="page"', async () => {
-    const element = await render('/resource-pool');
+    it('opens the drawer on Menu and puts focus on the first link', async () => {
+      await render('narrow');
+      const menu = requireElement(root, '.menu-button', HTMLButtonElement);
 
-    expect(element.querySelector('nav a')?.getAttribute('aria-current')).toBe('page');
-  });
+      menu.click();
+      await fixture.whenStable();
 
-  it('renders the routed page inside main', async () => {
-    const element = await render();
+      const dialog = requireElement(root, 'dialog', HTMLDialogElement);
+      expect(dialog.getAttribute('aria-label')).toBe('Menu');
+      expect(menu.getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement?.textContent.trim()).toBe('Projects');
+    });
 
-    expect(element.querySelector('main h1')?.textContent).toBe('Resource pool');
+    it('returns focus to Menu when the drawer is closed', async () => {
+      await render('narrow');
+      const menu = requireElement(root, '.menu-button', HTMLButtonElement);
+      menu.click();
+      await fixture.whenStable();
+
+      requireElement(root, 'button[aria-label="Close menu"]', HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      expect(requireElement(root, 'dialog', HTMLDialogElement).open).toBe(false);
+      expect(document.activeElement).toBe(menu);
+      expect(menu.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('closes on Escape and returns focus to Menu', async () => {
+      await render('narrow');
+      const menu = requireElement(root, '.menu-button', HTMLButtonElement);
+      menu.click();
+      await fixture.whenStable();
+
+      requireElement(root, 'dialog', HTMLDialogElement).dispatchEvent(
+        new Event('cancel', { cancelable: true }),
+      );
+      await fixture.whenStable();
+
+      expect(requireElement(root, 'dialog', HTMLDialogElement).open).toBe(false);
+      expect(document.activeElement).toBe(menu);
+      expect(menu.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('closes when the scrim is clicked and returns focus to Menu', async () => {
+      await render('narrow');
+      const menu = requireElement(root, '.menu-button', HTMLButtonElement);
+      menu.click();
+      await fixture.whenStable();
+      const dialog = requireElement(root, 'dialog', HTMLDialogElement);
+
+      // The scrim is the dialog element itself, so the click targets it, not its content.
+      dialog.click();
+      await fixture.whenStable();
+
+      expect(dialog.open).toBe(false);
+      expect(document.activeElement).toBe(menu);
+      expect(menu.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('keeps the drawer open when its content is clicked', async () => {
+      await render('narrow');
+      requireElement(root, '.menu-button', HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      requireElement(root, 'dialog nav', HTMLElement).click();
+      await fixture.whenStable();
+
+      expect(requireElement(root, 'dialog', HTMLDialogElement).open).toBe(true);
+    });
+
+    it('does not report an open menu after the window was widened and narrowed again', async () => {
+      await render('narrow');
+      requireElement(root, '.menu-button', HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      setViewport('medium');
+      await fixture.whenStable();
+      setViewport('narrow');
+      await fixture.whenStable();
+
+      const menu = requireElement(root, '.menu-button', HTMLButtonElement);
+      expect(menu.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('moves focus to main after a destination is chosen', async () => {
+      await render('narrow');
+      requireElement(root, '.menu-button', HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      const skills = Array.from(root.querySelectorAll<HTMLAnchorElement>('dialog a')).find(
+        (link) => link.textContent.trim() === 'Skills',
+      );
+      skills?.click();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(requireElement(root, 'main', HTMLElement));
+    });
   });
 });

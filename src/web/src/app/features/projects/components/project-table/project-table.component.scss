@@ -1,0 +1,190 @@
+@use 'breakpoints' as bp;
+@use 'data-table';
+
+:host {
+  display: block;
+}
+
+// Fixed layout: the name takes what the number columns and actions leave, and long names truncate.
+.table {
+  @include data-table.table;
+  table-layout: fixed;
+}
+
+th,
+td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+thead th {
+  @include data-table.head-cell;
+}
+
+tbody th,
+tbody td {
+  @include data-table.body-cell;
+}
+
+// A row name is a row header but reads as a normal cell.
+tbody th {
+  font-weight: var(--font-weight-regular);
+}
+
+// Column widths are sized to this table's own content (a count, a count, a short date, two
+// buttons), so they are literals here rather than design tokens.
+.weeks {
+  width: 6rem;
+}
+
+.documents {
+  width: 7rem;
+}
+
+.updated {
+  width: 9rem;
+  font-variant-numeric: var(--font-numeric);
+}
+
+.actions-head,
+.actions-cell {
+  width: 5.75rem;
+  overflow: visible;
+}
+
+// The row is one click target: the name link's ::after covers it (stretched link). The icon
+// buttons sit above it.
+.row {
+  @include data-table.row-clickable;
+  @include data-table.row-states;
+}
+
+.link {
+  @include data-table.row-link;
+}
+
+.actions {
+  @include data-table.row-actions;
+  gap: var(--space-1);
+  opacity: 0;
+  transition: opacity var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+.row:hover .actions,
+.row:focus-within .actions,
+.row.is-selected .actions {
+  opacity: 1;
+}
+
+// Without hover there is nothing to reveal them, so the actions are always there.
+@media (hover: none) {
+  .actions {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .actions {
+    opacity: 1;
+  }
+}
+
+.facts {
+  display: none;
+}
+
+@media (max-width: bp.$breakpoint-wide - 1px) {
+  .updated {
+    display: none;
+  }
+}
+
+// Below 600px every row is a grid of two lines: name over facts, actions on the right, always visible.
+@media (max-width: bp.$breakpoint-medium - 1px) {
+  .table,
+  tbody {
+    display: block;
+  }
+
+  // The headers are hidden visually; each row's cells say what they are.
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    // Two text lines of 1.5rem each (the cells' line-height below).
+    grid-template-rows: var(--size-row-line) var(--size-row-line);
+    align-content: center;
+    height: var(--size-row-height-two-line);
+    border-bottom: var(--size-border) solid var(--color-border);
+    background: var(--color-surface);
+
+    &:hover,
+    &.is-selected {
+      background: var(--color-row-selected);
+    }
+
+    &.is-selected {
+      // The 3px accent bar of a selected row, as in data-table.row-states.
+      box-shadow: inset 3px 0 0 var(--color-primary);
+    }
+  }
+
+  tbody th,
+  tbody td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    line-height: var(--size-row-line);
+  }
+
+  // The per-cell fills are only for the table layout; the grid row carries the fill.
+  .row:hover > *,
+  .row.is-selected > *,
+  .row.is-selected > :first-child {
+    background: none;
+    box-shadow: none;
+  }
+
+  .name {
+    grid-column: 1;
+    grid-row: 1;
+    padding-left: var(--space-4);
+  }
+
+  .facts {
+    display: block;
+    grid-column: 1;
+    grid-row: 2;
+    padding-left: var(--space-4);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  .weeks,
+  .documents,
+  .updated {
+    display: none;
+  }
+
+  .actions-cell {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: center;
+    width: auto;
+    padding-right: var(--space-2);
+  }
+
+  .actions {
+    opacity: 1;
+  }
+}

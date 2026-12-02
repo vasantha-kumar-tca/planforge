@@ -17,7 +17,8 @@
   background: var(--color-surface);
 }
 
-// Fixed rows: opaque, with a divider where they meet the content.
+// Fixed rows: opaque. The header and summary are fixed-height rows with their content centred. No
+// divider under the summary: the table header draws the one line.
 .header,
 .tabs,
 .summary,
@@ -31,9 +32,16 @@
   }
 }
 
+.header,
+.summary {
+  display: grid;
+  align-content: center;
+  padding-block: 0;
+}
+
 .header {
   grid-area: header;
-  padding-top: var(--space-4);
+  height: var(--size-view-header-height);
 }
 
 .tabs {
@@ -43,8 +51,7 @@
 
 .summary {
   grid-area: summary;
-  padding-bottom: var(--space-3);
-  box-shadow: inset 0 -1px 0 var(--color-divider);
+  height: var(--size-view-summary-height);
 }
 
 .error {
@@ -59,6 +66,7 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  padding: 0 var(--space-5) var(--space-6);
   scroll-padding-top: calc(var(--size-table-head-height) + var(--space-2));
 }
 
@@ -71,7 +79,28 @@
   }
 }
 
+// Tighter gutters below 1440px so a table keeps its full names beside an open panel.
+@media (max-width: bp.$breakpoint-source - 1px) {
+  .content {
+    padding-inline: var(--space-3);
+  }
+}
+
+@media (max-width: bp.$breakpoint-medium - 1px) {
+  .header {
+    padding-inline: var(--space-2);
+  }
+
+  .summary {
+    padding: var(--space-2) var(--space-4);
+  }
+}
+
 @media (min-width: bp.$breakpoint-ultrawide) {
+  .content {
+    padding-inline: var(--space-6);
+  }
+
   .header,
   .tabs,
   .summary,

@@ -106,31 +106,23 @@ describe('ProjectsPageComponent', () => {
     await open([]);
 
     expect(root.textContent).toContain('No projects yet');
-    expect(root.querySelector('rm-project-list')).toBeNull();
+    expect(root.querySelector('rm-project-table')).toBeNull();
+    expect(root.querySelector('rm-summary-line')).toBeNull();
   });
 
-  it('lists the projects with a count', async () => {
+  it('names the page with one h1 and offers Create project beside it', async () => {
+    await open([summary({ id: 'a', name: 'Alpha' })]);
+
+    expect(root.querySelectorAll('h1')).toHaveLength(1);
+    expect(root.querySelector('header h1')?.textContent.trim()).toBe('Projects');
+    expect(root.querySelector('header button')?.textContent.trim()).toBe('Create project');
+  });
+
+  it('lists the projects in a table with a count', async () => {
     await open([summary({ id: 'a', name: 'Alpha' }), summary({ id: 'b', name: 'Beta' })]);
 
     expect(root.textContent).toContain('2 projects');
-    expect(root.querySelectorAll('rm-project-list li')).toHaveLength(2);
-  });
-
-  it('puts the list in a fit panel named by a hidden Your projects heading', async () => {
-    await open([summary({ id: 'a', name: 'Alpha' })]);
-
-    const panel = root.querySelector('rm-fit-panel');
-
-    expect(panel?.querySelector('.header h2#projects-heading')?.textContent.trim()).toBe(
-      'Your projects',
-    );
-    expect(panel?.querySelector('rm-project-list')).not.toBeNull();
-  });
-
-  it('shows no panel for the empty state', async () => {
-    await open([]);
-
-    expect(root.querySelector('rm-fit-panel')).toBeNull();
+    expect(root.querySelectorAll('rm-project-table tbody tr')).toHaveLength(2);
   });
 
   it('explains a failed load and loads again on Retry', async () => {
@@ -211,7 +203,7 @@ describe('ProjectsPageComponent', () => {
     it('asks first, naming the project and what goes with it', async () => {
       await open([summary({ name: 'Alpha', documentCount: 2 })]);
 
-      await click('Delete Alpha');
+      await click('Delete project Alpha');
 
       expect(root.textContent).toContain('Delete Alpha?');
       expect(root.textContent).toContain('its 2 requirements documents');
@@ -219,7 +211,7 @@ describe('ProjectsPageComponent', () => {
 
     it('removes the project and announces it when confirmed', async () => {
       await open([summary({ name: 'Alpha' })]);
-      await click('Delete Alpha');
+      await click('Delete project Alpha');
 
       dialogButton('Delete').click();
       http
@@ -233,30 +225,30 @@ describe('ProjectsPageComponent', () => {
 
     it('keeps the dialog and the project when the delete fails', async () => {
       await open([summary({ name: 'Alpha' })]);
-      await click('Delete Alpha');
+      await click('Delete project Alpha');
 
       dialogButton('Delete').click();
       http.expectOne(`/api/projects/${PROJECT_ID}`).flush(null, SERVER_ERROR);
       await settle();
 
       expect(root.textContent).toContain('Delete Alpha?');
-      expect(root.querySelectorAll('rm-project-list li')).toHaveLength(1);
+      expect(root.querySelectorAll('rm-project-table tbody tr')).toHaveLength(1);
     });
 
     it('returns focus to the row Delete button on Cancel', async () => {
       await open([summary({ name: 'Alpha' })]);
-      await click('Delete Alpha');
+      await click('Delete project Alpha');
 
       dialogButton('Cancel').click();
       await settle();
 
-      expect(document.activeElement?.getAttribute('aria-label')).toBe('Delete Alpha');
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Delete project Alpha');
     });
   });
 
   it('edits a project in place', async () => {
     await open([summary({ name: 'Alpha', durationWeeks: 4 })]);
-    await click('Edit Alpha');
+    await click('Edit project Alpha');
     expect(root.textContent).toContain('Edit Alpha');
 
     dialogButton('Save').click();

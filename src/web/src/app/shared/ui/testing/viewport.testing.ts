@@ -1,7 +1,7 @@
-import { MEDIUM_AND_UP_QUERY, WIDE_PANEL_QUERY, WIDE_QUERY } from '../media-query';
+import { DESKTOP_QUERY, MEDIUM_AND_UP_QUERY, WIDE_PANEL_QUERY, WIDE_QUERY } from '../media-query';
 
 type Listener = (event: MediaQueryListEvent) => void;
-type Viewport = 'narrow' | 'medium' | 'wide' | 'column';
+type Viewport = 'narrow' | 'medium' | 'wide' | 'desktop' | 'column';
 
 interface StubbedQuery {
   readonly query: string;
@@ -12,13 +12,15 @@ const VIEWPORT_RANK: Readonly<Record<Viewport, number>> = {
   narrow: 0,
   medium: 1,
   wide: 2,
-  column: 3,
+  desktop: 3,
+  column: 4,
 };
 
 /** The smallest viewport that matches each known query. */
 const MINIMUM_VIEWPORT_BY_QUERY: ReadonlyMap<string, Viewport> = new Map<string, Viewport>([
   [MEDIUM_AND_UP_QUERY, 'medium'],
   [WIDE_QUERY, 'wide'],
+  [DESKTOP_QUERY, 'desktop'],
   [WIDE_PANEL_QUERY, 'column'],
 ]);
 
@@ -32,9 +34,9 @@ function matchesQuery(query: string, viewport: Viewport = currentViewport): bool
 
 /**
  * Spec helper (excluded from the application build). jsdom has no `matchMedia`, so this installs a
- * stand-in that answers the three width queries: `'narrow'` (under 600px) matches none, `'medium'`
- * (600 to 959px) matches the medium query, `'wide'` (960 to 1199px) matches the medium and wide
- * queries, `'column'` (1200px and up) matches all three.
+ * stand-in that answers the width queries: `'narrow'` (under 600px) matches none, `'medium'`
+ * (600 to 959px) matches the medium query, `'wide'` (960 to 1023px) also the wide query,
+ * `'desktop'` (1024 to 1199px) also the desktop query, `'column'` (1200px and up) all of them.
  * Call it before the component under test is created. `src/test-setup.ts` installs `'narrow'`.
  *
  * Calling it again after a query list was created behaves like resizing the window: every

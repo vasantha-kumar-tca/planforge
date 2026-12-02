@@ -30,6 +30,10 @@ describe('IconButton', () => {
     return button.querySelector('.tooltip');
   }
 
+  function isShown(): boolean {
+    return tooltip()?.classList.contains('visually-hidden') === false;
+  }
+
   it('takes its accessible name from the required label', () => {
     expect(button.getAttribute('aria-label')).toBe('Edit Atlas');
   });
@@ -41,28 +45,40 @@ describe('IconButton', () => {
     expect(button.getAttribute('aria-label')).toBe('Delete Atlas');
   });
 
-  it('shows no tooltip at rest', () => {
-    expect(tooltip()).toBeNull();
+  it('attaches the tooltip text at rest through aria-describedby, visually hidden', () => {
+    const id = button.getAttribute('aria-describedby') ?? '';
+
+    expect(id).not.toBe('');
+    expect(button.querySelector('#' + id)).toBe(tooltip());
+    expect(tooltip()?.textContent).toBe('Edit Atlas');
+    expect(isShown()).toBe(false);
+  });
+
+  it('keeps the described text in step with a changed label', async () => {
+    fixture.componentRef.setInput('label', 'Delete Atlas');
+    await fixture.whenStable();
+
+    expect(tooltip()?.textContent).toBe('Delete Atlas');
   });
 
   it('shows the label as a tooltip on hover and hides it when the pointer leaves', async () => {
     button.dispatchEvent(new MouseEvent('mouseenter'));
     await fixture.whenStable();
-    expect(tooltip()?.textContent).toBe('Edit Atlas');
+    expect(isShown()).toBe(true);
 
     button.dispatchEvent(new MouseEvent('mouseleave'));
     await fixture.whenStable();
-    expect(tooltip()).toBeNull();
+    expect(isShown()).toBe(false);
   });
 
   it('shows the tooltip on keyboard focus and hides it on blur', async () => {
     button.dispatchEvent(new FocusEvent('focus'));
     await fixture.whenStable();
-    expect(tooltip()?.textContent).toBe('Edit Atlas');
+    expect(isShown()).toBe(true);
 
     button.dispatchEvent(new FocusEvent('blur'));
     await fixture.whenStable();
-    expect(tooltip()).toBeNull();
+    expect(isShown()).toBe(false);
   });
 
   it('hides the tooltip with Escape while the pointer is still over the button', async () => {
@@ -72,7 +88,7 @@ describe('IconButton', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await fixture.whenStable();
 
-    expect(tooltip()).toBeNull();
+    expect(isShown()).toBe(false);
   });
 
   it('keeps the tooltip out of the accessibility tree', async () => {

@@ -1,0 +1,53 @@
+<div class="brand">
+  <span class="mark" aria-hidden="true">RM</span>
+  <span class="brand-name" [class.visually-hidden]="isRail()">ReqMapper</span>
+  @if (variant() === 'drawer') {
+    <button
+      rmIconButton
+      class="close"
+      type="button"
+      label="Close menu"
+      (click)="closeRequested.emit()"
+    >
+      <rm-icon name="close" />
+    </button>
+  }
+</div>
+
+<nav aria-label="Main">
+  <ul class="links" role="list">
+    @for (link of links; track link.path) {
+      <li>
+        <a
+          class="nav-link"
+          [routerLink]="link.path"
+          routerLinkActive="nav-link--current"
+          ariaCurrentWhenActive="page"
+          (click)="navigated.emit()"
+        >
+          <rm-icon [name]="link.icon" />
+          <span [class.visually-hidden]="isRail()">{{ link.label }}</span>
+          @if (isRail()) {
+            <span class="short" aria-hidden="true">{{ link.shortLabel }}</span>
+          }
+        </a>
+      </li>
+    }
+  </ul>
+</nav>
+
+@if (collapsible()) {
+  <div class="foot">
+    <button
+      class="collapse"
+      type="button"
+      [attr.aria-expanded]="!isRail()"
+      [attr.aria-controls]="controlsId()"
+      [attr.title]="isRail() ? collapseLabel() : null"
+      (click)="collapseToggled.emit()"
+    >
+      <rm-icon [name]="collapseIcon()" />
+      <span [class.visually-hidden]="isRail()">{{ collapseLabel() }}</span>
+    </button>
+  </div>
+}

@@ -1,7 +1,9 @@
 @use 'breakpoints' as bp;
 
+// Padding moved here from the shell; goes away when this page moves onto rm-view (docs/plans/ux-redesign.md).
 :host {
   display: block;
+  padding: var(--space-5);
 }
 
 .page {

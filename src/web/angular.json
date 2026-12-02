@@ -39,10 +39,8 @@
               "includePaths": ["src/styles"]
             },
             "styles": [
-              "@fontsource/inter/latin-400.css",
-              "@fontsource/inter/latin-500.css",
-              "@fontsource/inter/latin-600.css",
-              "@fontsource/source-serif-4/latin-600.css",
+              "@fontsource/source-sans-3/latin-400.css",
+              "@fontsource/source-sans-3/latin-600.css",
               "src/styles.scss"
             ]
           },

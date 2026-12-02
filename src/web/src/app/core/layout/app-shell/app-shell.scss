@@ -1,19 +1,30 @@
 @use 'breakpoints' as bp;
 
+// The shell fills the window: the sidebar (or rail) and the workspace, side by side. Below 600px
+// a top bar sits above the workspace and the navigation is a drawer.
 :host {
-  display: block;
+  display: grid;
+  grid-template-columns: var(--size-sidebar-width) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100dvh;
+  background: var(--color-background);
+}
+
+:host(.rail) {
+  grid-template-columns: var(--size-rail-width) minmax(0, 1fr);
 }
 
 .skip-link {
   position: absolute;
   top: var(--space-2);
   left: var(--space-2);
-  z-index: 10;
+  // Above the sheet, the table header and tooltips; the preview uses the same value.
+  z-index: 60;
   padding: var(--space-2) var(--space-4);
   border: var(--size-border) solid var(--color-primary);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
-  color: var(--color-primary);
+  color: var(--color-link);
   font-weight: var(--font-weight-semibold);
   transform: translateY(-300%);
 
@@ -22,90 +33,112 @@
   }
 }
 
-.app-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-6);
-  row-gap: var(--space-1);
-  min-height: var(--size-header-height);
-  padding: var(--space-2) var(--space-4);
-  border-bottom: var(--size-border) solid var(--color-border);
-  background: var(--color-surface);
-
-  @media (min-width: bp.$breakpoint-medium) {
-    padding-inline: var(--space-5);
-  }
+.sidebar {
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-sidebar);
 }
 
-.product-name {
-  font-family: var(--font-family-display);
-  font-size: var(--font-size-lg);
+// The workspace is the tinted canvas around the one white sheet.
+.workspace {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
+  background: var(--color-background);
+}
+
+// The sheet holds the routed view. `rm-view` fills it and scrolls its own content; a page that is
+// not yet on `rm-view` scrolls inside the sheet, so nothing is ever cut off.
+.sheet {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: var(--size-border) solid var(--color-divider);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--size-topbar-height);
+  padding: 0 var(--space-2);
+  border-bottom: var(--size-border) solid var(--color-sidebar-divider);
+  background: var(--color-sidebar);
+  color: var(--color-sidebar-text);
   font-weight: var(--font-weight-semibold);
 }
 
-.nav-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.nav-link {
+.menu-button {
   display: inline-flex;
   align-items: center;
-  min-height: var(--size-control-height-compact);
+  gap: var(--space-icon-gap);
+  min-height: var(--size-control-height);
   padding: 0 var(--space-3);
-  border-bottom: 2px solid transparent;
-  border-radius: var(--radius-xs);
-  color: var(--color-text);
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-medium);
-  text-decoration: none;
-  transition: background-color var(--motion-duration-fast) var(--motion-easing-standard);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 
   &:hover {
-    background: var(--color-surface-muted);
+    background: var(--color-sidebar-current);
+  }
+
+  &:focus-visible {
+    outline-offset: var(--size-focus-offset-inset);
   }
 }
 
-// The current page is shown by fill, weight and underline, not by colour alone.
-.nav-link--current {
-  border-bottom-color: var(--color-primary);
-  background: var(--color-surface-muted);
-  font-weight: var(--font-weight-semibold);
-}
+.drawer-sheet {
+  // 85vw leaves a strip of scrim to tap on phones narrower than the drawer.
+  width: min(var(--size-drawer-width), 85vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: var(--size-border) solid var(--color-sidebar-divider);
+  background: var(--color-sidebar);
+  color: var(--color-sidebar-text);
+  box-shadow: var(--shadow-dialog);
 
-.app-content {
-  max-width: var(--size-content-max);
-  margin: 0 auto;
-  padding: var(--space-4) var(--space-4) var(--space-7);
-
-  @media (min-width: bp.$breakpoint-medium) {
-    padding: var(--space-5) var(--space-5) var(--space-7);
+  &::backdrop {
+    background: var(--color-backdrop);
   }
 
-  @media (min-width: bp.$breakpoint-wide) {
-    padding: var(--space-6) var(--space-6) var(--space-8);
+  &:not([open]) {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: rm-drawer-in var(--motion-duration-base) var(--motion-easing-standard);
   }
 }
 
-// Fit-to-screen mode: the shell fills the window and <main> is what scrolls, only when a page's
-// panels cannot fit even at their smallest, so nothing is ever clipped. Elsewhere the document
-// scrolls as before.
-@include bp.fit-to-screen {
+@keyframes rm-drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@media (max-width: bp.$breakpoint-medium - 1px) {
   :host {
-    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
-    height: 100dvh;
   }
 
-  // As a grid item the auto margins would shrink it to its content.
-  .app-content {
-    width: 100%;
-    padding-bottom: var(--space-6);
-    overflow-y: auto;
+  .workspace {
+    padding: 0;
+  }
+
+  .sheet {
+    border: 0;
+    border-radius: 0;
   }
 }

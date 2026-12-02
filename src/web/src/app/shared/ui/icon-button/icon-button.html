@@ -1,4 +1,4 @@
 <ng-content />
-@if (tipVisible()) {
-  <span class="tooltip" aria-hidden="true">{{ label() }}</span>
-}
+<span class="tooltip" aria-hidden="true" [id]="tooltipId" [class.visually-hidden]="!tipVisible()">{{
+  label()
+}}</span>

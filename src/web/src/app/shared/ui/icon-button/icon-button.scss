@@ -9,7 +9,7 @@
   padding: 0;
   // Always a border, transparent here, so the button stays visible in forced-colors mode.
   border: var(--size-border) solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-text-muted);
   cursor: pointer;

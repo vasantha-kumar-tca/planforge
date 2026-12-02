@@ -1,10 +1,4 @@
-<rm-dialog
-  [open]="true"
-  [heading]="title()"
-  [busy]="saving()"
-  [descriptionId]="introId"
-  (cancelRequested)="cancel()"
->
+<rm-details-panel [open]="true" [heading]="title()" (closed)="cancel()">
   @if (projectGone()) {
     <p class="gone" [id]="introId">
       This project no longer exists, so your changes were not saved.
@@ -35,13 +29,13 @@
   }
 
   @if (projectGone()) {
-    <ng-container rmDialogFooter>
+    <ng-container rmPanelFooter>
       <button #closeButton rmButton type="button" variant="primary" (click)="cancelled.emit()">
         Close
       </button>
     </ng-container>
   } @else {
-    <ng-container rmDialogFooter>
+    <ng-container rmPanelFooter>
       <button rmButton type="button" variant="secondary" (click)="cancel()">Cancel</button>
       <button
         rmButton
@@ -55,4 +49,4 @@
       </button>
     </ng-container>
   }
-</rm-dialog>
+</rm-details-panel>

@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Button } from '../../../../shared/ui/button/button';
-import { Dialog } from '../../../../shared/ui/dialog/dialog';
+import { DetailsPanel } from '../../../../shared/ui/details-panel/details-panel';
 import {
   ErrorSummary,
   type ErrorSummaryItem,
@@ -53,14 +53,14 @@ function durationHint(rules: ProjectRules | null): string {
 }
 
 /**
- * The create and edit dialog. It owns only the draft while it is open and makes the one check the
+ * The create and edit form, in a details panel: a column beside the table from 1200px, a sheet below. It owns only the draft while it is open and makes the one check the
  * API cannot (the duration is a whole number); everything else is the API's rule, shown back as
  * the API's message under the matching field and in the error summary. The page creates it when
- * the dialog opens and destroys it when the dialog closes.
+ * the form opens and destroys it when the form closes.
  */
 @Component({
   selector: 'rm-project-form',
-  imports: [Button, Dialog, ErrorSummary, NumberField, TextField],
+  imports: [Button, DetailsPanel, ErrorSummary, NumberField, TextField],
   templateUrl: './project-form.component.html',
   styleUrl: './project-form.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

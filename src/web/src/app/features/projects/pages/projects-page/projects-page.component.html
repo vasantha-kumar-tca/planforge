@@ -1,93 +1,75 @@
-<div class="page">
-  <div class="page-head">
-    <header class="header">
-      <div class="titles">
-        <div class="title-line">
-          <h1 #heading class="title" tabindex="-1">Projects</h1>
-          @if (isPopulated()) {
-            <p class="count">{{ countLabel() }}</p>
-          }
-        </div>
-        @if (isPopulated()) {
-          <p class="intro">Each project holds the requirements documents that planning reads.</p>
-        }
-      </div>
-      @if (isPopulated()) {
-        <button
-          #headerCreate
-          rmButton
-          class="create"
-          type="button"
-          variant="primary"
-          (click)="openCreateForm()"
-        >
-          Create project
-        </button>
-      }
-    </header>
-    <div class="visually-hidden" role="status">{{ loadingAnnouncement() }}</div>
+<rm-view>
+  <header rmViewHeader class="header">
+    <h1 #heading class="title" tabindex="-1">Projects</h1>
+    @if (isPopulated()) {
+      <button
+        #headerCreate
+        rmButton
+        class="create"
+        type="button"
+        variant="primary"
+        (click)="openCreateForm()"
+      >
+        Create project
+      </button>
+    }
+  </header>
+
+  @if (isPopulated()) {
+    <rm-summary-line rmViewSummary>{{ countLabel() }}</rm-summary-line>
+  }
+
+  @if (store.loadStatus() === 'failed') {
+    <rm-error-state
+      rmViewError
+      [headingLevel]="2"
+      heading="Could not load your projects"
+      message="The ReqMapper API did not respond. Check that it is running, then try again."
+      (retry)="retryLoad()"
+    />
+  }
+
+  <div class="notice" [class.has-message]="store.statusMessage() !== null">
     <rm-status-message [message]="store.statusMessage()" />
   </div>
 
-  <div class="page-body">
-    @if (isLoading()) {
-      <rm-loading-state [label]="loadingLabel" />
-    }
-    @switch (store.loadStatus()) {
-      @case ('failed') {
-        <rm-error-state
-          [headingLevel]="2"
-          heading="Could not load your projects"
-          message="The ReqMapper API did not respond. Check that it is running, then try again."
-          (retry)="retryLoad()"
-        />
-      }
-      @case ('loaded') {
-        @if (isPopulated()) {
-          <rm-fit-panel labelledBy="projects-heading">
-            <h2 fitPanelHeader id="projects-heading" class="visually-hidden">Your projects</h2>
-            <rm-project-list
-              [projects]="store.projects()"
-              (editRequested)="openEditForm($event)"
-              (deleteRequested)="openDeleteDialog($event)"
-            />
-          </rm-fit-panel>
-        } @else {
-          <rm-empty-state
-            [headingLevel]="2"
-            heading="No projects yet"
-            message="Create a project for each piece of work you want to plan. You add its requirements next."
-          >
-            <button
-              #emptyCreate
-              rmButton
-              type="button"
-              variant="primary"
-              (click)="openCreateForm()"
-            >
-              Create project
-            </button>
-          </rm-empty-state>
-        }
-      }
-    }
-  </div>
-</div>
+  @if (isLoading()) {
+    <rm-skeleton-rows label="Loading your projects…" />
+  } @else if (isPopulated()) {
+    <rm-project-table
+      [projects]="store.projects()"
+      [selectedId]="editedProjectId()"
+      (edit)="openEditForm($event)"
+      (delete)="openDeleteDialog($event)"
+    />
+  } @else if (store.loadStatus() === 'loaded') {
+    <rm-empty-state
+      [headingLevel]="2"
+      heading="No projects yet"
+      message="Create a project for each piece of work you want to plan. You add its requirements next."
+    >
+      <button #emptyCreate rmButton type="button" variant="primary" (click)="openCreateForm()">
+        Create project
+      </button>
+    </rm-empty-state>
+  }
 
-@if (formTarget(); as target) {
-  <rm-project-form
-    [mode]="target.project === null ? 'create' : 'edit'"
-    [project]="target.project"
-    [rules]="form.rules()"
-    [fieldErrors]="form.fieldErrors()"
-    [formError]="form.formError()"
-    [projectGone]="form.isProjectGone()"
-    [saving]="form.isSaving()"
-    (submitted)="saveProject($event)"
-    (cancelled)="cancelForm()"
-    (fieldEdited)="clearFieldError($event)"
-  />
-}
+  @if (formTarget(); as target) {
+    <rm-project-form
+      rmViewPanel
+      [mode]="target.project === null ? 'create' : 'edit'"
+      [project]="target.project"
+      [rules]="form.rules()"
+      [fieldErrors]="form.fieldErrors()"
+      [formError]="form.formError()"
+      [projectGone]="form.isProjectGone()"
+      [saving]="form.isSaving()"
+      (submitted)="saveProject($event)"
+      (cancelled)="cancelForm()"
+      (fieldEdited)="clearFieldError($event)"
+    />
+  }
+</rm-view>
 
 <rm-confirm-dialog
   confirmLabel="Delete"

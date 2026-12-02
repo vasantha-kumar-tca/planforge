@@ -1,5 +1,6 @@
+// Only the details panel inside is a box: a column of rm-view, or a sheet in the top layer.
 :host {
-  display: block;
+  display: contents;
 }
 
 .form {

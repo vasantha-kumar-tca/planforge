@@ -11,15 +11,17 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { formatCount } from '../../../../shared/format/format-count';
 import { Button } from '../../../../shared/ui/button/button';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
-import { FitPanel } from '../../../../shared/ui/fit-panel/fit-panel';
-import { LoadingState } from '../../../../shared/ui/loading-state/loading-state';
+import { SkeletonRows } from '../../../../shared/ui/skeleton-rows/skeleton-rows';
 import { StatusMessage } from '../../../../shared/ui/status-message/status-message';
+import { SummaryLine } from '../../../../shared/ui/summary-line/summary-line';
+import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
 import { ProjectFormComponent } from '../../components/project-form/project-form.component';
-import { ProjectListComponent } from '../../components/project-list/project-list.component';
+import { ProjectTableComponent } from '../../components/project-table/project-table.component';
 import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { ProjectFormStore } from '../../data-access/project-form.store';
 import { ProjectsStore } from '../../data-access/projects.store';
@@ -42,7 +44,7 @@ function deleteMessageOf(project: ProjectSummary | null): string {
 }
 
 /**
- * The Projects screen. It decides what is shown (loading, error, empty, list), which dialog is
+ * The Projects screen. It decides what is shown (loading, error, empty, table), which dialog is
  * open and where focus goes when one closes; the stores do the work and the components only show
  * things and report what the user asked for.
  */
@@ -53,11 +55,12 @@ function deleteMessageOf(project: ProjectSummary | null): string {
     ConfirmDialog,
     EmptyState,
     ErrorState,
-    FitPanel,
-    LoadingState,
     ProjectFormComponent,
-    ProjectListComponent,
+    ProjectTableComponent,
+    SkeletonRows,
     StatusMessage,
+    SummaryLine,
+    ViewLayout,
   ],
   templateUrl: './projects-page.component.html',
   styleUrl: './projects-page.component.scss',
@@ -73,17 +76,14 @@ export class ProjectsPageComponent implements OnInit {
   protected readonly isLoading = computed(
     () => this.store.loadStatus() === 'idle' || this.store.loadStatus() === 'loading',
   );
-  protected readonly loadingLabel = 'Loading your projects…';
-  protected readonly loadingAnnouncement = computed(() =>
-    this.isLoading() ? this.loadingLabel : '',
-  );
   protected readonly isPopulated = computed(
     () => this.store.loadStatus() === 'loaded' && this.store.projectCount() > 0,
   );
   protected readonly countLabel = computed(() => {
-    const count = this.store.projectCount();
-    return `${String(count)} ${count === 1 ? 'project' : 'projects'}`;
+    return formatCount(this.store.projectCount(), 'project', 'projects');
   });
+  /** The project whose form is open, so its table row stays highlighted. */
+  protected readonly editedProjectId = computed(() => this.formTarget()?.project?.id ?? null);
   protected readonly isDeleteOpen = computed(() => this.deleting() !== null);
   protected readonly deleteHeading = computed(() => `Delete ${this.deleting()?.name ?? ''}?`);
   protected readonly deleteMessage = computed(() => deleteMessageOf(this.deleting()));
@@ -98,7 +98,7 @@ export class ProjectsPageComponent implements OnInit {
   private readonly emptyCreateButton = viewChild<string, ElementRef<HTMLElement>>('emptyCreate', {
     read: ElementRef,
   });
-  private readonly list = viewChild(ProjectListComponent);
+  private readonly list = viewChild(ProjectTableComponent);
 
   ngOnInit(): void {
     void this.form.loadRules();

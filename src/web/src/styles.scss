@@ -1,6 +1,6 @@
 // Global design tokens and rules. Source of truth: docs/ux/design-system.md.
 // Components use these custom properties; they never hard-code colours or spacing.
-// Fonts (Inter, Source Serif 4) are loaded by the `styles` array in angular.json (ADR 0028).
+// The font (Source Sans 3, body and headings) is loaded by the `styles` array in angular.json (ADR 0028).
 
 @use 'breakpoints' as bp;
 
@@ -68,11 +68,16 @@
   --space-icon-gap: 0.5rem;
 
   // Sizes. Row heights are minimums, never fixed heights.
-  --size-header-height: 3.5rem;
+  // View layout: the fixed title row and summary row, centred (docs/ux/redesign.md).
+  --size-view-header-height: 4.25rem;
+  --size-view-summary-height: 3.75rem;
   --size-content-max: 80rem;
   --size-control-height: 2.5rem;
   --size-control-height-compact: 2rem;
   --size-row-height: 3.5rem;
+  // A two-line row (name over details) below 600px, and the height of one of its lines.
+  --size-row-height-two-line: 4.25rem;
+  --size-row-line: 1.5rem;
   --size-row-height-compact: 2.5rem;
   --size-table-head-height: 2.5rem;
   --size-heat-cell: 3.5rem;
@@ -97,14 +102,19 @@
   --size-panel-sheet-width: 24rem;
   --size-panel-sheet-max-height: 85dvh;
   --size-menu-width: 12rem;
+  // Shell: the expanded sidebar, the icon rail and the mobile drawer.
+  --size-sidebar-width: 15rem;
+  --size-rail-width: 4.5rem;
+  --size-drawer-width: 18rem;
+  --size-topbar-height: 3rem;
+  --size-brand-mark: 1.75rem;
+  --size-nav-item-height: 2.75rem;
+  --size-rail-item-height: 3.75rem;
 
   // Typography
   --font-family-base:
-    'Inter', 'Inter Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system,
-    Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-family-display:
-    'Source Serif 4', 'Source Serif 4 Variable', 'Source Serif Pro', Georgia, Cambria,
-    'Times New Roman', serif;
+    'Source Sans 3', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto,
+    'Helvetica Neue', Arial, sans-serif;
   --font-family-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, monospace;
   // Four sizes: 13, 15, 18, 22 px. Below 600px h1 uses 18 and inputs 16 (see the media query).
   --font-size-sm: 0.8125rem;
@@ -238,12 +248,6 @@ h3 {
   font-weight: var(--font-weight-semibold);
 }
 
-h1,
-h2 {
-  font-family: var(--font-family-display);
-  font-optical-sizing: auto;
-}
-
 h1 {
   font-size: var(--font-size-h1);
 }
@@ -256,14 +260,13 @@ h3 {
   font-size: var(--font-size-md);
 }
 
-// One scroll root per view (marked `data-scroll-root`, provided by the shell from step 5 of
-// docs/plans/ux-redesign.md). Until then <main> scrolls only in fit-to-screen mode, so the page
-// is locked only there; elsewhere the document still scrolls and nothing becomes unreachable.
-@include bp.fit-to-screen {
-  html,
-  body {
-    overflow: hidden;
-  }
+// The document never scrolls (docs/ux/redesign.md, L1). The shell fills the window; each view
+// scrolls its own `data-scroll-root`, and the pages not yet moved to `rm-view` scroll inside the
+// shell's sheet.
+html,
+body {
+  height: 100%;
+  overflow: hidden;
 }
 
 // Links are quiet at rest; hover and keyboard focus underline them (not colour alone).

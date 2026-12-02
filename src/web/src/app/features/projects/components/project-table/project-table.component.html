@@ -1,0 +1,62 @@
+<table class="table" role="table">
+  <caption class="visually-hidden">
+    Projects
+  </caption>
+  <thead role="rowgroup">
+    <tr role="row">
+      <th scope="col" role="columnheader" class="name-head">Name</th>
+      <th scope="col" role="columnheader" class="facts">
+        <span class="visually-hidden">Details</span>
+      </th>
+      <th scope="col" role="columnheader" class="weeks numeric">Weeks</th>
+      <th scope="col" role="columnheader" class="documents numeric">Documents</th>
+      <th scope="col" role="columnheader" class="updated">Updated</th>
+      <th scope="col" role="columnheader" class="actions-head">
+        <span class="visually-hidden">Actions</span>
+      </th>
+    </tr>
+  </thead>
+  <tbody role="rowgroup">
+    @for (row of rows(); track row.id) {
+      <tr role="row" class="row" [class.is-selected]="row.id === selectedId()">
+        <th scope="row" role="rowheader" class="name">
+          <a
+            class="link"
+            data-action="open"
+            [attr.data-project-id]="row.id"
+            [routerLink]="['/projects', row.id]"
+            >{{ row.name }}</a
+          >
+        </th>
+        <td role="cell" class="facts">{{ row.facts }}</td>
+        <td role="cell" class="weeks numeric">{{ row.weeks }}</td>
+        <td role="cell" class="documents numeric">{{ row.documents }}</td>
+        <td role="cell" class="updated">{{ row.updatedAt | date: 'd MMM y' }}</td>
+        <td role="cell" class="actions-cell">
+          <span class="actions">
+            <button
+              rmIconButton
+              type="button"
+              data-action="edit"
+              [attr.data-project-id]="row.id"
+              [label]="row.editLabel"
+              (click)="edit.emit(row.id)"
+            >
+              <rm-icon name="pencil" />
+            </button>
+            <button
+              rmIconButton
+              type="button"
+              data-action="delete"
+              [attr.data-project-id]="row.id"
+              [label]="row.deleteLabel"
+              (click)="delete.emit(row.id)"
+            >
+              <rm-icon name="trash" />
+            </button>
+          </span>
+        </td>
+      </tr>
+    }
+  </tbody>
+</table>
