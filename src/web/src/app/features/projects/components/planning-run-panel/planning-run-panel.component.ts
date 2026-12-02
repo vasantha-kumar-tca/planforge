@@ -14,10 +14,12 @@ import { NOT_RESUMABLE_MESSAGE } from '../../data-access/planning-messages';
 import { type PlanningBusy, type StreamState } from '../../data-access/planning-run.store';
 import { type PlanningRun } from '../../models/planning.model';
 
+const COUNTING_PARTS_TEXT = 'Counting the document parts…';
+
 const STREAM_TEXT: Readonly<Record<StreamState, string>> = {
   live: 'Live updates on.',
-  reconnecting: 'Reconnecting…',
-  lost: 'Live progress lost. The run may still be going.',
+  reconnecting: 'Reconnecting to live progress…',
+  lost: 'Live progress lost. The run is still going.',
 };
 
 /**
@@ -43,6 +45,7 @@ export class PlanningRunPanelComponent {
   readonly refreshRequested = output();
 
   protected readonly notResumableMessage = NOT_RESUMABLE_MESSAGE;
+  protected readonly leaveNote = 'You can leave this page; planning keeps running.';
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   protected readonly applying = computed(() => this.run().stage === 'ApplyingDecision');
@@ -68,7 +71,7 @@ export class PlanningRunPanelComponent {
     const { chunksAnalysed, chunkTotal } = this.run();
     return chunkTotal > 0
       ? `${String(chunksAnalysed)} of ${String(chunkTotal)} parts`
-      : 'Preparing…';
+      : COUNTING_PARTS_TEXT;
   });
   protected readonly streamText = computed(() => STREAM_TEXT[this.streamState()]);
   protected readonly canRetry = computed(() => {

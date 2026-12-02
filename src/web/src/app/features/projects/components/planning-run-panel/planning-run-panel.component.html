@@ -43,6 +43,9 @@
           </ul>
         }
       }
+      @if (!applying()) {
+        <p class="quiet">{{ leaveNote }}</p>
+      }
       <div class="stream">
         <p class="stream-text">{{ streamText() }}</p>
         @if (streamState() === 'lost') {

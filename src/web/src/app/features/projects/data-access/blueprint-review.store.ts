@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { problemFromError } from '../../../core/http/problem-details';
-import { type ChoiceSwap, type TechBlueprint } from '../models/planning.model';
+import { type ChoiceSwap, type TechBlueprint, type TechChoice } from '../models/planning.model';
 import { DocumentAnnouncer } from './document-announcer.store';
 import { classifyApproveError, type PlanningActionError } from './planning-errors';
 import { PlanningApiService } from './planning-api.service';
@@ -12,6 +12,7 @@ import {
   swapSavedAnnouncement,
   swapsPendingAnnouncement,
   swapUndoneAnnouncement,
+  reviewedAnnouncement,
 } from './planning-messages';
 import { PlanningRunStore } from './planning-run.store';
 import { type LoadStatus } from './projects-outcomes';
@@ -21,6 +22,8 @@ interface BlueprintReviewState {
   readonly loadError: string | null;
   readonly blueprint: TechBlueprint | null;
   readonly swaps: readonly ChoiceSwap[];
+  /** Layers the user marked as read; kept in the browser only, never sent to the API. */
+  readonly reviewedLayers: readonly string[];
   readonly approving: boolean;
   readonly approveError: string | null;
   readonly needsRefresh: boolean;
@@ -31,6 +34,7 @@ const INITIAL_STATE: BlueprintReviewState = {
   loadError: null,
   blueprint: null,
   swaps: [],
+  reviewedLayers: [],
   approving: false,
   approveError: null,
   needsRefresh: false,
@@ -57,11 +61,37 @@ export class BlueprintReviewStore {
   /** The swaps the user made so far, at most one per layer. */
   readonly swaps = computed(() => this.state().swaps);
   readonly swapCount = computed(() => this.state().swaps.length);
+  /** Layers marked as reviewed in this visit (a mark is a reading aid, not a decision). */
+  readonly reviewedLayers = computed(() => this.state().reviewedLayers);
+  readonly reviewedCount = computed(() => this.state().reviewedLayers.length);
+  /** What is still open at Approve: gaps not swapped away, rows not reviewed, swaps pending. */
+  readonly openItems = computed<OpenItems>(() => {
+    const { blueprint, swaps, reviewedLayers } = this.state();
+    const choices = blueprint?.choices ?? [];
+    const swapped = new Set(swaps.map((swap) => swap.layer));
+    const reviewed = new Set(reviewedLayers);
+    return {
+      gaps: choices.filter((choice) => choice.potentialGap && !swapped.has(choice.layer)),
+      unreviewed: choices.filter((choice) => !reviewed.has(choice.layer)),
+      swaps: swaps.map((swap) => ({
+        layer: swap.layer,
+        from: choices.find((choice) => choice.layer === swap.layer)?.technology ?? swap.layer,
+        to: swap.technology,
+      })),
+    };
+  });
   /** True from Approve until the run leaves review, so the button stays busy. */
   readonly approving = computed(() => this.state().approving);
   readonly approveError = computed(() => this.state().approveError);
   /** The API said a swapped layer no longer exists: the blueprint must be read again. */
   readonly needsRefresh = computed(() => this.state().needsRefresh);
+
+  private readonly approvedOnThisVisit = signal(false);
+  /**
+   * True from an approval made on this visit until its plan has been shown. It lives apart from
+   * the draft state because loading the approved blueprint replaces that state.
+   */
+  readonly approvedHere = this.approvedOnThisVisit.asReadonly();
 
   async load(projectId: string, runId: string): Promise<void> {
     this.projectId = projectId;
@@ -80,6 +110,19 @@ export class BlueprintReviewStore {
   reset(): void {
     this.runId = '';
     this.state.set(INITIAL_STATE);
+  }
+
+  /** Marks the layer as reviewed, or takes the mark back. */
+  toggleReviewed(layer: string): void {
+    this.state.update((current) => ({
+      ...current,
+      reviewedLayers: current.reviewedLayers.includes(layer)
+        ? current.reviewedLayers.filter((existing) => existing !== layer)
+        : [...current.reviewedLayers, layer],
+    }));
+    this.announcer.announce(
+      reviewedAnnouncement(this.reviewedCount(), this.state().blueprint?.choices.length ?? 0),
+    );
   }
 
   /** Adds the swap, or replaces the one already made for that layer. */
@@ -116,7 +159,14 @@ export class BlueprintReviewStore {
     }
     if (!(await this.planning.followAfterDecision(this.runId))) {
       this.patch({ approving: false, approveError: REFRESH_FAILED_MESSAGE });
+      return;
     }
+    this.approvedOnThisVisit.set(true);
+  }
+
+  /** The plan of the approval made here has been shown; stop waiting for it. */
+  acknowledgeApprovedHere(): void {
+    this.approvedOnThisVisit.set(false);
   }
 
   private failApprove(failure: PlanningActionError): void {
@@ -152,6 +202,20 @@ export class BlueprintReviewStore {
   private patch(change: Partial<BlueprintReviewState>): void {
     this.state.update((current) => ({ ...current, ...change }));
   }
+}
+
+/** What is still open when the user approves; the API decides nothing from it. */
+export interface OpenItems {
+  readonly gaps: readonly TechChoice[];
+  readonly unreviewed: readonly TechChoice[];
+  readonly swaps: readonly OpenSwap[];
+}
+
+/** A pending swap in the words of the confirm: the layer, what it was and what it becomes. */
+export interface OpenSwap {
+  readonly layer: string;
+  readonly from: string;
+  readonly to: string;
 }
 
 /** A 409 (`Planning.NoBlueprintYet`) carries the API's own words; anything else is generic. */

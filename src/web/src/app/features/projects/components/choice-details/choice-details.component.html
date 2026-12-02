@@ -1,0 +1,38 @@
+<h3 #heading class="layer" tabindex="-1">{{ choice().layer }}</h3>
+
+<dl class="facts">
+  <dt>Technology</dt>
+  <dd>{{ technology() }}</dd>
+  <dt>Source</dt>
+  <dd>{{ source() }}</dd>
+  <dt>Pool holders</dt>
+  <dd>{{ holders() }}</dd>
+  <dt>Skill</dt>
+  <dd>{{ skillName() }}</dd>
+  <dt>Status</dt>
+  <dd [class.gap]="status() === 'Potential gap'">{{ status() }}</dd>
+</dl>
+
+@if (replacedText(); as replaced) {
+  <p class="replaced">{{ replaced }}</p>
+}
+@if (!isSwapped()) {
+  <section class="section" aria-labelledby="choice-why">
+    <h4 id="choice-why" class="section-title">Why</h4>
+    <p class="text">{{ choice().rationale }}</p>
+  </section>
+
+  <section class="section" aria-labelledby="choice-evidence">
+    <h4 id="choice-evidence" class="section-title">Evidence</h4>
+    @if (choice().evidence.length > 0) {
+      @for (item of choice().evidence; track item.evidenceId) {
+        <figure class="quote">
+          <blockquote class="quote-text">{{ item.quote }}</blockquote>
+          <figcaption class="quote-source">{{ item.documentName }}, {{ item.location }}</figcaption>
+        </figure>
+      }
+    } @else {
+      <p class="text muted">{{ noEvidenceText }}</p>
+    }
+  </section>
+}

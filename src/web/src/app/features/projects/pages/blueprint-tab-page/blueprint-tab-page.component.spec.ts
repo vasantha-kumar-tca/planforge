@@ -1,0 +1,447 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import { setViewport } from '../../../../shared/ui/testing/viewport.testing';
+import { BlueprintReviewStore } from '../../data-access/blueprint-review.store';
+import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
+import { EVENT_SOURCE_FACTORY } from '../../data-access/document-events.service';
+import { PlanningRunStore } from '../../data-access/planning-run.store';
+import { type PlanningRun, type TechBlueprint } from '../../models/planning.model';
+import { FakeEventSources } from '../../testing/fake-event-source.testing';
+import {
+  RUN_ID,
+  blueprint,
+  databaseChoice,
+  planningRun,
+  techChoice,
+} from '../../testing/planning.testing';
+import { PROJECT_ID } from '../../testing/projects.testing';
+import { BlueprintTabPageComponent } from './blueprint-tab-page.component';
+
+const RUNS_URL = `/api/projects/${PROJECT_ID}/planning-runs`;
+const BLUEPRINT_URL = `${RUNS_URL}/${RUN_ID}/blueprint`;
+const DECISION_URL = `${RUNS_URL}/${RUN_ID}/blueprint-decision`;
+
+const inReview = planningRun({ status: 'AwaitingBlueprintReview', stage: 'DesigningBlueprint' });
+
+describe('BlueprintTabPageComponent', () => {
+  let http: HttpTestingController;
+  let sources: FakeEventSources;
+  let planning: PlanningRunStore;
+  let store: BlueprintReviewStore;
+
+  beforeEach(() => {
+    setViewport('narrow');
+    sources = new FakeEventSources();
+    TestBed.configureTestingModule({
+      providers: [
+        PlanningRunStore,
+        BlueprintReviewStore,
+        DocumentAnnouncer,
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: EVENT_SOURCE_FACTORY, useValue: sources.factory },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    planning = TestBed.inject(PlanningRunStore);
+    store = TestBed.inject(BlueprintReviewStore);
+  });
+
+  afterEach(() => {
+    http.verify();
+    document.body.replaceChildren();
+  });
+
+  async function loadRun(run: PlanningRun): Promise<void> {
+    const loading = planning.loadLatest(PROJECT_ID);
+    http.expectOne(`${RUNS_URL}/latest`).flush(run);
+    await loading;
+  }
+
+  async function loadBlueprint(draft: TechBlueprint = blueprint()): Promise<void> {
+    const loading = store.load(PROJECT_ID, RUN_ID);
+    http.expectOne(BLUEPRINT_URL).flush(draft);
+    await loading;
+  }
+
+  async function open(): Promise<ComponentFixture<BlueprintTabPageComponent>> {
+    const fixture = TestBed.createComponent(BlueprintTabPageComponent);
+    fixture.componentRef.setInput('projectId', PROJECT_ID);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  async function openReview(
+    draft: TechBlueprint = blueprint(),
+  ): Promise<ComponentFixture<BlueprintTabPageComponent>> {
+    await loadRun(inReview);
+    await loadBlueprint(draft);
+    return open();
+  }
+
+  function root(fixture: ComponentFixture<unknown>): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function buttonNamed(fixture: ComponentFixture<unknown>, name: string): HTMLButtonElement {
+    const found = Array.from(root(fixture).querySelectorAll('button')).find(
+      (candidate) =>
+        candidate.textContent.trim() === name || candidate.getAttribute('aria-label') === name,
+    );
+    if (found === undefined) {
+      throw new Error(`No button named ${name}.`);
+    }
+    return found;
+  }
+
+  function technology(fixture: ComponentFixture<unknown>, layer: string): HTMLButtonElement {
+    return requireElement(root(fixture), `button[data-layer="${layer}"]`, HTMLButtonElement);
+  }
+
+  async function press(fixture: ComponentFixture<unknown>, name: string): Promise<void> {
+    buttonNamed(fixture, name).click();
+    await fixture.whenStable();
+  }
+
+  async function markAllReviewed(fixture: ComponentFixture<unknown>): Promise<void> {
+    for (const box of Array.from(root(fixture).querySelectorAll<HTMLInputElement>('.check'))) {
+      box.click();
+    }
+    await fixture.whenStable();
+  }
+
+  describe('before there is a blueprint', () => {
+    it('shows loading rows while the run is read', async () => {
+      const fixture = await open();
+
+      expect(root(fixture).querySelector('rm-skeleton-rows')).not.toBeNull();
+      expect(requireElement(root(fixture), 'h2', HTMLElement).textContent).toBe(
+        'Technology blueprint',
+      );
+    });
+
+    it('points to the Documents tab when the project has no run', async () => {
+      const loading = planning.loadLatest(PROJECT_ID);
+      http.expectOne(`${RUNS_URL}/latest`).flush(null, { status: 404, statusText: 'Not Found' });
+      await loading;
+      const fixture = await open();
+
+      expect(root(fixture).textContent).toContain('No blueprint yet');
+      const link = requireElement(root(fixture), 'a', HTMLAnchorElement);
+      expect(link.textContent.trim()).toBe('Go to documents');
+      expect(link.getAttribute('href')).toBe(`/projects/${PROJECT_ID}/documents`);
+    });
+
+    it('shows the run while it analyses the documents', async () => {
+      await loadRun(planningRun());
+      const fixture = await open();
+
+      expect(root(fixture).querySelector('rm-planning-run-panel')).not.toBeNull();
+      expect(root(fixture).textContent).toContain('Proposing the blueprint…');
+      expect(root(fixture).querySelector('rm-blueprint-table')).toBeNull();
+    });
+
+    it('offers to read the blueprint again when it cannot be read', async () => {
+      await loadRun(inReview);
+      const loading = store.load(PROJECT_ID, RUN_ID);
+      http.expectOne(BLUEPRINT_URL).flush(null, { status: 500, statusText: 'Server Error' });
+      await loading;
+      const fixture = await open();
+
+      expect(root(fixture).querySelector('rm-error-state')).not.toBeNull();
+      await press(fixture, 'Try again');
+      http.expectOne(BLUEPRINT_URL).flush(blueprint());
+      await vi.waitFor(() => {
+        expect(root(fixture).querySelector('rm-blueprint-table')).not.toBeNull();
+      });
+    });
+  });
+
+  describe('reviewing the blueprint', () => {
+    it('shows the summary and one row for each technology', async () => {
+      const fixture = await openReview();
+
+      expect(root(fixture).querySelector('rm-blueprint-summary')?.textContent).toContain(
+        '2 technologies',
+      );
+      expect(root(fixture).querySelectorAll('tbody tr')).toHaveLength(2);
+      expect(buttonNamed(fixture, 'Approve blueprint')).toBeTruthy();
+      expect(root(fixture).textContent).toContain('0 of 2 reviewed');
+    });
+
+    it('opens the details of a technology in the panel and moves focus to its heading', async () => {
+      const fixture = await openReview();
+
+      await press(fixture, 'PostgreSQL');
+
+      const details = requireElement(root(fixture), 'rm-choice-details', HTMLElement);
+      expect(details.textContent).toContain('Database');
+      expect(technology(fixture, 'Database').getAttribute('aria-expanded')).toBe('true');
+      await vi.waitFor(() => {
+        expect(document.activeElement).toBe(requireElement(details, 'h3', HTMLElement));
+      });
+    });
+
+    it('marks a technology as reviewed and counts it', async () => {
+      const fixture = await openReview();
+
+      await markAllReviewed(fixture);
+
+      expect(root(fixture).textContent).toContain('2 of 2 reviewed');
+      expect(root(fixture).querySelector('rm-blueprint-summary')?.textContent).toContain(
+        'All reviewed',
+      );
+    });
+
+    it('moves focus to the heading when the run reaches review while it is watched', async () => {
+      await loadRun(planningRun());
+      const fixture = await open();
+      expect(root(fixture).querySelector('rm-planning-run-panel')).not.toBeNull();
+
+      await loadRun(inReview);
+      await loadBlueprint();
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('rm-blueprint-table')).not.toBeNull();
+      await vi.waitFor(() => {
+        expect(document.activeElement).toBe(requireElement(root(fixture), 'h2', HTMLElement));
+      });
+    });
+
+    it('closes the open panel with Escape on a wide screen and returns focus to its technology', async () => {
+      setViewport('column');
+      const fixture = await openReview(
+        blueprint([techChoice(), databaseChoice({ potentialGap: true })]),
+      );
+      const panel = requireElement(root(fixture), 'rm-details-panel aside', HTMLElement);
+
+      panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('rm-choice-details')).toBeNull();
+      await vi.waitFor(() => {
+        expect(document.activeElement).toBe(technology(fixture, 'Database'));
+      });
+    });
+
+    it('opens the first gap by itself on a wide screen', async () => {
+      setViewport('column');
+      const fixture = await openReview(
+        blueprint([techChoice(), databaseChoice({ potentialGap: true })]),
+      );
+
+      expect(requireElement(root(fixture), 'rm-choice-details h3', HTMLElement).textContent).toBe(
+        'Database',
+      );
+    });
+  });
+
+  describe('swapping a technology', () => {
+    async function swapDatabase(fixture: ComponentFixture<unknown>): Promise<void> {
+      await press(fixture, 'Swap Database');
+      const fields = Array.from(
+        root(fixture).querySelectorAll('input[type="text"], input:not([type])'),
+      );
+      for (const [index, value] of ['MongoDB', 'MongoDB'].entries()) {
+        const field = fields.at(index);
+        if (!(field instanceof HTMLInputElement)) {
+          throw new Error('The swap field is missing.');
+        }
+        field.value = value;
+        field.dispatchEvent(new Event('input'));
+      }
+      await press(fixture, 'Save swap');
+    }
+
+    it('keeps the swap as a pending choice and returns focus to its technology', async () => {
+      const fixture = await openReview();
+
+      await swapDatabase(fixture);
+
+      expect(root(fixture).querySelector('rm-swap-flow')).toBeNull();
+      expect(technology(fixture, 'Database').textContent.trim()).toBe('MongoDB');
+      expect(root(fixture).textContent).toContain('Swap pending');
+      expect(root(fixture).querySelector('rm-blueprint-summary')?.textContent).toContain(
+        '1 swap pending',
+      );
+      await vi.waitFor(() => {
+        expect(document.activeElement).toBe(technology(fixture, 'Database'));
+      });
+    });
+
+    it('asks first before a Mandated technology is replaced', async () => {
+      const fixture = await openReview();
+      await press(fixture, 'Swap Hosting');
+      const fields = Array.from(root(fixture).querySelectorAll<HTMLInputElement>('dialog input'));
+      for (const field of fields.slice(0, 2)) {
+        field.value = 'AWS';
+        field.dispatchEvent(new Event('input'));
+      }
+      await press(fixture, 'Save swap');
+
+      expect(store.swaps()).toEqual([]);
+      expect(root(fixture).textContent).toContain('Replace Mandated technology Azure App Service?');
+
+      await press(fixture, 'Replace Mandated choice');
+
+      expect(store.swaps()).toEqual([
+        { layer: 'Hosting', technology: 'AWS', skillName: 'AWS', mandatedSwapConfirmed: true },
+      ]);
+    });
+
+    it('closes the question on Cancel and returns focus to the technology', async () => {
+      const fixture = await openReview();
+      await press(fixture, 'Swap Database');
+
+      await press(fixture, 'Cancel');
+
+      expect(root(fixture).querySelector('rm-swap-flow')).toBeNull();
+      await vi.waitFor(() => {
+        expect(document.activeElement).toBe(technology(fixture, 'Database'));
+      });
+    });
+  });
+
+  describe('approving', () => {
+    it('sends the decision at once when nothing is open', async () => {
+      const fixture = await openReview();
+      await markAllReviewed(fixture);
+
+      await press(fixture, 'Approve blueprint');
+
+      const request = http.expectOne(DECISION_URL);
+      expect(request.request.body).toEqual({ swaps: [] });
+      request.flush({ runId: RUN_ID }, { status: 202, statusText: 'Accepted' });
+      const run = await vi.waitFor(() => http.expectOne(`${RUNS_URL}/${RUN_ID}`));
+      run.flush(planningRun({ status: 'Running', stage: 'ApplyingDecision' }));
+    });
+
+    it('asks before approving with open items, and Keep reviewing opens the first one', async () => {
+      const fixture = await openReview();
+
+      await press(fixture, 'Approve blueprint');
+
+      expect(root(fixture).textContent).toContain('Approve with open items?');
+      expect(root(fixture).textContent).toContain('2 technologies not marked as reviewed');
+      await press(fixture, 'Keep reviewing');
+
+      expect(root(fixture).querySelector('rm-approve-open-items-dialog')).toBeNull();
+      expect(requireElement(root(fixture), 'rm-choice-details h3', HTMLElement).textContent).toBe(
+        'Hosting',
+      );
+      await vi.waitFor(() => {
+        expect(document.activeElement).toBe(technology(fixture, 'Hosting'));
+      });
+    });
+
+    it('moves focus to Approve when only swaps are open and the user keeps reviewing', async () => {
+      const fixture = await openReview();
+      await markAllReviewed(fixture);
+      store.swapChoice({
+        layer: 'Database',
+        technology: 'MongoDB',
+        skillName: 'MongoDB',
+        mandatedSwapConfirmed: false,
+      });
+      await press(fixture, 'Approve blueprint');
+
+      await press(fixture, 'Keep reviewing');
+
+      expect(root(fixture).querySelector('rm-approve-open-items-dialog')).toBeNull();
+      await vi.waitFor(() => {
+        expect(document.activeElement).toBe(buttonNamed(fixture, 'Approve blueprint'));
+      });
+    });
+
+    it('sends the decision when approved anyway', async () => {
+      const fixture = await openReview();
+      await press(fixture, 'Approve blueprint');
+
+      await press(fixture, 'Approve anyway');
+
+      http.expectOne(DECISION_URL).flush(null, { status: 500, statusText: 'Server Error' });
+      await vi.waitFor(() => {
+        expect(root(fixture).querySelector('[role="alert"]')).not.toBeNull();
+      });
+      expect(root(fixture).querySelector('rm-approve-open-items-dialog')).toBeNull();
+    });
+
+    it('returns focus to Approve when the question is cancelled with Escape', async () => {
+      const fixture = await openReview();
+      await press(fixture, 'Approve blueprint');
+
+      requireElement(
+        root(fixture),
+        'rm-approve-open-items-dialog dialog',
+        HTMLDialogElement,
+      ).dispatchEvent(new Event('cancel', { cancelable: true }));
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('rm-approve-open-items-dialog')).toBeNull();
+      await vi.waitFor(() => {
+        expect(document.activeElement).toBe(buttonNamed(fixture, 'Approve blueprint'));
+      });
+    });
+  });
+
+  describe('while the decision is applied and after approval', () => {
+    it('keeps the table and its controls but disabled, and says it is applying', async () => {
+      await loadRun(planningRun({ status: 'Running', stage: 'ApplyingDecision' }));
+      await loadBlueprint();
+      const fixture = await open();
+
+      expect(root(fixture).textContent).toContain('Applying your decision…');
+      const boxes = Array.from(root(fixture).querySelectorAll<HTMLInputElement>('.check'));
+      expect(boxes).toHaveLength(2);
+      expect(boxes.every((box) => box.disabled)).toBe(true);
+      expect(root(fixture).querySelector('rm-overflow-menu button:not(:disabled)')).toBeNull();
+      expect(technology(fixture, 'Database').disabled).toBe(false);
+      expect(
+        requireElement(root(fixture), 'rm-review-action-bar button', HTMLButtonElement).textContent,
+      ).toContain('Applying…');
+      expect(
+        root(fixture).querySelector('rm-review-action-bar button[aria-busy="true"]'),
+      ).not.toBeNull();
+    });
+
+    it('shows the approved blueprint read-only with a way to the plan', async () => {
+      await loadRun(planningRun({ status: 'PlanReady', stage: 'AllocatingCapacity' }));
+      await loadBlueprint(
+        blueprint(undefined, { status: 'BlueprintApproved', approvedAt: '2026-03-04T10:00:00Z' }),
+      );
+      const fixture = await open();
+
+      expect(root(fixture).querySelector('.check')).toBeNull();
+      expect(root(fixture).querySelector('rm-blueprint-summary')?.textContent).toContain(
+        'Approved on 4 Mar 2026',
+      );
+      const plan = requireElement(root(fixture), 'rm-action-bar a', HTMLAnchorElement);
+      expect(plan.textContent.trim()).toBe('Go to the plan');
+      expect(plan.getAttribute('href')).toBe(`/projects/${PROJECT_ID}/plan`);
+      expect(buttonNamed(fixture, 'Start new run')).toBeTruthy();
+      expect(root(fixture).querySelector('rm-review-action-bar')).toBeNull();
+    });
+
+    it('says an approval from before task planning has no tasks, and offers a new run', async () => {
+      await loadRun(planningRun({ status: 'BlueprintApproved', stage: 'ApplyingDecision' }));
+      await loadBlueprint(blueprint(undefined, { status: 'BlueprintApproved' }));
+      const fixture = await open();
+
+      expect(root(fixture).textContent).toContain('approved before task planning was available');
+      expect(root(fixture).querySelector('rm-action-bar a')).toBeNull();
+    });
+  });
+
+  it('can move focus to its heading', async () => {
+    const fixture = await open();
+
+    fixture.componentInstance.focusHeading();
+
+    expect(document.activeElement).toBe(requireElement(root(fixture), 'h2', HTMLElement));
+  });
+});

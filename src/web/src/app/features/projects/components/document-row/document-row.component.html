@@ -31,7 +31,11 @@
 </ng-template>
 
 @if (layout() === 'table') {
-  <th scope="row" class="cell name-cell">{{ row().fileName }}</th>
+  <th scope="row" class="cell name-cell">
+    @for (segment of nameSegments(); track $index) {
+      <span>{{ segment }}</span><wbr />
+    }
+  </th>
   <td class="cell numeric">{{ size() }}</td>
   <td class="cell"><ng-container [ngTemplateOutlet]="stage" /></td>
   <td class="cell actions-cell">
@@ -45,7 +49,11 @@
 } @else {
   <div class="row">
     <div class="identity">
-      <p class="name">{{ row().fileName }}</p>
+      <p class="name">
+        @for (segment of nameSegments(); track $index) {
+          <span>{{ segment }}</span><wbr />
+        }
+      </p>
       <p class="size">{{ size() }}</p>
     </div>
     <div class="status"><ng-container [ngTemplateOutlet]="stage" /></div>

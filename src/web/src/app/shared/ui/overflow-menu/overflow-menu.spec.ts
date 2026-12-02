@@ -15,6 +15,7 @@ const ITEMS: readonly OverflowMenuItem[] = [
     <rm-overflow-menu
       label="More actions for Atlas"
       [items]="items"
+      [disabled]="disabled()"
       (selected)="picked.set($event)"
     />
     <button type="button" class="outside">Outside</button>
@@ -23,6 +24,7 @@ const ITEMS: readonly OverflowMenuItem[] = [
 class Host {
   readonly items = ITEMS;
   readonly picked = signal('');
+  readonly disabled = signal(false);
 }
 
 function press(target: Element, key: string): void {
@@ -67,6 +69,13 @@ describe('OverflowMenu', () => {
     expect(trigger().getAttribute('aria-label')).toBe('More actions for Atlas');
     expect(trigger().getAttribute('aria-haspopup')).toBe('menu');
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('disables the trigger while it is disabled', async () => {
+    fixture.componentInstance.disabled.set(true);
+    await fixture.whenStable();
+
+    expect(trigger().disabled).toBe(true);
   });
 
   it('opens on click with role menu and focus on the first item', async () => {

@@ -1,0 +1,36 @@
+<rm-dialog
+  heading="Approve with open items?"
+  [open]="true"
+  [descriptionId]="introId"
+  (cancelRequested)="cancelled.emit()"
+>
+  <p class="intro" [id]="introId">
+    Planning starts from this blueprint. These items are still open:
+  </p>
+  <ul class="items">
+    @for (line of lines(); track line.text) {
+      <li class="item">
+        <span class="slot">
+          @if (line.icon; as icon) {
+            <rm-icon [name]="icon" />
+          }
+        </span>
+        <span>{{ line.text }}</span>
+      </li>
+    }
+  </ul>
+  <ng-container rmDialogFooter>
+    <button
+      rmButton
+      type="button"
+      variant="secondary"
+      data-initial-focus
+      (click)="keepReviewing.emit()"
+    >
+      Keep reviewing
+    </button>
+    <button rmButton type="button" variant="primary" (click)="approved.emit()">
+      Approve anyway
+    </button>
+  </ng-container>
+</rm-dialog>

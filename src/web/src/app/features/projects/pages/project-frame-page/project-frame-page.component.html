@@ -1,0 +1,72 @@
+<div class="visually-hidden" role="status">{{ liveAnnouncement() }}</div>
+
+@switch (viewStatus()) {
+  @case ('failed') {
+    <div class="state">
+      <h1 class="visually-hidden">Project</h1>
+      <rm-error-state
+        [headingLevel]="2"
+        heading="Could not load this project"
+        message="The ReqMapper API did not respond. Check that it is running, then try again."
+        (retry)="retryLoad()"
+      />
+    </div>
+  }
+  @case ('notFound') {
+    <section class="state not-found" aria-labelledby="not-found-heading">
+      <h1 #notFoundHeading id="not-found-heading" class="not-found-title" tabindex="-1">
+        This project no longer exists
+      </h1>
+      <p class="not-found-text">It may have been deleted.</p>
+      <a class="link" routerLink="/projects">Back to projects</a>
+    </section>
+  }
+  @case ('loaded') {
+    @if (store.project(); as project) {
+      <rm-project-header
+        class="header"
+        [name]="project.name"
+        [durationWeeks]="project.durationWeeks"
+        [documentCount]="rows.rows().length"
+        (editRequested)="openEditForm()"
+      />
+      <rm-route-tabs class="tabs" label="Project sections" [tabs]="tabs()" />
+      <rm-status-message class="notice" [announce]="false" [message]="announcer.successMessage()" />
+      <div class="body">
+        <router-outlet (activate)="tabActivated($event)" />
+      </div>
+    }
+  }
+  @default {
+    <div class="state">
+      <h1 class="visually-hidden">Project</h1>
+      <rm-loading-state [label]="loadingLabel" />
+    </div>
+  }
+}
+
+@if (isEditing()) {
+  <rm-project-form
+    mode="edit"
+    [project]="store.project()"
+    [rules]="form.rules()"
+    [fieldErrors]="form.fieldErrors()"
+    [formError]="form.formError()"
+    [projectGone]="form.isProjectGone()"
+    [saving]="form.isSaving()"
+    (submitted)="saveProject($event)"
+    (cancelled)="cancelEditForm()"
+    (fieldEdited)="clearFieldError($event)"
+  />
+}
+
+<rm-confirm-dialog
+  heading="Stop uploading?"
+  confirmLabel="Leave and stop uploads"
+  busyLabel="Leaving…"
+  cancelLabel="Stay"
+  [open]="leaveGuard.isAsking()"
+  [message]="leaveGuard.message()"
+  (confirmed)="leavePage()"
+  (cancelled)="stayOnPage()"
+/>

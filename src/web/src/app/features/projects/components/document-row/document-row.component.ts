@@ -9,7 +9,13 @@ import {
   REFRESH_FAILED_MESSAGE,
 } from '../../data-access/projects-messages';
 import { formatSize } from '../../format-size';
-import { ACTION_LABELS, actionsOf, statusViewOf, type RowAction } from './document-row-view';
+import {
+  ACTION_LABELS,
+  actionsOf,
+  fileNameSegments,
+  statusViewOf,
+  type RowAction,
+} from './document-row-view';
 
 /** The label a Button shows while busy; keep in step with `busyLabel` in the template. */
 const REFRESHING_BUTTON_LABEL = 'Refreshing…';
@@ -58,6 +64,7 @@ export class DocumentRowComponent {
   readonly removeRequested = output<string>();
   readonly refreshStatusRequested = output<string>();
 
+  protected readonly nameSegments = computed(() => fileNameSegments(this.row().fileName));
   protected readonly status = computed(() => statusViewOf(this.row()));
   protected readonly liveNote = computed(() => liveNoteOf(this.row()));
   protected readonly size = computed(() => formatSize(this.row().sizeBytes));

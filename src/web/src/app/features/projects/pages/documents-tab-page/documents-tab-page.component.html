@@ -1,0 +1,68 @@
+<rm-view>
+  <div class="body">
+    @if (canStartPlanning()) {
+      <rm-planning-start-panel
+        [hasReadyDocuments]="hasReadyDocuments()"
+        [busy]="planning.busy() === 'starting'"
+        [error]="planning.error()"
+        (startRequested)="startPlanning()"
+      />
+    }
+
+    <div class="content">
+      <rm-document-list
+        headingId="documents-heading"
+        [rows]="rows.rows()"
+        (deleteRequested)="openDeleteDialog($event)"
+        (cancelUploadRequested)="cancelUpload($event)"
+        (retryUploadRequested)="retryUpload($event)"
+        (removeRequested)="removeRow($event)"
+        (refreshStatusRequested)="refreshStatus($event)"
+      />
+
+      <rm-fit-panel labelledBy="add-heading">
+        <h2 fitPanelHeader id="add-heading" class="section-title">Add requirements</h2>
+        <p fitPanelHeader class="intro">
+          Add the requirements as files or paste them as text. Each file or paste becomes one
+          document.
+        </p>
+        <div class="add-body">
+          <div class="blocks">
+            <section class="block" aria-labelledby="upload-heading">
+              <h3 id="upload-heading" class="block-title">Upload files</h3>
+              <rm-file-drop-zone
+                zoneId="project-upload"
+                [accept]="acceptedExtensions()"
+                [hint]="uploadHint()"
+                [messages]="intake.fileMessages()"
+                (filesSelected)="addFiles($event)"
+              />
+            </section>
+            <section class="block" aria-labelledby="paste-heading">
+              <h3 id="paste-heading" class="block-title">Paste text</h3>
+              <rm-paste-text-form
+                [error]="intake.pasteMessage()"
+                [submitting]="intake.isPasting()"
+                [clearSignal]="clearPaste()"
+                (submitted)="addPastedText($event)"
+                (edited)="intake.clearPasteMessage()"
+              />
+            </section>
+          </div>
+        </div>
+      </rm-fit-panel>
+    </div>
+  </div>
+</rm-view>
+
+<rm-confirm-dialog
+  confirmLabel="Delete"
+  busyLabel="Deleting…"
+  [open]="isDeleteOpen()"
+  [heading]="deleteHeading()"
+  [message]="deleteMessage()"
+  [busy]="store.isDeleting()"
+  [error]="store.deleteError()"
+  (confirmed)="confirmDelete()"
+  (cancelled)="cancelDelete()"
+/>

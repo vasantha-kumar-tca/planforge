@@ -1,0 +1,82 @@
+@use 'breakpoints' as bp;
+@use 'view-inset';
+
+// The frame fills the shell's sheet: header and tabs on top, the tab below. The edit form's
+// panel is a column beside the tab from 1200px (a sheet before that).
+:host {
+  display: grid;
+  grid-template:
+    'header header' auto
+    'tabs tabs' auto
+    'notice notice' auto
+    'body panel' minmax(0, 1fr)
+    / minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+  background: var(--color-surface);
+}
+
+// Same insets as the fixed rows of `rm-view`, so the left edges line up (one inset below 600px).
+.header,
+.tabs,
+.notice {
+  padding-inline: var(--space-5);
+
+  @include view-inset.narrow-inset;
+
+  @media (min-width: bp.$breakpoint-ultrawide) {
+    padding-inline: var(--space-6);
+  }
+}
+
+.header {
+  grid-area: header;
+}
+
+.tabs {
+  grid-area: tabs;
+  padding-block-end: var(--space-3);
+}
+
+.notice {
+  grid-area: notice;
+
+  &:has(.panel) {
+    padding-block-end: var(--space-3);
+  }
+}
+
+// Each tab is a view with its own scroll root, so the body only gives it the room that is left.
+.body {
+  grid-area: body;
+  min-width: 0;
+  min-height: 0;
+}
+
+// Loading, failed and not found replace the whole frame.
+.state {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  min-width: 0;
+  padding: var(--space-5);
+
+  @include view-inset.narrow-inset;
+}
+
+.not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.not-found-title,
+.not-found-text {
+  margin: 0;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-target-min);
+}

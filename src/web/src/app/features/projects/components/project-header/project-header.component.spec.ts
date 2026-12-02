@@ -1,12 +1,18 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
 import { ProjectHeaderComponent } from './project-header.component';
 
 describe('ProjectHeaderComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  });
+
   function render(name: string, durationWeeks: number): ComponentFixture<ProjectHeaderComponent> {
     const fixture = TestBed.createComponent(ProjectHeaderComponent);
     fixture.componentRef.setInput('name', name);
     fixture.componentRef.setInput('durationWeeks', durationWeeks);
+    fixture.componentRef.setInput('documentCount', 2);
     return fixture;
   }
 
@@ -16,7 +22,8 @@ describe('ProjectHeaderComponent', () => {
 
     const root = fixture.nativeElement as HTMLElement;
     expect(requireElement(root, 'h1', HTMLHeadingElement).textContent).toBe('Payments revamp');
-    expect(root.textContent).toContain('12 weeks');
+    expect(root.textContent).toContain('12 weeks · 2 documents');
+    expect(requireElement(root, 'a', HTMLAnchorElement).textContent).toContain('Back to projects');
   });
 
   it('uses the singular for one week', async () => {

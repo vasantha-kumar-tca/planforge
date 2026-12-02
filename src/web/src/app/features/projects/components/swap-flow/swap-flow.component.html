@@ -1,0 +1,18 @@
+@if (confirming() === null) {
+  <rm-swap-choice-dialog
+    [choice]="choice()"
+    [pending]="pending()"
+    (saved)="save($event)"
+    (cancelled)="cancelled.emit()"
+  />
+}
+
+<rm-confirm-dialog
+  confirmLabel="Replace Mandated choice"
+  busyLabel="Replacing…"
+  [open]="confirming() !== null"
+  [heading]="confirmHeading()"
+  [message]="confirmMessage()"
+  (confirmed)="confirm()"
+  (cancelled)="cancelled.emit()"
+/>

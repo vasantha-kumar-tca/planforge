@@ -1,0 +1,14 @@
+<label class="review">
+  <input
+    type="checkbox"
+    class="check"
+    [attr.aria-label]="'Reviewed: ' + layer()"
+    [checked]="reviewed()"
+    [disabled]="disabled()"
+    (change)="toggleReviewed.emit()"
+  />
+  <span aria-hidden="true">Reviewed</span>
+</label>
+<button rmButton type="button" variant="secondary" [unavailable]="disabled()" (click)="swap.emit()">
+  {{ isSwapped() ? 'Edit swap' : 'Swap technology' }}
+</button>

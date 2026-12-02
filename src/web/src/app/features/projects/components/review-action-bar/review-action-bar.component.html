@@ -1,0 +1,18 @@
+<div class="progress">
+  <span class="meter" aria-hidden="true">
+    <span class="fill" [style.width.%]="percent()"></span>
+  </span>
+  <span class="text">{{ progressText() }}</span>
+</div>
+<button
+  #approveButton
+  rmButton
+  type="button"
+  variant="primary"
+  [busy]="busy()"
+  [busyLabel]="busyLabel()"
+  [attr.aria-busy]="busy() ? 'true' : null"
+  (click)="approve.emit()"
+>
+  Approve blueprint
+</button>

@@ -2,21 +2,25 @@
   display: block;
 }
 
+// No card: the view is the surface. The measure stays readable and left-aligned at any width.
 .panel {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-5);
-  border: var(--size-border) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
+  max-width: var(--size-panel-wide);
+  padding-block: var(--space-4);
 }
 
 .title,
 .message,
-.stream-text {
+.stream-text,
+.quiet {
   margin: 0;
+}
+
+.quiet {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
 
 .stages {

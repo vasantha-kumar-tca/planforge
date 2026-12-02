@@ -18,6 +18,22 @@ class Host {
   ];
 }
 
+@Component({
+  imports: [RouteTabs],
+  template: `<rm-route-tabs label="Project sections" [tabs]="tabs" />`,
+})
+class NotedHost {
+  readonly tabs: readonly RouteTab[] = [
+    { label: 'Documents', link: '/projects/1/documents', note: { text: '3' } },
+    {
+      label: 'Blueprint',
+      link: '/projects/1/blueprint',
+      note: { text: 'Needs review', icon: 'warning' },
+    },
+    { label: 'Plan', link: '/projects/1/plan', note: { text: 'Planning…', hiddenOnPhone: true } },
+  ];
+}
+
 describe('RouteTabs', () => {
   async function render(url: string): Promise<ComponentFixture<Host>> {
     TestBed.configureTestingModule({
@@ -65,6 +81,32 @@ describe('RouteTabs', () => {
       null,
     ]);
     expect(links(fixture)[1].classList.contains('current')).toBe(true);
+  });
+
+  describe('notes', () => {
+    async function renderNoted(): Promise<HTMLAnchorElement[]> {
+      TestBed.configureTestingModule({ providers: [provideRouter([])] });
+      const fixture = TestBed.createComponent(NotedHost);
+      await fixture.whenStable();
+      return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a'));
+    }
+
+    it('shows a plain note after the name and keeps it on a phone', async () => {
+      const [documents] = await renderNoted();
+
+      expect(documents.querySelector('.note-text')?.textContent).toBe('3');
+      expect(documents.querySelector('.note')?.classList.contains('collapses')).toBe(false);
+    });
+
+    it('lets a note with an icon, or marked hiddenOnPhone, collapse on a phone', async () => {
+      const [, blueprint, plan] = await renderNoted();
+
+      expect(blueprint.querySelector('rm-icon')).not.toBeNull();
+      expect(blueprint.querySelector('.note-text')?.textContent).toBe('Needs review');
+      expect(blueprint.querySelector('.note')?.classList.contains('collapses')).toBe(true);
+      expect(plan.querySelector('rm-icon')).toBeNull();
+      expect(plan.querySelector('.note')?.classList.contains('collapses')).toBe(true);
+    });
   });
 
   it('moves aria-current when the route changes', async () => {

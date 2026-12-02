@@ -50,7 +50,7 @@ describe('PlanningRunPanelComponent', () => {
     it('says Preparing and shows no bar before the total is known', async () => {
       const fixture = await render({ run: planningRun({ chunkTotal: 0, chunksAnalysed: 0 }) });
 
-      expect(root(fixture).textContent).toContain('Preparing…');
+      expect(root(fixture).textContent).toContain('Counting the document parts…');
       expect(root(fixture).querySelector('progress')).toBeNull();
     });
 
@@ -88,8 +88,8 @@ describe('PlanningRunPanelComponent', () => {
 
     it.each<[StreamState, string]>([
       ['live', 'Live updates on.'],
-      ['reconnecting', 'Reconnecting…'],
-      ['lost', 'Live progress lost. The run may still be going.'],
+      ['reconnecting', 'Reconnecting to live progress…'],
+      ['lost', 'Live progress lost. The run is still going.'],
     ])('says %s in words', async (streamState, words) => {
       const fixture = await render({ run: planningRun(), streamState });
 

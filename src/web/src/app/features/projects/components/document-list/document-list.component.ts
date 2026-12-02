@@ -64,6 +64,11 @@ export class DocumentListComponent {
     });
   }
 
+  /** Focuses the list heading. */
+  focusHeading(): void {
+    this.titleElement().nativeElement.focus();
+  }
+
   /** Focuses one button of a row, found by the row's `key`. */
   focusAction(key: string, action: RowAction): void {
     this.buttonsOf(key)

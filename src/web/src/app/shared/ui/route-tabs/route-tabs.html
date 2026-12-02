@@ -9,6 +9,17 @@
           ariaCurrentWhenActive="page"
         >
           {{ tab.label }}
+          @if (tab.note; as note) {
+            <span
+              class="note"
+              [class.collapses]="note.icon !== undefined || note.hiddenOnPhone === true"
+            >
+              @if (note.icon; as icon) {
+                <rm-icon [name]="icon" />
+              }
+              <span class="note-text">{{ note.text }}</span>
+            </span>
+          }
         </a>
       </li>
     }

@@ -8,7 +8,12 @@ import { DetailsPanel } from './details-panel';
   imports: [DetailsPanel],
   template: `
     <button type="button" class="opener">Open</button>
-    <rm-details-panel heading="Angular" [open]="open()" (closed)="closeCount.update((n) => n + 1)">
+    <rm-details-panel
+      heading="Angular"
+      panelId="details-panel"
+      [open]="open()"
+      (closed)="closeCount.update((n) => n + 1)"
+    >
       <p class="detail">Why this technology.</p>
       <button rmPanelFooter type="button" class="footer-action">Swap technology</button>
     </rm-details-panel>
@@ -66,6 +71,22 @@ describe('DetailsPanel', () => {
       await render(false);
 
       expect(element.querySelector('aside')).toBeNull();
+    });
+
+    it('emits closed on Escape from inside the panel', async () => {
+      await render();
+
+      requireElement(element, '.detail', HTMLElement).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+
+      expect(fixture.componentInstance.closeCount()).toBe(1);
+    });
+
+    it('puts the id it was given on the panel', async () => {
+      await render();
+
+      expect(requireElement(element, 'aside', HTMLElement).id).toBe('details-panel');
     });
 
     it('emits closed from the Close button', async () => {

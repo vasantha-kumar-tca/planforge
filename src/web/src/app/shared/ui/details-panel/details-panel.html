@@ -15,7 +15,7 @@
 
 @if (isColumn()) {
   @if (open()) {
-    <aside class="panel" [attr.aria-labelledby]="titleId">
+    <aside class="panel" [attr.id]="panelId()" [attr.aria-labelledby]="titleId">
       <ng-container [ngTemplateOutlet]="panelContent" />
     </aside>
   }
@@ -23,6 +23,7 @@
   <dialog
     #dialog
     class="panel sheet"
+    [attr.id]="panelId()"
     [class.right]="sheetEdge() === 'right'"
     [class.bottom]="sheetEdge() === 'bottom'"
     [attr.aria-labelledby]="titleId"

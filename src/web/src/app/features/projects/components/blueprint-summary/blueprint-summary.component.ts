@@ -1,50 +1,62 @@
 import { DatePipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  type ElementRef,
-  computed,
-  input,
-  output,
-  viewChild,
-} from '@angular/core';
-import { Button } from '../../../../shared/ui/button/button';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { formatCount } from '../../../../shared/format/format-count';
+import { Icon } from '../../../../shared/ui/icon/icon';
 import { type TechChoice } from '../../models/planning.model';
-import { BlueprintChoiceComponent } from '../blueprint-choice/blueprint-choice.component';
 
-export const BLUEPRINT_START_ERROR_ID = 'blueprint-start-error';
-const BLUEPRINT_START_HINT_ID = 'blueprint-start-hint';
+interface SummaryItem {
+  readonly key: string;
+  readonly text: string;
+  readonly isGap: boolean;
+}
 
 /**
- * The approved blueprint, read-only, for a run approved before task planning existed: the only
- * action is Start new run. The page moves focus to the heading with `focusHeading`.
+ * The summary line of the Blueprint tab: how many technologies, how many potential gaps (a flag
+ * the API sets), how many are still to review and how many swaps are pending. It counts list
+ * lengths and calculates nothing else. Below 600px the items form a 2 by 2 grid.
  */
 @Component({
   selector: 'rm-blueprint-summary',
-  imports: [BlueprintChoiceComponent, Button, DatePipe],
+  imports: [DatePipe, Icon],
   templateUrl: './blueprint-summary.component.html',
   styleUrl: './blueprint-summary.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BlueprintSummaryComponent {
   readonly choices = input.required<readonly TechChoice[]>();
+  readonly reviewedCount = input(0);
+  readonly swapCount = input(0);
+  /** Set for an approved blueprint: the summary then says when, and has nothing left to review. */
   readonly approvedAt = input<string | null>(null);
-  readonly busy = input(false);
-  /** The message of a failed start, shown by the page in its alert area; the button is described by it. */
-  readonly startError = input<string | null>(null);
-  readonly startNewRequested = output();
 
-  protected readonly hintId = BLUEPRINT_START_HINT_ID;
-  /** The hint always; the page's start error too, only while there is one. */
-  protected readonly startDescribedBy = computed(() =>
-    this.startError() === null
-      ? BLUEPRINT_START_HINT_ID
-      : `${BLUEPRINT_START_HINT_ID} ${BLUEPRINT_START_ERROR_ID}`,
-  );
-
-  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
-
-  focusHeading(): void {
-    this.heading()?.nativeElement.focus();
-  }
+  protected readonly items = computed<readonly SummaryItem[]>(() => {
+    const total = this.choices().length;
+    const gaps = this.choices().filter((choice) => choice.potentialGap).length;
+    const items: SummaryItem[] = [
+      { key: 'total', text: formatCount(total, 'technology', 'technologies'), isGap: false },
+    ];
+    if (gaps > 0) {
+      items.push({
+        key: 'gaps',
+        text: formatCount(gaps, 'potential gap', 'potential gaps'),
+        isGap: true,
+      });
+    }
+    if (this.approvedAt() === null) {
+      const toReview = total - this.reviewedCount();
+      items.push({
+        key: 'review',
+        text: toReview === 0 ? 'All reviewed' : `${String(toReview)} to review`,
+        isGap: false,
+      });
+      if (this.swapCount() > 0) {
+        items.push({
+          key: 'swaps',
+          text: `${formatCount(this.swapCount(), 'swap', 'swaps')} pending`,
+          isGap: false,
+        });
+      }
+    }
+    return items;
+  });
 }

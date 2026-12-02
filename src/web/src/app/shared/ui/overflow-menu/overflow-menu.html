@@ -4,6 +4,8 @@
   type="button"
   aria-haspopup="menu"
   [label]="label()"
+  [disabled]="disabled()"
+  [attr.aria-disabled]="disabled() ? 'true' : null"
   [attr.aria-expanded]="isOpen()"
   [attr.aria-controls]="isOpen() ? menuId : null"
   (click)="toggle()"

@@ -1,3 +1,5 @@
+@use 'breakpoints' as bp;
+
 :host {
   display: block;
   min-width: 0;
@@ -55,5 +57,27 @@
       border-color: Highlight;
       color: Highlight;
     }
+  }
+}
+
+// The note is quiet: regular weight, muted, one icon-gap after the name.
+.note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-icon-gap);
+  margin-inline-start: var(--space-icon-gap);
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+}
+
+// On a phone a collapsing note is only its icon (or nothing); its words stay for screen readers.
+@media (max-width: bp.$breakpoint-medium - 1px) {
+  .note.collapses .note-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

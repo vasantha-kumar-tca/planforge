@@ -43,6 +43,8 @@ export class OverflowMenu {
   /** Names the trigger, for example "More actions for Atlas". */
   readonly label = input.required<string>();
   readonly items = input.required<readonly OverflowMenuItem[]>();
+  /** The trigger is disabled, for example while the owner applies a decision. */
+  readonly disabled = input(false);
   readonly selected = output<string>();
 
   protected readonly menuId = nextUniqueId('rm-overflow-menu');

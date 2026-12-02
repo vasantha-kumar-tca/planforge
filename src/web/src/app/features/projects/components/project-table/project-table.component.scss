@@ -123,6 +123,9 @@ tbody th {
     grid-template-rows: var(--size-row-line) var(--size-row-line);
     align-content: center;
     height: var(--size-row-height-two-line);
+    // The text starts on the view inset; the row fill reaches a little past it.
+    margin-inline: calc(var(--space-2) * -1);
+    padding-inline: var(--space-2);
     border-bottom: var(--size-border) solid var(--color-border);
     background: var(--color-surface);
 
@@ -158,14 +161,12 @@ tbody th {
   .name {
     grid-column: 1;
     grid-row: 1;
-    padding-left: var(--space-4);
   }
 
   .facts {
     display: block;
     grid-column: 1;
     grid-row: 2;
-    padding-left: var(--space-4);
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
   }
@@ -181,7 +182,6 @@ tbody th {
     grid-row: 1 / 3;
     align-self: center;
     width: auto;
-    padding-right: var(--space-2);
   }
 
   .actions {

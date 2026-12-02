@@ -57,6 +57,14 @@ export function statusViewOf(row: DocumentRow): RowStatusView {
   };
 }
 
+/**
+ * A file name in pieces that may break across lines: each piece ends at an underscore, a dot or a
+ * hyphen, where a long name reads best when it wraps. The template puts a `<wbr>` after each.
+ */
+export function fileNameSegments(fileName: string): string[] {
+  return fileName.split(/(?<=[_.-])/);
+}
+
 export type RowAction = 'cancel' | 'retry' | 'remove' | 'refresh' | 'delete';
 
 /** The buttons of a row, in tab order. */

@@ -24,7 +24,8 @@ import { nextUniqueId } from '../unique-id';
  *   It is a native `<dialog>` opened with `showModal()`, so focus is trapped and the page is
  *   inert. Focus returns to the element that had it when the sheet opened.
  *
- * The owner decides when to close: Close, Escape and a click on the scrim emit `closed`.
+ * The owner decides when to close: Close, Escape and a click on the scrim emit `closed`. In the
+ * column Escape counts while focus is inside the panel; the owner moves focus back to its opener.
  */
 @Component({
   selector: 'rm-details-panel',
@@ -32,11 +33,13 @@ import { nextUniqueId } from '../unique-id';
   templateUrl: './details-panel.html',
   styleUrl: './details-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.column]': 'isColumn()' },
+  host: { '[class.column]': 'isColumn()', '(keydown.escape)': 'closeColumnOnEscape()' },
 })
 export class DetailsPanel {
   readonly open = input(false);
   readonly heading = input.required<string>();
+  /** The id of the panel element, so the control that opens it can name it in `aria-controls`. */
+  readonly panelId = input<string | null>(null);
   readonly closed = output();
 
   protected readonly titleId = nextUniqueId('rm-details-title');
@@ -76,6 +79,13 @@ export class DetailsPanel {
         this.hide(dialog);
       }
     });
+  }
+
+  /** The sheet closes through the dialog's own cancel event; only the column needs the key. */
+  protected closeColumnOnEscape(): void {
+    if (this.isColumn() && this.open()) {
+      this.closed.emit();
+    }
   }
 
   protected onCancel(event: Event): void {

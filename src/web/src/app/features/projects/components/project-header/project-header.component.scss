@@ -4,36 +4,66 @@
   display: block;
 }
 
+// Back, title and pencil share one line of the fixed header height; the title takes what is left.
 .header {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: var(--space-3);
+  min-height: var(--size-view-header-height);
+}
+
+.back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-icon-gap);
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--color-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+// On a phone the back link is only its arrow.
+.back-text {
+  display: none;
 }
 
 .titles {
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-1) var(--space-3);
+  gap: 0 var(--space-3);
+  min-width: 0;
 }
 
 .title {
+  min-width: 0;
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.weeks {
+.meta {
   margin: 0;
   color: var(--color-text-muted);
   font-variant-numeric: var(--font-numeric);
+  white-space: nowrap;
 }
 
-// From 600px: h1, weeks and Edit on one line.
+.edit {
+  flex: none;
+}
+
 @media (min-width: bp.$breakpoint-medium) {
-  .header {
-    flex-direction: row;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-4);
+  .back-text {
+    display: inline;
   }
 }

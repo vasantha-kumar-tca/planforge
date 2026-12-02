@@ -1,15 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { type ActivatedRouteSnapshot, type RouterStateSnapshot } from '@angular/router';
 import { leaveUploadsGuard } from './leave-uploads.guard';
-import { type ProjectDetailPageComponent } from './pages/project-detail-page/project-detail-page.component';
+import { type ProjectFramePageComponent } from './pages/project-frame-page/project-frame-page.component';
 
 describe('leaveUploadsGuard', () => {
   function ask(canLeave: boolean | Promise<boolean>): unknown {
-    const page: Pick<ProjectDetailPageComponent, 'canLeave'> = { canLeave: () => canLeave };
+    const page: Pick<ProjectFramePageComponent, 'canLeave'> = { canLeave: () => canLeave };
     const route = {} as ActivatedRouteSnapshot;
     const state = {} as RouterStateSnapshot;
     return TestBed.runInInjectionContext(() =>
-      leaveUploadsGuard(page as ProjectDetailPageComponent, route, state, state),
+      leaveUploadsGuard(page as ProjectFramePageComponent, route, state, state),
     );
   }
 

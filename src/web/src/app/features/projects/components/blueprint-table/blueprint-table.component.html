@@ -1,0 +1,91 @@
+<table class="table" role="table">
+  <caption class="visually-hidden">
+    Technology blueprint
+  </caption>
+  <thead role="rowgroup">
+    <tr role="row">
+      <th scope="col" role="columnheader" class="reviewed-head">
+        @if (readOnly()) {
+          <span class="visually-hidden">Reviewed</span>
+        } @else {
+          Reviewed
+        }
+      </th>
+      <th scope="col" role="columnheader" class="layer-head">Layer</th>
+      <th scope="col" role="columnheader" class="technology-head">Technology</th>
+      <th scope="col" role="columnheader" class="source">Source</th>
+      <th scope="col" role="columnheader" class="holders numeric" title="Pool holders">
+        <span aria-hidden="true">Holders</span>
+        <span class="visually-hidden">Pool holders</span>
+      </th>
+      <th scope="col" role="columnheader" class="why">Why</th>
+      <th scope="col" role="columnheader" class="actions-head">
+        <span class="visually-hidden">Actions</span>
+      </th>
+    </tr>
+  </thead>
+  <tbody role="rowgroup">
+    @for (row of rows(); track row.layer) {
+      <tr role="row" class="row" [class.is-selected]="row.layer === selectedLayer()">
+        <td role="cell" class="reviewed-cell">
+          @if (!readOnly()) {
+            <input
+              type="checkbox"
+              class="check"
+              [attr.aria-label]="row.reviewLabel"
+              [checked]="row.reviewed"
+              [disabled]="disabled()"
+              (change)="toggleReviewed.emit(row.layer)"
+            />
+          }
+        </td>
+        <th scope="row" role="rowheader" class="layer">{{ row.layer }}</th>
+        <td role="cell" class="technology">
+          <div class="technology-content">
+            <button
+              type="button"
+              class="link"
+              data-technology
+              [attr.aria-expanded]="row.layer === selectedLayer()"
+              [attr.aria-controls]="row.layer === selectedLayer() ? panelId() : null"
+              [attr.data-layer]="row.layer"
+              (click)="detailsRequested.emit(row.layer)"
+            >
+              {{ row.technology }}
+            </button>
+            @if (row.chip; as chip) {
+              <rm-status-chip class="chip" [label]="chip.label" [tone]="chip.tone" />
+            }
+          </div>
+        </td>
+        <td role="cell" class="source">{{ row.source }}</td>
+        <td role="cell" class="holders numeric" title="Pool holders">
+          <span class="visually-hidden">Pool holders: </span>{{ row.holders }}
+        </td>
+        <td role="cell" class="why">{{ row.why }}</td>
+        <td role="cell" class="actions-cell">
+          @if (!readOnly()) {
+            <span class="actions">
+              <button
+                rmIconButton
+                type="button"
+                [label]="row.swapLabel"
+                [disabled]="disabled()"
+                [attr.aria-disabled]="disabled() ? 'true' : null"
+                (click)="swap.emit(row.layer)"
+              >
+                <rm-icon [name]="row.swapIcon" />
+              </button>
+              <rm-overflow-menu
+                [label]="row.moreLabel"
+                [items]="row.menu"
+                [disabled]="disabled()"
+                (selected)="onMenu(row.layer, $event)"
+              />
+            </span>
+          }
+        </td>
+      </tr>
+    }
+  </tbody>
+</table>

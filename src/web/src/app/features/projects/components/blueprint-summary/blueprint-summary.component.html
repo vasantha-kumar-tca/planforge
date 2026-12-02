@@ -1,36 +1,13 @@
-<section class="summary" aria-labelledby="blueprint-summary-heading">
-  <header class="header">
-    <h3 #heading id="blueprint-summary-heading" class="title" tabindex="-1">Blueprint approved</h3>
-    @if (approvedAt(); as approved) {
-      <p class="approved">Approved {{ approved | date: 'd MMM y, HH:mm' }}</p>
-    }
-  </header>
-
-  <div class="note">
-    <p class="next">
-      This run was approved before task planning was available. Start a new run to get tasks.
-    </p>
-    <p class="hint" [id]="hintId">A new run analyses your documents again.</p>
-    <div class="actions">
-      <button
-        rmButton
-        type="button"
-        variant="primary"
-        busyLabel="Starting…"
-        [busy]="busy()"
-        [attr.aria-describedby]="startDescribedBy()"
-        (click)="startNewRequested.emit()"
-      >
-        Start new run
-      </button>
-    </div>
-  </div>
-
-  <ul class="choices" aria-label="Approved technology choices">
-    @for (choice of choices(); track choice.layer) {
-      <li>
-        <rm-blueprint-choice [choice]="choice" [readOnly]="true" />
-      </li>
-    }
-  </ul>
-</section>
+<ul class="items">
+  @for (item of items(); track item.key) {
+    <li class="item" [class.gap]="item.isGap">
+      @if (item.isGap) {
+        <rm-icon name="warning" />
+      }
+      <span>{{ item.text }}</span>
+    </li>
+  }
+  @if (approvedAt(); as approved) {
+    <li class="item">Approved on {{ approved | date: 'd MMM y' }}</li>
+  }
+</ul>

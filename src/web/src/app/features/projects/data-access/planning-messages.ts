@@ -36,5 +36,19 @@ export function swapUndoneAnnouncement(layer: string): string {
 }
 
 export function swapsPendingAnnouncement(count: number): string {
-  return `${String(count)} ${count === 1 ? 'swap' : 'swaps'} pending.`;
+  return `${swapsPendingText(count)}.`;
+}
+
+export function reviewedAnnouncement(reviewed: number, total: number): string {
+  return `${String(reviewed)} of ${String(total)} reviewed.`;
+}
+
+/** The review progress line, for example "3 of 10 reviewed · 1 swap pending". */
+export function reviewProgressText(reviewed: number, total: number, swaps: number): string {
+  const progress = `${String(reviewed)} of ${String(total)} reviewed`;
+  return swaps === 0 ? progress : `${progress} · ${swapsPendingText(swaps)}`;
+}
+
+function swapsPendingText(count: number): string {
+  return `${String(count)} ${count === 1 ? 'swap' : 'swaps'} pending`;
 }

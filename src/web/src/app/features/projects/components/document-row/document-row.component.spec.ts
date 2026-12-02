@@ -50,6 +50,32 @@ describe('DocumentRowComponent', () => {
     expect(buttonLabels(root)).toEqual(['Delete scope.md']);
   });
 
+  it.each(['table', 'card'] as const)(
+    'lets a long file name break after an underscore, a dot or a hyphen in the %s layout',
+    async (layout) => {
+      const fixture = TestBed.createComponent(DocumentRowComponent);
+      const fileName = 'payments_revamp-scope.v2.md';
+      fixture.componentRef.setInput('row', rowFromDocument(document({ fileName })));
+      fixture.componentRef.setInput('layout', layout);
+      await fixture.whenStable();
+      const name = requireElement(
+        fixture.nativeElement as HTMLElement,
+        layout === 'table' ? 'th' : '.name',
+        HTMLElement,
+      );
+
+      expect(name.textContent.trim()).toBe(fileName);
+      expect(name.querySelectorAll('wbr')).toHaveLength(5);
+      expect(Array.from(name.querySelectorAll('span')).map((span) => span.textContent)).toEqual([
+        'payments_',
+        'revamp-',
+        'scope.',
+        'v2.',
+        'md',
+      ]);
+    },
+  );
+
   it('renders a file name that looks like markup as plain text', async () => {
     const hostile = '<img src=x onerror=alert(1)>.md';
 

@@ -1,17 +1,21 @@
 <header class="header">
+  <a class="back" routerLink="/projects">
+    <rm-icon name="back" />
+    <span class="visually-hidden">Back to projects</span>
+    <span class="back-text" aria-hidden="true">Projects</span>
+  </a>
   <div class="titles">
     <h1 #heading class="title" tabindex="-1">{{ name() }}</h1>
-    <p class="weeks">{{ weeksLabel() }}</p>
+    <p class="meta">{{ meta() }}</p>
   </div>
   <button
     #edit
-    rmButton
+    rmIconButton
     class="edit"
     type="button"
-    variant="secondary"
-    [attr.aria-label]="editLabel()"
+    [label]="editLabel()"
     (click)="editRequested.emit()"
   >
-    Edit
+    <rm-icon name="pencil" />
   </button>
 </header>

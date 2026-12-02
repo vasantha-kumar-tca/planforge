@@ -1,0 +1,91 @@
+<rm-view>
+  <div rmViewSummary class="summary">
+    <h2 #heading class="title" tabindex="-1">Plan</h2>
+    @if (plan.plan(); as version) {
+      <rm-summary-line>Version {{ version.number }}</rm-summary-line>
+    }
+  </div>
+
+  <div class="body">
+    @switch (view()) {
+      @case ('loading') {
+        <div role="status"><rm-loading-state [label]="loadingLabel" /></div>
+      }
+      @case ('none') {
+        <rm-empty-state
+          heading="No plan yet"
+          [headingLevel]="3"
+          message="A plan appears here once you approve a blueprint and planning finishes."
+        >
+          <a class="link" [routerLink]="['/projects', projectId(), 'blueprint']">
+            Go to the blueprint
+          </a>
+        </rm-empty-state>
+      }
+      @case ('failed') {
+        <rm-error-state
+          [headingLevel]="3"
+          [heading]="failedHeading"
+          [message]="failedMessage"
+          (retry)="retryLoad()"
+        />
+      }
+      @case ('missing') {
+        <rm-error-state
+          [headingLevel]="3"
+          [heading]="missingHeading"
+          [message]="missingMessage"
+          retryLabel="Refresh status"
+          (retry)="refreshStatus()"
+        />
+      }
+      @case ('plan') {
+        @if (plan.plan(); as version) {
+          <div class="plan" [attr.aria-busy]="plan.reloading()">
+            <rm-plan-summary
+              [number]="version.number"
+              [createdAt]="version.createdAt"
+              [basedOnVersionNumber]="version.basedOnVersionNumber"
+              [estimateChange]="version.estimateChange"
+              [totals]="version.totals"
+              [tasks]="version.tasks"
+              [busy]="planning.busy() === 'starting'"
+              [reloading]="plan.reloading()"
+              [startError]="planning.error()"
+              (startNewRequested)="startNew()"
+            />
+            <div #alerts class="alerts" role="alert">
+              @if (plan.alert(); as alert) {
+                <p class="error"><span class="visually-hidden">Error: </span>{{ alert.message }}</p>
+                @if (alert.detail; as detail) {
+                  <p class="detail">{{ detail }}</p>
+                }
+              }
+              @if (planning.error(); as startError) {
+                <p class="error" [id]="startErrorId">
+                  <span class="visually-hidden">Error: </span>{{ startError }}
+                </p>
+              }
+              @if (plan.alert()?.backToProjects || planning.projectGone()) {
+                <a class="link" routerLink="/projects">Back to projects</a>
+              }
+            </div>
+            <rm-task-breakdown
+              [tasks]="version.tasks"
+              [versionNumber]="version.number"
+              [maxTaskHours]="version.policy.maxTaskHours"
+              [editingTaskId]="plan.editingTaskId()"
+              [saving]="plan.saving()"
+              [reloading]="plan.reloading()"
+              [fieldError]="plan.fieldError()"
+              (editStarted)="plan.startEdit($event)"
+              (editCancelled)="plan.cancelEdit()"
+              (estimateSaved)="saveEstimate($event)"
+            />
+            <rm-utilisation-summary [members]="version.members" />
+          </div>
+        }
+      }
+    }
+  </div>
+</rm-view>

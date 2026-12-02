@@ -1,6 +1,6 @@
 import { type DocumentRow, rowFromDocument, uploadingRow } from '../../data-access/document-row';
 import { document } from '../../testing/projects.testing';
-import { actionsOf, statusViewOf } from './document-row-view';
+import { actionsOf, fileNameSegments, statusViewOf } from './document-row-view';
 
 function stored(overrides: Partial<DocumentRow> = {}, status = document()): DocumentRow {
   return { ...rowFromDocument(status), ...overrides };
@@ -90,4 +90,14 @@ describe('actionsOf', () => {
       expect(actionsOf(stored({ liveProgress }))).toEqual(['refresh', 'delete']);
     },
   );
+});
+
+describe('fileNameSegments', () => {
+  it('splits after an underscore, a dot and a hyphen, keeping every character', () => {
+    expect(fileNameSegments('a_b-c.d')).toEqual(['a_', 'b-', 'c.', 'd']);
+  });
+
+  it('keeps a name without separators in one piece', () => {
+    expect(fileNameSegments('README')).toEqual(['README']);
+  });
 });

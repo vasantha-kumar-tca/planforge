@@ -3,7 +3,13 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { type ChoiceSwap } from '../models/planning.model';
 import { FakeEventSources } from '../testing/fake-event-source.testing';
-import { blueprint, planningRun, RUN_ID } from '../testing/planning.testing';
+import {
+  blueprint,
+  databaseChoice,
+  planningRun,
+  RUN_ID,
+  techChoice,
+} from '../testing/planning.testing';
 import { PROJECT_ID } from '../testing/projects.testing';
 import { BlueprintReviewStore } from './blueprint-review.store';
 import { DocumentAnnouncer } from './document-announcer.store';
@@ -282,6 +288,70 @@ describe('BlueprintReviewStore', () => {
 
       expect(store.approving()).toBe(false);
       expect(store.approveError()).toBe('Could not get the status. Try again.');
+    });
+  });
+  describe('review marks and open items', () => {
+    async function loadedWithGap(): Promise<void> {
+      const loadingRun = planning.loadLatest(PROJECT_ID);
+      http
+        .expectOne(`${RUNS_URL}/latest`)
+        .flush(planningRun({ status: 'AwaitingBlueprintReview' }));
+      await loadingRun;
+      const loading = store.load(PROJECT_ID, RUN_ID);
+      http
+        .expectOne(`${RUNS_URL}/${RUN_ID}/blueprint`)
+        .flush(blueprint([techChoice({ potentialGap: true }), databaseChoice()]));
+      await loading;
+    }
+
+    it('starts with nothing reviewed and every row open', async () => {
+      await loaded();
+
+      expect(store.reviewedCount()).toBe(0);
+      expect(store.openItems().unreviewed.map((choice) => choice.layer)).toEqual([
+        'Hosting',
+        'Database',
+      ]);
+      expect(store.openItems().swaps).toEqual([]);
+    });
+
+    it('marks a layer, takes the mark back and announces the count', async () => {
+      await loaded();
+
+      store.toggleReviewed('Hosting');
+      expect(store.reviewedLayers()).toEqual(['Hosting']);
+      expect(announcer.message()).toBe('1 of 2 reviewed.');
+
+      announcer.clear();
+      store.toggleReviewed('Hosting');
+      expect(store.reviewedCount()).toBe(0);
+      expect(announcer.message()).toBe('0 of 2 reviewed.');
+    });
+
+    it('lists the gaps that are not swapped away', async () => {
+      await loadedWithGap();
+      expect(store.openItems().gaps.map((choice) => choice.layer)).toEqual(['Hosting']);
+
+      store.swapChoice(hostingSwap);
+
+      expect(store.openItems().gaps).toEqual([]);
+      expect(store.openItems().swaps).toEqual([
+        { layer: 'Hosting', from: 'Azure App Service', to: 'AWS' },
+      ]);
+    });
+
+    it('drops the marks when the blueprint is read again or reset', async () => {
+      await loaded();
+      store.toggleReviewed('Database');
+
+      const refreshing = store.refresh();
+      http.expectOne(`${RUNS_URL}/${RUN_ID}/blueprint`).flush(blueprint());
+      await refreshing;
+      expect(store.reviewedCount()).toBe(0);
+
+      store.toggleReviewed('Database');
+      store.reset();
+      expect(store.reviewedCount()).toBe(0);
     });
   });
 });

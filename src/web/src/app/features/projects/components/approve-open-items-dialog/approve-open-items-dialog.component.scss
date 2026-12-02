@@ -1,0 +1,26 @@
+.intro {
+  margin: 0 0 var(--space-3);
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  gap: var(--space-icon-gap);
+}
+
+// Every line has the slot, so the texts line up whether or not the line has an icon.
+.slot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  width: 1rem;
+  height: 1lh;
+}

@@ -1,4 +1,5 @@
 @use 'breakpoints' as bp;
+@use 'view-inset';
 
 // Fills the workspace column. The content row takes what the fixed rows leave and scrolls; the
 // panel column is `auto`, so it takes no room until a column panel is rendered.
@@ -86,14 +87,13 @@
   }
 }
 
-@media (max-width: bp.$breakpoint-medium - 1px) {
-  .header {
-    padding-inline: var(--space-2);
-  }
-
-  .summary {
-    padding: var(--space-2) var(--space-4);
-  }
+// Below 600px every left edge is the same: header, tabs, summary, error and content.
+.header,
+.tabs,
+.summary,
+.error,
+.content {
+  @include view-inset.narrow-inset;
 }
 
 @media (min-width: bp.$breakpoint-ultrawide) {

@@ -100,6 +100,8 @@
   // Details panel: a column at 1200px and up (19.5rem, 21rem from 1440px, 28rem from 1920px), a sheet below.
   --size-panel-width: 19.5rem;
   --size-panel-sheet-width: 24rem;
+  // The reading measure of a text panel that fills a view, such as the planning progress.
+  --size-panel-wide: 28rem;
   --size-panel-sheet-max-height: 85dvh;
   --size-menu-width: 12rem;
   // Shell: the expanded sidebar, the icon rail and the mobile drawer.
