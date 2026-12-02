@@ -28,7 +28,7 @@ advisory lock.
 
 - The three use cases that can change confirmed groups (Confirm, CreateConfirmed and Update) call
   the port `ISkillAliasGroupRepository.BeginConfirmedGroupsChangeAsync`, which returns an
-  [`IConfirmedGroupsChange`](../../src/App/ReqMapper.Application/SkillAliases/IConfirmedGroupsChange.cs).
+  [`IConfirmedGroupsChange`](../../src/App/ReqMapper.Application.Contracts/Repositories/SkillAliases/IConfirmedGroupsChange.cs).
   While it is held, they load the groups, run the overlap check and make the change.
   `CommitAsync` saves and commits; disposing it without a commit rolls back.
 - The adapter

@@ -1,14 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ReqMapper.Api.Http;
-using ReqMapper.Application.SkillAliases;
-using ReqMapper.Application.SkillAliases.ConfirmSkillAliasGroup;
-using ReqMapper.Application.SkillAliases.CreateConfirmedSkillAliasGroup;
-using ReqMapper.Application.SkillAliases.DeleteSkillAliasGroup;
-using ReqMapper.Application.SkillAliases.GetPoolSkills;
-using ReqMapper.Application.SkillAliases.ListSkillAliasGroups;
-using ReqMapper.Application.SkillAliases.RejectSkillAliasGroup;
-using ReqMapper.Application.SkillAliases.SuggestSkillAliases;
-using ReqMapper.Application.SkillAliases.UpdateSkillAliasGroup;
+using ReqMapper.Application.Models.SkillAliases;
+using ReqMapper.Application.Services.SkillAliases;
 using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Api.Endpoints.SkillAliases;

@@ -1,12 +1,13 @@
 using ReqMapper.Agents.Abstractions.Planning;
-using ReqMapper.Application.Planning;
-using ReqMapper.Application.Plans;
+using ReqMapper.Application.Contracts.Models.Planning;
+using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
 using ReqMapper.Infrastructure.Planning;
 using ReqMapper.Infrastructure.Tests.Persistence;
 using ReqMapper.Infrastructure.Tests.TestData;
+
 using DomainRunId = ReqMapper.Domain.Planning.PlanningRunId;
 
 namespace ReqMapper.Infrastructure.Tests.Planning;

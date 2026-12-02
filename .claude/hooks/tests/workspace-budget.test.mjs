@@ -114,7 +114,7 @@ test('C2: global rules are small and architecture.md is path-scoped', () => {
   const global = rules.filter((rule) => !rule.scoped);
   const total = global.reduce((sum, rule) => sum + rule.size, 0);
   assert.ok(total <= 3.5 * KB, `global rules are ${total} bytes: ${global.map((rule) => rule.file).join(', ')}`);
-  assert.ok(ruleSize('no-shortcuts.md') <= 2 * KB, 'no-shortcuts.md <= 2 KB');
+  assert.ok(ruleSize('no-shortcuts.md') <= 2.25 * KB, 'no-shortcuts.md <= 2.25 KB');
   assert.ok(ruleSize('git.md') <= 1 * KB, 'git.md <= 1 KB');
   const architecture = read('.claude', 'rules', 'architecture.md');
   for (const glob of ['src/**', 'tests/**', 'docs/architecture.md', 'docs/adr/**', 'docs/plans/**', 'Directory.Packages.props', '*.slnx']) {

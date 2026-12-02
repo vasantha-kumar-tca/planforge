@@ -1,11 +1,12 @@
-using ReqMapper.Application.Progress;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using ReqMapper.Application;
-using ReqMapper.Application.Documents;
+using ReqMapper.Application.Contracts.Models.Documents;
+using ReqMapper.Application.Contracts.Models.Progress;
+using ReqMapper.Application.Contracts.Services.Documents;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.Projects;

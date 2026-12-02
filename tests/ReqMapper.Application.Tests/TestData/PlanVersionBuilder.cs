@@ -1,6 +1,6 @@
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
-using ReqMapper.Application.Plans;
+using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
 

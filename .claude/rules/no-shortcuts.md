@@ -10,7 +10,9 @@ Applies to all work; the codebase is read and demoed. If one of these is needed,
 - Hard-code values that belong in configuration or constants (URLs, model names, hours, limits).
 - Put business logic in endpoints, Angular components, EF configurations, or prompts.
 - Let the LLM do arithmetic or enforce constraints that C# can check deterministically.
-- Create "God" classes, `Helper`/`Util`/`Manager`/`Common` dumping grounds, or service locators.
+- Create "God" classes, `Util`/`Manager`/`Common` dumping grounds, or service locators.
+  `Helpers/<Feature>/` allowed in `ReqMapper.Application` only (ADR 0038): classes named for what
+  they do, never `*Helper`, one responsibility.
 - Catch and ignore exceptions; return `null` to signal failure where a `Result` is expected.
 - Duplicate code instead of extracting it, or extract prematurely for a single use.
 - Leave commented-out code, debug output (`Console.WriteLine`, `console.log`), unused files or dependencies.

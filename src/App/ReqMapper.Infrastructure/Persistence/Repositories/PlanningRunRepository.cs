@@ -5,11 +5,13 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using ReqMapper.Agents.Abstractions.Planning;
-using ReqMapper.Application.Planning;
+using ReqMapper.Application.Contracts.Models.Planning;
+using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
 using ReqMapper.Infrastructure.Persistence.Configurations;
 using ReqMapper.Infrastructure.Persistence.Planning;
+
 using PlanningRunId = ReqMapper.Domain.Planning.PlanningRunId;
 
 namespace ReqMapper.Infrastructure.Persistence.Repositories;

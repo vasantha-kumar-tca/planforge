@@ -1,5 +1,7 @@
 using ReqMapper.Agents.Abstractions.Planning;
-using ReqMapper.Application.Planning;
+using ReqMapper.Application.Contracts.Repositories.Planning;
+using ReqMapper.Application.Contracts.Services.Planning;
+using ReqMapper.Application.Helpers.Planning;
 
 namespace ReqMapper.Application.Tests.TestData;
 

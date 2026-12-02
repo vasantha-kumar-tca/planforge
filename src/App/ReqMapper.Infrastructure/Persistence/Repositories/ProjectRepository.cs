@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using ReqMapper.Application.Projects;
+using ReqMapper.Application.Contracts.Models.Projects;
+using ReqMapper.Application.Contracts.Repositories.Projects;
 using ReqMapper.Domain.Projects;
 
 namespace ReqMapper.Infrastructure.Persistence.Repositories;

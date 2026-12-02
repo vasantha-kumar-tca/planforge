@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using ReqMapper.Application.Documents;
+using ReqMapper.Application.Contracts.Models.Documents;
+using ReqMapper.Application.Contracts.Services.Documents;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Results;
 using UglyToad.PdfPig;

@@ -1,7 +1,7 @@
 using System.IO.Compression;
 using System.Xml;
 using Microsoft.Extensions.Logging.Abstractions;
-using ReqMapper.Application.Documents;
+using ReqMapper.Application.Contracts.Models.Documents;
 using ReqMapper.Domain.Results;
 using ReqMapper.Infrastructure.Documents;
 using ReqMapper.Infrastructure.Tests.TestData;

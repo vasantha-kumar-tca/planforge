@@ -2,9 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using ReqMapper.Application.Documents;
-using ReqMapper.Application.Documents.FailUnprocessedDocument;
-using ReqMapper.Application.Documents.ProcessRequirementsDocument;
+using ReqMapper.Application.Contracts.Handlers.Documents;
+using ReqMapper.Application.Contracts.Models.Documents;
 using ReqMapper.Domain.Results;
 using ReqMapper.Infrastructure.Ownership;
 
@@ -62,7 +61,7 @@ public sealed partial class IngestionWorker(
     private async Task ProcessAsync(IngestionJob job, CancellationToken cancellationToken)
     {
         await using AsyncServiceScope scope = StartScopeFor(job);
-        var handler = scope.ServiceProvider.GetRequiredService<ProcessRequirementsDocumentHandler>();
+        var handler = scope.ServiceProvider.GetRequiredService<IProcessRequirementsDocumentHandler>();
 
         Result result = await handler.HandleAsync(new ProcessRequirementsDocumentCommand(job.DocumentId), cancellationToken);
         if (result.IsFailure)
@@ -77,7 +76,7 @@ public sealed partial class IngestionWorker(
         try
         {
             await using AsyncServiceScope scope = StartScopeFor(job);
-            var handler = scope.ServiceProvider.GetRequiredService<FailUnprocessedDocumentHandler>();
+            var handler = scope.ServiceProvider.GetRequiredService<IFailUnprocessedDocumentHandler>();
 
             await handler.HandleAsync(new FailUnprocessedDocumentCommand(job.DocumentId), stoppingToken);
         }

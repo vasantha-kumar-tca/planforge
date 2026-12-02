@@ -26,12 +26,13 @@ public sealed class DependencyRuleTests
         { "ReqMapper.Agents", ["ReqMapper.Agents.Abstractions"] },
         { "ReqMapper.Agents.Presentation", ["ReqMapper.Agents.Abstractions"] },
         { "ReqMapper.Domain", [] },
-        { "ReqMapper.Application", ["ReqMapper.Domain", "ReqMapper.Agents.Abstractions"] },
+        { "ReqMapper.Application.Contracts", ["ReqMapper.Domain", "ReqMapper.Agents.Abstractions"] },
+        { "ReqMapper.Application", ["ReqMapper.Application.Contracts", "ReqMapper.Domain", "ReqMapper.Agents.Abstractions"] },
         {
             "ReqMapper.Infrastructure",
-            ["ReqMapper.Domain", "ReqMapper.Application", "ReqMapper.Agents", "ReqMapper.Agents.Abstractions", "ReqMapper.Agents.Presentation"]
+            ["ReqMapper.Domain", "ReqMapper.Application.Contracts", "ReqMapper.Agents", "ReqMapper.Agents.Abstractions", "ReqMapper.Agents.Presentation"]
         },
-        { "ReqMapper.Api", ["ReqMapper.Application", "ReqMapper.Infrastructure", "ReqMapper.Domain"] },
+        { "ReqMapper.Api", ["ReqMapper.Application", "ReqMapper.Application.Contracts", "ReqMapper.Infrastructure", "ReqMapper.Domain"] },
     };
 
     [Theory]

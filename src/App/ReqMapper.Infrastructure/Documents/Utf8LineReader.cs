@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text;
-using ReqMapper.Application.Documents;
+using ReqMapper.Application.Contracts.Models.Documents;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Results;
 

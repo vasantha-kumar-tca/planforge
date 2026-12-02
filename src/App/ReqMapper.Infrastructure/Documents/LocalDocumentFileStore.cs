@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using ReqMapper.Application.Documents;
+using ReqMapper.Application.Contracts.Services.Documents;
 using ReqMapper.Domain.Documents;
 
 namespace ReqMapper.Infrastructure.Documents;

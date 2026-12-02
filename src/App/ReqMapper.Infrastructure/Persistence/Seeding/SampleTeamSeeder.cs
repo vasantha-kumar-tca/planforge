@@ -1,5 +1,5 @@
-using ReqMapper.Application.Ownership;
-using ReqMapper.Application.ResourcePool;
+using ReqMapper.Application.Contracts.Repositories.ResourcePool;
+using ReqMapper.Application.Contracts.Services.Ownership;
 using ReqMapper.Domain.ResourcePool;
 
 namespace ReqMapper.Infrastructure.Persistence.Seeding;

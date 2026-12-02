@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using ReqMapper.Application.Planning;
-using ReqMapper.Application.Planning.RunPlanningJob;
+using ReqMapper.Application.Contracts.Handlers.Planning;
+using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Domain.Results;
 using ReqMapper.Infrastructure.Ownership;
 
@@ -34,7 +34,7 @@ public sealed partial class PlanningJobWorker(
         {
             await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
             scope.ServiceProvider.GetRequiredService<JobCurrentUser>().Assign(job.OwnerId);
-            var handler = scope.ServiceProvider.GetRequiredService<RunPlanningJobHandler>();
+            var handler = scope.ServiceProvider.GetRequiredService<IRunPlanningJobHandler>();
 
             Result result = await handler.HandleAsync(new RunPlanningJobCommand(job.RunId.Value, job.Kind, job.Decision), stoppingToken);
             if (result.IsFailure)

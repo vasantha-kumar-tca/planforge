@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using ReqMapper.Application.Documents;
-using ReqMapper.Application.Documents.RecoverInterruptedDocument;
+using ReqMapper.Application.Contracts.Handlers.Documents;
+using ReqMapper.Application.Contracts.Models.Documents;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Results;
 using ReqMapper.Infrastructure.Ownership;
@@ -53,7 +53,7 @@ public sealed partial class IngestionRecoveryService(
     {
         await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<JobCurrentUser>().Assign(job.OwnerId);
-        var handler = scope.ServiceProvider.GetRequiredService<RecoverInterruptedDocumentHandler>();
+        var handler = scope.ServiceProvider.GetRequiredService<IRecoverInterruptedDocumentHandler>();
 
         Result result = await handler.HandleAsync(new RecoverInterruptedDocumentCommand(job.DocumentId), cancellationToken);
         if (result.IsFailure)

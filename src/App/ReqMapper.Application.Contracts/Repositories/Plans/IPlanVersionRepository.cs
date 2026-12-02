@@ -1,0 +1,34 @@
+using ReqMapper.Application.Contracts.Models.Plans;
+using ReqMapper.Domain.Planning;
+using ReqMapper.Domain.Projects;
+
+namespace ReqMapper.Application.Contracts.Repositories.Plans;
+
+/// <summary>
+/// Port: where plan versions and their content are stored. Only the current owner's versions are visible, so
+/// another owner's version is simply not found. Versions are never changed or removed one by one; they go with
+/// their project.
+/// </summary>
+public interface IPlanVersionRepository
+{
+    /// <summary>The project's newest version, or <see langword="null"/> when it has none. Not tracked.</summary>
+    Task<StoredPlanVersion?> FindLatestAsync(ProjectId projectId, CancellationToken cancellationToken);
+
+    /// <summary>The project's version with this ID, or <see langword="null"/> when there is none. Not tracked.</summary>
+    Task<StoredPlanVersion?> FindAsync(ProjectId projectId, PlanVersionId versionId, CancellationToken cancellationToken);
+
+    /// <summary>The number the project's next version takes: one more than its highest, or 1.</summary>
+    Task<int> NextNumberAsync(ProjectId projectId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Adds a version to be saved by the next save of the run repository's <c>SaveFinishedRunAsync</c>, in the same
+    /// transaction as the finished run.
+    /// </summary>
+    void Add(PlanVersion version, PlanContent content);
+
+    /// <summary>
+    /// Adds a version and saves it. Returns <see langword="false"/> when another version with the same number was
+    /// saved first (two edits of the same version raced); other failures propagate.
+    /// </summary>
+    Task<bool> TryAddAsync(PlanVersion version, PlanContent content, CancellationToken cancellationToken);
+}

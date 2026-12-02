@@ -10,7 +10,8 @@ in any .NET host by registering it in the service container.
 flowchart LR
     subgraph App["ReqMapper application (src/App)"]
         Api["ReqMapper.Api<br/>minimal API endpoints<br/>composition root"]
-        Application["ReqMapper.Application<br/>use cases, DTOs, ports"]
+        Application["ReqMapper.Application<br/>use cases (Services), Models, Helpers"]
+        Contracts["ReqMapper.Application.Contracts<br/>ports: Repositories, Services, Handlers;<br/>boundary Models"]
         Domain["ReqMapper.Domain<br/>entities, rules"]
         Infrastructure["ReqMapper.Infrastructure<br/>EF Core + PostgreSQL, ingestion and planning workers,<br/>IChatClient per agent, agent port adapters"]
     end
@@ -21,30 +22,66 @@ flowchart LR
     end
     Web["src/web<br/>Angular"] -- "HTTP /api" --> Api
     Api --> Application
+    Api --> Contracts
     Api --> Infrastructure
     Api -. "Domain.Results only (ADR 0021)" .-> Domain
+    Application --> Contracts
     Application --> Domain
     Application --> Abstractions
-    Infrastructure --> Application
+    Contracts --> Domain
+    Contracts --> Abstractions
+    Infrastructure --> Contracts
+    Infrastructure --> Domain
     Infrastructure --> Agents
-    Infrastructure --> Presentation
+    Infrastructure -. "allowed, not yet referenced" .-> Presentation
     Agents --> Abstractions
     Presentation --> Abstractions
 ```
 
-Arrows point from a project to what it depends on. The rules (enforced by
-`tests/ReqMapper.ArchitectureTests`):
+Arrows point from a project to what it depends on; a dotted arrow is a limited or not yet used
+dependency. There is no arrow from Infrastructure to Application. The rules (enforced by
+`tests/ReqMapper.ArchitectureTests`, see
+[ADR 0038](adr/0038-application-contracts-project-and-category-feature-layout.md)):
 
 - **Domain** depends on nothing. Business rules live here.
-- **Application** depends on Domain and on the agents library's *contracts* only. It declares
-  the ports it needs (e.g. repositories) and orchestrates use cases.
-- **Infrastructure** implements Application's ports and the agents library's ports
+- **Application.Contracts** is the boundary between Application and Infrastructure. It depends
+  on Domain and Agents.Abstractions, and on no package: no EF Core, Npgsql, ASP.NET Core or
+  `Microsoft.Extensions.AI` provider package. Application owns it (the consumer declares what it
+  needs); Infrastructure fulfils it. Its files sit under four categories, each split by feature
+  (`<Category>/<Feature>/`, namespace `ReqMapper.Application.Contracts.<Category>.<Feature>`):
+  - `Repositories/`: the `I*Repository` ports, database-backed `I*Store` ports such as
+    `IDocumentChunkStore`, and the types a repository method returns.
+  - `Services/`: every other outbound port Infrastructure implements, such as the file store,
+    text extraction, job schedulers, progress feeds, `ICurrentUser`.
+  - `Handlers/`: the six inbound ports that hosted services call (see Infrastructure below).
+  - `Models/`: the records that cross the boundary: jobs, progress items, settings built from
+    configuration, extraction records, and the commands of the inbound ports.
+- **Application** depends on Contracts, Domain and the agents library's *contracts*
+  (Abstractions) only. It orchestrates use cases, laid out by category, then feature:
+  `Services/<Feature>/` holds the handlers with their validators and log classes,
+  `Models/<Feature>/` the commands, queries, requests, responses and mappings that are not
+  contracts, and `Helpers/<Feature>/` logic that is not a use case, such as the document chunker
+  or a presenter. Each helper class is named for what it does, never `*Helper`.
+- **Infrastructure** implements the Contracts ports and the agents library's ports
   (adapters), registers the LLM clients from the configured model profiles (one keyed `IChatClient`
   per agent that has an `Llm:Agents` entry, plus the unkeyed default for all others, or none
   when the LLM is not configured), probes each used profile once at startup, runs the
   document ingestion worker and the planning worker, and calls `AddReqMapperAgents()`. The
   adapters for the agents library's ports live in `ReqMapper.Infrastructure/Agents/` (MCP in
-  `Agents/ExternalTools/`).
+  `Agents/ExternalTools/`). It does **not** reference Application, so the compiler stops an
+  adapter from calling a use case.
+- **Hosted services reach use cases only through inbound ports.** The four hosted services in
+  Infrastructure ([IngestionWorker](../src/App/ReqMapper.Infrastructure/Documents/IngestionWorker.cs),
+  [IngestionRecoveryService](../src/App/ReqMapper.Infrastructure/Documents/IngestionRecoveryService.cs),
+  [PlanningJobWorker](../src/App/ReqMapper.Infrastructure/Planning/PlanningJobWorker.cs) and
+  [PlanningRecoveryService](../src/App/ReqMapper.Infrastructure/Planning/PlanningRecoveryService.cs))
+  resolve one-method interfaces from Contracts `Handlers/`: for documents
+  [IProcessRequirementsDocumentHandler](../src/App/ReqMapper.Application.Contracts/Handlers/Documents/IProcessRequirementsDocumentHandler.cs),
+  `IFailUnprocessedDocumentHandler` and `IRecoverInterruptedDocumentHandler`; for planning
+  [IRunPlanningJobHandler](../src/App/ReqMapper.Application.Contracts/Handlers/Planning/IRunPlanningJobHandler.cs),
+  `IFailPlanningRunHandler` and `IRecoverInterruptedPlanningRunHandler`. Application's
+  `AddApplication()` registers each handler under its interface. Every other handler stays a
+  concrete class that only the Api calls; there is still no mediator (ADR 0005).
 - **Application** calls the library only through Abstractions: on-demand facades
   (`ISkillAliasSuggester`, `ISkillHolderCounter`) inside the request, and the planning workflow
   through a queued job ([ADR 0023](adr/0023-application-calls-on-demand-library-facades.md)).
@@ -244,7 +281,9 @@ flowchart LR
 
 A requirements document (pasted text, `.txt`, `.md`, `.markdown`, `.pdf`, `.docx` or `.pptx`,
 up to 100 MB) is streamed to disk by the upload endpoint, which returns `202 Accepted`. A background worker in
-Infrastructure runs the Application use case `ProcessRequirementsDocument`, which detects the
+Infrastructure, `IngestionWorker`, runs the Application use case `ProcessRequirementsDocument`
+through its inbound port `IProcessRequirementsDocumentHandler` (Contracts `Handlers/Documents/`),
+which detects the
 type from the content, extracts text page by page or slide by slide, and splits it into chunks
 with a source location, each step through a port that Infrastructure implements. Progress is
 published over server-sent events. This is deterministic C# with no LLM call. Entities that are
@@ -332,14 +371,15 @@ sequenceDiagram
   `StepWarning` ([plan §3.2](plans/agentic-architecture.md#32-records-public-contracts-and-internal-messages)).
 - **Retry a failed run.** A failed run waits for the user. `POST
   /api/projects/{projectId}/planning-runs/{runId}/retry` → `RetryPlanningRun` (Application)
-  queues a retry job → `PlanningJobWorker` calls `IPlanningWorkflow.RetryFailedRunAsync`, which
+  queues a retry job → `PlanningJobWorker` passes it to `IRunPlanningJobHandler`, whose handler in
+  Application calls `IPlanningWorkflow.RetryFailedRunAsync`, which
   restores the latest checkpoint and re-runs only the failed step (for chunks, only the failed
   ones). A process restart resumes a running run but never retries a failed one. Details:
   [plan §4.5](plans/agentic-architecture.md#45-failure-and-retry) and
   [§3.3](plans/agentic-architecture.md#33-endpoints).
 
 The Api never calls agents: it queues planning jobs, and the planning worker starts and resumes
-the workflow (short on-demand calls go through facades, see above). **C# decides anything that must be correct**: hours, capacity, skill matching,
+the workflow through the `IRunPlanningJobHandler` inbound port (short on-demand calls go through facades, see above). **C# decides anything that must be correct**: hours, capacity, skill matching,
 tags, pool counts, risks, and the assignments themselves. The LLM proposes, explains and
 suggests, and C# checks every proposal before it is kept; some checks are also offered to
 agents as tools. See `.claude/rules/agent-framework.md`. Details: the
@@ -377,6 +417,7 @@ stateDiagram-v2
 | Skill matching | Free-text skills, deterministic matching through user-confirmed alias groups | [0013](adr/0013-confirmed-skill-aliases-for-matching.md) |
 | Planning workflow | Fixed MAF workflow; C# allocator assigns, Resource Matcher explains; checkpoint 2 is app state | [0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
 | External tools | MCP owned by the host, supplied through `IExternalToolSource`; Microsoft Learn, HTTP only, two agents | [0015](adr/0015-external-mcp-tools-through-a-host-port.md) |
+| Application boundary | Ports and boundary records in `ReqMapper.Application.Contracts`; Infrastructure never references Application; hosted services call six inbound `Handlers/` ports; both projects laid out by category, then feature | [0038](adr/0038-application-contracts-project-and-category-feature-layout.md) (Proposed) |
 | HTTP API | Minimal APIs, one explicit endpoint group per feature; no mediator library | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md) |
 | On-demand library calls | Use cases call Abstractions facades inside the request; facades return an outcome enum, mapped to a `Result` | [0023](adr/0023-application-calls-on-demand-library-facades.md) |
 | Errors | `Result` (in the Domain) for expected failures → RFC 7807 ProblemDetails via `ToProblem()` (`Unavailable` → 503, top-level `code`); the Api may use only the Domain's `Results` namespace | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md), [0021](adr/0021-api-may-use-the-domain-result-types.md), [0023](adr/0023-application-calls-on-demand-library-facades.md) |

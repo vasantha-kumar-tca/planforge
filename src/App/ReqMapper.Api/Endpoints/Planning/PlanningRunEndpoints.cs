@@ -1,15 +1,9 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ReqMapper.Api.Endpoints.Projects;
 using ReqMapper.Api.Http;
-using ReqMapper.Application.Planning;
-using ReqMapper.Application.Planning.DecideBlueprint;
-using ReqMapper.Application.Planning.GetLatestPlanningRun;
-using ReqMapper.Application.Planning.GetPlanningRun;
-using ReqMapper.Application.Planning.GetPlanningRunBlueprint;
-using ReqMapper.Application.Planning.GetPlanningRunEvidence;
-using ReqMapper.Application.Planning.RetryPlanningRun;
-using ReqMapper.Application.Planning.StartPlanningRun;
-using ReqMapper.Application.Planning.WatchPlanningRun;
+using ReqMapper.Application.Contracts.Models.Planning;
+using ReqMapper.Application.Models.Planning;
+using ReqMapper.Application.Services.Planning;
 using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Api.Endpoints.Planning;

@@ -1,12 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ReqMapper.Api.Http;
-using ReqMapper.Application.ResourcePool;
-using ReqMapper.Application.ResourcePool.AddTeamMember;
-using ReqMapper.Application.ResourcePool.DeleteTeamMember;
-using ReqMapper.Application.ResourcePool.GetTeamMember;
-using ReqMapper.Application.ResourcePool.GetTeamMemberRules;
-using ReqMapper.Application.ResourcePool.ListTeamMembers;
-using ReqMapper.Application.ResourcePool.UpdateTeamMember;
+using ReqMapper.Application.Models.ResourcePool;
+using ReqMapper.Application.Services.ResourcePool;
 using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Api.Endpoints.ResourcePool;

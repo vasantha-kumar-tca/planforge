@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
-using ReqMapper.Application.Integrations;
+using ReqMapper.Application.Contracts.Models.Integrations;
+using ReqMapper.Application.Contracts.Services.Integrations;
 using ReqMapper.Infrastructure.Ai.Options;
 
 namespace ReqMapper.Infrastructure.Ai;

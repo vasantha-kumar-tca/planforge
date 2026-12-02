@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using ReqMapper.Application.Ownership;
+using ReqMapper.Application.Contracts.Services.Ownership;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.Planning;

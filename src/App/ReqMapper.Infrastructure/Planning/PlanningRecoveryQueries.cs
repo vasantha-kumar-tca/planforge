@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using ReqMapper.Application.Planning;
+using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Infrastructure.Persistence;
 

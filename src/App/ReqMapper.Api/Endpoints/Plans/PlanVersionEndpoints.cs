@@ -1,10 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ReqMapper.Api.Endpoints.Projects;
 using ReqMapper.Api.Http;
-using ReqMapper.Application.Plans;
-using ReqMapper.Application.Plans.ChangeTaskEstimate;
-using ReqMapper.Application.Plans.GetLatestPlanVersion;
-using ReqMapper.Application.Plans.GetPlanVersion;
+using ReqMapper.Application.Models.Plans;
+using ReqMapper.Application.Services.Plans;
 using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Api.Endpoints.Plans;

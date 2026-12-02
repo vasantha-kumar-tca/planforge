@@ -2,12 +2,10 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.HttpResults;
 using ReqMapper.Api.Endpoints.Projects;
 using ReqMapper.Api.Http;
-using ReqMapper.Application.Documents;
-using ReqMapper.Application.Documents.DeleteRequirementsDocument;
-using ReqMapper.Application.Documents.GetRequirementsDocument;
-using ReqMapper.Application.Documents.UploadRequirementsDocument;
-using ReqMapper.Application.Documents.WatchDocumentProgress;
-using ReqMapper.Application.Projects.GetProjectRules;
+using ReqMapper.Application.Contracts.Models.Documents;
+using ReqMapper.Application.Models.Documents;
+using ReqMapper.Application.Services.Documents;
+using ReqMapper.Application.Services.Projects;
 using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Api.Endpoints.Documents;

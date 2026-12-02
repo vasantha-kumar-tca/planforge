@@ -1,12 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ReqMapper.Api.Http;
-using ReqMapper.Application.Projects;
-using ReqMapper.Application.Projects.CreateProject;
-using ReqMapper.Application.Projects.DeleteProject;
-using ReqMapper.Application.Projects.GetProject;
-using ReqMapper.Application.Projects.GetProjectRules;
-using ReqMapper.Application.Projects.ListProjects;
-using ReqMapper.Application.Projects.UpdateProject;
+using ReqMapper.Application.Models.Projects;
+using ReqMapper.Application.Services.Projects;
 using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Api.Endpoints.Projects;

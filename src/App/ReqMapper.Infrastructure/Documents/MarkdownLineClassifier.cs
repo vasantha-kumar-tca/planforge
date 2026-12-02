@@ -1,4 +1,4 @@
-using ReqMapper.Application.Documents;
+using ReqMapper.Application.Contracts.Models.Documents;
 
 namespace ReqMapper.Infrastructure.Documents;
 

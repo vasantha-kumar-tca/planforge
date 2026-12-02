@@ -1,7 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
-using ReqMapper.Application.Plans;
+using ReqMapper.Application.Contracts.Models.Plans;
+using ReqMapper.Application.Contracts.Repositories.Plans;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
 using ReqMapper.Infrastructure.Persistence.Configurations;

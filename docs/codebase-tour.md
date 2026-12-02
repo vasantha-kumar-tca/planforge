@@ -76,15 +76,16 @@ Read in this order. Each entry is one place worth opening, with why.
 A project holds requirements documents. Each upload or pasted text becomes a document whose row
 is also its ingestion job (ADR 0026). Read the domain first, then the use cases, then the worker.
 
+- [ReqMapper.Application.Contracts](../src/App/ReqMapper.Application.Contracts/): the ports Infrastructure implements, the inbound handler interfaces it calls, and the records that cross the boundary; open it before the use cases (ADR 0038).
 - [Project.cs](../src/App/ReqMapper.Domain/Projects/Project.cs): the project aggregate and the rules for its name and details.
 - [ProjectLimits.cs](../src/App/ReqMapper.Domain/Projects/ProjectLimits.cs): the bounds a project's values must stay within.
 - [RequirementsDocument.cs](../src/App/ReqMapper.Domain/Documents/RequirementsDocument.cs): the status machine that a document moves through from Queued to Ready or Failed.
 - [DocumentChunk.cs](../src/App/ReqMapper.Domain/Documents/DocumentChunk.cs): one chunk of text, with the source location it came from.
 - [ChunkSection.cs](../src/App/ReqMapper.Domain/Documents/ChunkSection.cs): the section heading a chunk belongs to; planning evidence cites it.
-- [UploadRequirementsDocumentHandler.cs](../src/App/ReqMapper.Application/Documents/UploadRequirementsDocument/UploadRequirementsDocumentHandler.cs): stores the file first, then saves the row as Queued and schedules the job.
-- [ProcessRequirementsDocumentHandler.cs](../src/App/ReqMapper.Application/Documents/ProcessRequirementsDocument/ProcessRequirementsDocumentHandler.cs): the use case that checks, extracts and chunks one document.
-- [DocumentContentInspector.cs](../src/App/ReqMapper.Application/Documents/DocumentContentInspector.cs): the Checking stage; it reads the file's first bytes and rejects old Office (OLE) files before any parser runs.
-- [OfficePackageInspector.cs](../src/App/ReqMapper.Application/Documents/OfficePackageInspector.cs): counts ZIP entries and part sizes against the limits, then tells Word, PowerPoint and other ZIP files apart by content type.
+- [UploadRequirementsDocumentHandler.cs](../src/App/ReqMapper.Application/Services/Documents/UploadRequirementsDocumentHandler.cs): stores the file first, then saves the row as Queued and schedules the job.
+- [ProcessRequirementsDocumentHandler.cs](../src/App/ReqMapper.Application/Services/Documents/ProcessRequirementsDocumentHandler.cs): the use case that checks, extracts and chunks one document.
+- [DocumentContentInspector.cs](../src/App/ReqMapper.Application/Helpers/Documents/DocumentContentInspector.cs): the Checking stage; it reads the file's first bytes and rejects old Office (OLE) files before any parser runs.
+- [OfficePackageInspector.cs](../src/App/ReqMapper.Application/Helpers/Documents/OfficePackageInspector.cs): counts ZIP entries and part sizes against the limits, then tells Word, PowerPoint and other ZIP files apart by content type.
 - [MarkdownExtractor.cs](../src/App/ReqMapper.Infrastructure/Documents/MarkdownExtractor.cs) and [PlainTextExtractor.cs](../src/App/ReqMapper.Infrastructure/Documents/PlainTextExtractor.cs): read the text of the formats accepted in Day 3a.
 - [PdfTextExtractor.cs](../src/App/ReqMapper.Infrastructure/Documents/PdfTextExtractor.cs): reads a PDF page by page with PdfPig and fails encrypted or scanned PDFs with a reason.
 - [WordDocumentExtractor.cs](../src/App/ReqMapper.Infrastructure/Documents/WordDocumentExtractor.cs): reads a .docx paragraph by paragraph, with heading levels from its styles.
@@ -109,18 +110,18 @@ A planning run reads a project's documents with the Requirements Analyst and sto
 evidence. Read the domain first, then the use cases, then the worker and the endpoints.
 
 - [PlanningRun.cs](../src/App/ReqMapper.Domain/Planning/PlanningRun.cs): the run aggregate, with its status and stage.
-- [StartPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/StartPlanningRun/StartPlanningRunHandler.cs): creates the run and queues its planning job.
-- [RunPlanningJobHandler.cs](../src/App/ReqMapper.Application/Planning/RunPlanningJob/RunPlanningJobHandler.cs): runs the planning workflow for one queued job.
-- [RecoverInterruptedPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/RecoverInterruptedPlanningRun/RecoverInterruptedPlanningRunHandler.cs): resumes a run that a restart interrupted.
-- [FailPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/FailPlanningRun/FailPlanningRunHandler.cs): marks a run as failed, with the reason.
-- [GetPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/GetPlanningRun/GetPlanningRunHandler.cs): returns a run and its status for the owner.
-- [GetPlanningRunEvidenceHandler.cs](../src/App/ReqMapper.Application/Planning/GetPlanningRunEvidence/GetPlanningRunEvidenceHandler.cs): returns the evidence a run cited, with its sections.
-- [DecideBlueprintHandler.cs](../src/App/ReqMapper.Application/Planning/DecideBlueprint/DecideBlueprintHandler.cs): validates the user's approval or override of the blueprint and queues the resume job.
-- [RetryPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/RetryPlanningRun/RetryPlanningRunHandler.cs): queues a retry for a failed run.
-- [GetLatestPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/GetLatestPlanningRun/GetLatestPlanningRunHandler.cs): returns the owner's latest run for a project.
-- [GetPlanningRunBlueprintHandler.cs](../src/App/ReqMapper.Application/Planning/GetPlanningRunBlueprint/GetPlanningRunBlueprintHandler.cs): returns the blueprint a run is waiting on or has produced.
-- [WatchPlanningRunHandler.cs](../src/App/ReqMapper.Application/Planning/WatchPlanningRun/WatchPlanningRunHandler.cs): streams one run's live progress to the API.
-- [ProgressHub.cs](../src/App/ReqMapper.Application/Progress/ProgressHub.cs): the generic hub that sends progress events to subscribers; planning and document ingestion both use it.
+- [StartPlanningRunHandler.cs](../src/App/ReqMapper.Application/Services/Planning/StartPlanningRunHandler.cs): creates the run and queues its planning job.
+- [RunPlanningJobHandler.cs](../src/App/ReqMapper.Application/Services/Planning/RunPlanningJobHandler.cs): runs the planning workflow for one queued job.
+- [RecoverInterruptedPlanningRunHandler.cs](../src/App/ReqMapper.Application/Services/Planning/RecoverInterruptedPlanningRunHandler.cs): resumes a run that a restart interrupted.
+- [FailPlanningRunHandler.cs](../src/App/ReqMapper.Application/Services/Planning/FailPlanningRunHandler.cs): marks a run as failed, with the reason.
+- [GetPlanningRunHandler.cs](../src/App/ReqMapper.Application/Services/Planning/GetPlanningRunHandler.cs): returns a run and its status for the owner.
+- [GetPlanningRunEvidenceHandler.cs](../src/App/ReqMapper.Application/Services/Planning/GetPlanningRunEvidenceHandler.cs): returns the evidence a run cited, with its sections.
+- [DecideBlueprintHandler.cs](../src/App/ReqMapper.Application/Services/Planning/DecideBlueprintHandler.cs): validates the user's approval or override of the blueprint and queues the resume job.
+- [RetryPlanningRunHandler.cs](../src/App/ReqMapper.Application/Services/Planning/RetryPlanningRunHandler.cs): queues a retry for a failed run.
+- [GetLatestPlanningRunHandler.cs](../src/App/ReqMapper.Application/Services/Planning/GetLatestPlanningRunHandler.cs): returns the owner's latest run for a project.
+- [GetPlanningRunBlueprintHandler.cs](../src/App/ReqMapper.Application/Services/Planning/GetPlanningRunBlueprintHandler.cs): returns the blueprint a run is waiting on or has produced.
+- [WatchPlanningRunHandler.cs](../src/App/ReqMapper.Application/Services/Planning/WatchPlanningRunHandler.cs): streams one run's live progress to the API.
+- [ProgressHub.cs](../src/App/ReqMapper.Infrastructure/Progress/ProgressHub.cs): the generic hub that sends progress events to subscribers; planning and document ingestion both use it.
 - [EfRequirementsDocumentSource.cs](../src/App/ReqMapper.Infrastructure/Agents/EfRequirementsDocumentSource.cs): the adapter that pages a project's chunks into the workflow.
 - [EfResourcePoolSource.cs](../src/App/ReqMapper.Infrastructure/Agents/EfResourcePoolSource.cs): the adapter that gives the workflow the owner's resource pool.
 - [EfSkillAliasSource.cs](../src/App/ReqMapper.Infrastructure/Agents/EfSkillAliasSource.cs): the adapter that gives the workflow the owner's confirmed skill alias groups.
@@ -135,9 +136,9 @@ evidence. Read the domain first, then the use cases, then the worker and the end
 - [BlueprintReview](../src/web/src/app/features/projects/components/blueprint-review/blueprint-review.component.ts): where the user approves or overrides the proposed technology blueprint.
 - [PlanVersion.cs](../src/App/ReqMapper.Domain/Planning/PlanVersion.cs): one numbered plan version; each estimate edit creates the next one.
 - [EstimateChange.cs](../src/App/ReqMapper.Domain/Planning/EstimateChange.cs): the change from one task estimate to another that a version records.
-- [ChangeTaskEstimateHandler.cs](../src/App/ReqMapper.Application/Plans/ChangeTaskEstimate/ChangeTaskEstimateHandler.cs): validates an estimate edit, recomputes the allocation with `IPlanAllocator` and saves the next version.
-- [PlanVersionPresenter.cs](../src/App/ReqMapper.Application/Plans/PlanVersionPresenter.cs): builds the plan response, with member names and utilisation computed here.
-- [IPlanVersionRepository.cs](../src/App/ReqMapper.Application/Plans/IPlanVersionRepository.cs): the persistence port for plan versions.
+- [ChangeTaskEstimateHandler.cs](../src/App/ReqMapper.Application/Services/Plans/ChangeTaskEstimateHandler.cs): validates an estimate edit, recomputes the allocation with `IPlanAllocator` and saves the next version.
+- [PlanVersionPresenter.cs](../src/App/ReqMapper.Application/Helpers/Plans/PlanVersionPresenter.cs): builds the plan response, with member names and utilisation computed here.
+- [IPlanVersionRepository.cs](../src/App/ReqMapper.Application.Contracts/Repositories/Plans/IPlanVersionRepository.cs): the persistence port for plan versions.
 - [PlanVersionRepository.cs](../src/App/ReqMapper.Infrastructure/Persistence/Repositories/PlanVersionRepository.cs): saves versions to PostgreSQL; a duplicate number is reported as a conflict, not an error.
 - [PlanVersionEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Plans/PlanVersionEndpoints.cs): the routes that read the latest or a given plan version and post an estimate change.
 - [task-breakdown component](../src/web/src/app/features/projects/components/task-breakdown/task-breakdown.component.ts): the task table with assignments and the inline estimate editor.
@@ -162,8 +163,8 @@ Read the domain first, then the library facade, then the request path.
 - [SkillAliasSuggester.cs](../src/Agents/ReqMapper.Agents/Agents/SkillAliasSuggester/SkillAliasSuggester.cs): the facade that asks the model for alias proposals.
 - [AliasProposalVerifier.cs](../src/Agents/ReqMapper.Agents/Agents/SkillAliasSuggester/AliasProposalVerifier.cs): checks each proposed group in C#, because the LLM proposes and C# decides.
 - [SkillAliasSuggester prompt](../src/Agents/ReqMapper.Agents/Prompts/SkillAliasSuggester.md): the instructions the model follows when it suggests alias groups.
-- [Skill alias use cases](../src/App/ReqMapper.Application/SkillAliases/): the eight use cases that list, suggest, create, confirm, reject, update and delete groups, and list pool skills.
-- [IConfirmedGroupsChange.cs](../src/App/ReqMapper.Application/SkillAliases/IConfirmedGroupsChange.cs): the owner's exclusive right to change confirmed groups while the overlap check and save run; `CommitAsync` saves, disposing without it rolls back (ADR 0024).
+- [Skill alias use cases](../src/App/ReqMapper.Application/Services/SkillAliases/): the eight use cases that list, suggest, create, confirm, reject, update and delete groups, and list pool skills.
+- [IConfirmedGroupsChange.cs](../src/App/ReqMapper.Application.Contracts/Repositories/SkillAliases/IConfirmedGroupsChange.cs): the owner's exclusive right to change confirmed groups while the overlap check and save run; `CommitAsync` saves, disposing without it rolls back (ADR 0024).
 - [ConfirmedGroupsChange.cs](../src/App/ReqMapper.Infrastructure/Persistence/Repositories/ConfirmedGroupsChange.cs): the per-owner lock that stops two changes to one user's groups from racing.
 - [SkillAliasEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/SkillAliases/SkillAliasEndpoints.cs): the HTTP routes for skill aliases.
 - Decisions: [ADR 0013](adr/0013-confirmed-skill-aliases-for-matching.md), [ADR 0023](adr/0023-application-calls-on-demand-library-facades.md) and [ADR 0024](adr/0024-serialise-confirmed-alias-group-changes-per-owner.md).
@@ -174,6 +175,7 @@ Read the domain first, then the library facade, then the request path.
   layer rules, as executable tests.
 - [DesignConventionTests.cs](../tests/ReqMapper.ArchitectureTests/DesignConventionTests.cs):
   conventions the compiler cannot check.
+- [ApplicationLayoutTests.cs](../tests/ReqMapper.ArchitectureTests/ApplicationLayoutTests.cs): the folder rules for Application and Contracts (`Services/`, `Models/`, `Helpers/`, and the Contracts categories).
 - [.editorconfig](../.editorconfig) and [Directory.Build.props](../Directory.Build.props): style
   and analyzer rules; warnings fail the build.
 

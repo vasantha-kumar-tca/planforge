@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging;
-using ReqMapper.Application.Integrations;
+using ReqMapper.Application.Contracts.Models.Integrations;
 
 namespace ReqMapper.Infrastructure.Ai;
 

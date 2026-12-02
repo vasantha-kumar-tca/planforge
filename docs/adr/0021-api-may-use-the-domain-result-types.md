@@ -12,7 +12,7 @@ Expected failures are returned as `Result` / `Result<T>` with a list of `ResultE
 [`ReqMapper.Domain/Results/`](../../src/App/ReqMapper.Domain/Results/Result.cs): domain factories
 such as `TeamMemberProfile.Create` return them, and the Domain may reference nothing, so the
 Domain is the only project both Domain and Application can share. Use cases such as
-[`AddTeamMemberHandler`](../../src/App/ReqMapper.Application/ResourcePool/AddTeamMember/AddTeamMemberHandler.cs)
+[`AddTeamMemberHandler`](../../src/App/ReqMapper.Application/Services/ResourcePool/AddTeamMemberHandler.cs)
 return the same types to their caller.
 
 The caller is the Api. Its endpoints check `IsSuccess`, read `Value`, and pass `Errors` to

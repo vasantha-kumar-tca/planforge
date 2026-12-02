@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using ReqMapper.Application.ResourcePool;
+using ReqMapper.Application.Contracts.Repositories.ResourcePool;
 using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Infrastructure.Persistence.Configurations;
 

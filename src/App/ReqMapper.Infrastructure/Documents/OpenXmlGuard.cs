@@ -1,7 +1,7 @@
 using System.Xml;
 using DocumentFormat.OpenXml.Packaging;
 using Microsoft.Extensions.Logging;
-using ReqMapper.Application.Documents;
+using ReqMapper.Application.Contracts.Models.Documents;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Results;
 

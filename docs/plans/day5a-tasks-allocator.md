@@ -6,6 +6,11 @@ Matcher, suggestions or pins (Day 5b). The allocation rule is §4.3 of that plan
 code wins where 4c differs. No new package, project or cross-layer reference, so no ADR; departures
 are in §8.
 
+**Superseded layout: see [ADR 0038](../adr/0038-application-contracts-project-and-category-feature-layout.md).**
+The Application paths below are as built. Since then `IPlanVersionRepository` is in Contracts
+`Repositories/Plans/`, `PlanContent` and `StoredPlanVersion` in Contracts `Models/Plans/`, the handlers
+in Application `Services/Plans/` and `Services/Planning/`, and `PlanVersionPresenter` in `Helpers/Plans/`.
+
 ## 1. Goal
 
 After the user approves the blueprint, the same run continues: the Task Decomposer proposes
@@ -47,7 +52,7 @@ is removed (topology-3 runs stay Running after approval); `BlueprintApproved` st
 `BasedOnVersionId?`, `EstimateChange?`), factories `CreateFirst` and `CreateNext(change, now)`;
 `EstimateChange(TaskId, FromHours, ToHours)`; `PlanVersionErrors`.
 
-**Application** (`Plans/`): `PlanContent` (library records: blueprint, tasks, allocation, pool,
+**Application** (`Plans/` as built; moved by ADR 0038, see the note above): `PlanContent` (library records: blueprint, tasks, allocation, pool,
 policy, weeks) stored beside the entity, like `StoredBlueprint`. Port `IPlanVersionRepository`.
 Queries `GetLatestPlanVersion`, `GetPlanVersion`; command `ChangeTaskEstimate` + validator;
 `PlanVersionPresenter` (names from `ITeamMemberRepository`; utilisation = assigned / available,

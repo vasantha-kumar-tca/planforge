@@ -11,8 +11,11 @@ agent: backend-dev
 
 $ARGUMENTS
 
-Location: `src/App/ReqMapper.Application/<Feature>/<UseCase>/`, e.g.
-`ResourcePool/AddTeamMember/`.
+Layout (ADR 0038), e.g. feature `ResourcePool`, flat per category:
+
+- `src/App/ReqMapper.Application/Services/ResourcePool/`: handler, validator.
+- `src/App/ReqMapper.Application/Models/ResourcePool/`: command, response, `*Mappings`.
+- `Helpers/<Feature>/`: non-use-case logic only, named for what it does (never `*Helper`).
 
 ## Files
 
@@ -26,8 +29,9 @@ Location: `src/App/ReqMapper.Application/<Feature>/<UseCase>/`, e.g.
 ## Handler shape
 
 1. Validate input (validator). Return its errors as `Result` failure.
-2. Load what is needed through **ports** (`IResourcePoolRepository`), declared in
-   `Application/<Feature>/` with the minimum members.
+2. Load what is needed through **ports** (`ITeamMemberRepository`), declared in
+   `ReqMapper.Application.Contracts` (`Repositories/<Feature>/` for database ports, `Services/<Feature>/`
+   for other outbound ports) with the minimum members. Write usings in full.
 3. Create or change domain objects through their methods; propagate domain `Result` errors.
 4. Persist through the port; map to the response DTO.
 
@@ -53,8 +57,10 @@ A use case that runs agents calls the agents library only through its facade/con
 
 ## Registration and tests
 
-- Register the handler (scoped) in `Application/DependencyInjection.cs`.
-- `tests/ReqMapper.Application.Tests/<Feature>/<UseCase>HandlerTests.cs`: success, each
+- Register the handler (scoped) in `Application/DependencyInjection.cs`. A handler an Infrastructure
+  hosted worker calls gets a one-method `I*Handler` port in `Contracts/Handlers/<Feature>/`; its command
+  goes in `Contracts/Models/<Feature>/`; register `AddScoped<IXHandler, XHandler>()`.
+- `tests/ReqMapper.Application.Tests/Services/<Feature>/<UseCase>HandlerTests.cs`: success, each
   validation error, each domain/business failure, port interactions that matter (with
   NSubstitute). Create the project if missing.
 

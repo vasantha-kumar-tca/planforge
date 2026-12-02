@@ -1,6 +1,8 @@
-using ReqMapper.Application.Documents;
-using ReqMapper.Application.Progress;
+using ReqMapper.Application.Contracts.Models.Documents;
+using ReqMapper.Application.Contracts.Models.Progress;
+using ReqMapper.Application.Contracts.Services.Documents;
 using ReqMapper.Domain.Documents;
+using ReqMapper.Infrastructure.Progress;
 
 namespace ReqMapper.Infrastructure.Documents;
 

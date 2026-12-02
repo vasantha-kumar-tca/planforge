@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using ReqMapper.Application.Documents;
+using ReqMapper.Application.Contracts.Repositories.Documents;
 using ReqMapper.Domain.Documents;
 
 namespace ReqMapper.Infrastructure.Persistence.Repositories;

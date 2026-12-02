@@ -17,6 +17,7 @@ This codebase is also a **showcase**: clarity beats cleverness; justify every sh
 | `src/Agents/ReqMapper.Agents.Presentation` | Optional .pptx deck add-on |
 | `src/App/ReqMapper.Domain` | Entities, value objects, domain rules. No framework code. |
 | `src/App/ReqMapper.Application` | Use cases, application DTOs, ports for persistence |
+| `src/App/ReqMapper.Application.Contracts` | Ports and boundary records that Infrastructure implements and Application consumes; no packages |
 | `src/App/ReqMapper.Infrastructure` | EF Core + PostgreSQL, LLM provider, adapters for the agents library's ports |
 | `src/App/ReqMapper.Api` | ASP.NET Core minimal API endpoints; the composition root |
 | `src/web/` | Angular frontend |

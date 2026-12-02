@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using ReqMapper.Application.Integrations.GetLlmEndpointStatus;
+using ReqMapper.Application.Models.Integrations;
+using ReqMapper.Application.Services.Integrations;
 
 namespace ReqMapper.Api.Endpoints.Integrations;
 

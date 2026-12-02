@@ -6,14 +6,16 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application;
-using ReqMapper.Application.Planning;
-using ReqMapper.Application.Plans;
+using ReqMapper.Application.Contracts.Models.Planning;
+using ReqMapper.Application.Contracts.Models.Plans;
+using ReqMapper.Application.Contracts.Services.Planning;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
 using ReqMapper.Infrastructure.Persistence;
 using ReqMapper.Infrastructure.Persistence.Repositories;
 using ReqMapper.Infrastructure.Planning;
+
 using DomainRunId = ReqMapper.Domain.Planning.PlanningRunId;
 
 namespace ReqMapper.Infrastructure.Tests.TestData;

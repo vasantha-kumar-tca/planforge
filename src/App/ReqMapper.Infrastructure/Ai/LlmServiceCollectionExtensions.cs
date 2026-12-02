@@ -3,7 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using ReqMapper.Application.Integrations;
+using ReqMapper.Application.Contracts.Services.Integrations;
 using ReqMapper.Infrastructure.Ai.Options;
 
 namespace ReqMapper.Infrastructure.Ai;

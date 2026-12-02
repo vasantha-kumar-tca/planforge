@@ -3,7 +3,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using ReqMapper.Application.Integrations;
+using ReqMapper.Application.Contracts.Models.Integrations;
 using ReqMapper.Infrastructure.Ai.Options;
 
 namespace ReqMapper.Infrastructure.Ai;

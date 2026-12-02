@@ -7,7 +7,7 @@ internal readonly record struct PartElement(string LocalName, string OuterXml);
 
 /// <summary>
 /// Forward-only reading of an Open XML part's XML. The SDK's own forward-only readers take a part,
-/// not a stream, so they cannot read through <see cref="Application.Documents.LimitedReadStream"/>. Here
+/// not a stream, so they cannot read through <see cref="ReqMapper.Application.Contracts.Models.Documents.LimitedReadStream"/>. Here
 /// the XML reader sits on the capped stream, DTDs are prohibited, and only the small elements
 /// that carry text (a paragraph, a shape, a style) are handed to the SDK to be parsed into typed
 /// objects, one at a time.
@@ -16,7 +16,7 @@ internal readonly record struct PartElement(string LocalName, string OuterXml);
 /// <c>Ingestion:MaxPackageElementCharacters</c> bounds the markup copied out of one element, counted as it
 /// is written. It does not bound a single text node or attribute value: <see cref="XmlReader"/> builds
 /// those whole before the copy sees them, so one huge text run is limited only by the part-size cap
-/// (<c>Ingestion:MaxPackagePartBytes</c>, enforced by <see cref="Application.Documents.LimitedReadStream"/>).
+/// (<c>Ingestion:MaxPackagePartBytes</c>, enforced by <see cref="ReqMapper.Application.Contracts.Models.Documents.LimitedReadStream"/>).
 /// </remarks>
 internal static class PartXml
 {

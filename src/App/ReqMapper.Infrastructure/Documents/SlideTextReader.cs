@@ -2,7 +2,8 @@ using System.Text;
 using System.Xml;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Presentation;
-using ReqMapper.Application.Documents;
+using ReqMapper.Application.Contracts.Models.Documents;
+
 using Drawing = DocumentFormat.OpenXml.Drawing;
 
 namespace ReqMapper.Infrastructure.Documents;

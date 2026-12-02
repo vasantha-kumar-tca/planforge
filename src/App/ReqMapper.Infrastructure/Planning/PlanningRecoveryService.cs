@@ -1,9 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using ReqMapper.Application.Planning;
-using ReqMapper.Application.Planning.FailPlanningRun;
-using ReqMapper.Application.Planning.RecoverInterruptedPlanningRun;
+using ReqMapper.Application.Contracts.Handlers.Planning;
+using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Domain.Results;
 using ReqMapper.Infrastructure.Ownership;
 
@@ -41,7 +40,7 @@ public sealed partial class PlanningRecoveryService(
     {
         try
         {
-            await HandleAsync<RecoverInterruptedPlanningRunHandler>(
+            await HandleAsync<IRecoverInterruptedPlanningRunHandler>(
                 run, handler => handler.HandleAsync(new RecoverInterruptedPlanningRunCommand(run.RunId.Value), cancellationToken));
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
@@ -56,7 +55,7 @@ public sealed partial class PlanningRecoveryService(
     {
         try
         {
-            await HandleAsync<FailPlanningRunHandler>(
+            await HandleAsync<IFailPlanningRunHandler>(
                 run, handler => handler.HandleAsync(new FailPlanningRunCommand(run.RunId.Value), cancellationToken));
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)

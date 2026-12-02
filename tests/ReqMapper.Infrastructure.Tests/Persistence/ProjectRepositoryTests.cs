@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using ReqMapper.Application.Projects;
+using ReqMapper.Application.Contracts.Models.Projects;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.Projects;
 using ReqMapper.Infrastructure.Persistence;

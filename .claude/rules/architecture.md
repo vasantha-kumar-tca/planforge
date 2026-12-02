@@ -21,11 +21,11 @@ Applies to source, tests, architecture docs and build files. The full picture wi
 ```
       ··· Api ··► Domain.Results only (ADR 0021) ···
       ·                                            ▼
-ReqMapper.Api ──► ReqMapper.Application ──► ReqMapper.Domain
-      │                    │
-      ▼                    ▼
-ReqMapper.Infrastructure   ReqMapper.Agents.Abstractions ◄── ReqMapper.Agents
- (implements ports, wires everything)                    ◄── ReqMapper.Agents.Presentation
+ReqMapper.Api ──► ReqMapper.Application ──► ReqMapper.Application.Contracts ──► ReqMapper.Domain
+      │                                          ▲        │
+      ▼                                          │        ▼
+ReqMapper.Infrastructure ────────────────────────┘   ReqMapper.Agents.Abstractions ◄── ReqMapper.Agents
+ (implements ports, never references Application)                                   ◄── ReqMapper.Agents.Presentation
 ```
 
 | Project | May reference (ReqMapper only) |
@@ -33,9 +33,10 @@ ReqMapper.Infrastructure   ReqMapper.Agents.Abstractions ◄── ReqMapper.Age
 | Agents.Abstractions | nothing |
 | Agents, Agents.Presentation | Agents.Abstractions |
 | Domain | nothing |
-| Application | Domain, Agents.Abstractions |
-| Infrastructure | Application, Domain, Agents, Agents.Abstractions, Agents.Presentation |
-| Api | Application, Infrastructure, Domain (only the `ReqMapper.Domain.Results` namespace: `Result`, `Result<T>`, `ResultError`, `ErrorType`; ADR 0021) |
+| Application.Contracts | Domain, Agents.Abstractions |
+| Application | Application.Contracts, Domain, Agents.Abstractions |
+| Infrastructure | Application.Contracts, Domain, Agents, Agents.Abstractions, Agents.Presentation (never Application; ADR 0038) |
+| Api | Application, Infrastructure, Application.Contracts, Domain (only the `ReqMapper.Domain.Results` namespace: `Result`, `Result<T>`, `ResultError`, `ErrorType`; ADR 0021) |
 
 `tests/ReqMapper.ArchitectureTests` enforces this table. Changing the table needs an ADR and an
 update to `DependencyRuleTests`, in the same change.
@@ -47,6 +48,7 @@ update to `DependencyRuleTests`, in the same change.
 | `Microsoft.Agents.AI*` (Agent Framework) | Referenced only by Agents and Agents.Presentation (and their tests). Others get it transitively and use none of its types; the test checks direct `PackageReference`s and types used. No `PrivateAssets`: the package carries MAF as a dependency. |
 | `ModelContextProtocol*` (MCP client) | Only in Infrastructure, code in `Infrastructure/Agents/ExternalTools/`. Never in `src/Agents/**` (ADR 0015). |
 | `Microsoft.Extensions.AI` types | Application uses none. It gets the package transitively through Abstractions, so the test checks types used, not references. |
+| Application.Contracts packages | No package references. No EF Core, Npgsql, ASP.NET Core or Microsoft.Extensions.AI provider packages or types (ADR 0038); the architecture tests enforce it. |
 | `Npgsql*` / `Npgsql.EntityFrameworkCore.PostgreSQL` (PostgreSQL provider) | Only Infrastructure references the provider. `Microsoft.EntityFrameworkCore.Design` goes in the Api with `PrivateAssets="all"`. The Api uses no EF Core types. `DependencyRuleTests` enforces it in the step 5 rework (ADR 0019). |
 | `PdfPig`, `DocumentFormat.OpenXml*` (document text extraction) | Referenced only by Infrastructure (and test projects, e.g. `tests/ReqMapper.Testing.Documents`); production code lives in `Infrastructure/Documents/`. No other assembly uses `UglyToad.PdfPig*` or `DocumentFormat.OpenXml*` types; `DependencyRuleTests` enforces it (ADR 0011). |
 
@@ -59,10 +61,18 @@ with this docs change.
 
 - **Domain**: entities, value objects, enums, domain rules and invariants (e.g. a resource
   cannot have negative capacity). Pure C#. No EF attributes, no DI, no logging, no async I/O.
-- **Application**: one folder per feature (`ResourcePool/`, `Planning/`). Each use case is a
-  class with one public method (`Handle`/`ExecuteAsync`), its request/response DTOs, and its
-  validator. Ports for persistence (`IResourceRepository`) are declared here. No mediator library:
-  use cases are injected and called directly so the call graph is easy to follow.
+- **Application.Contracts**: what crosses the Application/Infrastructure boundary, as
+  `<Category>/<Feature>/` (namespace follows folders; ADR 0038). `Repositories/`: database ports
+  (`I*Repository`, `I*Store`) and types a repository returns. `Services/`: every other outbound
+  port (schedulers, progress feeds, file store, text extractor, `ICurrentUser`, LLM status).
+  `Handlers/`: one-method inbound ports (`I*Handler`) the Infrastructure hosted workers call.
+  `Models/`: records crossing the boundary, including their commands.
+- **Application**: `Services/<Feature>/` (use case handlers, validators, log classes, flat),
+  `Models/<Feature>/` (requests, responses, mappings), `Helpers/<Feature>/` (non-use-case logic,
+  one extra level allowed). Each use case is a class with one public method
+  (`Handle`/`ExecuteAsync`). Ports live in Contracts, not here. Handlers the hosted workers call
+  implement their `Handlers/` port and are registered under it. No mediator library: use cases are
+  injected and called directly so the call graph is easy to follow.
 - **Infrastructure**: EF Core `DbContext` (PostgreSQL through Npgsql), entity configurations (Fluent API, never attributes
   on Domain types), repositories, the per-agent `IChatClient` setup (endpoints and middleware),
   and **adapters** that implement the agents library's ports using this app's data:

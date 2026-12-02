@@ -1,6 +1,6 @@
 using System.ClientModel;
 using System.Net;
-using ReqMapper.Application.Integrations;
+using ReqMapper.Application.Contracts.Models.Integrations;
 
 namespace ReqMapper.Infrastructure.Ai;
 

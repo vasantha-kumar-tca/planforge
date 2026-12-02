@@ -1,11 +1,12 @@
 using Microsoft.Extensions.Time.Testing;
-using ReqMapper.Application.SkillAliases;
-using ReqMapper.Application.SkillAliases.ConfirmSkillAliasGroup;
+using ReqMapper.Application.Contracts.Repositories.SkillAliases;
+using ReqMapper.Application.Models.SkillAliases;
+using ReqMapper.Application.Services.SkillAliases;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.Results;
 using ReqMapper.Domain.SkillAliases;
-using ReqMapper.Infrastructure.Persistence;
 using ReqMapper.Infrastructure.Persistence.Repositories;
+using ReqMapper.Infrastructure.Persistence;
 using ReqMapper.Infrastructure.Tests.TestData;
 
 namespace ReqMapper.Infrastructure.Tests.Persistence;

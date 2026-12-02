@@ -19,7 +19,8 @@ version.
 
 ## 1. Application: the use case
 
-`src/App/ReqMapper.Application/ResourcePool/GetResource/`
+`src/App/ReqMapper.Application/` (ADR 0038): handler and validator in `Services/ResourcePool/`, query,
+response and mappings in `Models/ResourcePool/`.
 
 - `GetResourceQuery.cs`: `public sealed record GetResourceQuery(Guid ResourceId);`
 - `ResourceResponse.cs`: response record with only what the client needs (never a Domain entity).
@@ -27,8 +28,8 @@ version.
   with `Task<Result<ResourceResponse>> HandleAsync(GetResourceQuery query, CancellationToken ct)`.
   Expected failures (`not found`, `validation`) return `Result` errors, not exceptions.
 - Validation for commands: a validator class next to the command, called first in the handler.
-- Port: if new data access is needed, add/extend an interface in `Application/ResourcePool/`
-  (e.g. `IResourceRepository`), with only the members this use case needs.
+- Port: if new data access is needed, add/extend an interface in
+  `ReqMapper.Application.Contracts/Repositories/ResourcePool/` (e.g. `IResourceRepository`), with only the members this use case needs.
 - Register the handler in `Application/DependencyInjection.cs`.
 
 ## 2. Infrastructure (only if a port changed)
@@ -72,7 +73,7 @@ internal static class ResourcePoolEndpoints
 
 ## 4. Tests
 
-- `tests/ReqMapper.Application.Tests/ResourcePool/GetResourceHandlerTests.cs`: success, not
+- `tests/ReqMapper.Application.Tests/Services/ResourcePool/GetResourceHandlerTests.cs`: success, not
   found, and each validation rule; repository substituted with NSubstitute.
 - `tests/ReqMapper.Api.IntegrationTests/ResourcePool/...EndpointTests.cs`: status codes and
   JSON shape via `WebApplicationFactory<Program>`, including the ProblemDetails body on failure.

@@ -22,7 +22,8 @@ $ARGUMENTS
 | Code | Project | Style |
 |---|---|---|
 | Domain | `ReqMapper.Domain.Tests` | pure unit, real objects |
-| Application | `ReqMapper.Application.Tests` | unit, ports substituted |
+| Application.Contracts | `ReqMapper.Application.Contracts.Tests` | pure unit (e.g. `ChunkingSettingsTests`) |
+| Application | `ReqMapper.Application.Tests` | unit, ports substituted; mirrors `Services/<Feature>/` and `Helpers/<Feature>/` |
 | Infrastructure | `ReqMapper.Infrastructure.Tests` | database classes: real EF on local PostgreSQL; other classes: unit |
 | Api | `ReqMapper.Api.IntegrationTests` | `WebApplicationFactory<Program>` on local PostgreSQL |
 | Agents | `ReqMapper.Agents.Tests` | see `test-agents-with-fake-llm` |

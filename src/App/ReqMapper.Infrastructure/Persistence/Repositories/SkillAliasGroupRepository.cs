@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using ReqMapper.Application.SkillAliases;
+using ReqMapper.Application.Contracts.Repositories.SkillAliases;
 using ReqMapper.Domain.SkillAliases;
 using ReqMapper.Infrastructure.Persistence.Configurations;
 

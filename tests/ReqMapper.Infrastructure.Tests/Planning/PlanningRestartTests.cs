@@ -1,4 +1,4 @@
-using ReqMapper.Application.Planning;
+using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.Planning;

@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
-using ReqMapper.Application.SkillAliases;
+using ReqMapper.Application.Contracts.Repositories.SkillAliases;
 
 namespace ReqMapper.Infrastructure.Persistence.Repositories;
 

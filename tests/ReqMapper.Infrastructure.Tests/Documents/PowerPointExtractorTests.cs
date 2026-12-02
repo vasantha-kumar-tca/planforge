@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using ReqMapper.Application.Documents;
+using ReqMapper.Application.Contracts.Models.Documents;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Results;
 using ReqMapper.Infrastructure.Documents;

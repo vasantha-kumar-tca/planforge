@@ -1,6 +1,8 @@
-using ReqMapper.Application.Planning;
-using ReqMapper.Application.Progress;
+using ReqMapper.Application.Contracts.Models.Planning;
+using ReqMapper.Application.Contracts.Models.Progress;
+using ReqMapper.Application.Contracts.Services.Planning;
 using ReqMapper.Domain.Planning;
+using ReqMapper.Infrastructure.Progress;
 
 namespace ReqMapper.Infrastructure.Planning;
 

@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\ReqMapper.Application\ReqMapper.Application.csproj" />
+    <ProjectReference Include="..\ReqMapper.Application.Contracts\ReqMapper.Application.Contracts.csproj" />
     <ProjectReference Include="..\ReqMapper.Infrastructure\ReqMapper.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>

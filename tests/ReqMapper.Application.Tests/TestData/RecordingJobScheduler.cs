@@ -1,4 +1,5 @@
-using ReqMapper.Application.Documents;
+using ReqMapper.Application.Contracts.Models.Documents;
+using ReqMapper.Application.Contracts.Services.Documents;
 
 namespace ReqMapper.Application.Tests.TestData;
 

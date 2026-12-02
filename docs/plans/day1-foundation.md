@@ -354,7 +354,7 @@ HTTP 404; check BaseUrl and Model." · "Unexpected error; see the log." No key, 
 prompt or response body appears in any DTO or log line.
 
 *Settled in the build (2026-11-27,
-[`GetLlmEndpointStatusHandler`](../../src/App/ReqMapper.Application/Integrations/GetLlmEndpointStatus/GetLlmEndpointStatusHandler.cs)):*
+[`GetLlmEndpointStatusHandler`](../../src/App/ReqMapper.Application/Services/Integrations/GetLlmEndpointStatusHandler.cs)):*
 
 | Status / failure kind | `Reason` |
 |---|---|

@@ -42,3 +42,4 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0035 | [Project sections are child routes of a frame page, and every view has one scroll root](0035-project-sections-as-child-routes-with-one-scroll-root.md) (extends 0018) | Accepted |
 | 0036 | [Built screens are checked by a layout audit in a real browser](0036-layout-audit-of-built-screens-in-a-real-browser.md) (extends 0004, 0034) | Accepted |
 | 0037 | [Decorated Angular classes may have an empty body](0037-decorated-angular-classes-may-be-empty.md) (extends 0006) | Accepted |
+| 0038 | [An Application.Contracts project, and Application grouped by category, then feature](0038-application-contracts-project-and-category-feature-layout.md) (supersedes 0001 and 0005 in part) | Proposed |

@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Options;
-using ReqMapper.Application.Ownership;
+using ReqMapper.Application.Contracts.Services.Ownership;
 using ReqMapper.Domain.Ownership;
 
 namespace ReqMapper.Infrastructure.Ownership;

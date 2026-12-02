@@ -1,4 +1,4 @@
-using ReqMapper.Application.Documents;
+using ReqMapper.Application.Contracts.Models.Documents;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Infrastructure.Documents;
 using ReqMapper.Infrastructure.Tests.TestData;

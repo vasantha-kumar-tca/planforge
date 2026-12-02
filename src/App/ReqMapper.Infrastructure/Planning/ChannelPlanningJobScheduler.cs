@@ -1,5 +1,6 @@
 using System.Threading.Channels;
-using ReqMapper.Application.Planning;
+using ReqMapper.Application.Contracts.Models.Planning;
+using ReqMapper.Application.Contracts.Services.Planning;
 
 namespace ReqMapper.Infrastructure.Planning;
 

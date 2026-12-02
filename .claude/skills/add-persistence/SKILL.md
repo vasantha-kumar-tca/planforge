@@ -61,7 +61,7 @@ All versions are pinned in `Directory.Packages.props`.
 
 ## 4. Repositories: `Repositories/<Name>Repository.cs`
 
-- Implement the port declared in Application (e.g. `ITeamMemberRepository`) with only the
+- Implement the port declared in `ReqMapper.Application.Contracts/Repositories/<Feature>/` (e.g. `ITeamMemberRepository`; Infrastructure never references Application) with only the
   members the use cases need. No generic repository.
 - Reads: `AsNoTracking()`, project to what is needed. Writes: load aggregate, call domain
   methods, `SaveChangesAsync(cancellationToken)`. Pass the `CancellationToken` everywhere.

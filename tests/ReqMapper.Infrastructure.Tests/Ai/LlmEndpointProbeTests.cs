@@ -2,7 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
-using ReqMapper.Application.Integrations;
+using ReqMapper.Application.Contracts.Models.Integrations;
 using ReqMapper.Infrastructure.Ai;
 
 namespace ReqMapper.Infrastructure.Tests.Ai;

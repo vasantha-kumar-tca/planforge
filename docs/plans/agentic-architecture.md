@@ -124,16 +124,17 @@ Items marked *(next release)* are not built in v1.
 - `PlanVersion` gains accepted suggestions and rejected suggestions (display only).
 - *(next release)* `ReferenceProject`, `KnowledgeItem`.
 
-**ReqMapper.Application**
-- `Planning/StartPlanningRun`, `Planning/DecideBlueprint`, `Planning/ResumeInterruptedRuns`,
-  `Planning/ApplyAllocationSuggestion` (a pin change set → new version, reuses FR-14/15).
-- `Planning/RetryPlanningRun`: checks that the run is `Failed`, has a latest checkpoint and
+**ReqMapper.Application** (layout of ADR 0038: handlers in `Services/<Feature>/`)
+- `Services/Planning/`: `StartPlanningRun`, `DecideBlueprint`, `ResumeInterruptedRuns`;
+  `Services/Plans/ApplyAllocationSuggestion` (a pin change set → new version, reuses FR-14/15).
+- `Services/Planning/RetryPlanningRun`: checks that the run is `Failed`, has a latest checkpoint and
   was started by the current workflow topology (`IPlanningWorkflow.TopologyVersion`), and that
   no other run of the project is active; sets it `Running` and queues a retry job.
-- Ports: `IPlanningRunRepository` (runs, and deleting a run's checkpoints), `IPlanningJobQueue`
-  (start, resume-with-decision, resume-after-interruption and retry jobs).
-- *(next release)* `KnowledgeBase/MarkPlanVersionAsReference`, `UnmarkReferenceProject`,
-  `IndexReferenceProject`; port `IKnowledgeIndex`.
+- Ports live in `ReqMapper.Application.Contracts`, not here: `Repositories/Planning/IPlanningRunRepository`
+  (runs, and deleting a run's checkpoints), `Services/Planning/IPlanningJobScheduler` (start,
+  resume-with-decision, resume-after-interruption and retry jobs).
+- *(next release)* `Services/KnowledgeBase/MarkPlanVersionAsReference`, `UnmarkReferenceProject`,
+  `IndexReferenceProject`; port Contracts `Services/KnowledgeBase/IKnowledgeIndex`.
 
 **ReqMapper.Infrastructure**
 - `Agents/EfPlanningCheckpointStore` (`IPlanningCheckpointStore`; `SaveAsync` also prunes the
@@ -141,7 +142,8 @@ Items marked *(next release)* are not built in v1.
   `Agents/EfRequirementsDocumentSource`. Adapters for the library's ports live in
   `Infrastructure/Agents/` (ADR 0002).
 - `PlanningJobWorker` (`BackgroundService`, `Channel` queue, owner scope via `JobCurrentUser`,
-  same pattern as ingestion); calls the facade method that matches the job (a retry job calls
+  same pattern as ingestion); calls the inbound port `IRunPlanningJobHandler` (ADR 0038), whose
+  Application handler calls the facade method that matches the job (a retry job calls
   `RetryFailedRunAsync`) and publishes `PlanningUpdate`s to the SSE progress publisher.
 - `Agents/ExternalTools/McpServerCatalog` (hosted service: connect, list, filter by allow-list,
   cache), `Agents/ExternalTools/McpExternalToolSource` (`IExternalToolSource`),
@@ -464,21 +466,22 @@ precedent citations and `TaskBreakdownVerifier` computes the hours range. Insert
 
 1. `POST planning-runs` → `StartPlanningRun` checks ready documents, creates `PlanningRun`
    (status Running, `MapParallelism` from options), enqueues a job, returns `202`.
-2. `PlanningJobWorker` opens an owner scope and calls `IPlanningWorkflow.StartAsync`; each
+2. `PlanningJobWorker` opens an owner scope and calls `IRunPlanningJobHandler`; the handler
+   (called "the job" below) calls `IPlanningWorkflow.StartAsync`; each
    `PlanningUpdate` goes to the SSE publisher; MAF checkpoints after each superstep are saved
    through `IPlanningCheckpointStore`. Pruning is a host concern:
    `EfPlanningCheckpointStore.SaveAsync` keeps the run's latest checkpoint and the checkpoint-1
    one (the run's recorded checkpoint-1 checkpoint ID) and deletes the rest.
 3. Map loop until all chunks are done → reducer → architect (may call Microsoft Learn) →
    verifier → `RequestInfoEvent` from the port. The facade yields `BlueprintAwaitingReview`; the
-   worker saves the blueprint, records the latest checkpoint ID as the checkpoint-1 one, sets
+   job saves the blueprint, records the latest checkpoint ID as the checkpoint-1 one, sets
    status AwaitingBlueprintReview and ends the run object.
 4. User approves (`POST blueprint-decision`) → `DecideBlueprint` validates (Mandated swap needs
    confirmation, FR-10), enqueues a resume job → `ResumeWithBlueprintDecisionAsync` rebuilds the
    same graph, `ResumeStreamingAsync` from the checkpoint, answers the re-emitted
    `RequestInfoEvent` with `SendResponseAsync(request.CreateResponse(decision))`.
-5. Decomposer → allocator → explainer → risk → reviewer → `PlanProposed`; the worker saves plan
-   version 1, marks the run Completed and deletes its checkpoints through the Application port
+5. Decomposer → allocator → explainer → risk → reviewer → `PlanProposed`; the job saves plan
+   version 1, marks the run Completed and deletes its checkpoints through the Contracts port
    `IPlanningRunRepository` (the library port has no delete).
 
 ### 4.3 The allocation rule (deterministic, ADR 0014)
@@ -704,8 +707,8 @@ FR-20 are not v1 requirement numbers; they stay free for the next release.
   Running), `ApplyAllocationSuggestion` (stale, creates a new version).
 - **Infrastructure.Tests**: `EfPlanningCheckpointStore` returns nothing for another owner (two
   contexts, two owners); `SaveAsync` keeps only the latest and the checkpoint-1 checkpoint;
-  `IPlanningRunRepository` deletes a run's checkpoints; `PlanningJobWorker` calls
-  `RetryFailedRunAsync` for a retry job; `ExternalToolsOptions` validation (unknown agent,
+  `IPlanningRunRepository` deletes a run's checkpoints; `PlanningJobWorker` hands a retry job
+  to `IRunPlanningJobHandler` (the handler's `RetryFailedRunAsync` call is an Application test); `ExternalToolsOptions` validation (unknown agent,
   agent not accepting external tools, non-HTTP URL, `AllowedUrlHosts` entry with a scheme or path, agent granted
   tools without a tool-calling endpoint); `McpExternalToolSource` filters by allow-list and
   passes the server's `AllowedUrlHosts` (with a fake MCP transport or a substituted catalog).
@@ -730,6 +733,8 @@ tables return nothing for another owner; cold start; precedent citation filterin
 reference (not configured); no `System.Numerics.Tensors` in `src/Agents/**`.
 
 ## 10. Work breakdown (v1, ordered; one owner each)
+
+Steps not yet built (Day 5b on) follow [ADR 0038](../adr/0038-application-contracts-project-and-category-feature-layout.md): ports and boundary records in `ReqMapper.Application.Contracts` `Repositories|Services|Handlers|Models/<Feature>/`; Application `Services|Models|Helpers/<Feature>/`; Infrastructure never references Application, hosted workers call `Handlers/` ports. A new feature (e.g. `KnowledgeBase`) is added to `_knownFeatures` in [ApplicationLayoutTests](../../tests/ReqMapper.ArchitectureTests/ApplicationLayoutTests.cs).
 
 0. [ux-designer · design-user-flow / create-wireframe] `docs/ux/planning-run-and-allocation.md`:
    live run, a Retry action on a failed run (and the "start a new run" case), checkpoint 1,
@@ -761,8 +766,8 @@ reference (not configured); no `System.Numerics.Tensors` in `src/Agents/**`.
 9. [ai-agent-engineer · add-agent-tool] `AvailableHoursCalculator`, `CapacityAllocator`,
    `AllocationSuggestionChecker`, `check_allocation_adjustment`; Task Decomposer + tools. Day 5.
 10. [ai-agent-engineer · add-maf-agent] Resource Matcher explainer + `AllocationCommentaryVerifier`. Day 5.
-11. [backend-dev · add-use-case] plan version 1 from `PlanProposal`; `ApplyAllocationSuggestion`
-    and its endpoint. Day 5.
+11. [backend-dev · add-use-case] plan version 1 from `PlanProposal` (built in 5a);
+    `Services/Plans/ApplyAllocationSuggestion` and its endpoint. Day 5.
 12. [ai-agent-engineer · add-maf-agent] `PlanRiskAnalyzer`, Gap & Risk Reviewer + verifier. Day 6.
 13. [ai-agent-engineer · add-workflow-checkpoint] replan workflow for What-If, with
     `AllocationRecomputed` before the streamed explainer and reviewer. Day 7.
