@@ -74,12 +74,8 @@
   }
 }
 
-// Links are underlined on hover and keyboard focus, never at rest (design-system link rule; the
-// layout audit's C5 checks it on the nav links).
-.nav-link:hover,
-.nav-link:focus-visible {
-  text-decoration: underline;
-}
+// Nav links are never underlined (product owner decision): hover shows the fill, keyboard focus
+// shows the global focus ring.
 
 // The current item is shown by fill, border, weight and the accent icon, not by colour alone.
 .nav-link--current {
