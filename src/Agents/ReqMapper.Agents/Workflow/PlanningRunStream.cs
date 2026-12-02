@@ -6,7 +6,7 @@ namespace ReqMapper.Agents.Workflow;
 
 /// <summary>
 /// Reads the events of one workflow run and yields its updates. The stream ends at a final update
-/// (<see cref="RunFailed"/> or <see cref="BlueprintApproved"/>) or at a pause: a pending request is yielded only
+/// (<see cref="RunFailed"/> or <see cref="PlanProposed"/>, the latter once its step is checkpointed) or at a pause: a pending request is yielded only
 /// once the checkpoint that holds it is saved, so a host that reacts to it can always resume.
 /// </summary>
 internal static class PlanningRunStream
@@ -25,6 +25,7 @@ internal static class PlanningRunStream
     {
         await using StreamingRun run = await open();
         PlanningUpdate? paused = null;
+        PlanningUpdate? plan = null;
         bool checkpointed = false;
         bool answered = false;
         bool restoring = true;
@@ -60,11 +61,25 @@ internal static class PlanningRunStream
                 else if (workflowEvent is SuperStepCompletedEvent step)
                 {
                     checkpointed = step.CompletionInfo is { Checkpoint: not null, HasPendingRequests: true };
+
+                    if (plan is not null)
+                    {
+                        yield return plan;
+                        yield break;
+                    }
                 }
                 else if (PlanningEventMapper.Map(workflowEvent) is { } update)
                 {
+                    // The plan is held until the step that made it is checkpointed, so a host that saves it never races a
+                    // checkpoint that is still being written.
+                    if (update is PlanProposed)
+                    {
+                        plan = update;
+                        continue;
+                    }
+
                     yield return update;
-                    if (update is RunFailed or BlueprintApproved)
+                    if (update is RunFailed)
                     {
                         yield break;
                     }
@@ -79,6 +94,12 @@ internal static class PlanningRunStream
 
             // The framework ends the stream quietly when the token is cancelled; a cancelled run is not a finished one.
             cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        if (plan is not null)
+        {
+            yield return plan;
+            yield break;
         }
 
         if (paused is null)

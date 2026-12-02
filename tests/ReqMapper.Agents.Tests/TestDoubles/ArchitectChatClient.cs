@@ -3,13 +3,16 @@ using Microsoft.Extensions.AI;
 namespace ReqMapper.Agents.Tests.TestDoubles;
 
 /// <summary>
-/// A fake model for the Solution Architect. It answers by the number of the call (1 = first) and records what it was
-/// asked. By default it answers with a valid blueprint that proposes one open-choice layer.
+/// A fake model for the Solution Architect or the Task Decomposer. It answers by the number of the call (1 = first) and records what it was
+/// asked. By default it answers with a valid blueprint that proposes one open-choice layer, or with <see cref="DefaultAnswer"/>.
 /// </summary>
 internal sealed class ArchitectChatClient : IChatClient
 {
     public const string ValidAnswer =
         """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"The team knows it.","evidenceIds":[]}]}""";
+
+    /// <summary>What the model answers when <see cref="ReplyFor"/> has no answer. A decomposer test sets a task breakdown here.</summary>
+    public string DefaultAnswer { get; init; } = ValidAnswer;
 
     public List<ChatRequest> Requests { get; } = [];
 
@@ -27,7 +30,7 @@ internal sealed class ArchitectChatClient : IChatClient
             throw Failure;
         }
 
-        string answer = ReplyFor?.Invoke(Requests.Count) ?? ValidAnswer;
+        string answer = ReplyFor?.Invoke(Requests.Count) ?? DefaultAnswer;
 
         return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, answer)));
     }

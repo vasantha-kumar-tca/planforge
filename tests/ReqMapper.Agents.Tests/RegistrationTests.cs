@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents.Abstractions;
+using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.SkillAliases;
@@ -134,6 +135,14 @@ public sealed class RegistrationTests
     }
 
     [Fact]
+    public void The_plan_allocator_needs_no_host_registration_and_no_chat_client()
+    {
+        using ServiceProvider provider = AgentServices.Build();
+
+        provider.GetRequiredService<IPlanAllocator>().ShouldNotBeNull();
+    }
+
+    [Fact]
     public void The_suggester_is_available_as_its_abstraction_without_any_chat_client()
     {
         using ServiceProvider provider = AgentServices.Build();
@@ -155,7 +164,7 @@ public sealed class RegistrationTests
         using ServiceProvider provider = services.BuildServiceProvider();
         using IServiceScope scope = provider.CreateScope();
 
-        scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>().TopologyVersion.ShouldBe(2);
+        scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>().TopologyVersion.ShouldBe(3);
     }
 
     [Fact]

@@ -8,7 +8,8 @@ namespace ReqMapper.Agents.Workflow.Executors;
 /// <summary>
 /// Receives the decision of the user from the review port, reports that it is applying it, and lets
 /// <see cref="BlueprintDecisionApplier"/> make the swaps. The pool is read again, so counts and gaps are current at
-/// approval. The result is the run's output: the approved blueprint, or <see cref="FailureCode.BlueprintInvalid"/>.
+/// approval. The approved blueprint is yielded as output and, with the digest, handed to the Task Decomposer; a decision that
+/// does not fit ends the run with <see cref="FailureCode.BlueprintInvalid"/>.
 /// </summary>
 internal sealed class BlueprintDecisionExecutor(PoolSkillIndexFactory pools)
     : Executor<BlueprintDecision>(PlanningTopology.DecisionId)
@@ -16,7 +17,7 @@ internal sealed class BlueprintDecisionExecutor(PoolSkillIndexFactory pools)
     private const int StepCount = 1;
 
     protected override ProtocolBuilder ConfigureProtocol(ProtocolBuilder protocolBuilder) =>
-        base.ConfigureProtocol(protocolBuilder).YieldsOutput<TechBlueprint>().YieldsOutput<RunFailed>();
+        base.ConfigureProtocol(protocolBuilder).YieldsOutput<TechBlueprint>().YieldsOutput<RunFailed>().SendsMessage<TaskBreakdownRequest>();
 
     public override async ValueTask HandleAsync(BlueprintDecision message, IWorkflowContext context, CancellationToken cancellationToken)
     {
@@ -31,7 +32,12 @@ internal sealed class BlueprintDecisionExecutor(PoolSkillIndexFactory pools)
 
         if (outcome.Blueprint is { } approved)
         {
+            RequirementsDigest digest = await context.ReadStateAsync<RequirementsDigest>(
+                    PlanningTopology.DigestKey, PlanningTopology.SharedStateScope, cancellationToken)
+                ?? throw new InvalidOperationException("The requirements digest is missing from the workflow state.");
+
             await context.YieldOutputAsync(approved, cancellationToken);
+            await context.SendMessageAsync(new TaskBreakdownRequest(approved, digest), targetId: null, cancellationToken);
             return;
         }
 

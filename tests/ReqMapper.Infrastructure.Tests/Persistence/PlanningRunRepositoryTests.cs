@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Application.Plans;
 using ReqMapper.Application.Planning;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Ownership;
@@ -82,7 +83,7 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
         (await repository.HasRunningRunAsync(project.Id, ct)).ShouldBeTrue();
 
         PlanningRun tracked = (await repository.FindAsync(run.Id, ct)).ShouldNotBeNull();
-        tracked.ApproveBlueprint(PlanningData.Now);
+        tracked.CompletePlan(PlanningData.Now);
         await repository.SaveChangesAsync(ct);
         (await repository.HasRunningRunAsync(project.Id, ct)).ShouldBeFalse();
     }
@@ -135,7 +136,7 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
         CancellationToken ct = TestContext.Current.CancellationToken;
         Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
         PlanningRun finished = PlanningData.Run(_owner, project.Id);
-        finished.ApproveBlueprint(PlanningData.Now);
+        finished.CompletePlan(PlanningData.Now);
         await PlanningData.SaveAsync(database, _owner, finished, ct);
 
         await PlanningData.SaveAsync(database, _owner, PlanningData.Run(_owner, project.Id), ct);
@@ -156,7 +157,7 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
         {
             var repository = Repository(context);
             PlanningRun tracked = (await repository.FindAsync(run.Id, ct)).ShouldNotBeNull();
-            tracked.ApproveBlueprint(PlanningData.Now);
+            tracked.CompletePlan(PlanningData.Now);
             repository.AddDigest(run.Id, PlanningData.Digest);
             await repository.SaveChangesAsync(ct);
         }
@@ -206,14 +207,47 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
 
         (await repository.HasCheckpointAsync(run.Id, ct)).ShouldBeTrue();
         PlanningRun tracked = (await repository.FindAsync(run.Id, ct)).ShouldNotBeNull();
-        tracked.ApproveBlueprint(PlanningData.Now);
+        tracked.CompletePlan(PlanningData.Now);
         repository.AddDigest(run.Id, PlanningData.Digest);
         await repository.SaveFinishedRunAsync(run.Id, ct);
 
         (await repository.HasCheckpointAsync(run.Id, ct)).ShouldBeFalse();
         (await repository.HasCheckpointAsync(other.Id, ct)).ShouldBeTrue();
-        (await FindAsync(run.Id, _owner, ct)).Status.ShouldBe(PlanningRunStatus.BlueprintApproved);
+        (await FindAsync(run.Id, _owner, ct)).Status.ShouldBe(PlanningRunStatus.PlanReady);
         (await repository.FindDigestAsync(run.Id, ct)).ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task A_finished_run_whose_plan_number_is_taken_is_not_saved_and_can_be_finished_again()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
+        PlanningRun run = PlanningData.Run(_owner, project.Id);
+        await PlanningData.SaveAsync(database, _owner, run, ct);
+        await SaveCheckpointAsync(run.Id, ct);
+        await using (ReqMapperDbContext other = database.CreateContext(_owner))
+        {
+            new PlanVersionRepository(other).Add(PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now), PlanContent.From(PlanningData.Proposal));
+            await other.SaveChangesAsync(ct);
+        }
+
+        await using ReqMapperDbContext context = database.CreateContext(_owner);
+        var repository = Repository(context);
+        var plans = new PlanVersionRepository(context);
+        PlanningRun tracked = (await repository.FindAsync(run.Id, ct)).ShouldNotBeNull();
+        tracked.CompletePlan(PlanningData.Now);
+        plans.Add(PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now), PlanContent.From(PlanningData.Proposal));
+
+        (await repository.SaveFinishedRunAsync(run.Id, ct)).ShouldBeFalse();
+
+        PlanningRun reloaded = (await repository.FindAsync(run.Id, ct)).ShouldNotBeNull();
+        reloaded.Status.ShouldBe(PlanningRunStatus.Running);
+        (await repository.HasCheckpointAsync(run.Id, ct)).ShouldBeTrue();
+        reloaded.CompletePlan(PlanningData.Now);
+        plans.Add(PlanVersion.CreateFirst(_owner, project.Id, run.Id, await plans.NextNumberAsync(project.Id, ct), PlanningData.Now), PlanContent.From(PlanningData.Proposal));
+        (await repository.SaveFinishedRunAsync(run.Id, ct)).ShouldBeTrue();
+        (await FindAsync(run.Id, _owner, ct)).Status.ShouldBe(PlanningRunStatus.PlanReady);
+        (await repository.HasCheckpointAsync(run.Id, ct)).ShouldBeFalse();
     }
 
     [Fact]
@@ -225,11 +259,11 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
         await PlanningData.SaveAsync(database, _owner, run, ct);
         await using ReqMapperDbContext context = database.CreateContext(_owner);
         var repository = Repository(context);
-        (await repository.FindAsync(run.Id, ct)).ShouldNotBeNull().ApproveBlueprint(PlanningData.Now);
+        (await repository.FindAsync(run.Id, ct)).ShouldNotBeNull().CompletePlan(PlanningData.Now);
 
         await repository.SaveFinishedRunAsync(run.Id, ct);
 
-        (await FindAsync(run.Id, _owner, ct)).Status.ShouldBe(PlanningRunStatus.BlueprintApproved);
+        (await FindAsync(run.Id, _owner, ct)).Status.ShouldBe(PlanningRunStatus.PlanReady);
     }
 
     [Fact]

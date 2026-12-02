@@ -1,5 +1,6 @@
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Planning;
+using ReqMapper.Application.Plans;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
@@ -44,12 +45,12 @@ public sealed class PlanningJobWorkerTests(PostgresDatabaseFixture database) : I
     }
 
     [Fact]
-    public async Task A_decision_job_approves_the_blueprint_and_deletes_the_checkpoints()
+    public async Task A_decision_job_stores_the_approval_and_plan_version_one_and_deletes_the_checkpoints()
     {
         await using PlanningTestHost host = new(database.ConnectionString);
         using CancellationTokenSource timeout = PlanningTestHost.WithTimeout(TestContext.Current.CancellationToken);
         PlanningRun run = await SaveRunAwaitingReviewThenResumedAsync(host, timeout.Token);
-        host.Workflow.Updates = [new BlueprintApproved(PlanningData.Blueprint)];
+        host.Workflow.Updates = [new BlueprintApproved(PlanningData.Blueprint), new PlanProposed(PlanningData.Proposal)];
         using PlanningJobWorker worker = host.CreateWorker();
         await worker.StartAsync(timeout.Token);
         var decision = new BlueprintDecision([]);
@@ -59,9 +60,13 @@ public sealed class PlanningJobWorkerTests(PostgresDatabaseFixture database) : I
         await host.WaitUntilCheckpointsDeletedAsync(_owner, run.Id, timeout.Token);
         await worker.StopAsync(timeout.Token);
 
-        finished.Status.ShouldBe(PlanningRunStatus.BlueprintApproved);
+        finished.Status.ShouldBe(PlanningRunStatus.PlanReady);
         host.Workflow.Decided.ShouldHaveSingleItem().Decision.ShouldBe(decision);
         (await host.HasApprovedBlueprintAsync(_owner, run.Id, timeout.Token)).ShouldBeTrue();
+        StoredPlanVersion version = (await host.FindLatestPlanVersionAsync(_owner, run.ProjectId, timeout.Token)).ShouldNotBeNull();
+        version.Version.Number.ShouldBe(1);
+        version.Version.RunId.ShouldBe(run.Id);
+        version.Content.Tasks.ShouldHaveSingleItem().TaskId.ShouldBe("T1");
     }
 
     [Fact]

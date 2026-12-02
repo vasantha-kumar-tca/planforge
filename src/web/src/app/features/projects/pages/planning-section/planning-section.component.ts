@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   Injector,
   afterNextRender,
   computed,
@@ -11,13 +12,27 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { LoadingState } from '../../../../shared/ui/loading-state/loading-state';
 import { BlueprintReviewComponent } from '../../components/blueprint-review/blueprint-review.component';
 import { BlueprintSummaryComponent } from '../../components/blueprint-summary/blueprint-summary.component';
+import {
+  PLAN_START_ERROR_ID,
+  PlanSummaryComponent,
+} from '../../components/plan-summary/plan-summary.component';
 import { PlanningRunPanelComponent } from '../../components/planning-run-panel/planning-run-panel.component';
 import { PlanningStartPanelComponent } from '../../components/planning-start-panel/planning-start-panel.component';
+import { TaskBreakdownComponent } from '../../components/task-breakdown/task-breakdown.component';
+import { UtilisationSummaryComponent } from '../../components/utilisation-summary/utilisation-summary.component';
 import { BlueprintReviewStore } from '../../data-access/blueprint-review.store';
+import {
+  PLAN_LOAD_FAILED_HEADING,
+  PLAN_LOADING_LABEL,
+  PLAN_MISSING_HEADING,
+  PLAN_MISSING_MESSAGE,
+} from '../../data-access/plan-messages';
+import { PlanStore } from '../../data-access/plan.store';
 import {
   BLUEPRINT_LOAD_FAILED_HEADING,
   BLUEPRINT_LOADING_LABEL,
@@ -26,13 +41,14 @@ import {
   PLANNING_LOADING_LABEL,
 } from '../../data-access/planning-messages';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
+import { type EstimateChangeRequest } from '../../models/plan.model';
 import { type ChoiceSwap } from '../../models/planning.model';
 
-type PlanningView = 'loading' | 'failed' | 'empty' | 'run' | 'blueprint';
+type PlanningView = 'loading' | 'failed' | 'empty' | 'run' | 'blueprint' | 'plan';
 
 /**
  * The planning part of the project page: it shows the state of the latest run (none yet, running,
- * failed, waiting for review, approved) and wires the two stores to the components. The stores
+ * failed, waiting for review, approved, plan ready) and wires the stores to the components. The stores
  * belong to the open project, so the live stream stops when the page is left.
  */
 @Component({
@@ -44,8 +60,12 @@ type PlanningView = 'loading' | 'failed' | 'empty' | 'run' | 'blueprint';
     LoadingState,
     PlanningRunPanelComponent,
     PlanningStartPanelComponent,
+    PlanSummaryComponent,
+    RouterLink,
+    TaskBreakdownComponent,
+    UtilisationSummaryComponent,
   ],
-  providers: [PlanningRunStore, BlueprintReviewStore],
+  providers: [PlanningRunStore, BlueprintReviewStore, PlanStore],
   templateUrl: './planning-section.component.html',
   styleUrl: './planning-section.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,7 +76,13 @@ export class PlanningSectionComponent {
 
   protected readonly planning = inject(PlanningRunStore);
   protected readonly blueprint = inject(BlueprintReviewStore);
+  protected readonly plan = inject(PlanStore);
 
+  protected readonly startErrorId = PLAN_START_ERROR_ID;
+  protected readonly planLoadingLabel = PLAN_LOADING_LABEL;
+  protected readonly planFailedHeading = PLAN_LOAD_FAILED_HEADING;
+  protected readonly planMissingHeading = PLAN_MISSING_HEADING;
+  protected readonly planMissingMessage = PLAN_MISSING_MESSAGE;
   protected readonly planningLoadingLabel = PLANNING_LOADING_LABEL;
   protected readonly planningFailedHeading = PLANNING_LOAD_FAILED_HEADING;
   protected readonly planningFailedMessage = PLANNING_LOAD_FAILED_MESSAGE;
@@ -75,17 +101,37 @@ export class PlanningSectionComponent {
       }
       return status === 'loaded' ? 'empty' : 'loading';
     }
+    if (run.status === 'PlanReady') {
+      return 'plan';
+    }
     return run.status === 'AwaitingBlueprintReview' || run.status === 'BlueprintApproved'
       ? 'blueprint'
       : 'run';
   });
+  protected readonly planLoading = computed(
+    () =>
+      this.view() === 'plan' &&
+      this.plan.plan() === null &&
+      this.plan.loadStatus() !== 'failed' &&
+      this.plan.loadStatus() !== 'notFound',
+  );
+  /** The run whose arrival at Plan ready the user waited for, once its plan is on screen. */
+  private readonly arrivedRunId = computed(() => {
+    const run = this.planning.run();
+    return run?.status === 'PlanReady' &&
+      run.runId === this.watchedRunId() &&
+      this.plan.plan() !== null
+      ? run.runId
+      : null;
+  });
+  /** The plan is read once per run that reaches Plan ready; edits replace it in the store. */
+  private readonly planKey = computed(() => {
+    const run = this.planning.run();
+    return run?.status === 'PlanReady' ? run.runId : null;
+  });
   protected readonly isApproved = computed(
     () => this.planning.run()?.status === 'BlueprintApproved',
   );
-  protected readonly takeFocus = computed(() => {
-    const run = this.planning.run();
-    return run?.status === 'BlueprintApproved' && run.runId === this.watchedRunId();
-  });
   /** Changes whenever there is a different blueprint to read: another run or another status. */
   private readonly blueprintKey = computed(() => {
     const run = this.planning.run();
@@ -93,7 +139,13 @@ export class PlanningSectionComponent {
   });
 
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly runPanel = viewChild(PlanningRunPanelComponent);
+  private readonly planSummary = viewChild(PlanSummaryComponent);
+  private readonly taskBreakdown = viewChild(TaskBreakdownComponent);
+  private readonly errorState = viewChild(ErrorState);
+  /** The run whose arrival already got its focus decision, so an edit does not repeat it. */
+  private focusedRunId: string | null = null;
 
   constructor() {
     effect(() => {
@@ -106,6 +158,32 @@ export class PlanningSectionComponent {
       const run = this.planning.run();
       if (run?.status === 'Running') {
         this.watchedRunId.set(run.runId);
+      }
+    });
+    effect(() => {
+      const runId = this.planKey();
+      untracked(() => {
+        if (runId === null) {
+          this.plan.reset();
+        } else {
+          void this.plan.loadLatest(this.projectId());
+        }
+      });
+    });
+    effect(() => {
+      const runId = this.arrivedRunId();
+      if (runId !== null && runId !== this.focusedRunId) {
+        this.focusedRunId = runId;
+        untracked(() => {
+          afterNextRender(
+            () => {
+              if (this.focusIsFree()) {
+                this.planSummary()?.focusHeading();
+              }
+            },
+            { injector: this.injector },
+          );
+        });
       }
     });
     effect(() => {
@@ -128,7 +206,11 @@ export class PlanningSectionComponent {
 
   protected async startNew(): Promise<void> {
     await this.planning.startNewRun();
-    this.focusRunPanelUnless(this.planning.error());
+    // A 409 has shown the active run by now (the store waits for the reload), so the run panel
+    // takes focus; any other refusal leaves the view on the plan and focus on the button.
+    if (this.planning.error() === null || this.view() === 'run') {
+      this.focusRunPanelUnless(null);
+    }
   }
 
   protected async retry(): Promise<void> {
@@ -157,8 +239,55 @@ export class PlanningSectionComponent {
     void this.planning.refreshStatus();
   }
 
+  protected reloadPlan(): void {
+    void this.plan.loadLatest(this.projectId());
+  }
+
+  protected async saveEstimate(change: EstimateChangeRequest): Promise<void> {
+    const outcome = await this.plan.changeEstimate(change.taskId, change.estimatedHours);
+    if (outcome === 'saved') {
+      this.taskBreakdown()?.focusEditButton(change.taskId);
+    } else if (outcome === 'invalid') {
+      this.taskBreakdown()?.focusHoursField();
+    } else if (outcome === 'reloaded') {
+      afterNextRender(
+        () => {
+          this.focusAfterReload();
+        },
+        { injector: this.injector },
+      );
+    } else if (outcome === 'gone') {
+      afterNextRender(
+        () => {
+          this.focusBackToProjects();
+        },
+        { injector: this.injector },
+      );
+    }
+  }
+
   protected reloadPlanning(): void {
     void this.planning.loadLatest(this.projectId());
+  }
+
+  /** The reloaded plan's heading, or the error state when the reload failed or found no plan. */
+  private focusAfterReload(): void {
+    const status = this.plan.loadStatus();
+    if (status === 'failed' || status === 'notFound') {
+      this.errorState()?.focusHeading();
+    } else {
+      this.planSummary()?.focusHeading();
+    }
+  }
+
+  private focusBackToProjects(): void {
+    this.host.nativeElement.querySelector<HTMLElement>('.alerts a')?.focus();
+  }
+
+  /** Focus may move to the plan when it is on the page body or already inside this section. */
+  private focusIsFree(): boolean {
+    const active = document.activeElement;
+    return active === null || active === document.body || this.host.nativeElement.contains(active);
   }
 
   private focusRunPanelUnless(error: string | null): void {

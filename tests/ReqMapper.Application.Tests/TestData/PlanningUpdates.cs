@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 
 namespace ReqMapper.Application.Tests.TestData;
@@ -18,6 +19,17 @@ internal static class PlanningUpdates
         Choice("Backend", "ASP.NET Core", "C#", OriginTag.PoolAligned),
         Choice("Frontend", "Angular", "Angular", OriginTag.Preferred),
     ]);
+
+    public static AllocationPolicy Policy { get; } = new(0.8m, 4m, 400m);
+
+    /// <summary>A plan with one unassigned task and an empty pool: enough for the job to store as version 1.</summary>
+    public static PlanProposal Proposal { get; } = new(
+        Blueprint,
+        [new PlanTask("T1", "Build invoices", "Backend", "C#", "C#", 3, 20m, [])],
+        new AllocationResult([], [new UnassignedTask("T1", UnassignedReason.NoQualifiedMember)], []),
+        new PoolAvailability([], []),
+        Policy,
+        9);
 
     public static TechChoice Choice(string layer, string technology, string skillName, OriginTag origin) =>
         new(layer, technology, skillName, skillName.ToUpperInvariant(), origin, 2, false, "Because.", Digest.Evidence, null);

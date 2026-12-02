@@ -1,6 +1,7 @@
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.ResourcePool;
+using ReqMapper.Domain.SkillAliases;
 using ReqMapper.Infrastructure.Agents;
 using ReqMapper.Infrastructure.Persistence;
 using ReqMapper.Infrastructure.Tests.Persistence;
@@ -60,6 +61,67 @@ public sealed class EfResourcePoolSourceTests(PostgresDatabaseFixture database) 
         snapshot.SkillNames.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task An_empty_pool_has_no_availability()
+    {
+        PoolAvailability pool = await SourceFor(_owner).GetAvailabilityAsync(TestContext.Current.CancellationToken);
+
+        pool.Members.ShouldBeEmpty();
+        pool.AliasGroups.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Availability_has_each_members_id_skills_and_weekly_capacity_and_no_leave()
+    {
+        TeamMember asha = MemberBuilder.Valid(_owner, "Asha Rao", 32.5m, new SkillEntry("C#", 5), new SkillEntry("Azure", 3));
+        await SaveAsync(asha);
+
+        PoolAvailability pool = await SourceFor(_owner).GetAvailabilityAsync(TestContext.Current.CancellationToken);
+
+        MemberAvailability member = pool.Members.ShouldHaveSingleItem();
+        member.MemberId.Value.ShouldBe(asha.Id.Value);
+        member.WeeklyCapacity.ShouldBe(32.5m);
+        member.LeaveHours.ShouldBe(0m);
+        member.Skills.Select(skill => skill.Proficiency).Order().ShouldBe([3, 5]);
+        member.Skills.Select(skill => skill.SkillKey).ShouldBe(asha.Skills.Select(skill => skill.Name.Key), ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task Availability_is_ordered_by_member_id_and_carries_no_names()
+    {
+        await SaveAsync(MemberBuilder.Valid(_owner, "Zainab Okafor"), MemberBuilder.Valid(_owner, "Li Wei"));
+
+        PoolAvailability pool = await SourceFor(_owner).GetAvailabilityAsync(TestContext.Current.CancellationToken);
+
+        pool.Members.Select(member => member.MemberId.Value).ShouldBe(pool.Members.Select(member => member.MemberId.Value).Order());
+        System.Text.Json.JsonSerializer.Serialize(pool).ShouldNotContain("Zainab");
+    }
+
+    [Fact]
+    public async Task Availability_carries_the_confirmed_alias_groups()
+    {
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            AliasGroupDefinition definition = AliasGroupDefinition.Create(".NET", ["C#"]).Value;
+            context.SkillAliasGroups.Add(SkillAliasGroup.CreateConfirmed(_owner, definition, DateTimeOffset.UnixEpoch));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        PoolAvailability pool = await SourceFor(_owner).GetAvailabilityAsync(TestContext.Current.CancellationToken);
+
+        pool.AliasGroups.ShouldHaveSingleItem().CanonicalKey.ShouldBe(".NET");
+    }
+
+    [Fact]
+    public async Task Another_owner_sees_no_availability_of_this_owners_pool()
+    {
+        await SaveAsync(MemberBuilder.Valid(_owner));
+
+        PoolAvailability pool = await SourceFor(TestOwners.Fresh()).GetAvailabilityAsync(TestContext.Current.CancellationToken);
+
+        pool.Members.ShouldBeEmpty();
+    }
+
     private async Task SaveAsync(params TeamMember[] members)
     {
         await using ReqMapperDbContext context = database.CreateContext(_owner);
@@ -68,5 +130,7 @@ public sealed class EfResourcePoolSourceTests(PostgresDatabaseFixture database) 
     }
 
     private EfResourcePoolSource SourceFor(UserId owner) =>
-        new(new OwnerContextFactory(database.ConnectionString, owner));
+        new(CreateFactory(owner), new EfSkillAliasSource(CreateFactory(owner)));
+
+    private OwnerContextFactory CreateFactory(UserId owner) => new(database.ConnectionString, owner);
 }

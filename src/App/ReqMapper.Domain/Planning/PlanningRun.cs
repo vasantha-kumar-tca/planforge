@@ -8,9 +8,10 @@ namespace ReqMapper.Domain.Planning;
 /// <summary>
 /// One run of the planning workflow over a project's requirements documents, and the record the
 /// host keeps of it (ADR 0026 applies the same idea to documents). The aggregate root. The status
-/// machine is <c>Running → AwaitingBlueprintReview → Running → BlueprintApproved</c>, and
-/// <c>Running → Failed → Running</c> when the user retries. <see cref="PlanningRunStatus.Completed"/>
-/// only exists on runs of the first workflow version; nothing leaves an approved or completed state. A change the machine does not allow returns a <see cref="ErrorType.Conflict"/> result and
+/// machine is <c>Running → AwaitingBlueprintReview → Running → PlanReady</c>, and
+/// <c>Running → Failed → Running</c> when the user retries. <see cref="PlanningRunStatus.BlueprintApproved"/> and
+/// <see cref="PlanningRunStatus.Completed"/> only exist on runs of earlier workflow versions; nothing leaves a
+/// finished state. A change the machine does not allow returns a <see cref="ErrorType.Conflict"/> result and
 /// leaves the run as it was.
 /// </summary>
 /// <remarks>
@@ -159,8 +160,8 @@ public sealed class PlanningRun
         return Result.Success();
     }
 
-    /// <summary>Running to BlueprintApproved.</summary>
-    public Result ApproveBlueprint(DateTimeOffset now) => MoveTo(PlanningRunStatus.BlueprintApproved, now);
+    /// <summary>Running to PlanReady: the plan is allocated and saved as version 1.</summary>
+    public Result CompletePlan(DateTimeOffset now) => MoveTo(PlanningRunStatus.PlanReady, now);
 
     /// <summary>
     /// Whether the user may retry this failed run: the workflow has not changed shape since the run started,

@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using ReqMapper.Agents.Agents.RequirementsAnalyst;
 using ReqMapper.Agents.Agents.SkillAliasSuggester;
 using ReqMapper.Agents.Agents.SolutionArchitect;
+using ReqMapper.Agents.Agents.TaskDecomposer;
 
 namespace ReqMapper.Agents;
 
@@ -17,6 +18,8 @@ namespace ReqMapper.Agents;
 [JsonSerializable(typeof(ArchitectDigest))]
 [JsonSerializable(typeof(BlueprintProposal))]
 [JsonSerializable(typeof(ChunkAnalysis))]
+[JsonSerializable(typeof(DecomposerBlueprint))]
+[JsonSerializable(typeof(TaskBreakdownProposal))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(string[]))]
 internal sealed partial class AgentsJsonContext : JsonSerializerContext;

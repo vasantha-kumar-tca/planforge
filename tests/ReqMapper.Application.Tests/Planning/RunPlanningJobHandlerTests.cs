@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Application.Plans;
 using ReqMapper.Application.Planning;
 using ReqMapper.Application.Planning.RunPlanningJob;
 using ReqMapper.Application.Projects;
@@ -9,6 +10,7 @@ using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
 using ReqMapper.Domain.Results;
 using LibraryRunId = ReqMapper.Agents.Abstractions.Planning.PlanningRunId;
+using DomainRunId = ReqMapper.Domain.Planning.PlanningRunId;
 
 namespace ReqMapper.Application.Tests.Planning;
 
@@ -16,6 +18,7 @@ public sealed class RunPlanningJobHandlerTests
 {
     private readonly IPlanningRunRepository _runs = Substitute.For<IPlanningRunRepository>();
     private readonly IProjectRepository _projects = Substitute.For<IProjectRepository>();
+    private readonly IPlanVersionRepository _plans = Substitute.For<IPlanVersionRepository>();
     private readonly IPlanningWorkflow _workflow = Substitute.For<IPlanningWorkflow>();
     private readonly RecordingLogger<RunPlanningJobHandler> _logger = new();
     private readonly RecordingPlanningProgressPublisher _published = new();
@@ -28,8 +31,9 @@ public sealed class RunPlanningJobHandlerTests
         _run = PlanningRunBuilder.Running(_project.Id);
         _runs.FindAsync(_run.Id, Arg.Any<CancellationToken>()).Returns(_run);
         _projects.FindAsync(_project.Id, Arg.Any<CancellationToken>()).Returns(_project);
+        _runs.SaveFinishedRunAsync(_run.Id, Arg.Any<CancellationToken>()).Returns(true);
         _handler = new RunPlanningJobHandler(
-            _runs, _projects, _workflow, PlanningRunPresenterBuilder.Create(_runs, _published), new FakeTimeProvider(), _logger);
+            _runs, _projects, _plans, _workflow, PlanningUpdates.Policy, PlanningRunPresenterBuilder.Create(_runs, _published), new FakeTimeProvider(), _logger);
     }
 
     [Fact]
@@ -47,6 +51,7 @@ public sealed class RunPlanningJobHandlerTests
         seen.Project.DocumentIds.ShouldBe(_run.DocumentIds.Select(id => id.Value));
         seen.ProjectWeeks.ShouldBe(9);
         seen.MapParallelism.ShouldBe(_run.MapParallelism);
+        seen.Policy.ShouldBe(PlanningUpdates.Policy);
     }
 
     [Fact]
@@ -117,27 +122,101 @@ public sealed class RunPlanningJobHandlerTests
     }
 
     [Fact]
-    public async Task An_approved_blueprint_is_stored_and_the_checkpoints_are_deleted_in_one_save()
+    public async Task An_approved_blueprint_is_stored_at_once_and_the_run_keeps_running()
     {
-        _run.AwaitBlueprintReview(ProjectBuilder.Now);
-        _run.ResumeAfterReview(ProjectBuilder.Now);
-        _workflow.ResumeWithBlueprintDecisionAsync(Arg.Any<ResumePlanning>(), Arg.Any<BlueprintDecision>(), Arg.Any<CancellationToken>())
-            .Returns(PlanningUpdates.Stream(
-            [
-                new StageProgressed(PlanningStage.ApplyingDecision, null, 0, 1),
-                new BlueprintApproved(PlanningUpdates.Blueprint),
-            ]));
+        GivenDecisionStream(new StageProgressed(PlanningStage.ApplyingDecision, null, 0, 1), new BlueprintApproved(PlanningUpdates.Blueprint));
 
         Result result = await RunAsync(PlanningJobKind.BlueprintDecision, new BlueprintDecision([]));
 
         result.IsSuccess.ShouldBeTrue();
-        _run.Status.ShouldBe(PlanningRunStatus.BlueprintApproved);
+        await _runs.Received(1).StoreApprovedBlueprintAsync(_run.Id, PlanningUpdates.Blueprint, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+        await _runs.DidNotReceiveWithAnyArgs().SaveFinishedRunAsync(default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task An_approval_that_is_already_stored_is_not_stored_again()
+    {
+        _runs.FindBlueprintAsync(_run.Id, Arg.Any<CancellationToken>())
+            .Returns(new StoredBlueprint(PlanningUpdates.Blueprint, PlanningUpdates.Blueprint, ProjectBuilder.Now));
+        GivenDecisionStream(new BlueprintApproved(PlanningUpdates.Blueprint));
+
+        await RunAsync(PlanningJobKind.BlueprintDecision, new BlueprintDecision([]));
+
+        await _runs.DidNotReceiveWithAnyArgs().StoreApprovedBlueprintAsync(default, default!, default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_proposed_plan_becomes_version_one_and_is_saved_with_the_finished_run_in_one_save()
+    {
+        _plans.NextNumberAsync(_project.Id, Arg.Any<CancellationToken>()).Returns(1);
+        GivenDecisionStream(
+            new StageProgressed(PlanningStage.AllocatingCapacity, null, 0, 1),
+            new BlueprintApproved(PlanningUpdates.Blueprint),
+            new PlanProposed(PlanningUpdates.Proposal));
+
+        Result result = await RunAsync(PlanningJobKind.BlueprintDecision, new BlueprintDecision([]));
+
+        result.IsSuccess.ShouldBeTrue();
+        _run.Status.ShouldBe(PlanningRunStatus.PlanReady);
+        _plans.Received(1).Add(
+            Arg.Is<PlanVersion>(version => version.Number == 1 && version.RunId == _run.Id && version.ProjectId == _project.Id),
+            Arg.Is<PlanContent>(content => content.ProjectWeeks == 9 && content.Tasks.Count == 1));
         Received.InOrder(() =>
         {
-            _runs.StoreApprovedBlueprintAsync(_run.Id, PlanningUpdates.Blueprint, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+            _plans.Add(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>());
             _runs.SaveFinishedRunAsync(_run.Id, Arg.Any<CancellationToken>());
         });
-        _published.Published.Last().Status.ShouldBe(nameof(PlanningRunStatus.BlueprintApproved));
+        _published.Published.Last().Status.ShouldBe(nameof(PlanningRunStatus.PlanReady));
+    }
+
+    [Fact]
+    public async Task A_plan_number_taken_by_another_version_is_worked_out_again_and_saved_once_more()
+    {
+        PlanningRun reloaded = PlanningRunBuilder.Running(_project.Id);
+        _runs.FindAsync(Arg.Any<DomainRunId>(), Arg.Any<CancellationToken>()).Returns(_run, reloaded);
+        _runs.SaveFinishedRunAsync(Arg.Any<DomainRunId>(), Arg.Any<CancellationToken>()).Returns(false, true);
+        _plans.NextNumberAsync(_project.Id, Arg.Any<CancellationToken>()).Returns(1, 2);
+        GivenDecisionStream(new BlueprintApproved(PlanningUpdates.Blueprint), new PlanProposed(PlanningUpdates.Proposal));
+
+        Result result = await RunAsync(PlanningJobKind.BlueprintDecision, new BlueprintDecision([]));
+
+        result.IsSuccess.ShouldBeTrue();
+        reloaded.Status.ShouldBe(PlanningRunStatus.PlanReady);
+        _plans.Received(1).Add(Arg.Is<PlanVersion>(version => version.Number == 1), Arg.Any<PlanContent>());
+        _plans.Received(1).Add(Arg.Is<PlanVersion>(version => version.Number == 2 && version.RunId == reloaded.Id), Arg.Any<PlanContent>());
+        await _runs.Received(2).SaveFinishedRunAsync(Arg.Any<DomainRunId>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_plan_number_taken_twice_fails_the_run_instead_of_retrying_again()
+    {
+        PlanningRun reloaded = PlanningRunBuilder.Running(_project.Id);
+        PlanningRun reloadedAgain = PlanningRunBuilder.Running(_project.Id);
+        _runs.FindAsync(Arg.Any<DomainRunId>(), Arg.Any<CancellationToken>()).Returns(_run, reloaded, reloadedAgain);
+        _runs.SaveFinishedRunAsync(Arg.Any<DomainRunId>(), Arg.Any<CancellationToken>()).Returns(false);
+        _plans.NextNumberAsync(_project.Id, Arg.Any<CancellationToken>()).Returns(1, 2);
+        GivenDecisionStream(new BlueprintApproved(PlanningUpdates.Blueprint), new PlanProposed(PlanningUpdates.Proposal));
+
+        Result result = await RunAsync(PlanningJobKind.BlueprintDecision, new BlueprintDecision([]));
+
+        result.IsSuccess.ShouldBeTrue();
+        await _runs.Received(2).SaveFinishedRunAsync(Arg.Any<DomainRunId>(), Arg.Any<CancellationToken>());
+        reloadedAgain.Status.ShouldBe(PlanningRunStatus.Failed);
+        reloadedAgain.Failure.ShouldNotBeNull().Code.ShouldBe(nameof(FailureCode.Unexpected));
+        _published.Published.Last().Status.ShouldBe(nameof(PlanningRunStatus.Failed));
+    }
+
+    [Fact]
+    public async Task The_new_stages_are_recorded_on_the_run()
+    {
+        GivenUpdates(
+            new StageProgressed(PlanningStage.DecomposingTasks, "TaskDecomposer", 0, 1),
+            new StageProgressed(PlanningStage.AllocatingCapacity, null, 0, 1));
+
+        await RunAsync(PlanningJobKind.Start);
+
+        _published.Published.Select(run => run.Stage).Take(2)
+            .ShouldBe([nameof(PlanningRunStage.DecomposingTasks), nameof(PlanningRunStage.AllocatingCapacity)]);
     }
 
     [Fact]
@@ -147,7 +226,7 @@ public sealed class RunPlanningJobHandlerTests
         BlueprintDecision? seen = null;
         _workflow.ResumeWithBlueprintDecisionAsync(
                 Arg.Any<ResumePlanning>(), Arg.Do<BlueprintDecision>(request => seen = request), Arg.Any<CancellationToken>())
-            .Returns(PlanningUpdates.Stream([new BlueprintApproved(PlanningUpdates.Blueprint)]));
+            .Returns(PlanningUpdates.Stream([new PlanProposed(PlanningUpdates.Proposal)]));
 
         await RunAsync(PlanningJobKind.BlueprintDecision, decision);
 
@@ -219,7 +298,7 @@ public sealed class RunPlanningJobHandlerTests
     }
 
     [Fact]
-    public async Task A_stream_that_ends_without_a_blueprint_fails_the_run()
+    public async Task A_stream_that_ends_without_a_blueprint_or_plan_fails_the_run()
     {
         GivenUpdates(PlanningUpdates.Progress(1, 2));
 
@@ -285,6 +364,10 @@ public sealed class RunPlanningJobHandlerTests
         await Task.Yield();
         events.Add("last checkpoint written");
     }
+
+    private void GivenDecisionStream(params PlanningUpdate[] updates) =>
+        _workflow.ResumeWithBlueprintDecisionAsync(Arg.Any<ResumePlanning>(), Arg.Any<BlueprintDecision>(), Arg.Any<CancellationToken>())
+            .Returns(PlanningUpdates.Stream(updates));
 
     private void GivenUpdates(params PlanningUpdate[] updates) =>
         _workflow.StartAsync(Arg.Any<StartPlanning>(), Arg.Any<CancellationToken>()).Returns(PlanningUpdates.Stream(updates));

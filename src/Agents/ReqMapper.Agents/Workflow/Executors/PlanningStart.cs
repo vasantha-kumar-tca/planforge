@@ -17,7 +17,7 @@ internal sealed class PlanningStart(IRequirementsDocumentSource source) : Execut
         int total = await source.CountChunksAsync(message.Project, cancellationToken);
 
         await context.QueueStateUpdateAsync(
-            PlanningTopology.RunContextKey, new RunContext(message.Project, total), PlanningTopology.SharedStateScope, cancellationToken);
+            PlanningTopology.RunContextKey, new RunContext(message.Project, total, message.ProjectWeeks, message.Policy), PlanningTopology.SharedStateScope, cancellationToken);
         await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.Analysing, AgentNames.RequirementsAnalyst, 0, total), cancellationToken);
         await context.SendMessageAsync(new ChunkBatchRequest(ChunkPosition.Start, []), targetId: null, cancellationToken);
     }

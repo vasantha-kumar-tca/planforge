@@ -2,9 +2,12 @@ using Microsoft.Agents.AI.Workflows;
 using MafWorkflow = Microsoft.Agents.AI.Workflows.Workflow;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
+using ReqMapper.Agents.Abstractions.Allocation;
+using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Agents.RequirementsAnalyst;
 using ReqMapper.Agents.Agents.SolutionArchitect;
+using ReqMapper.Agents.Agents.TaskDecomposer;
 using ReqMapper.Agents.Blueprint;
 using ReqMapper.Agents.Analysis;
 using ReqMapper.Agents.Workflow.Executors;
@@ -19,8 +22,9 @@ namespace ReqMapper.Agents.Workflow;
 /// Start, then batcher, which fans out to K workers; a fan-in barrier collects them into the collector; the
 /// collector loops back to the batcher for the next batch or the retry pass, or goes on to the reducer or the
 /// failure step. The reducer feeds the Solution Architect, which sends its verified blueprint to the review port (a
-/// pause for the user) and then to the decision step. The failure step offers a retry through the retry port and,
-/// when accepted, sends the failed work to the batcher or the Solution Architect. Bump <see cref="PlanningTopology.Version"/> when this method changes the shape.
+/// pause for the user) and then to the decision step, which sends the approved blueprint to the Task Decomposer. Its verified
+/// tasks go to the capacity allocator, whose plan is the final output. The failure step offers a retry through the retry port and,
+/// when accepted, sends the failed work to the batcher, the Solution Architect or the Task Decomposer. Bump <see cref="PlanningTopology.Version"/> when this method changes the shape.
 /// </remarks>
 internal sealed class PlanningWorkflowFactory(
     IRequirementsDocumentSource source,
@@ -28,14 +32,18 @@ internal sealed class PlanningWorkflowFactory(
     ChunkAnalysisVerifier verifier,
     EvidenceReducer reducer,
     SolutionArchitectStep architectStep,
+    TaskDecomposerStep decomposerStep,
+    IPlanAllocator allocator,
+    IResourcePoolSource pool,
     PoolSkillIndexFactory pools,
     IOptions<ReqMapperAgentsOptions> options)
 {
-    public MafWorkflow Create(int parallelism, IChatClient analystClient, IChatClient architectClient)
+    public MafWorkflow Create(int parallelism, IChatClient analystClient, IChatClient architectClient, IChatClient decomposerClient)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(parallelism, ReqMapperAgentsOptions.MinMapParallelism);
         ArgumentNullException.ThrowIfNull(analystClient);
         ArgumentNullException.ThrowIfNull(architectClient);
+        ArgumentNullException.ThrowIfNull(decomposerClient);
 
         PlanningStart start = new(source);
         ChunkBatcher batcher = new(source, parallelism, options);
@@ -45,6 +53,8 @@ internal sealed class PlanningWorkflowFactory(
         SolutionArchitectExecutor architect = new(architectClient, architectStep, pools);
         ExecutorBinding reviewPort = RequestPort.Create<BlueprintReviewRequest, BlueprintDecision>(PlanningTopology.ReviewPortId);
         BlueprintDecisionExecutor decision = new(pools);
+        TaskDecomposerExecutor decomposer = new(decomposerClient, decomposerStep, pools);
+        CapacityAllocatorExecutor allocatorStep = new(allocator, pool);
         RunFailure failure = new();
         ExecutorBinding retryPort = RequestPort.Create<RetryOffer, RetryAccepted>(PlanningTopology.RetryPortId);
 
@@ -63,7 +73,11 @@ internal sealed class PlanningWorkflowFactory(
             .AddEdge(retryPort, failure)
             .AddEdge(failure, batcher)
             .AddEdge(failure, architect)
-            .WithOutputFrom(reduceStep, decision)
+            .AddEdge(decision, decomposer)
+            .AddEdge(decomposer, allocatorStep)
+            .AddEdge(decomposer, failure)
+            .AddEdge(failure, decomposer)
+            .WithOutputFrom(reduceStep, decision, allocatorStep)
             .Build();
     }
 }

@@ -11,4 +11,7 @@ public static class PlanningRunLimits
 
     /// <summary>The longest technology or skill name a user may enter when swapping a blueprint choice.</summary>
     public const int MaxSwapTextLength = 100;
+
+    /// <summary>The most decimal places of a task estimate, in hours.</summary>
+    public const int MaxEstimateDecimalPlaces = 2;
 }

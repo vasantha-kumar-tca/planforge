@@ -10,6 +10,7 @@ using ReqMapper.Application.Documents;
 using ReqMapper.Application.Documents.Chunking;
 using ReqMapper.Application.Ownership;
 using ReqMapper.Application.Planning;
+using ReqMapper.Application.Plans;
 using ReqMapper.Application.Projects;
 using ReqMapper.Application.ResourcePool;
 using ReqMapper.Application.SkillAliases;
@@ -154,6 +155,18 @@ public static class DependencyInjection
             provider.GetRequiredService<IOptions<ReqMapperAgentsOptions>>().Value.MapParallelism,
             provider.GetRequiredService<IOptions<PlanningRunsOptions>>().Value.MaxResumeAttempts));
 
+        services.AddOptions<AllocationOptions>()
+            .BindConfiguration(AllocationOptions.SectionName)
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<AllocationOptions>, AllocationOptionsValidator>();
+
+        // The run captures the policy when it starts; the use cases get it as the library's own record.
+        services.AddSingleton(provider =>
+        {
+            AllocationOptions options = provider.GetRequiredService<IOptions<AllocationOptions>>().Value;
+            return new AllocationPolicy(options.CapacityCeiling, options.MinimumSplitHours, options.MaxTaskHours);
+        });
+
         // The adapters are scoped: they read the current owner, which a job assigns in its own scope.
         services.AddScoped<IRequirementsDocumentSource, EfRequirementsDocumentSource>();
         services.AddScoped<IPlanningCheckpointStore, EfPlanningCheckpointStore>();
@@ -196,6 +209,7 @@ public static class DependencyInjection
         services.AddScoped<IRequirementsDocumentRepository, RequirementsDocumentRepository>();
         services.AddScoped<IDocumentChunkStore, DocumentChunkStore>();
         services.AddScoped<IPlanningRunRepository, PlanningRunRepository>();
+        services.AddScoped<IPlanVersionRepository, PlanVersionRepository>();
         services.AddScoped<SampleTeamSeeder>();
         services.AddHostedService<DatabaseInitializer>();
 

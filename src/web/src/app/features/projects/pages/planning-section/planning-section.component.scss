@@ -16,3 +16,25 @@
   margin: 0;
   color: var(--color-danger);
 }
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.alerts:empty {
+  display: none;
+}
+
+.detail {
+  margin: 0;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-target-min);
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+}

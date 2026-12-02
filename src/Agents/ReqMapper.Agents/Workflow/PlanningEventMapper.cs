@@ -15,6 +15,7 @@ internal static class PlanningEventMapper
         PlanningProgressEvent progress => new StageProgressed(progress.Stage, progress.AgentName, progress.Done, progress.Total),
         WorkflowOutputEvent output when output.Is<RequirementsDigest>(out RequirementsDigest? digest) => new RequirementsAnalysed(digest),
         WorkflowOutputEvent output when output.Is<TechBlueprint>(out TechBlueprint? blueprint) => new BlueprintApproved(blueprint),
+        WorkflowOutputEvent output when output.Is<PlanProposal>(out PlanProposal? proposal) => new PlanProposed(proposal),
         WorkflowOutputEvent output when output.Is<RunFailed>(out RunFailed? failed) => failed,
         WorkflowErrorEvent error when CancellationIn(error.Exception) is { } cancelled => throw new OperationCanceledException(cancelled.Message, cancelled),
         WorkflowErrorEvent error => throw new InvalidOperationException("A workflow step failed.", error.Exception),

@@ -60,7 +60,15 @@ Read in this order. Each entry is one place worth opening, with why.
 - [SolutionArchitectStep.cs](../src/Agents/ReqMapper.Agents/Agents/SolutionArchitect/SolutionArchitectStep.cs): the agent step that proposes the technology blueprint for the user to review.
 - [SolutionArchitect prompt](../src/Agents/ReqMapper.Agents/Prompts/SolutionArchitect.md): the instructions the architect follows when it proposes the blueprint.
 - [Blueprint checks](../src/Agents/ReqMapper.Agents/Blueprint/): the C# code that verifies each proposed technology and applies the user's decision.
-- [Tools](../src/Agents/ReqMapper.Agents/Tools/): the in-process functions the architect may call, such as listing pool skills and counting skill holders.
+- [Tools](../src/Agents/ReqMapper.Agents/Tools/): the in-process functions the agents may call, such as listing pool skills and counting skill holders.
+- [TaskDecomposerStep.cs](../src/Agents/ReqMapper.Agents/Agents/TaskDecomposer/TaskDecomposerStep.cs): the Task Decomposer agent step that breaks the approved blueprint into technical tasks.
+- [TaskDecomposer prompt](../src/Agents/ReqMapper.Agents/Prompts/TaskDecomposer.md): the instructions the decomposer follows when it proposes tasks.
+- [TaskBreakdownVerifier.cs](../src/Agents/ReqMapper.Agents/Tasks/TaskBreakdownVerifier.cs): checks each proposed task in C#, then numbers the tasks `T1..Tn`.
+- [ValidateTaskGraphTool.cs](../src/Agents/ReqMapper.Agents/Tools/ValidateTaskGraphTool.cs) and [ListSkillVocabularyTool.cs](../src/Agents/ReqMapper.Agents/Tools/ListSkillVocabularyTool.cs): the tools the decomposer calls to check its task graph and to see the allowed skills.
+- [PlanAllocator.cs](../src/Agents/ReqMapper.Agents/Allocation/PlanAllocator.cs): the deterministic allocator behind `IPlanAllocator`; C# makes every assignment and no model is called.
+- [CapacityAllocator.cs](../src/Agents/ReqMapper.Agents/Allocation/CapacityAllocator.cs): the allocation rule that assigns each task within the members' available hours.
+- [IPlanAllocator.cs](../src/Agents/ReqMapper.Agents.Abstractions/Allocation/IPlanAllocator.cs): the allocator contract the host calls on demand.
+- [AllocationPolicy.cs](../src/Agents/ReqMapper.Agents.Abstractions/Planning/AllocationPolicy.cs): the capacity ceiling, minimum split and maximum task hours that the host configures.
 - [PlanningRunStream.cs](../src/Agents/ReqMapper.Agents/Workflow/PlanningRunStream.cs): the stream of progress updates that one planning run produces.
 
 ## 4. Projects and document ingestion
@@ -125,6 +133,17 @@ evidence. Read the domain first, then the use cases, then the worker and the end
 - [PlanningSectionComponent](../src/web/src/app/features/projects/pages/planning-section/planning-section.component.ts): the project's planning page, which switches between starting a run, watching it and reviewing the blueprint.
 - [PlanningRunPanel](../src/web/src/app/features/projects/components/planning-run-panel/planning-run-panel.component.ts): shows a run's status and live progress.
 - [BlueprintReview](../src/web/src/app/features/projects/components/blueprint-review/blueprint-review.component.ts): where the user approves or overrides the proposed technology blueprint.
+- [PlanVersion.cs](../src/App/ReqMapper.Domain/Planning/PlanVersion.cs): one numbered plan version; each estimate edit creates the next one.
+- [EstimateChange.cs](../src/App/ReqMapper.Domain/Planning/EstimateChange.cs): the change from one task estimate to another that a version records.
+- [ChangeTaskEstimateHandler.cs](../src/App/ReqMapper.Application/Plans/ChangeTaskEstimate/ChangeTaskEstimateHandler.cs): validates an estimate edit, recomputes the allocation with `IPlanAllocator` and saves the next version.
+- [PlanVersionPresenter.cs](../src/App/ReqMapper.Application/Plans/PlanVersionPresenter.cs): builds the plan response, with member names and utilisation computed here.
+- [IPlanVersionRepository.cs](../src/App/ReqMapper.Application/Plans/IPlanVersionRepository.cs): the persistence port for plan versions.
+- [PlanVersionRepository.cs](../src/App/ReqMapper.Infrastructure/Persistence/Repositories/PlanVersionRepository.cs): saves versions to PostgreSQL; a duplicate number is reported as a conflict, not an error.
+- [PlanVersionEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Plans/PlanVersionEndpoints.cs): the routes that read the latest or a given plan version and post an estimate change.
+- [task-breakdown component](../src/web/src/app/features/projects/components/task-breakdown/task-breakdown.component.ts): the task table with assignments and the inline estimate editor.
+- [plan-summary component](../src/web/src/app/features/projects/components/plan-summary/plan-summary.component.ts): the plan's header and totals, shown once the run is ready.
+- [utilisation-summary component](../src/web/src/app/features/projects/components/utilisation-summary/utilisation-summary.component.ts): each member's assigned hours against available hours.
+- [PlanStore](../src/web/src/app/features/projects/data-access/plan.store.ts): the signal store that loads the latest plan and applies estimate changes.
 - [Demo requirements](../samples/requirements/README.md): a synthetic PDF with an implicit Azure mandate on page 2, to try the analyst on.
 - Decisions and plans: [ADR 0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md), [ADR 0032](adr/0032-evidence-cites-the-section-where-the-quote-starts.md), the [day 4 workflow analyst plan](plans/day4-workflow-analyst.md), the [day 4 architect checkpoint plan](plans/day4-architect-checkpoint.md) and its [planning run UX spec](ux/planning-run.md).
 

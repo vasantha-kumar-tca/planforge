@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using ReqMapper.Agents.Abstractions.Planning;
@@ -108,14 +109,40 @@ public sealed class PlanningRunRepository(ReqMapperDbContext context, TimeProvid
         stored.ApprovedAt = approvedAt;
     }
 
-    public async Task SaveFinishedRunAsync(PlanningRunId runId, CancellationToken cancellationToken)
+    public async Task<bool> SaveFinishedRunAsync(PlanningRunId runId, CancellationToken cancellationToken)
     {
         await using IDbContextTransaction transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (PlanVersionNumberConflict.IsCausedBy(exception))
+        {
+            DiscardUnsavedFinish(runId);
+            return false;
+        }
+
         await context.WorkflowCheckpoints
             .Where(checkpoint => checkpoint.RunId == runId)
             .ExecuteDeleteAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    // Forgets the refused plan version and the run's unsaved finish, so the caller can load the run again as it
+    // was saved (still running) and finish it once more with a new number.
+    private void DiscardUnsavedFinish(PlanningRunId runId)
+    {
+        List<EntityEntry> unsaved =
+        [
+            .. context.ChangeTracker.Entries<PlanVersion>().Where(entry => entry.State == EntityState.Added),
+            .. context.ChangeTracker.Entries<PlanningRun>().Where(entry => entry.Entity.Id == runId),
+        ];
+
+        foreach (EntityEntry entry in unsaved)
+        {
+            entry.State = EntityState.Detached;
+        }
     }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => context.SaveChangesAsync(cancellationToken);

@@ -60,6 +60,25 @@ describe('PlanningRunPanelComponent', () => {
       expect(root(fixture).textContent).toContain('Designing the technology blueprint');
     });
 
+    it('shows the blueprint as done and breaking the work into tasks as running', async () => {
+      const fixture = await render({ run: planningRun({ stage: 'DecomposingTasks' }) });
+
+      const text = root(fixture).textContent;
+      expect(text).toContain('Blueprint approved');
+      expect(text).toContain('Breaking the work into tasks…');
+      expect(text).toContain('Assigning people within capacity');
+      expect(text).not.toContain('Analysing documents');
+    });
+
+    it('shows the tasks as done and assigning people as running', async () => {
+      const fixture = await render({ run: planningRun({ stage: 'AllocatingCapacity' }) });
+
+      const text = root(fixture).textContent;
+      expect(text).toContain('Breaking the work into tasks');
+      expect(text).not.toContain('Breaking the work into tasks…');
+      expect(text).toContain('Assigning people within capacity…');
+    });
+
     it('shows only the applying heading after a decision', async () => {
       const fixture = await render({ run: planningRun({ stage: 'ApplyingDecision' }) });
 

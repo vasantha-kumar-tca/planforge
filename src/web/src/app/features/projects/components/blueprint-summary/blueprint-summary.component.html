@@ -1,11 +1,29 @@
 <section class="summary" aria-labelledby="blueprint-summary-heading">
   <header class="header">
-    <h3 #heading id="blueprint-summary-heading" class="title" tabindex="-1">Blueprint approved</h3>
+    <h3 id="blueprint-summary-heading" class="title">Blueprint approved</h3>
     @if (approvedAt(); as approved) {
       <p class="approved">Approved {{ approved | date: 'd MMM y, HH:mm' }}</p>
     }
-    <p class="next">Task breakdown comes next. It is not available yet.</p>
   </header>
+
+  <div class="note">
+    <p class="next">
+      This run was approved before task planning was available. Start a new run to get tasks.
+    </p>
+    <p class="hint">A new run analyses your documents again.</p>
+    <div class="actions">
+      <button
+        rmButton
+        type="button"
+        variant="primary"
+        busyLabel="Starting…"
+        [busy]="busy()"
+        (click)="startNewRequested.emit()"
+      >
+        Start new run
+      </button>
+    </div>
+  </div>
 
   <ul class="choices" aria-label="Approved technology choices">
     @for (choice of choices(); track choice.layer) {
@@ -14,17 +32,4 @@
       </li>
     }
   </ul>
-
-  <div class="actions">
-    <button
-      rmButton
-      type="button"
-      variant="secondary"
-      busyLabel="Starting…"
-      [busy]="busy()"
-      (click)="startNewRequested.emit()"
-    >
-      Start new run
-    </button>
-  </div>
 </section>

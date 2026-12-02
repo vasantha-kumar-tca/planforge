@@ -17,6 +17,13 @@ export const SOURCE_QUERY = '(min-width: 1440px)';
 export const ULTRAWIDE_QUERY = '(min-width: 1920px)';
 
 /**
+ * The width from which the plan's task breakdown is a table; below it each task is a card
+ * (docs/ux/planning-run.md, section 5.8, "Responsive"). It is not a design-system breakpoint, so
+ * no Sass variable mirrors it: only TypeScript decides between table and cards.
+ */
+export const WIDE_QUERY = '(min-width: 960px)';
+
+/**
  * A signal that is true while the media query matches. Lists use it to render one structure at a
  * time (a table from 600px, a record list below) instead of rendering both and hiding one with
  * CSS, so assistive technology reads each record once. Call it in an injection context.

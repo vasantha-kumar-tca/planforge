@@ -1,0 +1,184 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using ReqMapper.Agents.Abstractions.Matching;
+using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Application.Plans;
+using ReqMapper.Domain.Ownership;
+using ReqMapper.Domain.Planning;
+using ReqMapper.Domain.Projects;
+using ReqMapper.Infrastructure.Persistence;
+using ReqMapper.Infrastructure.Persistence.Repositories;
+using ReqMapper.Infrastructure.Tests.TestData;
+
+namespace ReqMapper.Infrastructure.Tests.Persistence;
+
+public sealed class PlanVersionRepositoryTests(PostgresDatabaseFixture database) : IClassFixture<PostgresDatabaseFixture>
+{
+    private readonly UserId _owner = TestOwners.Fresh();
+
+    [Fact]
+    public async Task A_version_is_read_back_with_its_whole_content()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        PlanContent content = Content();
+        await AddAsync(version, content, ct);
+
+        StoredPlanVersion loaded = await FindAsync(project.Id, version.Id, ct);
+
+        loaded.Version.Number.ShouldBe(1);
+        loaded.Version.RunId.ShouldBe(run.Id);
+        loaded.Version.CreatedAt.ShouldBe(PlanningData.Now);
+        loaded.Version.BasedOnVersionId.ShouldBeNull();
+        loaded.Version.EstimateChange.ShouldBeNull();
+        // Records compare lists by reference, so the whole content is compared as JSON.
+        JsonSerializer.Serialize(loaded.Content).ShouldBe(JsonSerializer.Serialize(content));
+        loaded.Content.Tasks[1].DependsOn.ShouldBe(["T1"]);
+    }
+
+    [Fact]
+    public async Task A_later_version_keeps_what_it_is_based_on_and_the_edit_that_made_it()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion first = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        PlanVersion second = first.CreateNext(new EstimateChange("T1", 20m, 30.5m), PlanningData.Now.AddHours(1));
+        await AddAsync(first, Content(), ct);
+        await AddAsync(second, Content(), ct);
+
+        StoredPlanVersion loaded = await FindAsync(project.Id, second.Id, ct);
+
+        loaded.Version.Number.ShouldBe(2);
+        loaded.Version.BasedOnVersionId.ShouldBe(first.Id);
+        loaded.Version.EstimateChange.ShouldBe(new EstimateChange("T1", 20m, 30.5m));
+    }
+
+    [Fact]
+    public async Task The_latest_version_is_the_one_with_the_highest_number()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion first = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        PlanVersion second = first.CreateNext(new EstimateChange("T1", 20m, 30m), PlanningData.Now);
+        await AddAsync(second, Content(), ct);
+        await AddAsync(first, Content(), ct);
+
+        await using ReqMapperDbContext context = database.CreateContext(_owner);
+        StoredPlanVersion latest = (await new PlanVersionRepository(context).FindLatestAsync(project.Id, ct)).ShouldNotBeNull();
+
+        latest.Version.Id.ShouldBe(second.Id);
+    }
+
+    [Fact]
+    public async Task A_project_without_versions_has_no_latest_and_its_next_number_is_one()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, _) = await SaveProjectWithRunAsync(ct);
+
+        await using ReqMapperDbContext context = database.CreateContext(_owner);
+        var repository = new PlanVersionRepository(context);
+
+        (await repository.FindLatestAsync(project.Id, ct)).ShouldBeNull();
+        (await repository.NextNumberAsync(project.Id, ct)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task The_next_number_is_one_more_than_the_highest()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion first = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        await AddAsync(first, Content(), ct);
+        await AddAsync(first.CreateNext(new EstimateChange("T1", 20m, 30m), PlanningData.Now), Content(), ct);
+
+        await using ReqMapperDbContext context = database.CreateContext(_owner);
+
+        (await new PlanVersionRepository(context).NextNumberAsync(project.Id, ct)).ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task A_second_version_with_the_same_number_is_refused_without_an_error()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion first = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        await AddAsync(first, Content(), ct);
+        PlanVersion loser = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+
+        await using ReqMapperDbContext context = database.CreateContext(_owner);
+        var repository = new PlanVersionRepository(context);
+        bool added = await repository.TryAddAsync(loser, Content(), ct);
+
+        added.ShouldBeFalse();
+        (await repository.NextNumberAsync(project.Id, ct)).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Another_owner_cannot_find_the_version()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        await AddAsync(version, Content(), ct);
+
+        await using ReqMapperDbContext context = database.CreateContext(TestOwners.Fresh());
+        var repository = new PlanVersionRepository(context);
+
+        (await repository.FindAsync(project.Id, version.Id, ct)).ShouldBeNull();
+        (await repository.FindLatestAsync(project.Id, ct)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Deleting_the_project_deletes_its_versions()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        await AddAsync(version, Content(), ct);
+
+        await using (ReqMapperDbContext deleting = database.CreateContext(_owner))
+        {
+            await deleting.Projects.Where(candidate => candidate.Id == project.Id).ExecuteDeleteAsync(ct);
+        }
+
+        await using ReqMapperDbContext reading = database.CreateContext(_owner);
+        (await reading.PlanVersions.CountAsync(candidate => candidate.Id == version.Id, ct)).ShouldBe(0);
+    }
+
+    private async Task<(Project Project, PlanningRun Run)> SaveProjectWithRunAsync(CancellationToken cancellationToken)
+    {
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, cancellationToken);
+        PlanningRun run = PlanningData.Run(_owner, project.Id);
+        await PlanningData.SaveAsync(database, _owner, run, cancellationToken);
+        return (project, run);
+    }
+
+    private async Task AddAsync(PlanVersion version, PlanContent content, CancellationToken cancellationToken)
+    {
+        await using ReqMapperDbContext context = database.CreateContext(_owner);
+        new PlanVersionRepository(context).Add(version, content);
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<StoredPlanVersion> FindAsync(ProjectId projectId, PlanVersionId versionId, CancellationToken cancellationToken)
+    {
+        await using ReqMapperDbContext context = database.CreateContext(_owner);
+        return (await new PlanVersionRepository(context).FindAsync(projectId, versionId, cancellationToken)).ShouldNotBeNull();
+    }
+
+    private static PlanContent Content()
+    {
+        var member = new MemberId(Guid.Parse("c1b2a3d4-0000-4000-8000-000000000001"));
+        return new PlanContent(
+            PlanningData.Blueprint,
+            [new PlanTask("T1", "Build invoices", "Backend", "C#", "C#", 3, 20m, []), new PlanTask("T2", "Screens", "Frontend", "Angular", "ANGULAR", 2, 12.25m, ["T1"])],
+            new AllocationResult(
+                [new Assignment("T1", member, 20m)],
+                [new UnassignedTask("T2", UnassignedReason.InsufficientCapacity)],
+                [new MemberLoad(member, 256m, 20m)]),
+            new PoolAvailability([new MemberAvailability(member, [new SkillLevel("C#", 5)], 40m, 0m)], []),
+            new AllocationPolicy(0.8m, 4m, 400m),
+            8);
+    }
+}

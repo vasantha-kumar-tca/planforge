@@ -1,0 +1,15 @@
+using ReqMapper.Agents.Abstractions.Matching;
+using ReqMapper.Agents.Abstractions.Planning;
+
+namespace ReqMapper.Agents.Abstractions.Allocation;
+
+/// <summary>What <see cref="IPlanAllocator"/> needs to allocate tasks.</summary>
+/// <param name="Tasks">The tasks to allocate.</param>
+/// <param name="Pool">The members and their availability.</param>
+/// <param name="Policy">The limits to respect.</param>
+/// <param name="ProjectWeeks">The project length in weeks.</param>
+public sealed record AllocationRequest(
+    IReadOnlyList<PlanTask> Tasks,
+    PoolAvailability Pool,
+    AllocationPolicy Policy,
+    int ProjectWeeks);

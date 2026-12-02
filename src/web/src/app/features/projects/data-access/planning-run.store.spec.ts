@@ -127,6 +127,26 @@ describe('PlanningRunStore', () => {
       expect(sources.last().closed).toBe(true);
     });
 
+    it('announces the task stages when a running run enters them', async () => {
+      await loadLatestWith();
+
+      emit(planningRun({ stage: 'DecomposingTasks' }));
+      expect(announcer.message()).toBe('Breaking the work into tasks.');
+
+      emit(planningRun({ stage: 'AllocatingCapacity' }));
+      expect(announcer.message()).toContain('Assigning people within capacity.');
+    });
+
+    it('announces when the plan is ready and closes the stream', async () => {
+      await loadLatestWith();
+
+      emit(planningRun({ status: 'PlanReady', stage: 'AllocatingCapacity' }));
+
+      expect(store.run()?.status).toBe('PlanReady');
+      expect(announcer.message()).toContain('Plan version 1 is ready.');
+      expect(sources.last().closed).toBe(true);
+    });
+
     it('shows Reconnecting while the browser retries, then Live again', async () => {
       await loadLatestWith();
 
@@ -198,10 +218,14 @@ describe('PlanningRunStore', () => {
           { title: 'Conflict', status: 409, detail: 'A run is already active.' },
           { status: 409, statusText: 'Conflict' },
         );
-      await starting;
-      http.expectOne(`${RUNS_URL}/latest`).flush(planningRun());
       await settle();
 
+      expect(store.busy()).toBe('starting');
+
+      http.expectOne(`${RUNS_URL}/latest`).flush(planningRun());
+      await starting;
+
+      expect(store.busy()).toBeNull();
       expect(store.error()).toBe('A run is already active.');
       expect(store.run()?.runId).toBe(RUN_ID);
     });
@@ -212,6 +236,19 @@ describe('PlanningRunStore', () => {
       await starting;
 
       expect(store.error()).toBe('This project no longer exists.');
+      expect(store.projectGone()).toBe(true);
+    });
+
+    it('forgets that the project was gone when a start is tried again', async () => {
+      const first = store.startRun();
+      http.expectOne(RUNS_URL).flush(null, { status: 404, statusText: 'Not Found' });
+      await first;
+
+      const second = store.startRun();
+
+      expect(store.projectGone()).toBe(false);
+      http.expectOne(RUNS_URL).error(new ProgressEvent('error'));
+      await second;
     });
 
     it('asks to try again when the network fails', async () => {
@@ -281,9 +318,9 @@ describe('PlanningRunStore', () => {
             { title: 'Conflict', status: 409, detail: 'Not in a state to retry.', code },
             { status: 409, statusText: 'Conflict' },
           );
-        await retrying;
-        http.expectOne(`${RUNS_URL}/latest`).flush(planningRun());
         await settle();
+        http.expectOne(`${RUNS_URL}/latest`).flush(planningRun());
+        await retrying;
 
         expect(store.error()).toBe('Not in a state to retry.');
         expect(store.notResumable()).toBe(false);

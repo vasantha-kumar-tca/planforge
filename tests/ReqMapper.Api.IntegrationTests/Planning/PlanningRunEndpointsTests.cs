@@ -245,7 +245,7 @@ public sealed class PlanningRunEndpointsTests(ReqMapperApiFactory factory) : ICl
         (string projectId, string runId) = await RunWaitingForReviewAsync(client, workflow, "Approve the blueprint");
 
         HttpResponseMessage response = await DecideAsync(client, projectId, runId, new { swaps = Array.Empty<object>() });
-        JsonElement run = await WaitUntilStatusAsync(client, projectId, runId, "BlueprintApproved");
+        JsonElement run = await WaitUntilStatusAsync(client, projectId, runId, "PlanReady");
         JsonElement blueprint = await ReadAsync(
             await client.GetAsync(Route($"{RunRoute(projectId, runId)}/blueprint"), Cancellation));
 
@@ -269,7 +269,7 @@ public sealed class PlanningRunEndpointsTests(ReqMapperApiFactory factory) : ICl
         {
             swaps = new[] { new { layer = "Backend", technology = "Go", skillName = "Go", mandatedSwapConfirmed = false } },
         });
-        await WaitUntilStatusAsync(client, projectId, runId, "BlueprintApproved");
+        await WaitUntilStatusAsync(client, projectId, runId, "PlanReady");
 
         response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         workflow.Decisions.ShouldHaveSingleItem().Swaps.ShouldHaveSingleItem().ShouldBe(new ChoiceSwap("Backend", "Go", "Go", false));
@@ -352,7 +352,7 @@ public sealed class PlanningRunEndpointsTests(ReqMapperApiFactory factory) : ICl
         workflow.Release();
         await WaitUntilStatusAsync(client, projectId, runId, "AwaitingBlueprintReview");
         await DecideAsync(client, projectId, runId, new { swaps = Array.Empty<object>() });
-        await WaitUntilStatusAsync(client, projectId, runId, "BlueprintApproved");
+        await WaitUntilStatusAsync(client, projectId, runId, "PlanReady");
         HttpResponseMessage again = await DecideAsync(client, projectId, runId, new { swaps = Array.Empty<object>() });
 
         early.StatusCode.ShouldBe(HttpStatusCode.Conflict);

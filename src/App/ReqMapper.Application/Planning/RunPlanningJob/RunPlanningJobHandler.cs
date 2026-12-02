@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Application.Plans;
 using ReqMapper.Application.Projects;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
@@ -13,9 +14,10 @@ namespace ReqMapper.Application.Planning.RunPlanningJob;
 /// Runs one planning job: starts the workflow, resumes it from its checkpoint, applies the user's blueprint
 /// decision, or retries a failed run, and applies each update the workflow reports to the run. Every change is
 /// saved and then published to the watchers. The digest is saved the moment the analysis ends, so it stays
-/// readable whatever happens next. A proposed or approved blueprint is applied once the update stream has
-/// ended (the workflow may write a last checkpoint after reporting it): the run pauses for the review, or the
-/// approval is saved and the run's checkpoints are deleted, in one transaction. A failure the workflow reports
+/// readable whatever happens next, and the approved blueprint is saved the moment the user's approval is
+/// reported, because the run goes on to plan the tasks. A proposed blueprint or a proposed plan is applied once
+/// the update stream has ended (the workflow may write a last checkpoint after reporting it): the run pauses for
+/// the review, or it is completed with plan version 1 and its checkpoints are deleted, in one transaction. A failure the workflow reports
 /// fails the run and keeps its checkpoints. An unexpected exception also fails the run, with a message for the
 /// user and the detail in the log. Cancellation (the host stopping) propagates and leaves the run as it is, so
 /// startup recovery can resume it.
@@ -23,13 +25,17 @@ namespace ReqMapper.Application.Planning.RunPlanningJob;
 public sealed class RunPlanningJobHandler(
     IPlanningRunRepository runs,
     IProjectRepository projects,
+    IPlanVersionRepository plans,
     IPlanningWorkflow workflow,
+    AllocationPolicy allocationPolicy,
     PlanningRunPresenter presenter,
     TimeProvider timeProvider,
     ILogger<RunPlanningJobHandler> logger)
 {
     private const string UnexpectedMessage = "Planning stopped because of an unexpected error. Start a new run.";
     private const string NoResultMessage = "Planning ended without a result. Start a new run.";
+    private const string PlanNumberTakenMessage = "The plan could not be saved because another change took its version number. Start a new run.";
+    private const int MaxPlanNumberRetries = 1;
 
     public async Task<Result> HandleAsync(RunPlanningJobCommand command, CancellationToken cancellationToken)
     {
@@ -69,7 +75,7 @@ public sealed class RunPlanningJobHandler(
         }
 
         TechBlueprint? proposed = null;
-        TechBlueprint? approved = null;
+        PlanProposal? plan = null;
         await foreach (PlanningUpdate update in opened.Value.WithCancellation(cancellationToken))
         {
             switch (update)
@@ -77,8 +83,8 @@ public sealed class RunPlanningJobHandler(
                 case BlueprintAwaitingReview awaiting:
                     proposed = awaiting.Blueprint;
                     continue;
-                case BlueprintApproved approval:
-                    approved = approval.Blueprint;
+                case PlanProposed planned:
+                    plan = planned.Proposal;
                     continue;
             }
 
@@ -99,9 +105,9 @@ public sealed class RunPlanningJobHandler(
             return await PauseForReviewAsync(run, proposed, cancellationToken);
         }
 
-        return approved is null
+        return plan is null
             ? await FailAsync(run, FailureCode.Unexpected.ToString(), NoResultMessage, cancellationToken)
-            : await ApproveAsync(run, approved, cancellationToken);
+            : await CompleteAsync(run, plan, cancellationToken);
     }
 
     private async Task<Result<IAsyncEnumerable<PlanningUpdate>>> OpenAsync(
@@ -136,7 +142,7 @@ public sealed class RunPlanningJobHandler(
 
         List<Guid> documentIds = [.. run.DocumentIds.Select(id => id.Value)];
         var request = new StartPlanning(
-            libraryRunId, new ProjectRef(run.ProjectId.Value, documentIds), project.DurationWeeks, run.MapParallelism);
+            libraryRunId, new ProjectRef(run.ProjectId.Value, documentIds), project.DurationWeeks, run.MapParallelism, allocationPolicy);
         return Result.Success(workflow.StartAsync(request, cancellationToken));
     }
 
@@ -144,6 +150,7 @@ public sealed class RunPlanningJobHandler(
     {
         StageProgressed progressed => RecordProgressAsync(run, progressed, cancellationToken),
         RequirementsAnalysed analysed => SaveDigestAsync(run, analysed.Digest, cancellationToken),
+        BlueprintApproved approval => SaveApprovedBlueprintAsync(run, approval.Blueprint, cancellationToken),
         RunFailed failed => FailRunAsync(run, failed, cancellationToken),
         _ => throw new InvalidOperationException($"Unknown planning update {update.GetType().Name}."),
     };
@@ -172,6 +179,19 @@ public sealed class RunPlanningJobHandler(
         return Result.Success();
     }
 
+    private async Task<Result> SaveApprovedBlueprintAsync(PlanningRun run, TechBlueprint blueprint, CancellationToken cancellationToken)
+    {
+        // A resumed or retried run may report the approval again; the first one stays, with its time.
+        StoredBlueprint? stored = await runs.FindBlueprintAsync(run.Id, cancellationToken);
+        if (stored?.Approved is null)
+        {
+            await runs.StoreApprovedBlueprintAsync(run.Id, blueprint, timeProvider.GetUtcNow(), cancellationToken);
+            await runs.SaveChangesAsync(cancellationToken);
+        }
+
+        return Result.Success();
+    }
+
     private async Task<Result> PauseForReviewAsync(PlanningRun run, TechBlueprint blueprint, CancellationToken cancellationToken)
     {
         Result paused = run.AwaitBlueprintReview(timeProvider.GetUtcNow());
@@ -186,19 +206,35 @@ public sealed class RunPlanningJobHandler(
         return Result.Success();
     }
 
-    private async Task<Result> ApproveAsync(PlanningRun run, TechBlueprint blueprint, CancellationToken cancellationToken)
+    private async Task<Result> CompleteAsync(PlanningRun run, PlanProposal proposal, CancellationToken cancellationToken)
     {
-        DateTimeOffset now = timeProvider.GetUtcNow();
-        Result approved = run.ApproveBlueprint(now);
-        if (approved.IsFailure)
+        // A task-hours edit of the project's previous plan can take the same number at the same moment. The save
+        // then reports it, and the number is worked out again, once; after that the run fails.
+        PlanningRun current = run;
+        for (int attempt = 0; attempt <= MaxPlanNumberRetries; attempt++)
         {
-            return approved;
+            Result completed = current.CompletePlan(timeProvider.GetUtcNow());
+            if (completed.IsFailure)
+            {
+                return completed;
+            }
+
+            int number = await plans.NextNumberAsync(current.ProjectId, cancellationToken);
+            plans.Add(PlanVersion.CreateFirst(current.OwnerId, current.ProjectId, current.Id, number, timeProvider.GetUtcNow()), PlanContent.From(proposal));
+
+            // The run, its first plan version and the deletion of its checkpoints are saved together.
+            if (await runs.SaveFinishedRunAsync(current.Id, cancellationToken))
+            {
+                await presenter.PublishAsync(current, cancellationToken);
+                return Result.Success();
+            }
+
+            PlanningLog.PlanNumberTaken(logger, current.Id.Value, number);
+            current = await runs.FindAsync(current.Id, cancellationToken)
+                ?? throw new InvalidOperationException($"Planning run {current.Id.Value} disappeared while its plan was being saved.");
         }
 
-        await runs.StoreApprovedBlueprintAsync(run.Id, blueprint, now, cancellationToken);
-        await runs.SaveFinishedRunAsync(run.Id, cancellationToken);
-        await presenter.PublishAsync(run, cancellationToken);
-        return Result.Success();
+        return await FailAsync(current, FailureCode.Unexpected.ToString(), PlanNumberTakenMessage, cancellationToken);
     }
 
     private Task<Result> FailRunAsync(PlanningRun run, RunFailed failed, CancellationToken cancellationToken)
@@ -227,6 +263,8 @@ public sealed class RunPlanningJobHandler(
         PlanningStage.Analysing => PlanningRunStage.Analysing,
         PlanningStage.DesigningBlueprint => PlanningRunStage.DesigningBlueprint,
         PlanningStage.ApplyingDecision => PlanningRunStage.ApplyingDecision,
+        PlanningStage.DecomposingTasks => PlanningRunStage.DecomposingTasks,
+        PlanningStage.AllocatingCapacity => PlanningRunStage.AllocatingCapacity,
         _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, "Unknown planning stage."),
     };
 }

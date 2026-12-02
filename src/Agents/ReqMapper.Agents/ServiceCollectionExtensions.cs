@@ -2,12 +2,15 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.SkillAliases;
 using ReqMapper.Agents.Agents;
+using ReqMapper.Agents.Allocation;
 using ReqMapper.Agents.Agents.RequirementsAnalyst;
 using ReqMapper.Agents.Agents.SolutionArchitect;
+using ReqMapper.Agents.Agents.TaskDecomposer;
 using ReqMapper.Agents.Blueprint;
 using ReqMapper.Agents.Analysis;
 using ReqMapper.Agents.Agents.SkillAliasSuggester;
@@ -38,6 +41,7 @@ public static class ServiceCollectionExtensions
         AddOptionsValidation(services);
 
         services.TryAddSingleton<ISkillHolderCounter, SkillHolderCounter>();
+        services.TryAddSingleton<IPlanAllocator, PlanAllocator>();
 
         services.TryAddSingleton<PromptLibrary>();
         services.TryAddSingleton<AgentStepRunner>();
@@ -46,6 +50,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<ChunkAnalysisVerifier>();
         services.TryAddSingleton<RequirementsAnalystStep>();
         services.TryAddSingleton<SolutionArchitectStep>();
+        services.TryAddSingleton<TaskDecomposerStep>();
 
         // Scoped: they depend on the host's normaliser and chat clients, whose lifetimes the host chooses.
         services.TryAddScoped<AgentChatClientResolver>();

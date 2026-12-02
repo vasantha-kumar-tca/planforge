@@ -16,10 +16,12 @@ import {
 
 /**
  * What the planning section does after a failed action besides showing `message`:
- * `reload` asks the API for the latest run, `gone` shows the empty state, `notResumable`
- * replaces Retry by Start new run, `refreshBlueprint` offers Refresh blueprint.
+ * `reload` asks the API for the latest run, `gone` shows the empty state, `projectGone` says the
+ * project itself is gone (the message gets a link back to the projects), `notResumable` replaces
+ * Retry by Start new run, `refreshBlueprint` offers Refresh blueprint.
  */
-export type PlanningErrorEffect = 'none' | 'reload' | 'gone' | 'notResumable' | 'refreshBlueprint';
+export type PlanningErrorEffect =
+  'none' | 'reload' | 'gone' | 'projectGone' | 'notResumable' | 'refreshBlueprint';
 
 export interface PlanningActionError {
   readonly message: string;
@@ -41,7 +43,7 @@ function validationMessageOf(error: HttpErrorResponse): string | null {
 export function classifyStartError(error: unknown): PlanningActionError {
   if (error instanceof HttpErrorResponse) {
     if (error.status === 404) {
-      return { message: START_PROJECT_GONE_MESSAGE, effect: 'none' };
+      return { message: START_PROJECT_GONE_MESSAGE, effect: 'projectGone' };
     }
     if (error.status === 409) {
       return { message: apiMessageOf(error, START_FAILED_MESSAGE), effect: 'reload' };

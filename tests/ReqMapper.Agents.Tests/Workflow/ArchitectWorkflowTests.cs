@@ -39,7 +39,7 @@ public sealed class ArchitectWorkflowTests
 
     private static Task<List<PlanningUpdate>> StartAsync(
         InMemoryCheckpointStore store, IChatClient analyst, IChatClient architect, Action<PlanningUpdate>? onUpdate = null, IResourcePoolSource? pool = null) =>
-        Drive(store, analyst, architect, workflow => workflow.StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism), Token), onUpdate, pool);
+        Drive(store, analyst, architect, workflow => workflow.StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default), Token), onUpdate, pool);
 
     private static Task<List<PlanningUpdate>> ResumeWith(InMemoryCheckpointStore store, IChatClient analyst, IChatClient architect, BlueprintDecision decision) =>
         Drive(store, analyst, architect, workflow => workflow.ResumeWithBlueprintDecisionAsync(new ResumePlanning(_run, Parallelism), decision, Token));
@@ -106,7 +106,7 @@ public sealed class ArchitectWorkflowTests
         List<PlanningUpdate> updates = await ResumeWith(
             store, analyst, architect, new BlueprintDecision([new ChoiceSwap("Hosting", "AWS", "AWS", false)]));
 
-        TechChoice approved = updates[^1].ShouldBeOfType<BlueprintApproved>().Blueprint.Choices.ShouldHaveSingleItem();
+        TechChoice approved = updates.OfType<BlueprintApproved>().ShouldHaveSingleItem().Blueprint.Choices.ShouldHaveSingleItem();
         approved.Technology.ShouldBe("AWS");
         approved.Origin.ShouldBe(OriginTag.Recommended);
         approved.PotentialGap.ShouldBeTrue();
@@ -135,7 +135,7 @@ public sealed class ArchitectWorkflowTests
         List<PlanningUpdate> confirmed = await ResumeWith(
             store, new AnalystChatClient(), new ArchitectChatClient(), new BlueprintDecision([new ChoiceSwap("Documents", "Word", "Word", true)]));
 
-        confirmed[^1].ShouldBeOfType<BlueprintApproved>().Blueprint.Choices[0].Replaces.ShouldBe(new ReplacedChoice("PDF", OriginTag.Mandated, true));
+        confirmed.OfType<BlueprintApproved>().ShouldHaveSingleItem().Blueprint.Choices[0].Replaces.ShouldBe(new ReplacedChoice("PDF", OriginTag.Mandated, true));
     }
 
     private static async Task<InMemoryCheckpointStore> PausedOnMandatedPdfAsync()
@@ -268,7 +268,7 @@ public sealed class ArchitectWorkflowTests
         retried[^1].ShouldBeOfType<BlueprintAwaitingReview>().Blueprint.Choices.ShouldHaveSingleItem().Technology.ShouldBe("Kubernetes");
         latestWhenReported.ShouldNotBeNull().ShouldContain("BlueprintReview");
         store.Saved.Count.ShouldBeGreaterThanOrEqualTo(savedWhenReported);
-        decided[^1].ShouldBeOfType<BlueprintApproved>().Blueprint.Choices.ShouldHaveSingleItem().Replaces.ShouldNotBeNull().Technology.ShouldBe("Kubernetes");
+        decided.OfType<BlueprintApproved>().ShouldHaveSingleItem().Blueprint.Choices.ShouldHaveSingleItem().Replaces.ShouldNotBeNull().Technology.ShouldBe("Kubernetes");
         architect.Requests.ShouldBeEmpty();
     }
 
@@ -388,7 +388,7 @@ public sealed class ArchitectWorkflowTests
 
         List<PlanningUpdate> updates = [];
         await foreach (PlanningUpdate update in scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>()
-            .StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism), Token))
+            .StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default), Token))
         {
             updates.Add(update);
         }

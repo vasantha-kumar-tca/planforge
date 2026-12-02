@@ -1,8 +1,8 @@
-# UX spec: Planning run (start, live progress, blueprint review, retry)
+# UX spec: Planning run (start, live progress, blueprint review, retry, task plan)
 
-- **Status**: Reviewed (ux-review APPROVE)
-- **Plan**: backlog 4c, [day4-architect-checkpoint.md](../plans/day4-architect-checkpoint.md) §1, §3.2 (HTTP, SSE, Angular), §4 (statuses, failure and retry). The start route and `PlanningRunResponse` also come from [day4-workflow-analyst.md](../plans/day4-workflow-analyst.md) §3.
-- **Module**: Guided Planning Wizard, checkpoint 1 (tech blueprint review). Sits on the project detail page of [projects.md](projects.md) §5.2.
+- **Status**: Approved (Gate 1) for Day 5a. Sections 5.1 to 5.7 were reviewed (ux-review APPROVE) before Day 5a; the Day 5a changes are marked "Day 5a". Revised after the Day 5a UX and code review: Start new run on the plan view, card layout below 960 px, hours-error focus, dependency labels, 404 copy, focus after approval, reload cue.
+- **Plan**: backlog 4c, [day4-architect-checkpoint.md](../plans/day4-architect-checkpoint.md) §1, §3.2 (HTTP, SSE, Angular), §4 (statuses, failure and retry). The start route and `PlanningRunResponse` also come from [day4-workflow-analyst.md](../plans/day4-workflow-analyst.md) §3. Day 5a: [day5a-tasks-allocator.md](../plans/day5a-tasks-allocator.md) §3.2 (plan versions, `PlanReady`, new stages), §4.
+- **Module**: Guided Planning Wizard, checkpoint 1 (tech blueprint review) and checkpoint 2 (plan version 1; every estimate edit creates a new version). Sits on the project detail page of [projects.md](projects.md) §5.2.
 - **Design system**: [design-system.md](design-system.md). Reused: Panel, Button, Processing status, Progress bar, Dialog, Confirm dialog, Status message, Inline alert, Empty/loading/error states, Skill chip, Form field. New: *Origin tag chip* and *Potential gap badge* (outline existed; now detailed in §5.5), *Run panel*. No new colour value (see §7).
 
 ## 1. Users and jobs
@@ -26,7 +26,8 @@ flowchart TD
     Empty -- "409 / 422" --> Empty
     ByStatus -- Running --> Running["Run panel: Analysing n of N, then DesigningBlueprint (live SSE)"]
     ByStatus -- AwaitingBlueprintReview --> Review
-    ByStatus -- BlueprintApproved --> Approved["Blueprint approved (read-only)"]
+    ByStatus -- BlueprintApproved --> Approved["Older approved run (read-only): Start new run"]
+    ByStatus -- PlanReady --> Plan["Plan version n: GET plan-versions/latest"]
     ByStatus -- Failed --> Failed["Failed: message"]
     ByStatus -- Completed --> Legacy["Older run: Start new run"]
     Running -- "SSE lost" --> Stale["Stale: Reconnecting, then Refresh status"]
@@ -36,14 +37,26 @@ flowchart TD
     Review -- "swap (Mandated needs confirm dialog)" --> Review
     Review -- "Approve blueprint: 202" --> Applying["Running: applying decision (SSE reconnect)"]
     Review -- "400 / 409" --> Review
-    Applying -- "BlueprintApproved" --> Approved
+    Applying -- "stage DecomposingTasks" --> Tasks["Running: Breaking work into tasks"]
+    Tasks -- "stage AllocatingCapacity" --> Alloc["Running: Assigning people within capacity"]
+    Alloc -- "event PlanReady" --> Plan
+    Tasks -- "Failed (TasksInvalid)" --> Failed
     Applying -- "Failed" --> Failed
+    Plan -- "Edit estimate: 201" --> Plan2["Plan version n+1"]
+    Plan -- "400" --> Plan
+    Plan -- "409 stale: reload latest" --> Plan
+    Plan2 --> Plan
+    Plan -- "Start new run: 202" --> Running
+    Plan -- "Start new run: 409 / 422" --> Plan
+    Plan -- "load error" --> PErr["Error + Try again"]
+    PErr --> Plan
     Failed -- "canRetry: Retry 202" --> Running
     Failed -- "not resumable: Start new run" --> Running
-    Approved --> Exit["Exit: task breakdown comes next (Day 5, not available yet)"]
+    Approved -- "Start new run" --> Running
+    Plan --> Exit["Exit: Day 5b suggestions and Day 6 dashboard (not available yet)"]
 ```
 
-Checkpoint 1: the user reviews the proposed blueprint and may swap choices; approving ends the run as *Blueprint approved*. No rejection action exists in v1 (the contract is approval only; see §7). The run is a background job: the user may leave the page and return; `GET /latest` restores the state and, if Running, the stream reopens. A paused run (awaiting review) waits indefinitely and survives an API restart.
+Checkpoint 1: the user reviews the proposed blueprint and may swap choices; approving continues the same run (Day 5a): ReqMapper breaks the work into tasks and assigns people within capacity. No rejection action exists in v1 (the contract is approval only; see §7). Checkpoint 2 (Day 5a): the run ends as *Plan ready* with plan version 1; the user reviews tasks, assignments and utilisation and may edit an estimate inline; each saved edit creates a new plan version, recalculated by the API with no model call. The run is a background job: the user may leave the page and return; `GET /latest` restores the state and, if Running, the stream reopens. A paused run (awaiting review) waits indefinitely and survives an API restart. A run approved before Day 5a is not continued: the user starts a new run.
 
 ## 3. Screen map
 
@@ -51,7 +64,7 @@ Checkpoint 1: the user reviews the proposed blueprint and may swap choices; appr
 |---|---|---|---|
 | Planning section of project detail | `/projects/:projectId` (existing, `features/projects/projects.routes.ts`) | `pages/project-detail-page/` (existing smart page; provides `planning-run.store`) | start, watch, review, approve, retry |
 
-No new route. The section shows one of five **states of the run**, each a presentational component under `features/projects/components/`: `planning-start-panel` (empty), `planning-run-panel` (Running, stale, failed), `blueprint-review` (awaiting review), `blueprint-summary` (approved, read-only), plus the swap dialog. Titles and the dialogs stay as in projects.md.
+No new route. The section shows one of six **states of the run**, each a presentational component under `features/projects/components/`: `planning-start-panel` (empty), `planning-run-panel` (Running, stale, failed), `blueprint-review` (awaiting review), `blueprint-summary` (older approved run, read-only), plus the swap dialog. Day 5a adds the sixth state, **Plan ready** (§5.8), built from `plan-summary`, `task-breakdown` (with the inline estimate editor) and `utilisation-summary`. The page also provides `plan.store`. Titles and the dialogs stay as in projects.md.
 
 ## 4. Errors and recovery
 
@@ -84,6 +97,18 @@ API messages are shown verbatim from ProblemDetails `detail` (ProblemDetails `er
 | Retry network or 5xx | Inline alert "Could not retry. Try again." | Retry |
 | Start new run `409` / `422` | as Start above | as above |
 | Run status `Completed` (4b runs) | Panel with heading "Older run": "This run was created before blueprint review existed." + "Start a new run." (no blueprint) | **Start new run** |
+| Day 5a: run status `BlueprintApproved` (approved before task planning) | Read-only approved blueprint (§5.6) with the note "This run was approved before task planning was available. Start a new run to get tasks." and the hint "A new run analyses your documents again." | **Start new run** |
+| Day 5a: Run `Failed` at `DecomposingTasks` (`TasksInvalid`) | Failure panel as §5.7 with `failure.message`; Retry re-runs only the task step | **Retry** (or Start new run when not resumable) |
+| Day 5a: `GET plan-versions/latest` network or 5xx | Error state "Could not load the plan" + "The ReqMapper API did not respond. Check that it is running, then try again." | **Try again** |
+| Day 5a: `GET plan-versions/latest` 404 `Plans.NoPlanYet` while status is `PlanReady` | Error state "The plan could not be found." + "Refresh status to check the run." | **Refresh status** |
+| Day 5a: Estimate `400` `Plans.EstimateOutOfRange` | Message under the hours field (API `detail`, or `errors.estimatedHours[0]`); editor stays open with the typed value | Fix the value, **Save**; or **Cancel** |
+| Day 5a: Estimate `400` `Plans.UnknownTask` | Inline alert above the table "This task is no longer in the plan. The latest plan is shown." (API message below); the plan reloads and the editor closes | Edit another task |
+| Day 5a: Estimate `409` `Plans.VersionStale` | Inline alert above the table "The plan changed while you were editing. Your change was not saved. The latest version is shown."; the plan reloads, the editor closes | Edit again on the latest version |
+| Day 5a: Estimate `404` `Plans.VersionNotFound` | Same alert as `409`; the plan reloads; if the reload also fails, the Error state above | Edit again / **Try again** / **Refresh status** |
+| Day 5a: Estimate `404` with any other problem code (e.g. the project is gone) | Inline alert (`role="alert"`) above the table "This project no longer exists. Your change was not saved." with the link **Back to projects**; the editor closes; no reload | **Back to projects** |
+| Day 5a: Estimate value is not a plain decimal (digits with an optional decimal point; no sign, no exponent; client check, no request) | Message under the hours field "Enter a number of hours."; editor stays open with the typed value | Fix the value, **Save**; or **Cancel** |
+| Day 5a: Estimate network or 5xx | Inline alert "Could not save the estimate. Your value is still here. Try again."; editor stays open | **Save** again, or Cancel |
+| Day 5a: Start new run from the plan view (Plan ready) or an older approved run: `404`, `409`, `422`, network or 5xx | Same behaviour and copy as Start above: `404` "This project no longer exists." + Back to projects; `409` API message, then `GET /latest` reloads and shows the active run; `422` API message; network or 5xx "Could not start planning. Try again." In the plan view the alert (`role="alert"`) sits in the alert area above the table and is described by the button | as Start above; **Start new run** again |
 
 ## 5. Screens
 
@@ -94,7 +119,7 @@ The section is a full-width **Planning** panel placed after the project header a
 ```
 +----------------------------------------------------------------------------------+
 | h2 Planning                                                                      |
-| [state area: one of 5.2 / 5.3 / 5.4 / 5.6 / 5.7]                                 |
+| [state area: one of 5.2 / 5.3 / 5.4 / 5.6 / 5.7 / 5.8]                               |
 +----------------------------------------------------------------------------------+
 | Documents + Add requirements (unchanged)                                         |
 +----------------------------------------------------------------------------------+
@@ -110,7 +135,10 @@ The section is a full-width **Planning** panel placed after the project header a
 | `blueprint-review` | presentational | choices (`TechChoice[]`), swaps draft, `busy`, `error` | `swapRequested` (layer), `swapUndone` (layer), `approveRequested` |
 | `blueprint-choice` | presentational | one `TechChoice`, pending swap or null | `swapRequested`, `swapUndone` |
 | `swap-choice-dialog` | presentational (uses `rm-dialog`) | layer, current technology, current origin, field errors | `swapSaved` (`ChoiceSwap` minus confirmation), `cancelled` |
-| `blueprint-summary` | presentational | choices (`TechChoice[]`), `approvedAt` | none |
+| `blueprint-summary` | presentational | choices (`TechChoice[]`), `approvedAt`; Day 5a: shown only for an older approved run | `startNewRequested` |
+| Day 5a: `plan-summary` | presentational, `features/projects/components/` | `number`, `createdAt`, `estimateChange` (`EstimateChange` or null), `totals` (`PlanTotals`), task titles for the change line (`tasks[].title`), `busy` (start in flight), `reloading` (plan reload in flight), `startError` | `startNewRequested` (the secondary **Start new run** button, §5.8) |
+| Day 5a: `task-breakdown` | presentational | tasks (`PlanTask[]`: `taskId`, `title`, `layer`, `skillName`, `minimumProficiency`, `estimatedHours`, `dependsOn`, `assignments`, `unassignedReason`), `maxTaskHours` (`policy.maxTaskHours`), `editingTaskId`, `saving`, `fieldError`, `focusTaskId`, `reloading` (plan reload in flight, §5.8), `versionNumber` (current plan `number`) | `editStarted` (taskId), `editCancelled`, `estimateSaved` (`{ taskId, estimatedHours }`) |
+| Day 5a: `utilisation-summary` | presentational | members (`MemberUtilisation[]`: `memberName`, `weeklyCapacity`, `leaveHours`, `availableHours`, `assignedHours`, `utilisationPercent`), `projectWeeks` | none |
 | `origin-tag`, `potential-gap-badge` | presentational, `shared/ui/` | `origin` (`OriginTag`); `potentialGap` (boolean) | none |
 | `rm-confirm-dialog`, `rm-processing-status`, `rm-progress-bar`, `rm-empty-state`, `rm-loading-state`, `rm-error-state`, `rm-status-message`, `rmButton` | existing, `shared/ui/` | as in design system | |
 
@@ -161,13 +189,15 @@ Stage list uses *Processing status*: Analysing (kind `running`, with chunk text 
 | Analysing | `status` Running, `stage` Analysing | as drawn |
 | Designing | `status` Running, `stage` DesigningBlueprint | Analysing done (check), Designing running, text "Designing technology blueprint…" |
 | Applying decision | `status` Running after Approve | heading "Applying your decision…", no stage list (stage `ApplyingDecision`, see §7.1) |
+| Decomposing tasks (Day 5a) | `status` Running, `stage` DecomposingTasks | list: "Blueprint approved" (done, check), "Breaking the work into tasks…" (running, text only, no bar), "Assigning people within capacity" (Waiting). Heading stays "Planning is running" |
+| Allocating capacity (Day 5a) | `status` Running, `stage` AllocatingCapacity | "Breaking the work into tasks" done, "Assigning people within capacity…" running (text only), no bar |
 | Live | stream open | "Live updates on." |
 | Reconnecting | stream dropped, retrying | last stage kept; line "Reconnecting…" (text, no alert, nothing announced) |
 | Lost | 3 failed reconnects | "Live progress lost. The run may still be going." + **Refresh status** |
 
 **Interactions**: leaving the page does not stop the run. Refresh status → busy "Refreshing…" → `GET /{runId}` and a new stream.
-**Keyboard and focus**: the only control is Refresh status (Tab). Focus never moves on stage changes. After Refresh, focus stays on the button; if it disappears (live again), focus moves to the panel heading.
-**Announcements** (polite region, `role="status"`, persistent): "Analysing documents." once when the run starts; "Designing the technology blueprint." on the stage change; "The blueprint is ready for your review." when status becomes AwaitingBlueprintReview; "Live progress lost." on Lost. Chunk counts are never announced; the progress bar has an accessible name "Analysis progress" and exposes its value.
+**Keyboard and focus**: the only control is Refresh status (Tab). Focus never moves on stage changes; the one exception is arrival at Plan ready, under the rule in §5.8. After Refresh, focus stays on the button; if it disappears (live again), focus moves to the panel heading.
+**Announcements** (polite region, `role="status"`, persistent): "Analysing documents." once when the run starts; "Designing the technology blueprint." on the stage change; "The blueprint is ready for your review." when status becomes AwaitingBlueprintReview; Day 5a: "Breaking the work into tasks." on DecomposingTasks, "Assigning people within capacity." on AllocatingCapacity, "Plan version 1 is ready." when status becomes PlanReady; "Live progress lost." on Lost. Chunk counts are never announced; the progress bar has an accessible name "Analysis progress" and exposes its value.
 **Responsive**: stage rows stack; at narrow the bar takes its own full-width line. No sideways scroll at 320 px.
 
 ### 5.4 Checkpoint 1: blueprint review (`status` AwaitingBlueprintReview)
@@ -214,13 +244,13 @@ Stage list uses *Processing status*: Analysing (kind `running`, with chunk text 
 | Approve error | §4 | inline alert above the button, `role="alert"`, focus stays on Approve |
 | No swaps | draft empty | count line hidden |
 
-**Interactions**: Swap → dialog → Save swap → (Mandated: confirm dialog) → choice shows pending swap, count updates. Undo swap → choice returns to its proposed state. Approve blueprint → `POST blueprint-decision` with the swaps → `202` → panel shows 5.3 "Applying your decision…" and reopens SSE → status BlueprintApproved → 5.5.
+**Interactions**: Swap → dialog → Save swap → (Mandated: confirm dialog) → choice shows pending swap, count updates. Undo swap → choice returns to its proposed state. Approve blueprint → `POST blueprint-decision` with the swaps → `202` → panel shows 5.3 "Applying your decision…" and reopens SSE → stages DecomposingTasks and AllocatingCapacity (5.3) → status PlanReady → 5.8. (Day 5a: the run no longer stops at BlueprintApproved.)
 
 **Keyboard and focus**: Tab: Approve blueprint → per choice: Evidence summary (if any), Swap/Edit/Undo. Evidence `<details>` toggles with Enter/Space. Dialog: focus trap, Escape cancels (ignored while busy). After Save swap or Cancel: focus returns to that choice's Swap/Edit button. After Undo swap: that choice's Swap button. After a failed Approve: focus stays on Approve. After a successful Approve: focus moves to the run panel heading. Announced politely: "Swap saved for {layer}.", "Swap undone for {layer}.", "{n} swaps pending." Not announced: evidence toggles.
 
 **Responsive**: wide: two-line rows (technology and chips on line one; skill, holders, rationale on line two); narrow: stacked, buttons equal width, Approve full width. Chips wrap, never truncate.
 
-**Copy**: heading "Review the technology blueprint"; intro "Check each choice. You can swap a technology before approving. Approving ends this run with an approved blueprint."; buttons **Approve blueprint**, **Swap {layer}**, **Edit swap**, **Undo swap**, **Save swap**; pending note "Holder count and gap are known after you approve."
+**Copy**: heading "Review the technology blueprint"; intro "Check each choice. You can swap a technology before approving. Approving continues the run: ReqMapper then breaks the work into tasks and assigns people."; buttons **Approve blueprint**, **Swap {layer}**, **Edit swap**, **Undo swap**, **Save swap**; pending note "Holder count and gap are known after you approve."
 
 ### 5.5 Origin tag chip and Potential gap badge (shared patterns)
 
@@ -235,13 +265,17 @@ Stage list uses *Processing status*: Analysing (kind `running`, with chunk text 
 
 - **Potential gap badge**: same shape, `--color-status-gap` (= `--color-status-warning`, 5.3:1 / 8.6:1 on `--color-surface`; 4.5:1 / 7.5:1 on `--color-surface-muted`), warning icon and the text "Potential gap" in `--color-text`. Shown only when the API's `potentialGap` is true. The tag text carries the meaning; colour only repeats it. Accessible text of the chip equals its visible text. Not focusable. Implementations: `shared/ui/origin-tag/`, `shared/ui/potential-gap-badge/`.
 
-### 5.6 Blueprint approved (`status` BlueprintApproved)
+### 5.6 Older approved run (`status` BlueprintApproved; Day 5a changes marked)
+
+Day 5a: only runs approved before task planning reach this state. They are not continued. The note replaces "Task breakdown comes next" and **Start new run** is the primary action.
 
 ```
 +----------------------------------------------------------------------+
 | h2 Planning                                                          |
 | h3 Blueprint approved   (approved {approvedAt, d MMM y, HH:mm})      |
-| (i) Task breakdown comes next. It is not available yet.              |
+| (i) This run was approved before task planning was available.        |
+|     Start a new run to get tasks. A new run analyses your documents  |
+|     again.                                          [Start new run]  |
 |----------------------------------------------------------------------|
 | ul "Approved technology choices" (read-only, same rows as 5.4)       |
 |  Hosting   AWS   [Pool-Aligned]  Skill: AWS  Pool holders: 1         |
@@ -250,14 +284,99 @@ Stage list uses *Processing status*: Analysing (kind `running`, with chunk text 
 +----------------------------------------------------------------------+
 ```
 
-Same row layout as review, with no buttons. A replaced choice shows "replaces {replaces.technology} ({replaces.origin})" and, when `replaces.origin` is Mandated, the extra text "Mandated swap confirmed" when `mandatedSwapConfirmed` is true. Recalculated tag, holder count and gap are shown as the API returns them. No "Start task breakdown" button (do not fake it). A secondary **Start new run** is allowed (its `409`/`422` per §4).
+Same row layout as review, with no buttons. A replaced choice shows "replaces {replaces.technology} ({replaces.origin})" and, when `replaces.origin` is Mandated, the extra text "Mandated swap confirmed" when `mandatedSwapConfirmed` is true. Recalculated tag, holder count and gap are shown as the API returns them. No "Start task breakdown" button (do not fake it). **Start new run** sits in the note (its `409`/`422` per §4); busy "Starting…"; on `202` focus moves to the run panel heading.
 
 | State | When | What is shown |
 |---|---|---|
 | Loading / Error | `GET /blueprint` | as 5.4 |
 | Populated | BlueprintApproved | as drawn |
 
-**Keyboard and focus**: Tab: Start new run → evidence summaries. On arrival from Applying, focus on the `h3` "Blueprint approved" (`tabindex="-1"`), announced politely: "Blueprint approved." **Copy**: "Task breakdown comes next. It is not available yet."
+**Keyboard and focus**: Tab: Start new run → evidence summaries. This state is only reached by loading the page (a run approved before Day 5a), so focus does not move on arrival. Approving a blueprint no longer ends here: Approve → focus on the run panel heading (§5.4); the run goes on to Plan ready (§5.8). **Copy**: "This run was approved before task planning was available. Start a new run to get tasks." and "A new run analyses your documents again."
+
+### 5.8 Plan ready: plan version, task breakdown, utilisation (Day 5a, `status` PlanReady)
+
+Shown in the Planning panel when `status` is `PlanReady`. The page loads `GET plan-versions/latest`. Out of scope: Resource Matcher explanations and suggestions (Day 5b), dashboard (Day 6). Unassigned tasks show the reason only, no recommendation.
+
+```
++----------------------------------------------------------------------------------+
+| h2 Planning                                                                      |
+| h3 Plan version 2   Created {createdAt, d MMM y, HH:mm}      [Start new run]    |
+| Changed estimate of "Build login form" from 40 h to 24 h.   (only when edited)   |
+| Estimated 420 h   Assigned 380 h   Unassigned 40 h (1 task)                      |
+| (!) 1 task is unassigned. See the table.        (only when unassignedTaskCount>0)|
+|----------------------------------------------------------------------------------|
+| [alert area: save / conflict messages, role="alert"]                             |
+| h4 Tasks     table caption "Task breakdown, plan version 2"                      |
+| ID | Task (layer)        | Skill, level | Depends on      | Hours | Assigned to  | Edit|
+| T1 | Login form          | Angular, 3+  | None            | 24 h  | Asha 24 h    |[Edit]|
+|    | Frontend            |              |                 |       |              |     |
+| T2 | Payments API        | C#, 4+       | T1 Login form   | 60 h  | Ben 30 h     |[Edit]|
+|    | Backend   [Split]   |              |                 |       | Chen 30 h    |     |
+| T3 | Data migration      | SQL, 3+      | T2 Payments API | 40 h  | (!) Unassigned|[Edit]|
+|    | Data                |              |            |       | No qualified |     |
+|    |                     |              |            |       | person in the|     |
+|    |                     |              |            |       | pool         |     |
+|----------------------------------------------------------------------------------|
+| h4 People and utilisation  (list, one row per member)                            |
+| Asha     Weekly 40 h  Leave 0 h  Available 256 h  Assigned 200 h of 256 h  78.1% |
+|          [=======-----] (bar, named "Asha utilisation")                          |
++----------------------------------------------------------------------------------+
+```
+
+Edit mode on a row (one row at a time; the Hours cell is replaced):
+
+```
+| T1 | Login form | Angular, 3+ | none | Hours [ 24 ] h  [Save] [Cancel] | ... |
+|    |            |             |      | Enter hours above 0, up to 400. |     |
+|    |            |             |      | (error text under the field)    |     |
+```
+
+**Regions** (reading order): plan heading and version, with the **Start new run** button at the end of the heading row; change line; totals and the unassigned notice; alert area; task table; people and utilisation. The summary shows the API's `totals` and `number` as given.
+
+**Start new run (Day 5a)**: a secondary `rmButton` (not the primary style; the plan is the page's main content) in the heading row of `plan-summary`, right-aligned at 600 px and wider; below 600 px it sits under the heading, full width. Label **Start new run**, busy **Starting…**. It reuses the same `startNewRun()` store call and `POST planning-runs` as Start planning and the older-run panels (§5.2, §5.6, §5.7), with the §4 `404`, `409`, `422` and network errors and copy. It starts a new run on the project's documents; the plan shown stays unchanged until the new run reaches Plan ready. Hint text under the heading row, always visible: "A new run analyses your documents again." While a plan reload is in flight (see Loading) the button is `aria-disabled`. On `202` the store reconnects SSE, the panel moves to 5.3 and focus moves to the run panel heading (`h3`, `tabindex="-1"`). On an error focus stays on the button; the alert is `role="alert"`, in the alert area, and described by the button (`aria-describedby`). On `409` the panel reloads `GET /latest` and focus moves to the run panel heading (the active run is shown).
+
+**Task row shows**: `taskId`; `title`; `layer`; `skillName` with "level {minimumProficiency}+" (read as "minimum level 3"); "Depends on" one line per `dependsOn` entry as "{taskId} {title}", e.g. "T1 Login form", the title taken from `tasks[].title` of the same plan version (text "None" when empty; if an ID is not in `tasks`, the ID alone; display lookup only); `estimatedHours` as "{n} h", never rounded; assigned people: one line per `assignments` entry "{memberName} {hours} h" (`memberName` null shows "Former member"). A task with more than one assignment also shows the text chip "Split" (icon + text, same chip shape as §5.5). A task with `unassignedReason` shows a warning icon, the word **Unassigned** and the reason text; no button, no advice:
+
+| `unassignedReason` | Text |
+|---|---|
+| `NoQualifiedMember` | No qualified person in the pool |
+| `InsufficientCapacity` | Not enough available hours |
+
+**People row shows**: `memberName` ("Former member" if null), "Weekly {weeklyCapacity} h", "Leave {leaveHours} h", "Available {availableHours} h", "Assigned {assignedHours} of {availableHours} h", "{utilisationPercent}%" as text, and a bar (existing `rm-progress-bar`, value `assignedHours`, max `availableHours`, accessible name "{memberName} utilisation"). With `availableHours` 0 there is no bar and the text "No available hours". The UI adds no overload colour or rule: it shows what the API returns.
+
+**Components**: see §5.1 (`plan-summary`, `task-breakdown`, `utilisation-summary`). The page (`project-detail-page`) holds `plan.store` (version, load state, `editingTaskId`, saving, field error, alert) and calls `loadLatest()`, `changeEstimate(taskId, hours)`. Reused: `rm-error-state`, `rm-loading-state`, `rm-empty-state`, `rm-status-message`, inline alert, data table, form field, `rm-progress-bar`, `rmButton`. No new colour token.
+
+| State | When | What is shown |
+|---|---|---|
+| Loading | `GET latest` in flight (first load) | loading state "Loading the plan…" |
+| Reloading | `GET latest` in flight after a conflict | the previous plan stays at full strength (no reduced opacity, no overlay); a text cue "Updating the plan…" appears next to the plan heading; the plan region has `aria-busy="true"`; Edit and Start new run buttons are `aria-disabled`. The cue is not announced (the result is: "Plan version {number} loaded.") |
+| Error | §4 | "Could not load the plan" + Try again |
+| Empty tasks | `tasks` is empty | `rm-empty-state` "This plan has no tasks." + hint "Use Start new run above." (the button in the plan heading row; not expected; guards the table) |
+| Empty people | `members` is empty | "No people in the resource pool." + "Add people to the resource pool, then use Start new run." (the button in the plan heading row; tasks show Unassigned) |
+| Populated | version loaded | wireframe |
+| Editing | a row's Edit pressed | Hours cell becomes a number field prefilled with `estimatedHours`, Save and Cancel; other Edit buttons stay active (opening one closes the first, discarding its draft) |
+| Saving | `POST estimate-changes` in flight | field and Cancel `aria-disabled`, Save busy "Saving…"; table not replaced yet |
+| Validation error (client) | the typed value is not a plain decimal: digits with an optional decimal point, no sign, no exponent (including empty) | no request; "Enter a number of hours." under the field, field `aria-invalid="true"`, editor open, focus back in the field |
+| Validation error (400) | `Plans.EstimateOutOfRange` | the API message under the field, field `aria-invalid="true"`, editor open, focus back in the field |
+| Conflict (409) | `Plans.VersionStale` | alert in the alert area, latest version loaded, editor closed |
+| Not found (404) | `Plans.VersionNotFound`: as 409. Any other code (project gone): alert "This project no longer exists. Your change was not saved." + Back to projects, editor closed | §4 |
+| Starting new run | Start new run pressed, `POST` in flight | button busy "Starting…", `aria-disabled`; errors per §4 |
+| Saved (201) | new version returned | table, totals, people and heading replaced by the new version; change line shown; announced |
+
+**Interactions**:
+- Edit on a row → editor opens in that row, field focused and its text selected → `editStarted(taskId)`.
+- Save (or Enter in the field) → `estimateSaved({ taskId, estimatedHours })` → page `changeEstimate` → `201` → the new version replaces the old. The API recalculates assignments, so rows can change; the UI never recalculates.
+- Cancel (or Escape) → editor closes, value discarded, no request.
+- The hours field is a number field with step 0.01; the "up to {policy.maxTaskHours}" hint is text only. **Client validation checks one thing only: that the typed value is a plain decimal number (digits with an optional decimal point; no sign, no exponent).** Anything else, including an empty field, sends no request and shows "Enter a number of hours." under the field. All other rules (positive, the maximum, two-decimal precision) are **not** checked in the UI; they come from the API's 400 message (`detail`, or `errors.estimatedHours[0]`), shown verbatim under the field. Nothing is rounded in the UI.
+- A client parse error and an API 400 are handled the same way: message under the field, `aria-invalid="true"`, field `aria-describedby` set to the hint and the message, focus returns to the hours field (see Keyboard and focus).
+- Unchanged value: Save is still sent; the API answers (no client rule).
+- Start new run → `startNewRequested` → page `startNewRun()` (§5.8 Start new run).
+
+**Keyboard and focus**: Tab order: plan heading (not a tab stop) → **Start new run** → table (Edit buttons, one per row, in row order) → (in edit mode: field → Save → Cancel) → people list (no controls). In the card layout (below 960 px) the order is the same, card by card. Each Edit button has an accessible name "Edit estimate for {taskId} {title}"; Save "Save estimate for {taskId}"; Cancel "Cancel editing {taskId}". The hours field has a visible label "Hours" tied to the row (`aria-label` "Estimated hours for {taskId} {title}") and `aria-describedby` that always includes the hint and, when present, the error message element (so a screen reader reads the message when the field gets focus). Enter saves, Escape cancels (ignored while saving). Focus after: Edit pressed → hours field; Cancel/Escape → that row's Edit button; 201 → that task's Edit button in the new table (matched by `taskId`); **client parse error or API 400 → focus returns to the hours field** (from Save or Enter; the field is re-enabled first after a 400), where the message is read through `aria-describedby`; 409 and `UnknownTask` → the alert is `role="alert"`, and once the reload succeeds focus moves to the plan heading (`h3`, `tabindex="-1"`) so the user reads the alert first, then to Tab on; **if the reload after a 409 fails, focus moves to the error state** ("Could not load the plan", its heading `tabindex="-1"`) so Try again is next in Tab order; 404 other than `VersionNotFound` → focus moves to the **Back to projects** link in the alert; network error → stays on Save. **Arrival at Plan ready**: when the run reaches `PlanReady` during the visit (SSE event), focus moves to the `h3` "Plan version 1" only if focus is on the page body or inside the Planning section; if the user is elsewhere (for example in the Add requirements form) focus is not moved and the polite announcement alone tells them. On initial page load focus is not moved. Approve → run panel heading is unchanged (§5.4). Live region (polite, persistent `role="status"`): "Estimate saved. Now plan version {number}. Assignments were recalculated." and "Plan version {number} loaded." after a conflict reload. Field errors are linked and not announced twice. Sticky headers or the dialog-free editor never obscure the focused field (scroll margin on rows).
+
+**Responsive**: from 960 px up: the table as drawn. **Below 960 px (medium and narrow): the card layout**; there is no merged-column table. Each task is a card (label: value pairs, `dl`) in one column, with the editor inside the card; no sideways scroll at 320 px (no table that needs horizontal scrolling). Below 960 px the table's header row is visually hidden but kept for assistive technology, and every value keeps its label. From 600 to 959 px Edit keeps its natural width and Save and Cancel sit side by side; below 600 px Edit is full width, Save and Cancel are equal width, **Start new run** is full width under the heading, and people rows stack with the bar on its own line. The people list keeps one row per member from 600 px up.
+
+**Copy**: heading "Plan version {number}"; "Created {createdAt}"; change line "Changed the estimate of "{title}" from {fromHours} h to {toHours} h."; totals "Estimated {estimatedHours} h", "Assigned {assignedHours} h", "Unassigned {unassignedHours} h ({unassignedTaskCount} tasks)"; notice "{unassignedTaskCount} tasks are unassigned. See the table." (singular "1 task is unassigned."); "Unassigned" with the reason text; "Split"; "Former member"; buttons **Edit**, **Save**, **Cancel**, busy **Saving…**; field hint "Enter hours above 0, up to {policy.maxTaskHours}."; conflict "The plan changed while you were editing. Your change was not saved. The latest version is shown."; save error "Could not save the estimate. Your value is still here. Try again."; section headings "Tasks" and "People and utilisation"; leave "Leave 0 h"; button **Start new run** (busy **Starting…**) with the hint "A new run analyses your documents again."; reload cue "Updating the plan…"; client error "Enter a number of hours."; project gone on save "This project no longer exists. Your change was not saved." with the link "Back to projects"; empty-tasks hint "Use Start new run above."; empty-people text "No people in the resource pool." + "Add people to the resource pool, then use Start new run." (the plan states in the Empty rows above use these strings).
 
 ### 5.7 Failed run
 
@@ -286,7 +405,19 @@ The error icon and heading carry the failure; `--color-danger` repeats it. Retry
 - [ ] Review: choices render in API order; each shows layer, technology, origin chip text, skill, holder count, rationale and evidence with document name and location; Potential gap badge only when `potentialGap`.
 - [ ] Review: a swap needs both fields, one per layer; a Mandated swap opens the confirm dialog (initial focus Cancel) and only then is added; pending swaps show "Holder count and gap are known after you approve."
 - [ ] Review: Approve sends the swaps; each 400 and 409 in §4 shows its message and a way forward; no dead end.
-- [ ] Approved: read-only list, "replaces {technology} ({origin})", Day 5 note, no task breakdown action.
+- [ ] Older approved run (5.6): read-only list, "replaces {technology} ({origin})", the note "This run was approved before task planning was available. Start a new run to get tasks.", Start new run works, no task breakdown action.
+- [ ] Day 5a run panel: DecomposingTasks and AllocatingCapacity show the specified rows (text only, no bar) and announce the specified polite messages once; the approve flow continues to the plan without stopping at "Blueprint approved".
+- [ ] Day 5a plan view: Loading, Reloading (after an estimate conflict only), Error, Empty tasks, Empty people, Populated, Editing, Saving, client error, 400, 404 (both kinds), 409 each render with the §5.8 copy.
+- [ ] Day 5a plan view: a secondary **Start new run** button sits in the plan heading row, is first in Tab order, reuses `startNewRun()` with the §4 start errors, keeps focus on the button on error, and moves focus to the run panel heading on `202`.
+- [ ] Day 5a plan view: during a reload the plan is not dimmed (no opacity rule); the text cue "Updating the plan…" and `aria-busy` are present.
+- [ ] Day 5a task table: "Depends on" shows "{taskId} {title}" per entry (e.g. "T1 Login form"), looked up from the same plan's tasks.
+- [ ] Day 5a plan view: version number, change line, totals, per-person available, assigned, leave and `utilisationPercent` are shown as the API returns them; no hours, percentage, split decision or overload is computed in components (counting `assignments` entries for the "Split" chip is the only derivation).
+- [ ] Day 5a task table: unassigned tasks show the icon, the word "Unassigned" and the reason text, with no recommendation or action; split tasks show every person with hours and the "Split" text chip; `memberName` null shows "Former member".
+- [ ] Day 5a estimate edit: Edit, Save, Cancel and Enter/Escape work from the keyboard; focus goes to the field on open, to the same row's Edit button after Save or Cancel, returns to the field on a client parse error or a 400, goes to the plan heading on 409 (to the error state if the reload fails) and to the Back to projects link on a project-gone 404; the client checks only that the value parses as a number ("Enter a number of hours."); the message (client or 400) is under the field, linked with `aria-describedby`, `aria-invalid` set.
+- [ ] Day 5a focus on arrival: after Approve focus is on the run panel heading; at Plan ready focus moves to the plan heading only if it was on the body or inside the Planning section.
+- [ ] Day 5a estimate edit: the saved version and conflict reload are announced in the polite region; the 409 and network alerts are `role="alert"`.
+- [ ] Day 5a plan view: unassigned and error status shown by text or icon as well as colour; each person's bar has an accessible name and text values beside it; targets at least 24 by 24 px.
+- [ ] Day 5a plan view: templates and SCSS give the table from 960 px up and stacked cards below 960 px (no merged-column table), no sideways scroll at 320 px. Judged by `ux-review` from the code.
 - [ ] Failed: `failure.message` shown; Retry only when `canRetry`; otherwise "This run cannot be resumed. Start a new run." and Start new run; Retry 409s handled.
 - [ ] Origin, gap and failure are shown by text or icon as well as colour; chips meet 4.5:1 text, 3:1 icon.
 - [ ] Every control is reachable and operable with the keyboard; focus after dialogs, Approve, Retry and Start is as specified; focus is visible and not obscured; targets at least 24 by 24 px.
@@ -301,4 +432,15 @@ The error icon and heading carry the failure; `--color-danger` repeats it. Retry
 4. **Decided by the user: approve only, no reject.** The user can swap and approve, or start a new run. The legacy (Completed) run panel heading is "Older run". The Start planning error is linked to the button with `aria-describedby`.
 5. **Mandated confirmation**: designed as the confirm dialog only (`mandatedSwapConfirmed` true after it). Confirm.
 6. **Plan Open 1/2** (new run while paused; pending count after approval): designed per the recommended answers (yes; pending text).
-7. **Tokens for frontend-dev**: define `--color-tag-mandated`, `--color-tag-preferred`, `--color-tag-pool-aligned`, `--color-tag-recommended`, `--color-status-gap` in `styles.scss` as aliases listed in §5.5 (no new hex; contrast inherited). New shared components: `origin-tag`, `potential-gap-badge`.
+7. **Day 5a decisions (approved at Gate 1; Start new run on the plan view and the 960 px card breakpoint approved by the user)**: each estimate edit creates a new plan version and the current number is shown (plan Open 3); leave is 0 h for now and shown as "Leave 0 h" (Open 1); runs approved before Day 5a are not continued, the user starts a new run (Open 2).
+8. **Day 5a contract gaps** (the plan is not edited):
+   - `utilisationPercent` when `availableHours` is 0 (null, 0 or missing?). The design shows "No available hours" and omits the bar and percentage; the contract should say which value.
+   - No explicit "split" flag on a task. The design shows the "Split" chip when `assignments` has more than one entry. Add `isSplit` if the team prefers the API to decide.
+   - `basedOnVersionId` is a GUID only, so the UI cannot show "based on version n". The design shows only the current number and the `estimateChange` line.
+   - `409 Plans.VersionStale` and `404` carry no latest version; the UI reloads `GET latest` after them (assumed).
+   - `PlanReady` run response has no `versionId` or `number`; the UI loads `latest`. Fine if intended.
+   - Resolved: dependency labels show the ID plus the title of that task from the same plan's `tasks` (no contract change).
+   - Existing Day 4 gap 3 (bar max) also applies to the utilisation bar (`assignedHours`, `availableHours`).
+   - Version history and "reject" are not in the contract; not designed.
+9. **Out of scope**: Resource Matcher explanations and suggestions (Day 5b), dashboard (Day 6), leave entry (Day 7).
+10. **Tokens for frontend-dev**: define `--color-tag-mandated`, `--color-tag-preferred`, `--color-tag-pool-aligned`, `--color-tag-recommended`, `--color-status-gap` in `styles.scss` as aliases listed in §5.5 (no new hex; contrast inherited). New shared components: `origin-tag`, `potential-gap-badge`.

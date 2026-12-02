@@ -1,3 +1,4 @@
+using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Ownership;
@@ -24,6 +25,15 @@ internal static class PlanningData
         new TechChoice("Database", "PostgreSQL", "PostgreSQL", "POSTGRESQL", OriginTag.Mandated, 2, false, "Mandated.", Digest.Evidence, null),
         new TechChoice("Backend", "Go", "Go", "GO", OriginTag.Recommended, 0, true, "Chosen.", [], new ReplacedChoice("ASP.NET Core", OriginTag.PoolAligned, false)),
     ]);
+
+    /// <summary>A plan with one task that nobody can do, so it needs no pool.</summary>
+    public static PlanProposal Proposal { get; } = new(
+        Blueprint,
+        [new PlanTask("T1", "Build invoices", "Backend", "Go", "GO", 3, 20m, [])],
+        new AllocationResult([], [new UnassignedTask("T1", UnassignedReason.NoQualifiedMember)], []),
+        new PoolAvailability([], []),
+        new AllocationPolicy(0.8m, 4m, 400m),
+        8);
 
     public static PlanningRun Run(UserId owner, ProjectId projectId, params DocumentId[] documentIds) =>
         Run(owner, projectId, 1, documentIds);

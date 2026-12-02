@@ -1,0 +1,89 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.Extensions.AI;
+using ReqMapper.Agents.Abstractions;
+using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Agents.SolutionArchitect;
+using ReqMapper.Agents.Prompts;
+using ReqMapper.Agents.Tasks;
+using ReqMapper.Agents.Tools;
+
+namespace ReqMapper.Agents.Agents.TaskDecomposer;
+
+/// <summary>
+/// Builds the Task Decomposer's model call and runs it through <see cref="AgentStepRunner"/>. The system prompt carries
+/// no document text. The approved blueprint and the digest travel as JSON inside delimited blocks of the user message;
+/// JSON escaping keeps a quote from closing a block. The agent gets the vocabulary and graph tools, and nothing else.
+/// </summary>
+internal sealed class TaskDecomposerStep(PromptLibrary prompts, AgentStepRunner runner)
+{
+    private const string BlueprintBlockName = "approved_blueprint";
+    private const string DigestBlockName = "requirements_digest";
+    private const string ErrorsBlockName = "verification_errors";
+
+    /// <summary>
+    /// Asks the model for a task breakdown. <paramref name="previousErrors"/> is empty on the first round; on the repair
+    /// round it lists what the verifier found wrong. Client exceptions propagate to the caller, who owns them.
+    /// </summary>
+    public Task<AgentStepResult<TaskBreakdownProposal>> ProposeAsync(
+        IChatClient client,
+        TechBlueprint blueprint,
+        RequirementsDigest digest,
+        SkillVocabulary vocabulary,
+        AllocationPolicy policy,
+        IReadOnlyList<string> previousErrors,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(blueprint);
+        ArgumentNullException.ThrowIfNull(digest);
+        ArgumentNullException.ThrowIfNull(vocabulary);
+        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(previousErrors);
+
+        AgentStep<TaskBreakdownProposal> step = new(
+            AgentNames.TaskDecomposer,
+            client,
+            Instructions(policy),
+            UserMessage(blueprint, digest, previousErrors),
+            AgentsJsonContext.Default.TaskBreakdownProposal)
+        {
+            Tools = [ListSkillVocabularyTool.Create(vocabulary), ValidateTaskGraphTool.Create()],
+        };
+
+        return runner.RunAsync(step, cancellationToken);
+    }
+
+    private string Instructions(AllocationPolicy policy) =>
+        prompts.Render(
+            AgentNames.TaskDecomposer,
+            new Dictionary<string, string>
+            {
+                ["max_tasks"] = Text(TaskBreakdownVerifier.MaxTasks),
+                ["max_title_characters"] = Text(TaskBreakdownVerifier.MaxTitleLength),
+                ["min_proficiency"] = Text(TaskBreakdownVerifier.MinProficiency),
+                ["max_proficiency"] = Text(TaskBreakdownVerifier.MaxProficiency),
+                ["max_task_hours"] = policy.MaxTaskHours.ToString(CultureInfo.InvariantCulture),
+                ["max_decimals"] = Text(TaskBreakdownVerifier.MaxHourDecimals),
+            });
+
+    internal static string UserMessage(TechBlueprint blueprint, RequirementsDigest digest, IReadOnlyList<string> previousErrors)
+    {
+        string message =
+            Block(BlueprintBlockName, JsonSerializer.Serialize(View(blueprint), AgentsJsonContext.Default.DecomposerBlueprint))
+            + Environment.NewLine
+            + Block(DigestBlockName, JsonSerializer.Serialize(SolutionArchitectStep.View(digest), AgentsJsonContext.Default.ArchitectDigest));
+
+        return previousErrors.Count == 0
+            ? message
+            : message + Environment.NewLine + Block(ErrorsBlockName, JsonSerializer.Serialize(previousErrors.ToArray(), AgentsJsonContext.Default.StringArray));
+    }
+
+    private static DecomposerBlueprint View(TechBlueprint blueprint) =>
+        new([.. blueprint.Choices.Select(choice => new DecomposerLayer(choice.Layer, choice.Technology, choice.SkillName))]);
+
+    private static string Text(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static string Block(string name, string json) =>
+        $"<{name}>{Environment.NewLine}{json}{Environment.NewLine}</{name}>";
+}

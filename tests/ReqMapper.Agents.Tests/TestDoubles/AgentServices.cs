@@ -25,8 +25,9 @@ internal static class AgentServices
     }
 
     /// <summary>
-    /// A host that can run the planning workflow. The analyst and the architect are registered under their own names and
-    /// there is no default client, so an agent without a model reports it. The architect defaults to a valid fake.
+    /// A host that can run the planning workflow. The analyst, the architect and the decomposer are registered under their
+    /// own names and there is no default client, so an agent without a model reports it. The architect and the decomposer
+    /// default to valid fakes.
     /// </summary>
     public static ServiceProvider Planning(
         IChatClient? analyst,
@@ -34,7 +35,9 @@ internal static class AgentServices
         InMemoryCheckpointStore store,
         IChatClient? architect = null,
         bool architectConfigured = true,
-        IResourcePoolSource? pool = null)
+        IResourcePoolSource? pool = null,
+        IChatClient? decomposer = null,
+        bool decomposerConfigured = true)
     {
         ServiceCollection services = Host();
         services.AddSingleton(source);
@@ -49,6 +52,12 @@ internal static class AgentServices
         if (architectConfigured)
         {
             services.AddKeyedSingleton(AgentNames.SolutionArchitect, architect ?? new ArchitectChatClient());
+        }
+
+        if (decomposerConfigured)
+        {
+            services.AddKeyedSingleton(
+                AgentNames.TaskDecomposer, decomposer ?? new ArchitectChatClient { DefaultAnswer = TaskBreakdownAnswers.Valid });
         }
 
         services.AddReqMapperAgents();

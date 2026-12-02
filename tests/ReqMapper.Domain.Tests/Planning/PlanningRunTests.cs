@@ -109,7 +109,7 @@ public sealed class PlanningRunTests
     public void Progress_of_a_finished_run_is_a_conflict_and_changes_nothing()
     {
         PlanningRun run = Start();
-        run.ApproveBlueprint(_later);
+        run.CompletePlan(_later);
 
         Result result = run.RecordProgress(PlanningRunStage.Analysing, 1, 2, _later.AddMinutes(1));
 
@@ -145,7 +145,7 @@ public sealed class PlanningRunTests
 
     [Theory]
     [InlineData(PlanningRunStatus.Running)]
-    [InlineData(PlanningRunStatus.BlueprintApproved)]
+    [InlineData(PlanningRunStatus.PlanReady)]
     [InlineData(PlanningRunStatus.Failed)]
     public void Only_a_run_that_waits_for_the_review_resumes_after_it(PlanningRunStatus status)
     {
@@ -158,14 +158,14 @@ public sealed class PlanningRunTests
     }
 
     [Fact]
-    public void A_running_run_is_approved()
+    public void A_running_run_completes_its_plan()
     {
         PlanningRun run = Start();
 
-        Result result = run.ApproveBlueprint(_later);
+        Result result = run.CompletePlan(_later);
 
         result.IsSuccess.ShouldBeTrue();
-        run.Status.ShouldBe(PlanningRunStatus.BlueprintApproved);
+        run.Status.ShouldBe(PlanningRunStatus.PlanReady);
         run.UpdatedAt.ShouldBe(_later);
     }
 
@@ -232,18 +232,18 @@ public sealed class PlanningRunTests
 
     [Theory]
     [InlineData(PlanningRunStatus.AwaitingBlueprintReview)]
-    [InlineData(PlanningRunStatus.BlueprintApproved)]
+    [InlineData(PlanningRunStatus.PlanReady)]
     [InlineData(PlanningRunStatus.Failed)]
-    public void A_run_that_is_not_running_cannot_pause_approve_fail_or_resume(PlanningRunStatus status)
+    public void A_run_that_is_not_running_cannot_pause_complete_fail_or_resume(PlanningRunStatus status)
     {
         PlanningRun run = In(status);
 
         Result pause = run.AwaitBlueprintReview(_later);
-        Result approve = run.ApproveBlueprint(_later);
+        Result complete = run.CompletePlan(_later);
         Result fail = run.Fail("Unexpected", "message", _later);
         Result resume = run.BeginResume(MaxResumeAttempts, _later);
 
-        foreach (Result result in new[] { pause, approve, fail, resume })
+        foreach (Result result in new[] { pause, complete, fail, resume })
         {
             result.Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.Conflict);
         }
@@ -340,7 +340,7 @@ public sealed class PlanningRunTests
     [Theory]
     [InlineData(PlanningRunStatus.Running)]
     [InlineData(PlanningRunStatus.AwaitingBlueprintReview)]
-    [InlineData(PlanningRunStatus.BlueprintApproved)]
+    [InlineData(PlanningRunStatus.PlanReady)]
     public void A_retry_is_offered_only_for_a_failed_run(PlanningRunStatus status)
     {
         PlanningRun run = In(status);
@@ -388,9 +388,9 @@ public sealed class PlanningRunTests
         {
             run.AwaitBlueprintReview(_now);
         }
-        else if (status == PlanningRunStatus.BlueprintApproved)
+        else if (status == PlanningRunStatus.PlanReady)
         {
-            run.ApproveBlueprint(_now);
+            run.CompletePlan(_now);
         }
         else if (status == PlanningRunStatus.Failed)
         {

@@ -5,10 +5,23 @@ import { type OriginTag } from '../../../shared/ui/origin-tag/origin-tag';
 export type { OriginTag };
 
 export type PlanningRunStatus =
-  'Running' | 'AwaitingBlueprintReview' | 'BlueprintApproved' | 'Failed' | 'Completed';
+  | 'Running'
+  | 'AwaitingBlueprintReview'
+  | 'BlueprintApproved'
+  | 'PlanReady'
+  | 'Failed'
+  | 'Completed';
 
-/** `ApplyingDecision` is the stage after the user approved the blueprint. */
-export type PlanningStage = 'Analysing' | 'DesigningBlueprint' | 'ApplyingDecision';
+/**
+ * `ApplyingDecision` is the stage after the user approved the blueprint; then the run breaks the
+ * work into tasks (`DecomposingTasks`) and assigns them (`AllocatingCapacity`).
+ */
+export type PlanningStage =
+  | 'Analysing'
+  | 'DesigningBlueprint'
+  | 'ApplyingDecision'
+  | 'DecomposingTasks'
+  | 'AllocatingCapacity';
 
 /** Why a run failed: a stable code and the message to show as is. */
 export interface PlanningFailure {

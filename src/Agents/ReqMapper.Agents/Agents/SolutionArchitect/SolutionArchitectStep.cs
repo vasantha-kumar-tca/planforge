@@ -66,7 +66,8 @@ internal sealed class SolutionArchitectStep(PromptLibrary prompts, AgentStepRunn
             : message + Environment.NewLine + Block(ErrorsBlockName, JsonSerializer.Serialize(previousErrors.ToArray(), AgentsJsonContext.Default.StringArray));
     }
 
-    private static ArchitectDigest View(RequirementsDigest digest) =>
+    /// <summary>The digest as plain data for a user message. The Task Decomposer reads the same view.</summary>
+    internal static ArchitectDigest View(RequirementsDigest digest) =>
         new(
             [.. digest.Capabilities.Select(capability => new ArchitectCapability(capability.Name, capability.Statement))],
             [

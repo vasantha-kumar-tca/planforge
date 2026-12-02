@@ -5,4 +5,10 @@ namespace ReqMapper.Agents.Abstractions.Planning;
 /// <param name="Project">The project and the documents to read.</param>
 /// <param name="ProjectWeeks">The project's length in weeks.</param>
 /// <param name="MapParallelism">How many chunks may be analysed at the same time. It is fixed for the run.</param>
-public sealed record StartPlanning(PlanningRunId RunId, ProjectRef Project, int ProjectWeeks, int MapParallelism);
+/// <param name="Policy">The limits the allocator works within.</param>
+public sealed record StartPlanning(
+    PlanningRunId RunId,
+    ProjectRef Project,
+    int ProjectWeeks,
+    int MapParallelism,
+    AllocationPolicy Policy);

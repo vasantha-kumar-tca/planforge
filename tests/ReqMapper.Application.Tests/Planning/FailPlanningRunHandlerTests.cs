@@ -32,7 +32,7 @@ public sealed class FailPlanningRunHandlerTests
     public async Task A_run_that_is_not_running_cannot_be_failed()
     {
         PlanningRun run = PlanningRunBuilder.Running();
-        run.ApproveBlueprint(DateTimeOffset.UnixEpoch);
+        run.CompletePlan(DateTimeOffset.UnixEpoch);
         _runs.FindAsync(run.Id, Arg.Any<CancellationToken>()).Returns(run);
 
         Result result = await HandleAsync(run.Id.Value);

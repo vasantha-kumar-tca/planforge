@@ -5,7 +5,7 @@ import { BlueprintSummaryComponent } from './blueprint-summary.component';
 
 describe('BlueprintSummaryComponent', () => {
   async function render(
-    inputs: { approvedAt?: string | null; takeFocus?: boolean } = {},
+    inputs: { approvedAt?: string | null } = {},
   ): Promise<ComponentFixture<BlueprintSummaryComponent>> {
     const fixture = TestBed.createComponent(BlueprintSummaryComponent);
     fixture.componentRef.setInput('choices', [techChoice(), databaseChoice()]);
@@ -42,12 +42,13 @@ describe('BlueprintSummaryComponent', () => {
     expect(buttons).toEqual(['Start new run']);
   });
 
-  it('says that task breakdown is not available yet', async () => {
+  it('says the run was approved before task planning and offers a new one', async () => {
     const fixture = await render();
 
     expect(root(fixture).textContent).toContain(
-      'Task breakdown comes next. It is not available yet.',
+      'This run was approved before task planning was available. Start a new run to get tasks.',
     );
+    expect(root(fixture).textContent).toContain('A new run analyses your documents again.');
   });
 
   it('shows when it was approved', async () => {
@@ -64,14 +65,5 @@ describe('BlueprintSummaryComponent', () => {
     requireElement(root(fixture), '.actions button', HTMLButtonElement).click();
 
     expect(requested).toBe(1);
-  });
-
-  it('takes focus only when told to', async () => {
-    const quiet = await render();
-    expect(document.activeElement).not.toBe(requireElement(root(quiet), 'h3', HTMLElement));
-
-    const focused = await render({ takeFocus: true });
-
-    expect(document.activeElement).toBe(requireElement(root(focused), 'h3', HTMLElement));
   });
 });

@@ -11,7 +11,7 @@ public sealed class PlanningWorkflowTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static StartPlanning Start(int parallelism) => new(_run, InMemoryDocumentSource.Project, 12, parallelism);
+    private static StartPlanning Start(int parallelism) => new(_run, InMemoryDocumentSource.Project, 12, parallelism, TestAllocationPolicy.Default);
 
     private static ServiceProvider Host(IChatClient? client, IRequirementsDocumentSource source, InMemoryCheckpointStore store) =>
         AgentServices.Planning(client, source, store);

@@ -79,6 +79,8 @@ with this docs change.
   facades (`ISkillAliasSuggester`, `IWhatIfParser`, `ISkillHolderCounter`) directly and queue
   planning jobs for `PlanningJobWorker` (ADR 0023). Facades return an outcome enum; Application
   maps it to a `Result` (`ErrorType.Unavailable` → 503 with a `code` extension).
+  `IPlanAllocator` is the exception: pure and model-free, `Allocate(AllocationRequest)` returns an
+  `AllocationResult` and throws `ArgumentException` on an invalid request, so there is no outcome enum.
 - **Agents library**: see `.claude/rules/agent-framework.md`.
 
 ## Cross-cutting decisions

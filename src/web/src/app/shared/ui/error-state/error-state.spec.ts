@@ -65,4 +65,15 @@ describe('ErrorState', () => {
       'The resource pool could not be loaded',
     );
   });
+
+  it.each([2, 3, 4] as const)('takes focus on its h%i heading when asked', async (level) => {
+    document.body.append(root());
+    fixture.componentRef.setInput('headingLevel', level);
+    await fixture.whenStable();
+
+    fixture.componentInstance.focusHeading();
+
+    expect(document.activeElement).toBe(root().querySelector(`h${String(level)}`));
+    root().remove();
+  });
 });

@@ -6,7 +6,7 @@ namespace ReqMapper.Agents.Workflow.Executors;
 
 /// <summary>
 /// The last step of the analysis: C# merges all verified findings into the digest, yields it as output and hands it on to
-/// the Solution Architect.
+/// the Solution Architect. The digest is also kept in the shared state, for the Task Decomposer after the approval.
 /// </summary>
 internal sealed class EvidenceReducerExecutor(EvidenceReducer reducer) : Executor<AnalysisComplete>(PlanningTopology.ReducerId)
 {
@@ -16,6 +16,7 @@ internal sealed class EvidenceReducerExecutor(EvidenceReducer reducer) : Executo
     public override async ValueTask HandleAsync(AnalysisComplete message, IWorkflowContext context, CancellationToken cancellationToken)
     {
         RequirementsDigest digest = reducer.Reduce(message.Findings);
+        await context.QueueStateUpdateAsync(PlanningTopology.DigestKey, digest, PlanningTopology.SharedStateScope, cancellationToken);
         await context.YieldOutputAsync(digest, cancellationToken);
         await context.SendMessageAsync(digest, targetId: null, cancellationToken);
     }

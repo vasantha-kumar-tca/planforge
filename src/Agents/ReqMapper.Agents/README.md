@@ -20,13 +20,14 @@ Available now:
 - The `SolutionArchitect` agent proposes the technology blueprint. It pauses the run for the user's
   decision, then `ResumeWithBlueprintDecisionAsync` continues it. `RetryFailedRunAsync` re-runs a
   failed step from the latest checkpoint.
+- After approval the `TaskDecomposer` agent (keyed `IChatClient` required, else `LlmNotConfigured`) breaks the blueprint into tasks. C# verifies them (one repair round), then `IPlanAllocator` assigns them within capacity and the run ends with `PlanProposed`. The host passes `StartPlanning.Policy` and `ProjectWeeks`. Topology version is 3.
 - Two in-process tools, `ListPoolSkillsTool` and `CountSkillHoldersTool`, let the architect read
   the pool's skills and holder counts.
 - For the blueprint step the host must also register `IResourcePoolSource` and `ISkillAliasSource`
   (scoped, one scope per user).
 
-Still **planned**: `IWhatIfParser`, the later stages of `IPlanningWorkflow`, `IReplanningService`, the other agents
-(`TaskDecomposer`, `ResourceMatcher`, `GapRiskReviewer`), and the external tool port `IExternalToolSource`'s use by those agents. Items marked "(planned)"
+Still **planned**: `IWhatIfParser`, `IReplanningService`, the other agents
+(`ResourceMatcher`, `GapRiskReviewer`), and the external tool port `IExternalToolSource`'s use by those agents. Items marked "(planned)"
 below describe the contract hosts will need to provide. The full design is in the
 [agentic architecture plan](../../../docs/plans/agentic-architecture.md).
 
@@ -69,11 +70,12 @@ ReqMapper's own host builds these clients from OpenAI-compatible endpoint config
 The host calls these; the Application layer never sees Agent Framework types.
 
 - `IPlanningWorkflow`: starts a planning run, resumes it after a blueprint decision or an
-  interruption, retries a failed run, and streams progress and warnings. Requirements analysis and the blueprint step exist so far.
+  interruption, retries a failed run, and streams progress and warnings. Requirements analysis, the blueprint, the task breakdown and the allocation exist so far.
 - `IReplanningService` (planned): recomputes the allocation after a What-If change and streams the
   explanations and review.
 - `ISkillAliasSuggester`: proposes skill alias groups for the user to confirm and returns `AliasSuggestions`.
 - `ISkillHolderCounter`: counts the pool members who hold each skill, with each confirmed alias group counted as one skill.
+- `IPlanAllocator`: assigns tasks to pool members within capacity. It is pure C# with no model call, so the host can call it on demand (for example when a user edits an estimate). It throws `ArgumentException` for an invalid request.
 - `IWhatIfParser` (planned): turns a What-If sentence into a structured change set that C# then checks.
 
 ## Options
@@ -91,7 +93,7 @@ interface does not exist yet).
 
 | Port | Status | Provides | Decision |
 |---|---|---|---|
-| `IResourcePoolSource` | required | The resource pool: members, skills, capacity | [ADR 0002](../../../docs/adr/0002-reusable-agents-library.md) |
+| `IResourcePoolSource` | required | The resource pool: members, skills, capacity; `GetAvailabilityAsync` adds weekly capacity, leave and confirmed aliases for the allocator | [ADR 0002](../../../docs/adr/0002-reusable-agents-library.md) |
 | `IPlanningCheckpointStore` | required | Saves workflow checkpoints after every superstep and loads the latest one to resume | [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
 | `IRequirementsDocumentSource` | required | Paged reads of a project's requirements chunks (`CountChunksAsync`, `ReadChunksAsync`) | [ADR 0011](../../../docs/adr/0011-large-document-ingestion-pipeline.md), [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
 | `IExternalToolSource` | planned | Optional. Allow-listed external tools (e.g. MCP) as `ExternalTool(SourceName, AIFunction, AllowedUrlHosts)`. The Null Object default, `NoExternalToolSource`, offers none | [ADR 0015](../../../docs/adr/0015-external-mcp-tools-through-a-host-port.md) |

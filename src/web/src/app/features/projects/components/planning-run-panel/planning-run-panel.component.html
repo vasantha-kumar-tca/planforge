@@ -5,29 +5,43 @@
         {{ applying() ? 'Applying your decision…' : 'Planning is running' }}
       </h3>
       @if (!applying()) {
-        <ul class="stages">
-          <li>
-            <rm-processing-status
-              label="Analysing documents"
-              [kind]="analysisKind()"
-              [detail]="analysisDetail()"
-            />
-            @if (hasTotal()) {
-              <rm-progress-bar
-                class="bar"
-                label="Analysis progress"
-                [value]="run().chunksAnalysed"
-                [max]="run().chunkTotal"
+        @if (taskPhase()) {
+          <ul class="stages">
+            <li>
+              <rm-processing-status label="Blueprint approved" kind="done" />
+            </li>
+            <li>
+              <rm-processing-status [label]="decomposeLabel()" [kind]="decomposeKind()" />
+            </li>
+            <li>
+              <rm-processing-status [label]="allocateLabel()" [kind]="allocateKind()" />
+            </li>
+          </ul>
+        } @else {
+          <ul class="stages">
+            <li>
+              <rm-processing-status
+                label="Analysing documents"
+                [kind]="analysisKind()"
+                [detail]="analysisDetail()"
               />
-            }
-          </li>
-          <li>
-            <rm-processing-status
-              label="Designing the technology blueprint"
-              [kind]="designKind()"
-            />
-          </li>
-        </ul>
+              @if (hasTotal()) {
+                <rm-progress-bar
+                  class="bar"
+                  label="Analysis progress"
+                  [value]="run().chunksAnalysed"
+                  [max]="run().chunkTotal"
+                />
+              }
+            </li>
+            <li>
+              <rm-processing-status
+                label="Designing the technology blueprint"
+                [kind]="designKind()"
+              />
+            </li>
+          </ul>
+        }
       }
       <div class="stream">
         <p class="stream-text">{{ streamText() }}</p>

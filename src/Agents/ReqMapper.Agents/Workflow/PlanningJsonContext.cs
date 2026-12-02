@@ -21,6 +21,9 @@ namespace ReqMapper.Agents.Workflow;
 [JsonSerializable(typeof(TechBlueprint))]
 [JsonSerializable(typeof(BlueprintReviewRequest))]
 [JsonSerializable(typeof(BlueprintDecision))]
+[JsonSerializable(typeof(TaskBreakdownRequest))]
+[JsonSerializable(typeof(TaskBreakdown))]
+[JsonSerializable(typeof(PlanProposal))]
 [JsonSerializable(typeof(RetryOffer))]
 [JsonSerializable(typeof(RetryAccepted))]
 internal sealed partial class PlanningJsonContext : JsonSerializerContext

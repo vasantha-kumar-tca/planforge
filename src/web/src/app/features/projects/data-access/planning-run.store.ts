@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom, type Subscription } from 'rxjs';
-import { type PlanningRun } from '../models/planning.model';
+import { type PlanningRun, type PlanningStage } from '../models/planning.model';
 import { DocumentAnnouncer } from './document-announcer.store';
 import {
   classifyRetryError,
@@ -11,15 +11,25 @@ import {
 import { PlanningApiService } from './planning-api.service';
 import { PlanningEventsService } from './planning-events.service';
 import {
+  ALLOCATING_ANNOUNCEMENT,
   ANALYSING_ANNOUNCEMENT,
   BLUEPRINT_APPROVED_ANNOUNCEMENT,
   BLUEPRINT_READY_ANNOUNCEMENT,
+  DECOMPOSING_ANNOUNCEMENT,
   DESIGNING_ANNOUNCEMENT,
+  PLAN_READY_ANNOUNCEMENT,
   PROGRESS_LOST_ANNOUNCEMENT,
   REFRESH_FAILED_MESSAGE,
   RUN_GONE_MESSAGE,
 } from './planning-messages';
 import { type LoadStatus } from './projects-outcomes';
+
+/** What is said when a running run enters a stage. Stages not listed are not announced. */
+const STAGE_ANNOUNCEMENTS: Partial<Record<PlanningStage, string>> = {
+  DesigningBlueprint: DESIGNING_ANNOUNCEMENT,
+  DecomposingTasks: DECOMPOSING_ANNOUNCEMENT,
+  AllocatingCapacity: ALLOCATING_ANNOUNCEMENT,
+};
 
 /** Whether the live stream is open, dropped and retrying, or given up. */
 export type StreamState = 'live' | 'reconnecting' | 'lost';
@@ -34,6 +44,7 @@ interface PlanningRunState {
   readonly busy: PlanningBusy | null;
   readonly error: string | null;
   readonly notResumable: boolean;
+  readonly projectGone: boolean;
 }
 
 const INITIAL_STATE: PlanningRunState = {
@@ -43,6 +54,7 @@ const INITIAL_STATE: PlanningRunState = {
   busy: null,
   error: null,
   notResumable: false,
+  projectGone: false,
 };
 
 /**
@@ -68,6 +80,8 @@ export class PlanningRunStore {
   readonly error = computed(() => this.state().error);
   /** True once the API said this failed run cannot be resumed: Retry gives way to a new run. */
   readonly notResumable = computed(() => this.state().notResumable);
+  /** True when the last start failed because the project no longer exists. */
+  readonly projectGone = computed(() => this.state().projectGone);
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -150,23 +164,26 @@ export class PlanningRunStore {
     send: () => ReturnType<PlanningApiService['startRun']>,
     classify: (error: unknown) => PlanningActionError,
   ): Promise<void> {
-    this.patch({ busy, error: null });
+    this.patch({ busy, error: null, projectGone: false });
     try {
       const { runId } = await firstValueFrom(send());
       await this.adopt(runId, true);
     } catch (error: unknown) {
-      this.applyActionError(classify(error));
+      await this.applyActionError(classify(error));
     } finally {
       this.patch({ busy: null });
     }
   }
 
-  private applyActionError(failure: PlanningActionError): void {
+  /** Shows the refusal; a reload is awaited so the action stays busy until the run is read. */
+  private async applyActionError(failure: PlanningActionError): Promise<void> {
     this.patch({ error: failure.message });
     if (failure.effect === 'reload') {
-      void this.loadLatest(this.projectId);
+      await this.loadLatest(this.projectId);
     } else if (failure.effect === 'gone') {
       this.markGone();
+    } else if (failure.effect === 'projectGone') {
+      this.patch({ projectGone: true });
     } else if (failure.effect === 'notResumable') {
       this.patch({ notResumable: true });
     }
@@ -224,11 +241,18 @@ export class PlanningRunStore {
     if (run.status === 'Running') {
       if (started && run.stage === 'Analysing') {
         this.announcer.announce(ANALYSING_ANNOUNCEMENT);
-      } else if (run.stage === 'DesigningBlueprint' && previous?.stage !== run.stage) {
-        this.announcer.announce(DESIGNING_ANNOUNCEMENT);
+      } else if (previous?.stage !== run.stage) {
+        this.announceStage(run.stage);
       }
     } else if (previous?.status !== run.status) {
       this.announceStatus(run);
+    }
+  }
+
+  private announceStage(stage: PlanningStage): void {
+    const text = STAGE_ANNOUNCEMENTS[stage];
+    if (text !== undefined) {
+      this.announcer.announce(text);
     }
   }
 
@@ -237,6 +261,8 @@ export class PlanningRunStore {
       this.announcer.announce(BLUEPRINT_READY_ANNOUNCEMENT);
     } else if (run.status === 'BlueprintApproved') {
       this.announcer.announce(BLUEPRINT_APPROVED_ANNOUNCEMENT, 'success');
+    } else if (run.status === 'PlanReady') {
+      this.announcer.announce(PLAN_READY_ANNOUNCEMENT, 'success');
     }
   }
 

@@ -7,8 +7,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application;
 using ReqMapper.Application.Planning;
+using ReqMapper.Application.Plans;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.Planning;
+using ReqMapper.Domain.Projects;
 using ReqMapper.Infrastructure.Persistence;
 using ReqMapper.Infrastructure.Persistence.Repositories;
 using ReqMapper.Infrastructure.Planning;
@@ -47,6 +49,9 @@ internal sealed class PlanningTestHost : IAsyncDisposable
             ["Ingestion:MaxPackageElementCharacters"] = "4000000",
             ["Ingestion:MinPdfCharactersPerPage"] = "40",
             ["PlanningRuns:MaxResumeAttempts"] = maxResumeAttempts.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["Planning:Allocation:CapacityCeiling"] = "0.8",
+            ["Planning:Allocation:MinimumSplitHours"] = "4",
+            ["Planning:Allocation:MaxTaskHours"] = "400",
         }).Build();
 
         ServiceCollection services = [];
@@ -145,6 +150,12 @@ internal sealed class PlanningTestHost : IAsyncDisposable
     {
         await using ReqMapperDbContext context = ReqMapperContexts.Create(_connectionString, owner);
         return await new PlanningRunRepository(context, TimeProvider.System).FindBlueprintAsync(id, cancellationToken);
+    }
+
+    public async Task<StoredPlanVersion?> FindLatestPlanVersionAsync(UserId owner, ProjectId projectId, CancellationToken cancellationToken)
+    {
+        await using ReqMapperDbContext context = ReqMapperContexts.Create(_connectionString, owner);
+        return await new PlanVersionRepository(context).FindLatestAsync(projectId, cancellationToken);
     }
 
     public async Task<bool> HasCheckpointAsync(UserId owner, DomainRunId id, CancellationToken cancellationToken)

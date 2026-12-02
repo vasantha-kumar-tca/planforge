@@ -1,0 +1,132 @@
+using ReqMapper.Agents.Abstractions.Matching;
+using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Matching;
+
+namespace ReqMapper.Agents.Allocation;
+
+/// <summary>
+/// The deterministic assignment rule (ADR 0014, plan 4.3). Tasks with the fewest qualified members go first, and
+/// each goes to specialists before multi-skilled members, so those stay free for other work. A task is given whole to
+/// the first candidate with enough hours, or split when it is at least twice the minimum portion. It is all or
+/// nothing: a task that cannot be covered completely consumes no hours and is reported unassigned.
+/// The result does not depend on the order of the input.
+/// </summary>
+internal static class CapacityAllocator
+{
+    /// <summary>Allocates <paramref name="tasks"/> within the capacity of the pool. The input is assumed valid.</summary>
+    public static AllocationResult Allocate(IReadOnlyList<PlanTask> tasks, PoolAvailability pool, AllocationPolicy policy, int projectWeeks)
+    {
+        var matcher = new SkillMatcher(pool.AliasGroups);
+        Dictionary<MemberId, decimal> available = pool.Members.ToDictionary(
+            member => member.MemberId,
+            member => AvailableHoursCalculator.Calculate(member, projectWeeks, policy.CapacityCeiling));
+        Dictionary<MemberId, decimal> free = new(available);
+        Dictionary<MemberId, int> qualifications = CountQualifications(tasks, pool.Members, matcher);
+
+        List<Assignment> assignments = [];
+        List<UnassignedTask> unassigned = [];
+
+        foreach ((PlanTask task, IReadOnlyList<MemberAvailability> qualified) in InAllocationOrder(tasks, pool.Members, matcher))
+        {
+            List<Assignment>? portions = TryAssign(task, InCandidateOrder(qualified, qualifications, free), free, policy.MinimumSplitHours);
+
+            if (portions is null)
+            {
+                unassigned.Add(new UnassignedTask(task.TaskId, qualified.Count == 0 ? UnassignedReason.NoQualifiedMember : UnassignedReason.InsufficientCapacity));
+                continue;
+            }
+
+            foreach (Assignment portion in portions)
+            {
+                free[portion.MemberId] -= portion.Hours;
+            }
+
+            assignments.AddRange(portions);
+        }
+
+        return new AllocationResult(
+            [.. assignments.OrderBy(a => a.TaskId, StringComparer.Ordinal).ThenBy(a => OrdinalKey(a.MemberId), StringComparer.Ordinal)],
+            [.. unassigned.OrderBy(u => u.TaskId, StringComparer.Ordinal)],
+            [.. pool.Members
+                .OrderBy(member => OrdinalKey(member.MemberId), StringComparer.Ordinal)
+                .Select(member => new MemberLoad(member.MemberId, available[member.MemberId], available[member.MemberId] - free[member.MemberId]))]);
+    }
+
+    private static Dictionary<MemberId, int> CountQualifications(
+        IReadOnlyList<PlanTask> tasks, IReadOnlyList<MemberAvailability> members, SkillMatcher matcher)
+    {
+        var requirements = tasks.Select(task => (task.SkillKey, task.MinimumProficiency)).Distinct().ToList();
+
+        return members.ToDictionary(
+            member => member.MemberId,
+            member => requirements.Count(need => Holds(matcher, member, need.SkillKey, need.MinimumProficiency)));
+    }
+
+    private static IEnumerable<(PlanTask Task, IReadOnlyList<MemberAvailability> Qualified)> InAllocationOrder(
+        IReadOnlyList<PlanTask> tasks, IReadOnlyList<MemberAvailability> members, SkillMatcher matcher) =>
+        tasks
+            .Select(task => (Task: task, Qualified: (IReadOnlyList<MemberAvailability>)[.. members.Where(member => Holds(matcher, member, task.SkillKey, task.MinimumProficiency))]))
+            .OrderBy(entry => entry.Qualified.Count)
+            .ThenByDescending(entry => entry.Task.EstimatedHours)
+            .ThenBy(entry => entry.Task.TaskId, StringComparer.Ordinal);
+
+    private static List<MemberAvailability> InCandidateOrder(
+        IReadOnlyList<MemberAvailability> qualified, Dictionary<MemberId, int> qualifications, Dictionary<MemberId, decimal> free) =>
+        [.. qualified
+            .OrderBy(member => qualifications[member.MemberId])
+            .ThenByDescending(member => free[member.MemberId])
+            .ThenBy(member => OrdinalKey(member.MemberId), StringComparer.Ordinal)];
+
+    private static List<Assignment>? TryAssign(
+        PlanTask task, List<MemberAvailability> candidates, Dictionary<MemberId, decimal> free, decimal minimumSplit)
+    {
+        MemberAvailability? whole = candidates.FirstOrDefault(candidate => free[candidate.MemberId] >= task.EstimatedHours);
+        if (whole is not null)
+        {
+            return [new Assignment(task.TaskId, whole.MemberId, task.EstimatedHours)];
+        }
+
+        return task.EstimatedHours >= 2 * minimumSplit ? TrySplit(task, candidates, free, minimumSplit) : null;
+    }
+
+    private static List<Assignment>? TrySplit(
+        PlanTask task, List<MemberAvailability> candidates, Dictionary<MemberId, decimal> free, decimal minimumSplit)
+    {
+        List<Assignment> portions = [];
+        decimal remaining = task.EstimatedHours;
+
+        foreach (MemberAvailability candidate in candidates)
+        {
+            decimal take = Math.Min(free[candidate.MemberId], remaining);
+            if (take < minimumSplit)
+            {
+                continue;
+            }
+
+            decimal rest = remaining - take;
+            if (rest > 0m && rest < minimumSplit)
+            {
+                take = remaining - minimumSplit;
+                if (take < minimumSplit)
+                {
+                    continue;
+                }
+            }
+
+            portions.Add(new Assignment(task.TaskId, candidate.MemberId, take));
+            remaining -= take;
+
+            if (remaining == 0m)
+            {
+                return portions;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool Holds(SkillMatcher matcher, MemberAvailability member, string skillKey, int minimumProficiency) =>
+        matcher.Holds(new PoolMemberSkills(member.Skills), skillKey, minimumProficiency);
+
+    private static string OrdinalKey(MemberId memberId) => memberId.Value.ToString("D");
+}

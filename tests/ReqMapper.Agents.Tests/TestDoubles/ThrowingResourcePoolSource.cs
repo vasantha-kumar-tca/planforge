@@ -7,4 +7,7 @@ internal sealed class ThrowingResourcePoolSource : IResourcePoolSource
 {
     public ValueTask<PoolSkillSnapshot> GetSkillSnapshotAsync(CancellationToken cancellationToken) =>
         throw new InvalidOperationException("The pool cannot be read.");
+
+    public ValueTask<PoolAvailability> GetAvailabilityAsync(CancellationToken cancellationToken) =>
+        throw new InvalidOperationException("The pool cannot be read.");
 }

@@ -17,7 +17,7 @@ public sealed class HostileInputWorkflowTests
     {
         await using ServiceProvider provider = AgentServices.Planning(client, source, new InMemoryCheckpointStore());
         using IServiceScope scope = provider.CreateScope();
-        StartPlanning start = new(new PlanningRunId(Guid.NewGuid()), InMemoryDocumentSource.Project, 12, 2);
+        StartPlanning start = new(new PlanningRunId(Guid.NewGuid()), InMemoryDocumentSource.Project, 12, 2, TestAllocationPolicy.Default);
 
         List<PlanningUpdate> updates = [];
         await foreach (PlanningUpdate update in scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>().StartAsync(start, TestContext.Current.CancellationToken))

@@ -20,6 +20,10 @@ using ReqMapper.Application.Planning.RetryPlanningRun;
 using ReqMapper.Application.Planning.RunPlanningJob;
 using ReqMapper.Application.Planning.StartPlanningRun;
 using ReqMapper.Application.Planning.WatchPlanningRun;
+using ReqMapper.Application.Plans;
+using ReqMapper.Application.Plans.ChangeTaskEstimate;
+using ReqMapper.Application.Plans.GetLatestPlanVersion;
+using ReqMapper.Application.Plans.GetPlanVersion;
 using ReqMapper.Application.Projects.CreateProject;
 using ReqMapper.Application.Projects.DeleteProject;
 using ReqMapper.Application.Projects.GetProject;
@@ -90,6 +94,11 @@ public static class DependencyInjection
         services.AddScoped<RetryPlanningRunHandler>();
         services.AddScoped<WatchPlanningRunHandler>();
         services.AddScoped<PlanningRunPresenter>();
+
+        services.AddScoped<GetLatestPlanVersionHandler>();
+        services.AddScoped<GetPlanVersionHandler>();
+        services.AddScoped<ChangeTaskEstimateHandler>();
+        services.AddScoped<PlanVersionPresenter>();
 
         services.AddScoped<GetPoolSkillsHandler>();
         services.AddScoped<ListSkillAliasGroupsHandler>();

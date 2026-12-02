@@ -10,9 +10,10 @@ internal static class PlanningTopology
 {
     /// <summary>
     /// The current version. Version 1 was the analysis stage alone. Version 2 adds the Solution Architect, the
-    /// blueprint review port, the decision step and the retry port.
+    /// blueprint review port, the decision step and the retry port. Version 3 adds the Task Decomposer and the capacity
+    /// allocator after the decision step.
     /// </summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>The scope of state that several executors share. Every reader and writer must name it.</summary>
     public const string SharedStateScope = "planning";
@@ -28,7 +29,12 @@ internal static class PlanningTopology
     public const string ArchitectId = AgentNames.SolutionArchitect;
     public const string ReviewPortId = "BlueprintReview";
     public const string DecisionId = "BlueprintDecisionApplier";
+    public const string DecomposerId = AgentNames.TaskDecomposer;
+    public const string AllocatorId = "CapacityAllocator";
     public const string RetryPortId = "RetryOffer";
+
+    /// <summary>The key of the requirements digest in the shared scope. The decision step hands it to the Task Decomposer.</summary>
+    public const string DigestKey = "digest";
 
     /// <summary>The key of the proposed blueprint in the shared scope.</summary>
     public const string ProposedBlueprintKey = "proposedBlueprint";

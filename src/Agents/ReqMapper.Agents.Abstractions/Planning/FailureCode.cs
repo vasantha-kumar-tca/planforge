@@ -20,4 +20,7 @@ public enum FailureCode
 
     /// <summary>Every model configured for the step failed to answer.</summary>
     ModelUnavailable,
+
+    /// <summary>The Task Decomposer gave no usable task breakdown, even after a repair attempt.</summary>
+    TasksInvalid,
 }

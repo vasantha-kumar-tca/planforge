@@ -11,4 +11,10 @@ public enum PlanningStage
 
     /// <summary>The decision of the user is being applied to the blueprint.</summary>
     ApplyingDecision,
+
+    /// <summary>The Task Decomposer breaks the approved blueprint into technical tasks and C# checks them.</summary>
+    DecomposingTasks,
+
+    /// <summary>C# assigns the tasks to members within their capacity.</summary>
+    AllocatingCapacity,
 }

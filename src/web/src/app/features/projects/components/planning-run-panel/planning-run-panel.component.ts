@@ -46,6 +46,20 @@ export class PlanningRunPanelComponent {
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   protected readonly applying = computed(() => this.run().stage === 'ApplyingDecision');
+  /** After approval the list is about tasks: the blueprint is done, then tasks, then people. */
+  protected readonly taskPhase = computed(() => {
+    const { stage } = this.run();
+    return stage === 'DecomposingTasks' || stage === 'AllocatingCapacity';
+  });
+  protected readonly decomposing = computed(() => this.run().stage === 'DecomposingTasks');
+  protected readonly decomposeKind = computed(() => (this.decomposing() ? 'running' : 'done'));
+  protected readonly allocateKind = computed(() => (this.decomposing() ? 'waiting' : 'running'));
+  protected readonly decomposeLabel = computed(() =>
+    this.decomposing() ? 'Breaking the work into tasks…' : 'Breaking the work into tasks',
+  );
+  protected readonly allocateLabel = computed(() =>
+    this.decomposing() ? 'Assigning people within capacity' : 'Assigning people within capacity…',
+  );
   protected readonly designing = computed(() => this.run().stage === 'DesigningBlueprint');
   protected readonly analysisKind = computed(() => (this.designing() ? 'done' : 'running'));
   protected readonly designKind = computed(() => (this.designing() ? 'running' : 'waiting'));

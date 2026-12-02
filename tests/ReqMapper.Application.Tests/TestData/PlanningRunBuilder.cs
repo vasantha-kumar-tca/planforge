@@ -22,7 +22,7 @@ internal static class PlanningRunBuilder
     public static PlanningRun Approved(ProjectId? projectId = null)
     {
         PlanningRun run = Running(projectId);
-        run.ApproveBlueprint(ProjectBuilder.Now);
+        run.CompletePlan(ProjectBuilder.Now);
         return run;
     }
 

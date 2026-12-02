@@ -87,8 +87,8 @@ Items marked *(next release)* are not built in v1.
   `PlanningProgressEvent`, so progress stays a plain counter and the mapping is one to one.
 - `Workflow/PlanningJsonContext`: internal source-generated `JsonSerializerContext` for every
   record that travels in a checkpoint (public and internal).
-- `Workflow/Executors/*`: one class per executor in §4.1, including `RunFailure` (yields the
-  failure, waits on the retry `RequestPort`, re-sends the failed step's input on retry).
+- `Workflow/Executors/*`: one class per executor in §4.1, including `RunFailure` (keeps the
+  failure, offers a retry on the retry `RequestPort`, which the facade reports as `RunFailed`, re-sends the failed step's input on retry).
 - `Agents/<AgentName>/`: agent factory (stable `ChatClientAgentOptions.Id` = `AgentNames` constant),
   internal input/output records, prompt file under `Prompts/<AgentName>.md`.
 - `Agents/AgentStepRunner`: runs one agent call: keyed client, structured output, schema
@@ -375,64 +375,89 @@ Next release adds `Llm:Endpoints:<LiteLLM entry>.Embeddings: true`, `Llm:Embeddi
 
 ## 4. Flow
 
-### 4.1 Executor graph (v1)
+<a id="41-executor-graph-v1"></a>
+
+### 4.1 Executor graph (topology v3, as built on Day 5a)
+
+Solid boxes and edges are in code. The dashed edge and the dashed box are the planned tail.
 
 ```mermaid
 flowchart TD
     S["PlanningStart (C#)<br/>in StartPlanning, out ChunkBatchRequest<br/>emits: stage Analysing, total chunks"] --> B
     B["ChunkBatcher (C#)<br/>reads next K x B chunks via IRequirementsDocumentSource<br/>out ChunkSlice per slot (empty allowed)"]
-    B -- "fan-out (target by slot)" --> W1["AnalystWorker 1<br/>Requirements Analyst, NO tools<br/>schema check, QuoteVerifier on its chunk"]
-    B -- "fan-out" --> W2["AnalystWorker 2"]
-    B -- "fan-out" --> WK["AnalystWorker K"]
+    B -- "fan-out (target by slot)" --> W1["RequirementsAnalystWorker0<br/>Requirements Analyst, NO tools<br/>ChunkAnalysisVerifier (QuoteVerifier) on its chunk"]
+    B -- "fan-out" --> W2["RequirementsAnalystWorker1"]
+    B -- "fan-out" --> WK["RequirementsAnalystWorker(K-1)"]
     W1 -- "fan-in barrier: ChunkEvidence" --> C
     W2 --> C
     WK --> C
     C["EvidenceCollector (C#)<br/>appends verified evidence (checkpointed state)<br/>emits: chunks done / total"]
-    C -- "switch: more chunks or retry pass" --> B
-    C -- "switch: done, failures remain" --> F["RunFailure (C#)<br/>yields RunFailed (e.g. N chunks not analysed),<br/>then waits on RequestPort RetryOffer"]
-    C -- "switch: done" --> R["EvidenceReducer (C#)<br/>merge, de-dup, EvidenceIds<br/>out RequirementsDigest"]
-    R --> SA["SolutionArchitect agent<br/>tools: list_pool_skills, count_skill_holders,<br/>+ Microsoft Learn MCP (via IExternalToolSource)"]
-    SA --> BV["BlueprintVerifier (C#)<br/>EvidenceIds exist, OriginTagPolicy, pool counts,<br/>Potential Gap, external citations"]
-    BV --> P1{{"RequestPort BlueprintReview<br/>CHECKPOINT 1: run paused, checkpoint stored"}}
-    P1 -- "BlueprintDecision (resume)" --> BD["BlueprintDecisionApplier (C#)<br/>swaps, Mandated confirmation, re-tag"]
-    BD --> TD["TaskDecomposer agent<br/>tools: list_skill_vocabulary, validate_task_graph"]
-    TD --> TV["TaskBreakdownVerifier (C#)<br/>skills to keys, proficiency 1-5, hours > 0,<br/>deps, cycles"]
-    TV -- "cycle, attempt 1" --> TD
-    TV -- "cycle after repair" --> F
-    TV --> AL["CapacityAllocator (C#)<br/>FR-12 available hours, pins, assign, split"]
-    AL --> RM["ResourceMatcher agent (explainer)<br/>tool: check_allocation_adjustment"]
-    RM --> AV["AllocationCommentaryVerifier (C#)<br/>drop bad explanations, re-run each suggested pin"]
-    AV --> RA["PlanRiskAnalyzer (C#)<br/>FR-13 findings"]
-    RA --> GR["GapRiskReviewer agent<br/>recommendations,<br/>+ Microsoft Learn MCP (via IExternalToolSource)"]
-    GR --> GV["RiskReviewVerifier (C#)<br/>finding IDs exist, advisory items labelled"]
-    GV --> PA["PlanAssembler (C#)<br/>yields PlanProposal; the app saves it as plan v1"]
+    C -- "next batch, or the retry pass" --> B
+    C -- "chunks still failing after the retry pass" --> F["RunFailure (C#)<br/>keeps the failed step's input (checkpointed state),<br/>sends RetryOffer to the retry port"]
+    C -- "all chunks analysed" --> R["EvidenceReducer (C#)<br/>merge, de-dup, EvidenceIds<br/>out RequirementsDigest (also yielded)"]
+    R --> SA["SolutionArchitect executor<br/>agent tools: list_pool_skills, count_skill_holders<br/>BlueprintVerifier (C#), one repair round"]
+    SA -- "BlueprintReviewRequest" --> P1{{"RequestPort BlueprintReview<br/>CHECKPOINT 1: run paused, checkpoint stored"}}
+    SA -- "no usable blueprint or model unavailable" --> F
+    P1 -- "BlueprintDecision (resume)" --> BD["BlueprintDecisionApplier (C#)<br/>applies the decision, yields the approved blueprint,<br/>sends it and the digest on"]
+    BD -- "TaskBreakdownRequest" --> TD["TaskDecomposer executor<br/>agent tools: list_skill_vocabulary, validate_task_graph<br/>TaskBreakdownVerifier (C#), one repair round"]
+    TD -- "no usable breakdown or model unavailable" --> F
+    TD -- "TaskBreakdown" --> AL["CapacityAllocator (C#)<br/>availability via IResourcePoolSource, IPlanAllocator,<br/>yields PlanProposal (the workflow output)"]
+    F -- "RetryOffer (run pauses)" --> RO{{"RequestPort RetryOffer<br/>the user may retry the failed step"}}
+    RO -- "RetryAccepted" --> F
+    F -- "retry: failed chunks" --> B
+    F -- "retry: digest" --> SA
+    F -- "retry: task input" --> TD
+    AL -.-> PL["Planned, not in code:<br/>Day 5b: ResourceMatcher + AllocationCommentaryVerifier<br/>Day 6: PlanRiskAnalyzer, GapRiskReviewer + its verifier<br/>then PlanAssembler"]
 ```
 
-- **Checkpoint 2 is app state**, not a workflow pause: the workflow ends at `PlanAssembler`, the
-  app saves plan version 1, and the allocation board, What-If chat and versions work on app data.
+- **Built as of Day 5a**: topology version 3 (`PlanningTopology.Version`; version 1 was the
+  analysis stage, version 2 added the architect, both ports and the decision step). The graph is
+  the one in [`PlanningWorkflowFactory`](../../src/Agents/ReqMapper.Agents/Workflow/PlanningWorkflowFactory.cs),
+  with executor IDs from [`PlanningTopology`](../../src/Agents/ReqMapper.Agents/Workflow/PlanningTopology.cs):
+  `PlanningStart`, `ChunkBatcher`, the K workers `RequirementsAnalystWorker0` to `…Worker{K-1}`,
+  `EvidenceCollector`, `EvidenceReducer`, `SolutionArchitect`, the `BlueprintReview` port,
+  `BlueprintDecisionApplier`, `TaskDecomposer`, `CapacityAllocator`, `RunFailure` and the
+  `RetryOffer` port.
+- The Solution Architect and Task Decomposer executors run their verifier and one repair round
+  inside the executor, so the graph has no repair edge for them.
+- The run's outputs are the digest (`EvidenceReducer`), the approved blueprint
+  (`BlueprintDecisionApplier`) and the `PlanProposal` (`CapacityAllocator`), which the app saves
+  as plan version 1. A decision that cannot be applied is yielded as `RunFailed` by
+  `BlueprintDecisionApplier` itself, without a retry offer. The facade maps the pending
+  `RetryOffer` request to `RunFailed`.
+- The planned tail follows work items 10 and 12 (§10). Each planned step changes the topology,
+  so it bumps `PlanningTopology.Version`.
+
+- **Checkpoint 2 is app state**, not a workflow pause: as of Day 5a the workflow ends at
+  `CapacityAllocator`; in the full design it ends at `PlanAssembler`. The app saves plan
+  version 1, and the allocation board, What-If chat and versions work on app data.
 - Every executor emits a `PlanningProgressEvent` on entry and exit, and an OpenTelemetry
   activity with agent name and stage (NFR-9). MAF's own events (`ExecutorFailedEvent`,
   `WorkflowErrorEvent`, `RequestInfoEvent`, `SuperStepCompletedEvent`) are mapped by the facade.
 - C# invariant re-checks run in every box marked (C#) after an agent, and again in the replan
-  workflow (`AL → RM → AV → RA → GR → GV → PA`), which What-If changes, applied suggestions and
-  estimate edits use. The replan workflow yields `AllocationRecomputed` right after `RA`, so the
+  workflow (`CapacityAllocator → ResourceMatcher → AllocationCommentaryVerifier →
+  PlanRiskAnalyzer → GapRiskReviewer → its verifier → PlanAssembler`; planned, Day 7), which
+  What-If changes, applied suggestions and estimate edits use. The replan workflow yields
+  `AllocationRecomputed` right after `PlanRiskAnalyzer`, so the
   UI shows the new numbers first; explanations and the review then stream in (gate 1 decision).
 - The fan-in barrier waits for all K workers, so the batcher always sends K slices; an empty
   slice returns empty evidence at once.
-- **Retry edges** (not drawn): every expected failure, including a schema-invalid answer after
-  repair in any agent executor, is a message to `RunFailure` carrying the failed step's input.
-  `RunFailure` keeps it as checkpointed state, yields `RunFailed` and sends a `RetryOffer` to
-  its `RequestPort`. On `RetryAccepted` it re-sends that input along a switch edge to the step
-  that failed: `ChunkBatcher` (a retry pass over the failed chunk positions only), the Solution
-  Architect, Task Decomposer, Resource Matcher or Gap & Risk Reviewer executor, each with a
-  fresh repair budget.
+- **Retry edges**: every expected failure, including a schema-invalid answer after repair in an
+  agent executor, is a `RunFailureRequest` to `RunFailure` carrying the failed step's input.
+  `RunFailure` keeps it as checkpointed state and sends a `RetryOffer` to its `RequestPort`,
+  which the facade reports as `RunFailed`. On `RetryAccepted` it re-sends that input; the
+  message type routes it to the step that failed: `ChunkBatcher` (a retry pass over the failed
+  chunk positions only), the Solution Architect or the Task Decomposer executor, each with a
+  fresh repair round. The Resource Matcher and Gap & Risk Reviewer executors get the same retry
+  edges when they are built.
 - On-demand agents outside the workflow: Skill Alias Suggester (`ISkillAliasSuggester`) and
   What-If Parser (`IWhatIfParser`); their outputs are validated in C# before anything is stored.
 
 **Later extension (next release, ADR 0016)**: two C# `PrecedentRetriever` executors are
-inserted, one between `R` and `SA` and one between `BD` and `TD`. They call `IPrecedentSource`
-and pass precedents as a delimited block; `BV` and `TV` then also check precedent citations and
-`TV` computes the hours range. Inserting them changes the topology, so runs paused at checkpoint
+inserted, one between `EvidenceReducer` and `SolutionArchitect` and one between
+`BlueprintDecisionApplier` and `TaskDecomposer`. They call `IPrecedentSource` and pass
+precedents as a delimited block; `BlueprintVerifier` and `TaskBreakdownVerifier` then also check
+precedent citations and `TaskBreakdownVerifier` computes the hours range. Inserting them changes the topology, so runs paused at checkpoint
 1 across that upgrade cannot resume (§4.5).
 
 ### 4.2 Main scenario

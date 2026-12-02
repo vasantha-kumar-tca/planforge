@@ -146,6 +146,51 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                     b.ToTable("RequirementsDocuments", (string)null);
                 });
 
+            modelBuilder.Entity("ReqMapper.Domain.Planning.PlanVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BasedOnVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EstimateChange")
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("RunId");
+
+                    b.HasIndex(new[] { "ProjectId", "Number" }, "IX_PlanVersions_ProjectId_Number")
+                        .IsUnique();
+
+                    b.ToTable("PlanVersions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PlanVersions_Number", "\"Number\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("ReqMapper.Domain.Planning.PlanningRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -407,6 +452,21 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                     b.HasOne("ReqMapper.Domain.Projects.Project", null)
                         .WithMany()
                         .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ReqMapper.Domain.Planning.PlanVersion", b =>
+                {
+                    b.HasOne("ReqMapper.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ReqMapper.Domain.Planning.PlanningRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

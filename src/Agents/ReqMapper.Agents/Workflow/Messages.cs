@@ -9,7 +9,9 @@ namespace ReqMapper.Agents.Workflow;
 /// <summary>What every executor needs to know about the run. Written once by the start step, kept in the checkpoint.</summary>
 /// <param name="Project">The run's document snapshot.</param>
 /// <param name="TotalChunks">How many chunks the snapshot has.</param>
-internal sealed record RunContext(ProjectRef Project, int TotalChunks);
+/// <param name="ProjectWeeks">The project's length in weeks, for the allocator.</param>
+/// <param name="Policy">The limits of the task verifier and the allocator.</param>
+internal sealed record RunContext(ProjectRef Project, int TotalChunks, int ProjectWeeks, AllocationPolicy Policy);
 
 /// <summary>Asks the batcher for the next batch, or for a second try of failed chunks.</summary>
 /// <param name="After">Read the next chunks strictly after this position. Ignored when <paramref name="RetryChunks"/> is not empty.</param>
@@ -38,19 +40,31 @@ internal sealed record AnalysisComplete(IReadOnlyList<ChunkFindings> Findings);
 
 /// <summary>
 /// A step of the workflow failed in an expected way. The failure step keeps it and offers a retry. Exactly one of
-/// <paramref name="Batch"/> and <paramref name="Digest"/> is set, and says what a retry sends again.
+/// <paramref name="Batch"/>, <paramref name="Digest"/> and <paramref name="TaskInput"/> is set, and says what a retry sends again.
 /// </summary>
 /// <param name="Stage">The step that failed.</param>
 /// <param name="Code">The reason.</param>
 /// <param name="Message">A message a person can read. Never contains document text.</param>
 /// <param name="Batch">Retry the analysis: the failed chunks to send again.</param>
 /// <param name="Digest">Retry the Solution Architect with this digest.</param>
+/// <param name="TaskInput">Retry the Task Decomposer with this input.</param>
 internal sealed record RunFailureRequest(
     PlanningStage Stage,
     FailureCode Code,
     string Message,
     ChunkBatchRequest? Batch,
-    RequirementsDigest? Digest);
+    RequirementsDigest? Digest,
+    TaskBreakdownRequest? TaskInput = null);
+
+/// <summary>The blueprint is approved: asks the Task Decomposer to break it into tasks.</summary>
+/// <param name="Blueprint">The approved blueprint.</param>
+/// <param name="Digest">What the documents ask for. Untrusted text inside.</param>
+internal sealed record TaskBreakdownRequest(TechBlueprint Blueprint, RequirementsDigest Digest);
+
+/// <summary>The tasks are verified: asks the allocator to assign them.</summary>
+/// <param name="Blueprint">The approved blueprint.</param>
+/// <param name="Tasks">The verified tasks, with ids and dependencies assigned by C#.</param>
+internal sealed record TaskBreakdown(TechBlueprint Blueprint, IReadOnlyList<PlanTask> Tasks);
 
 /// <summary>The blueprint is verified and waits for the user. It goes to the review port, which pauses the run.</summary>
 /// <param name="Blueprint">The proposed blueprint.</param>

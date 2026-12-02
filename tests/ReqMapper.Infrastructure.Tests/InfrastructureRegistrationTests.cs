@@ -20,6 +20,10 @@ using ReqMapper.Application.Planning.GetPlanningRunEvidence;
 using ReqMapper.Application.Planning.RecoverInterruptedPlanningRun;
 using ReqMapper.Application.Planning.RunPlanningJob;
 using ReqMapper.Application.Planning.StartPlanningRun;
+using ReqMapper.Application.Plans;
+using ReqMapper.Application.Plans.ChangeTaskEstimate;
+using ReqMapper.Application.Plans.GetLatestPlanVersion;
+using ReqMapper.Application.Plans.GetPlanVersion;
 using ReqMapper.Application.Projects;
 using ReqMapper.Application.Projects.GetProjectRules;
 using ReqMapper.Application.ResourcePool.AddTeamMember;
@@ -303,6 +307,28 @@ public sealed class InfrastructureRegistrationTests
         services.GetRequiredService<IRequirementsDocumentSource>().ShouldBeOfType<EfRequirementsDocumentSource>();
         services.GetRequiredService<IPlanningCheckpointStore>().ShouldBeOfType<EfPlanningCheckpointStore>();
         services.GetRequiredService<IPlanningRunRepository>().ShouldBeOfType<PlanningRunRepository>();
+        services.GetRequiredService<IPlanVersionRepository>().ShouldBeOfType<PlanVersionRepository>();
+        services.GetRequiredService<GetLatestPlanVersionHandler>().ShouldNotBeNull();
+        services.GetRequiredService<GetPlanVersionHandler>().ShouldNotBeNull();
+        services.GetRequiredService<ChangeTaskEstimateHandler>().ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void The_allocation_policy_comes_from_the_planning_allocation_settings()
+    {
+        using ServiceProvider provider = BuildProvider();
+
+        provider.GetRequiredService<AllocationPolicy>().ShouldBe(new AllocationPolicy(0.8m, 4m, 400m));
+    }
+
+    [Fact]
+    public void An_invalid_allocation_setting_fails_with_a_message_naming_the_setting()
+    {
+        using ServiceProvider provider = BuildProvider(Settings(("Planning:Allocation:CapacityCeiling", "1.5")));
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<AllocationPolicy>());
+
+        error.Message.ShouldContain("Planning:Allocation:CapacityCeiling (1.5) must be more than 0 and at most 1.");
     }
 
     [Fact]
@@ -335,6 +361,9 @@ public sealed class InfrastructureRegistrationTests
             ["Ingestion:MaxPackageElementCharacters"] = "4000000",
             ["Ingestion:MinPdfCharactersPerPage"] = "40",
             ["PlanningRuns:MaxResumeAttempts"] = "3",
+            ["Planning:Allocation:CapacityCeiling"] = "0.8",
+            ["Planning:Allocation:MinimumSplitHours"] = "4",
+            ["Planning:Allocation:MaxTaskHours"] = "400",
         };
 
         foreach ((string key, string value) in overrides)

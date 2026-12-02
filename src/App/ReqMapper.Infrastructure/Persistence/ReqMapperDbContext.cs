@@ -36,6 +36,8 @@ public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> opti
 
     public DbSet<WorkflowCheckpoint> WorkflowCheckpoints => Set<WorkflowCheckpoint>();
 
+    public DbSet<PlanVersion> PlanVersions => Set<PlanVersion>();
+
     /// <summary>
     /// The owner the filter compares with. It is read from this context instance every time a
     /// query runs. A value captured when the model was built would be shared by all contexts, because
@@ -68,6 +70,7 @@ public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> opti
         modelBuilder.Entity<DocumentChunk>().HasQueryFilter(OwnerFilterName, chunk => chunk.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<PlanningRun>().HasQueryFilter(OwnerFilterName, run => run.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<WorkflowCheckpoint>().HasQueryFilter(OwnerFilterName, checkpoint => checkpoint.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<PlanVersion>().HasQueryFilter(OwnerFilterName, version => version.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<StoredPlanningDigest>().HasQueryFilter(OwnerFilterName, digest => digest.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<StoredPlanningBlueprint>().HasQueryFilter(OwnerFilterName, blueprint => blueprint.OwnerId == CurrentOwnerId);
     }

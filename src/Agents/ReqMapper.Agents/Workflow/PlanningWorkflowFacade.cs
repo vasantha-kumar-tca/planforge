@@ -14,7 +14,7 @@ namespace ReqMapper.Agents.Workflow;
 /// maps the framework's events to <see cref="PlanningUpdate"/> records; no framework type leaves this class.
 /// </summary>
 /// <remarks>
-/// A run pauses at the blueprint review (<see cref="BlueprintAwaitingReview"/>) and when a step failed
+/// A run pauses at the blueprint review (<see cref="BlueprintAwaitingReview"/>), ends with the plan (<see cref="PlanProposed"/>) and pauses when a step failed
 /// (<see cref="RunFailed"/>, which a retry can continue). Expected problems become a final <see cref="RunFailed"/>: no
 /// model (<see cref="FailureCode.LlmNotConfigured"/>), a checkpoint of another shape or one
 /// with nothing pending to answer (<see cref="FailureCode.CheckpointNotResumable"/>), an error inside a step (<see cref="FailureCode.Unexpected"/>).
@@ -94,7 +94,14 @@ internal sealed partial class PlanningWorkflowFacade(
             yield break;
         }
 
-        ValueTask<StreamingRun> Open() => open(factory.Create(parallelism, analyst, architect), cancellationToken);
+        IChatClient? decomposer = clients.Resolve(AgentNames.TaskDecomposer);
+        if (decomposer is null)
+        {
+            yield return NoModel(PlanningStage.DecomposingTasks, AgentNames.TaskDecomposer);
+            yield break;
+        }
+
+        ValueTask<StreamingRun> Open() => open(factory.Create(parallelism, analyst, architect, decomposer), cancellationToken);
 
         await foreach (PlanningUpdate update in GuardedAsync(PlanningRunStream.RunAsync(Open, answer, cancellationToken), cancellationToken))
         {

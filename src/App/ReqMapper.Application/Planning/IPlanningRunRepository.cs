@@ -45,11 +45,14 @@ public interface IPlanningRunRepository
         PlanningRunId runId, TechBlueprint blueprint, DateTimeOffset approvedAt, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Saves the pending changes (the approved run and its blueprint) and deletes every checkpoint of the run,
+    /// Saves the pending changes (the finished run and its plan version) and deletes every checkpoint of the run,
     /// in one transaction, so a crash cannot leave a finished run with a checkpoint. A run without
-    /// checkpoints is fine.
+    /// checkpoints is fine. Returns <see langword="false"/> when another plan version took the number of the one
+    /// added; nothing is saved then, and the added version and the run object are forgotten:
+    /// the caller loads the run again with <see cref="FindAsync"/> (still running) and finishes it with a new number.
+    /// Other failures propagate.
     /// </summary>
-    Task SaveFinishedRunAsync(PlanningRunId runId, CancellationToken cancellationToken);
+    Task<bool> SaveFinishedRunAsync(PlanningRunId runId, CancellationToken cancellationToken);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 

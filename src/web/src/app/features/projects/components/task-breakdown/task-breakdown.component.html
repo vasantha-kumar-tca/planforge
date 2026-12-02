@@ -1,0 +1,240 @@
+<ng-template #splitChip>
+  <span class="chip">
+    <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path d="M8 2v5M8 7L3 13M8 7l5 6" fill="none" stroke="currentColor" stroke-width="1.5" />
+    </svg>
+    Split
+  </span>
+</ng-template>
+
+<ng-template #assigned let-row>
+  @if (row.unassignedText) {
+    <p class="unassigned">
+      <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path
+          d="M8 2L1.5 14h13L8 2zM8 6.5v3.5m0 1.5v.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+        />
+      </svg>
+      <span class="unassigned-word">Unassigned</span>
+      <span class="reason">{{ row.unassignedText }}</span>
+    </p>
+  } @else {
+    <ul class="assignments" role="list">
+      @for (assignment of row.assignments; track assignment.memberId) {
+        <li>{{ assignment.text }}</li>
+      }
+    </ul>
+  }
+</ng-template>
+
+<ng-template #dependencies let-row>
+  @if (row.dependencies.length === 0) {
+    None
+  } @else {
+    <ul class="dependencies" role="list">
+      @for (title of row.dependencies; track $index) {
+        <li>{{ title }}</li>
+      }
+    </ul>
+  }
+</ng-template>
+
+<ng-template #hours let-row>
+  @if (editingTaskId() === row.taskId) {
+    <div class="editor">
+      <label class="editor-label" for="hours-field">Hours</label>
+      <div class="editor-line">
+        <input
+          #field
+          id="hours-field"
+          class="editor-input"
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          [attr.aria-label]="row.hoursLabel"
+          [attr.aria-describedby]="describedBy()"
+          [attr.aria-invalid]="shownError() === null ? null : 'true'"
+          [attr.aria-disabled]="saving() ? 'true' : null"
+          [readOnly]="saving()"
+          [value]="draft()"
+          (input)="typed(field.value)"
+          (keydown.enter)="save(row.taskId)"
+          (keydown.escape)="cancel(row.taskId)"
+        />
+        <span aria-hidden="true">h</span>
+      </div>
+      <p class="hint" id="hours-hint">{{ hint() }}</p>
+      @if (shownError(); as message) {
+        <p class="field-error" id="hours-error">
+          <span class="visually-hidden">Error: </span>{{ message }}
+        </p>
+      }
+      <div class="editor-actions">
+        <button
+          rmButton
+          type="button"
+          size="compact"
+          variant="primary"
+          busyLabel="Saving…"
+          [busy]="saving()"
+          [attr.aria-label]="row.saveLabel"
+          (click)="save(row.taskId)"
+        >
+          Save
+        </button>
+        <button
+          rmButton
+          type="button"
+          size="compact"
+          variant="secondary"
+          [unavailable]="saving()"
+          [attr.aria-label]="row.cancelLabel"
+          (click)="cancel(row.taskId)"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  } @else {
+    {{ row.hours }}
+  }
+</ng-template>
+
+<ng-template #edit let-row>
+  <button
+    rmButton
+    type="button"
+    size="compact"
+    variant="quiet"
+    [unavailable]="reloading()"
+    [attr.data-edit]="row.taskId"
+    [attr.aria-label]="row.editLabel"
+    (click)="editStarted.emit(row.taskId)"
+  >
+    Edit
+  </button>
+</ng-template>
+
+<h4 class="title">Tasks</h4>
+
+@if (rows().length === 0) {
+  <rm-empty-state
+    [headingLevel]="4"
+    heading="This plan has no tasks."
+    message="Use Start new run above."
+  />
+} @else if (isTable()) {
+  <table class="table">
+    <caption class="visually-hidden">
+      {{
+        caption()
+      }}
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">ID</th>
+        <th scope="col">Task</th>
+        <th scope="col">Skill</th>
+        <th scope="col">Depends on</th>
+        <th scope="col">Hours</th>
+        <th scope="col">Assigned to</th>
+        <th scope="col"><span class="visually-hidden">Edit</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.taskId) {
+        <tr class="task-row">
+          <th scope="row" class="cell id-cell">{{ row.taskId }}</th>
+          <td class="cell">
+            <span class="task-title">{{ row.title }}</span>
+            <span class="layer">{{ row.layer }}</span>
+            @if (row.isSplit) {
+              <ng-container [ngTemplateOutlet]="splitChip" />
+            }
+          </td>
+          <td class="cell">{{ row.skill }}, {{ row.skillLabel }}</td>
+          <td class="cell">
+            <ng-container
+              [ngTemplateOutlet]="dependencies"
+              [ngTemplateOutletContext]="{ $implicit: row }"
+            />
+          </td>
+          <td class="cell numeric">
+            <ng-container
+              [ngTemplateOutlet]="hours"
+              [ngTemplateOutletContext]="{ $implicit: row }"
+            />
+          </td>
+          <td class="cell">
+            <ng-container
+              [ngTemplateOutlet]="assigned"
+              [ngTemplateOutletContext]="{ $implicit: row }"
+            />
+          </td>
+          <td class="cell actions-cell">
+            <ng-container
+              [ngTemplateOutlet]="edit"
+              [ngTemplateOutletContext]="{ $implicit: row }"
+            />
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+} @else {
+  <ul class="cards" role="list" [attr.aria-label]="caption()">
+    @for (row of rows(); track row.taskId) {
+      <li class="card">
+        <h5 class="card-title">{{ row.taskId }} {{ row.title }}</h5>
+        <dl class="fields">
+          <div class="field">
+            <dt>Layer</dt>
+            <dd>
+              {{ row.layer }}
+              @if (row.isSplit) {
+                <ng-container [ngTemplateOutlet]="splitChip" />
+              }
+            </dd>
+          </div>
+          <div class="field">
+            <dt>Skill</dt>
+            <dd>{{ row.skill }}, {{ row.skillLabel }}</dd>
+          </div>
+          <div class="field">
+            <dt>Depends on</dt>
+            <dd>
+              <ng-container
+                [ngTemplateOutlet]="dependencies"
+                [ngTemplateOutletContext]="{ $implicit: row }"
+              />
+            </dd>
+          </div>
+          <div class="field">
+            <dt>Hours</dt>
+            <dd>
+              <ng-container
+                [ngTemplateOutlet]="hours"
+                [ngTemplateOutletContext]="{ $implicit: row }"
+              />
+            </dd>
+          </div>
+          <div class="field">
+            <dt>Assigned to</dt>
+            <dd>
+              <ng-container
+                [ngTemplateOutlet]="assigned"
+                [ngTemplateOutletContext]="{ $implicit: row }"
+              />
+            </dd>
+          </div>
+        </dl>
+        <div class="card-actions">
+          <ng-container [ngTemplateOutlet]="edit" [ngTemplateOutletContext]="{ $implicit: row }" />
+        </div>
+      </li>
+    }
+  </ul>
+}
