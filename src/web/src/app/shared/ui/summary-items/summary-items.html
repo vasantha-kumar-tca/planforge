@@ -1,0 +1,10 @@
+<ul class="items">
+  @for (item of items(); track item.key) {
+    <li class="item" [class.gap]="item.icon === 'warning'">
+      @if (item.icon; as icon) {
+        <rm-icon [name]="icon" />
+      }
+      <span>{{ item.text }}</span>
+    </li>
+  }
+</ul>

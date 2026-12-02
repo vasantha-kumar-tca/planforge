@@ -24,15 +24,24 @@ describe('DocumentRowComponent', () => {
     );
   }
 
-  it('wraps the table row actions in one element so the buttons can be spaced', async () => {
-    const fixture = TestBed.createComponent(DocumentRowComponent);
-    fixture.componentRef.setInput('row', rowFromDocument(document({ id: 'a' })));
-    fixture.componentRef.setInput('layout', 'table');
-    await fixture.whenStable();
+  it('renders a table row with the name as its row header', async () => {
+    const { root } = await render(rowFromDocument(document({ fileName: 'scope.md' })));
 
-    const wrapper = (fixture.nativeElement as HTMLElement).querySelector('td .row-actions');
+    expect(root.getAttribute('role')).toBe('row');
+    expect(requireElement(root, 'th[scope=row]', HTMLElement).textContent.trim()).toBe('scope.md');
+    expect(root.querySelectorAll('td')).toHaveLength(3);
+  });
 
-    expect(wrapper?.querySelector('button[data-action="delete"]')).not.toBeNull();
+  it('shows Delete as an icon button named after the file, with the other actions as text', async () => {
+    const { root } = await render({ ...rowFromDocument(document()), liveProgress: 'lost' });
+
+    const trash = requireElement(root, '[data-action=delete]', HTMLButtonElement);
+    expect(trash.getAttribute('aria-label')).toBe('Delete scope.md');
+    expect(trash.textContent.trim()).toBe('Delete scope.md');
+    expect(trash.querySelector('rm-icon')).not.toBeNull();
+    expect(
+      requireElement(root, '[data-action=refresh]', HTMLButtonElement).textContent.trim(),
+    ).toBe('Refresh status');
   });
 
   it('shows an upload with Cancel only', async () => {
@@ -50,31 +59,23 @@ describe('DocumentRowComponent', () => {
     expect(buttonLabels(root)).toEqual(['Delete scope.md']);
   });
 
-  it.each(['table', 'card'] as const)(
-    'lets a long file name break after an underscore, a dot or a hyphen in the %s layout',
-    async (layout) => {
-      const fixture = TestBed.createComponent(DocumentRowComponent);
-      const fileName = 'payments_revamp-scope.v2.md';
-      fixture.componentRef.setInput('row', rowFromDocument(document({ fileName })));
-      fixture.componentRef.setInput('layout', layout);
-      await fixture.whenStable();
-      const name = requireElement(
-        fixture.nativeElement as HTMLElement,
-        layout === 'table' ? 'th' : '.name',
-        HTMLElement,
-      );
+  it('lets a long file name break after an underscore, a dot or a hyphen', async () => {
+    const fixture = TestBed.createComponent(DocumentRowComponent);
+    const fileName = 'payments_revamp-scope.v2.md';
+    fixture.componentRef.setInput('row', rowFromDocument(document({ fileName })));
+    await fixture.whenStable();
+    const name = requireElement(fixture.nativeElement as HTMLElement, 'th', HTMLElement);
 
-      expect(name.textContent.trim()).toBe(fileName);
-      expect(name.querySelectorAll('wbr')).toHaveLength(5);
-      expect(Array.from(name.querySelectorAll('span')).map((span) => span.textContent)).toEqual([
-        'payments_',
-        'revamp-',
-        'scope.',
-        'v2.',
-        'md',
-      ]);
-    },
-  );
+    expect(name.textContent.trim()).toBe(fileName);
+    expect(name.querySelectorAll('wbr')).toHaveLength(5);
+    expect(Array.from(name.querySelectorAll('span')).map((span) => span.textContent)).toEqual([
+      'payments_',
+      'revamp-',
+      'scope.',
+      'v2.',
+      'md',
+    ]);
+  });
 
   it('renders a file name that looks like markup as plain text', async () => {
     const hostile = '<img src=x onerror=alert(1)>.md';
@@ -129,7 +130,7 @@ describe('DocumentRowComponent', () => {
     expect(name).toBe('Refreshing… scope.md');
   });
 
-  it('shows the size of a stored document under its name', async () => {
+  it('shows the size of a stored document in its own cell', async () => {
     const { root } = await render(rowFromDocument(document({ sizeBytes: 18_740 })));
 
     expect(requireElement(root, '.size', HTMLElement).textContent).toBe('18.3 KB');

@@ -132,17 +132,9 @@ tbody th {
 
 // The button is the row's one click target.
 .link {
-  @include data-table.row-link;
+  @include data-table.row-link-button;
   flex: 0 1 auto;
   min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
 }
 
 .chip {
@@ -152,20 +144,7 @@ tbody th {
 
 .actions {
   @include data-table.row-actions;
-  opacity: 0;
-}
-
-.row:hover .actions,
-.row:focus-within .actions,
-.row.is-selected .actions,
-.actions:has(:focus-visible) {
-  opacity: 1;
-}
-
-@media (hover: none), (forced-colors: active) {
-  .actions {
-    opacity: 1;
-  }
+  @include data-table.row-actions-on-hover;
 }
 
 // Below 600px every row is a grid of two lines: the checkbox spans both, the layer sits above the

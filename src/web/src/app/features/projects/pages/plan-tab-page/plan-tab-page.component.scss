@@ -13,28 +13,13 @@
 }
 
 .error {
-  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
   color: var(--color-danger);
 }
 
-.plan {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-.alerts:empty {
-  display: none;
-}
-
-.detail {
+.error-text {
   margin: 0;
-}
-
-.link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--size-target-min);
-  color: var(--color-primary);
-  font-size: var(--font-size-sm);
 }

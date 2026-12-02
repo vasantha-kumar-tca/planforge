@@ -1,0 +1,38 @@
+<h3 #heading class="name" tabindex="-1">{{ task().name }}</h3>
+
+<dl class="facts">
+  <dt>Layer</dt>
+  <dd>{{ task().layer }}</dd>
+  <dt>Skill</dt>
+  <dd>{{ task().skill }}, {{ task().skillLabel }}</dd>
+  <dt>Hours</dt>
+  <dd>{{ task().hours }}</dd>
+  <dt>Assignees</dt>
+  <dd>
+    @if (task().assignments.length === 0) {
+      None
+    } @else {
+      <ul class="list" role="list">
+        @for (assignment of task().assignments; track assignment.memberId) {
+          <li>{{ assignment.text }}</li>
+        }
+      </ul>
+    }
+  </dd>
+  @if (task().unassignedText; as reason) {
+    <dt>Unassigned because</dt>
+    <dd class="gap">{{ reason }}</dd>
+  }
+  <dt>Depends on</dt>
+  <dd>
+    @if (task().dependencies.length === 0) {
+      None
+    } @else {
+      <ul class="list" role="list">
+        @for (title of task().dependencies; track $index) {
+          <li>{{ title }}</li>
+        }
+      </ul>
+    }
+  </dd>
+</dl>

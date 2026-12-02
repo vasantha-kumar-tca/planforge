@@ -284,6 +284,20 @@ a {
   }
 }
 
+// A link that stands alone on its line ("Go to the blueprint") also shows a trailing arrow on hover
+// and keyboard focus (docs/ux/redesign.md, 5.4). The arrow is decoration: its alt text is empty.
+a.standalone-link {
+  display: inline-flex;
+  gap: var(--space-icon-gap);
+  align-items: center;
+  min-height: var(--size-target-min);
+
+  &:hover::after,
+  &:focus-visible::after {
+    content: '→' / '';
+  }
+}
+
 :focus-visible {
   outline: var(--size-focus-ring) solid var(--color-focus-ring);
   outline-offset: var(--size-focus-offset);

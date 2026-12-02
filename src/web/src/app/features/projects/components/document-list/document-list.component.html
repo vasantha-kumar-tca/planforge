@@ -1,51 +1,28 @@
-<rm-fit-panel [labelledBy]="headingId()" [stickyHead]="isTable()">
-  <h2 fitPanelHeader #titleElement class="title" tabindex="-1" [id]="headingId()">
-    {{ heading() }}
-  </h2>
-  @if (rows().length === 0) {
-    <p class="empty">No documents yet. Use Add requirements to upload a file or paste text.</p>
-  } @else if (isTable()) {
-    <table class="table">
-      <caption class="visually-hidden">
-        Documents with size and processing stage
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">Name</th>
-          <th scope="col" class="numeric size-column">Size</th>
-          <th scope="col">Stage</th>
-          <th scope="col"><span class="visually-hidden">Actions</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of rows(); track row.key) {
-          <tr
-            rmDocumentRow
-            layout="table"
-            [row]="row"
-            (deleteRequested)="deleteRequested.emit($event)"
-            (cancelUploadRequested)="cancelUploadRequested.emit($event)"
-            (retryUploadRequested)="retryUploadRequested.emit($event)"
-            (removeRequested)="removeRequested.emit($event)"
-            (refreshStatusRequested)="refreshStatusRequested.emit($event)"
-          ></tr>
-        }
-      </tbody>
-    </table>
-  } @else {
-    <ul class="documents" role="list" [attr.aria-labelledby]="headingId()">
-      @for (row of rows(); track row.key) {
-        <li>
-          <rm-document-row
-            [row]="row"
-            (deleteRequested)="deleteRequested.emit($event)"
-            (cancelUploadRequested)="cancelUploadRequested.emit($event)"
-            (retryUploadRequested)="retryUploadRequested.emit($event)"
-            (removeRequested)="removeRequested.emit($event)"
-            (refreshStatusRequested)="refreshStatusRequested.emit($event)"
-          />
-        </li>
-      }
-    </ul>
-  }
-</rm-fit-panel>
+<table class="table" role="table">
+  <caption class="visually-hidden">
+    Documents with size and processing stage
+  </caption>
+  <thead role="rowgroup">
+    <tr role="row">
+      <th scope="col" role="columnheader" class="name-head">Name</th>
+      <th scope="col" role="columnheader" class="size-head numeric">Size</th>
+      <th scope="col" role="columnheader" class="stage-head">Stage</th>
+      <th scope="col" role="columnheader" class="actions-head">
+        <span class="visually-hidden">Actions</span>
+      </th>
+    </tr>
+  </thead>
+  <tbody role="rowgroup">
+    @for (row of rows(); track row.key) {
+      <tr
+        rmDocumentRow
+        [row]="row"
+        (deleteRequested)="deleteRequested.emit($event)"
+        (cancelUploadRequested)="cancelUploadRequested.emit($event)"
+        (retryUploadRequested)="retryUploadRequested.emit($event)"
+        (removeRequested)="removeRequested.emit($event)"
+        (refreshStatusRequested)="refreshStatusRequested.emit($event)"
+      ></tr>
+    }
+  </tbody>
+</table>

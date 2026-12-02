@@ -1,6 +1,7 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { Button } from '../../../../shared/ui/button/button';
+import { Icon } from '../../../../shared/ui/icon/icon';
+import { IconButton } from '../../../../shared/ui/icon-button/icon-button';
 import { ProcessingStatus } from '../../../../shared/ui/processing-status/processing-status';
 import { type DocumentRow } from '../../data-access/document-row';
 import {
@@ -40,24 +41,22 @@ function liveNoteOf(row: DocumentRow): string | null {
   }
 }
 
-/** `table`: the row is a `tr` of the documents table. `card`: the row is a card in a list. */
-export type DocumentRowLayout = 'card' | 'table';
-
 /**
- * One document: its name, its stage and the buttons that apply to that stage. It shows the row
- * and reports which button was pressed; every decision is the page's or a store's. The list
- * picks the layout: a card (`rm-document-row`) or a table row (`tr[rmDocumentRow]`).
+ * One document as a row of the documents table: its name, size and stage, and the buttons that
+ * apply to that stage. It shows the row and reports which button was pressed; every decision is
+ * the page's or a store's. Delete is a trash icon button shown on hover or focus; the other
+ * actions are text buttons because they need to be read.
  */
 @Component({
-  selector: 'rm-document-row, tr[rmDocumentRow]',
-  imports: [Button, ProcessingStatus, NgTemplateOutlet],
+  selector: 'tr[rmDocumentRow]',
+  imports: [Button, Icon, IconButton, ProcessingStatus],
   templateUrl: './document-row.component.html',
   styleUrl: './document-row.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { role: 'row' },
 })
 export class DocumentRowComponent {
   readonly row = input.required<DocumentRow>();
-  readonly layout = input<DocumentRowLayout>('card');
   readonly deleteRequested = output<string>();
   readonly cancelUploadRequested = output<string>();
   readonly retryUploadRequested = output<string>();

@@ -1,58 +1,89 @@
 <rm-view>
-  <div class="body">
-    @if (canStartPlanning()) {
-      <rm-planning-start-panel
-        [hasReadyDocuments]="hasReadyDocuments()"
-        [busy]="planning.busy() === 'starting'"
-        [error]="planning.error()"
-        (startRequested)="startPlanning()"
-      />
-    }
-
-    <div class="content">
-      <rm-document-list
-        headingId="documents-heading"
-        [rows]="rows.rows()"
-        (deleteRequested)="openDeleteDialog($event)"
-        (cancelUploadRequested)="cancelUpload($event)"
-        (retryUploadRequested)="retryUpload($event)"
-        (removeRequested)="removeRow($event)"
-        (refreshStatusRequested)="refreshStatus($event)"
-      />
-
-      <rm-fit-panel labelledBy="add-heading">
-        <h2 fitPanelHeader id="add-heading" class="section-title">Add requirements</h2>
-        <p fitPanelHeader class="intro">
-          Add the requirements as files or paste them as text. Each file or paste becomes one
-          document.
-        </p>
-        <div class="add-body">
-          <div class="blocks">
-            <section class="block" aria-labelledby="upload-heading">
-              <h3 id="upload-heading" class="block-title">Upload files</h3>
-              <rm-file-drop-zone
-                zoneId="project-upload"
-                [accept]="acceptedExtensions()"
-                [hint]="uploadHint()"
-                [messages]="intake.fileMessages()"
-                (filesSelected)="addFiles($event)"
-              />
-            </section>
-            <section class="block" aria-labelledby="paste-heading">
-              <h3 id="paste-heading" class="block-title">Paste text</h3>
-              <rm-paste-text-form
-                [error]="intake.pasteMessage()"
-                [submitting]="intake.isPasting()"
-                [clearSignal]="clearPaste()"
-                (submitted)="addPastedText($event)"
-                (edited)="intake.clearPasteMessage()"
-              />
-            </section>
-          </div>
-        </div>
-      </rm-fit-panel>
-    </div>
+  <div rmViewSummary class="summary">
+    <h2 #heading class="title" tabindex="-1">Documents</h2>
+    <rm-documents-summary [rows]="rows.rows()" />
   </div>
+
+  @if (errorText(); as text) {
+    <div rmViewError class="error" role="alert">
+      <p class="error-text"><span class="visually-hidden">Error: </span>{{ text }}</p>
+      @if (planning.loadStatus() === 'failed') {
+        <button rmButton type="button" variant="secondary" (click)="retryPlanningLoad()">
+          Try again
+        </button>
+      }
+    </div>
+  }
+
+  <div class="layout" [class.is-empty]="isEmpty()">
+    <section class="documents" aria-label="Documents">
+      @if (isEmpty()) {
+        <rm-empty-state
+          heading="No documents yet"
+          [headingLevel]="3"
+          message="Add a requirements document to start."
+        />
+      } @else {
+        <rm-document-list
+          [rows]="rows.rows()"
+          (deleteRequested)="openDeleteDialog($event)"
+          (cancelUploadRequested)="cancelUpload($event)"
+          (retryUploadRequested)="retryUpload($event)"
+          (removeRequested)="removeRow($event)"
+          (refreshStatusRequested)="refreshStatus($event)"
+        />
+      }
+    </section>
+
+    <section class="add" aria-labelledby="add-heading">
+      <h3 id="add-heading" class="add-title">Add requirements</h3>
+      <div class="block">
+        <h4 class="block-title">Upload files</h4>
+        <rm-file-drop-zone
+          zoneId="project-upload"
+          [accept]="acceptedExtensions()"
+          [hint]="uploadHint()"
+          [messages]="intake.fileMessages()"
+          (filesSelected)="addFiles($event)"
+        />
+      </div>
+      <div class="block">
+        <h4 class="block-title">Paste text</h4>
+        <rm-paste-text-form
+          [error]="intake.pasteMessage()"
+          [submitting]="intake.isPasting()"
+          [clearSignal]="clearPaste()"
+          (submitted)="addPastedText($event)"
+          (edited)="intake.clearPasteMessage()"
+        />
+      </div>
+    </section>
+  </div>
+
+  @if (planning.loadStatus() === 'loaded') {
+    <rm-action-bar rmViewActions label="Documents actions">
+      @if (planning.run() === null) {
+        <div class="start">
+          <p id="start-note" class="start-note">{{ startNote() }}</p>
+          <button
+            rmButton
+            type="button"
+            variant="primary"
+            busyLabel="Starting…"
+            [busy]="planning.busy() === 'starting'"
+            [attr.aria-describedby]="hasReadyDocuments() ? null : 'start-note'"
+            (click)="startPlanning()"
+          >
+            Start planning
+          </button>
+        </div>
+      } @else {
+        <a class="standalone-link" [routerLink]="['/projects', projectId(), 'blueprint']">
+          Review the blueprint
+        </a>
+      }
+    </rm-action-bar>
+  }
 </rm-view>
 
 <rm-confirm-dialog

@@ -4,48 +4,37 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
-  computed,
   effect,
   inject,
   input,
   output,
   untracked,
-  viewChild,
 } from '@angular/core';
-import { FitPanel } from '../../../../shared/ui/fit-panel/fit-panel';
-import { MEDIUM_AND_UP_QUERY, matchesMedia } from '../../../../shared/ui/media-query';
 import { type DocumentRow } from '../../data-access/document-row';
 import { DocumentRowComponent } from '../document-row/document-row.component';
 import { type RowAction } from '../document-row/document-row-view';
 
 /**
- * The Documents list: a fit panel with the count as its heading, then a data table (from 600 px)
- * or cards, or a line saying there are none. It reports which row button was pressed, by the row's `key`. Pages move focus with
- * `focusAction` and `focusFirstAction`; the list itself only hands focus from a Cancel upload
- * button to the Delete button that replaces it when the upload is stored, and from the table or
- * the cards to its heading when the screen width swaps one for the other.
+ * The documents table: one row per document, with the name as row header. It reports which row
+ * button was pressed, by the row's `key`. Pages move focus with `focusAction` and
+ * `focusFirstAction`; the list itself only hands focus from a Cancel upload button to the Delete
+ * (or Remove) button that replaces it when the upload is stored or fails.
  */
 @Component({
   selector: 'rm-document-list',
-  imports: [DocumentRowComponent, FitPanel],
+  imports: [DocumentRowComponent],
   templateUrl: './document-list.component.html',
   styleUrl: './document-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DocumentListComponent {
   readonly rows = input.required<readonly DocumentRow[]>();
-  readonly headingId = input.required<string>();
   readonly deleteRequested = output<string>();
   readonly cancelUploadRequested = output<string>();
   readonly retryUploadRequested = output<string>();
   readonly removeRequested = output<string>();
   readonly refreshStatusRequested = output<string>();
 
-  protected readonly isTable = matchesMedia(MEDIUM_AND_UP_QUERY);
-  protected readonly heading = computed(() => `Documents (${String(this.rows().length)})`);
-
-  private readonly titleElement = viewChild.required<ElementRef<HTMLElement>>('titleElement');
-  private readonly panel = viewChild.required(FitPanel);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -56,17 +45,6 @@ export class DocumentListComponent {
         this.handOffFromCancel(rows);
       });
     });
-    effect(() => {
-      this.isTable();
-      untracked(() => {
-        this.handOffToHeading();
-      });
-    });
-  }
-
-  /** Focuses the list heading. */
-  focusHeading(): void {
-    this.titleElement().nativeElement.focus();
   }
 
   /** Focuses one button of a row, found by the row's `key`. */
@@ -76,35 +54,14 @@ export class DocumentListComponent {
       ?.focus();
   }
 
-  /** Scrolls a row into view in the panel body; focus does not move. */
+  /** Scrolls a row into view in the view's scroll root; focus does not move. */
   reveal(key: string): void {
-    const button = this.buttonsOf(key).at(0);
-    if (button !== undefined) {
-      this.panel().reveal(button);
-    }
+    this.buttonsOf(key).at(0)?.scrollIntoView({ block: 'nearest' });
   }
 
   /** Focuses the first button of a row, or nothing when the row is not in the list. */
   focusFirstAction(key: string): void {
     this.buttonsOf(key)[0]?.focus();
-  }
-
-  /**
-   * Swapping the table for cards (or back) removes the focused element and focus would drop to
-   * `<body>`. The effect runs before the view updates, so focus is still inside the old
-   * structure; after the new one renders, focus goes to the heading.
-   */
-  private handOffToHeading(): void {
-    const host = this.host.nativeElement;
-    if (!host.contains(host.ownerDocument.activeElement)) {
-      return;
-    }
-    afterNextRender(
-      () => {
-        this.titleElement().nativeElement.focus();
-      },
-      { injector: this.injector },
-    );
   }
 
   /**

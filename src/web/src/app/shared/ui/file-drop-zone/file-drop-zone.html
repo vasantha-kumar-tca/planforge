@@ -33,8 +33,10 @@
     (change)="onPicked()"
   />
 </div>
-<ul class="messages" role="alert" [id]="zoneId() + '-messages'">
-  @for (message of messages(); track $index) {
-    <li class="message">{{ message }}</li>
-  }
-</ul>
+@if (messages().length > 0) {
+  <ul class="messages" role="alert" [id]="zoneId() + '-messages'">
+    @for (message of messages(); track $index) {
+      <li class="message">{{ message }}</li>
+    }
+  </ul>
+}

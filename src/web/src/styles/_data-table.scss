@@ -125,6 +125,37 @@
   }
 }
 
+// `row-link` for a <button> instead of an <a>: the browser's button look is reset, and a long name
+// is cut with an ellipsis.
+@mixin row-link-button {
+  @include row-link;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+// Put on the actions of a row: they show on hover, on focus inside the row, on the selected row and
+// whenever one of them has keyboard focus. Without hover, or in forced colours, they always show.
+@mixin row-actions-on-hover {
+  opacity: 0;
+
+  .row:hover &,
+  .row:focus-within &,
+  .row.is-selected &,
+  &:has(:focus-visible) {
+    opacity: 1;
+  }
+
+  @media (hover: none), (forced-colors: active) {
+    opacity: 1;
+  }
+}
+
 // Below 600px a table cannot reflow, so each row becomes a grid of its cells. `display: grid` on
 // table parts removes their table semantics, so the template must restore them explicitly:
 // `role="table"` on the <table>, `role="rowgroup"` on <thead>/<tbody>, `role="row"` on every <tr>,

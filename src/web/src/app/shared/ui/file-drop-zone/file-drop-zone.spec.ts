@@ -131,6 +131,15 @@ describe('FileDropZone', () => {
     ).toBe('upload-messages');
   });
 
+  it('has no alert and no description while there are no messages', async () => {
+    await render();
+
+    expect(root().querySelector('[role="alert"]')).toBeNull();
+    expect(
+      requireElement(root(), 'button', HTMLButtonElement).getAttribute('aria-describedby'),
+    ).toBeNull();
+  });
+
   it('moves focus to the button when focus() is called', async () => {
     await render();
 

@@ -1,0 +1,28 @@
+<section class="people" aria-labelledby="people-heading">
+  <h3 id="people-heading" class="title">People</h3>
+  @if (rows().length === 0) {
+    <p class="empty">No people in the resource pool. Add people, then use Start new run.</p>
+  } @else {
+    <table class="table">
+      <caption class="visually-hidden">
+        People and their planned hours
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col" class="person-head">Person</th>
+          <th scope="col" class="hours-head numeric">Hours</th>
+          <th scope="col" class="utilisation-head numeric">Utilisation</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.memberId) {
+          <tr>
+            <th scope="row" class="person">{{ row.name }}</th>
+            <td class="numeric">{{ row.hours }}</td>
+            <td class="numeric">{{ row.utilisation }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>

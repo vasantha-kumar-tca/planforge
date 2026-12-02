@@ -2,25 +2,30 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  type ElementRef,
   computed,
   inject,
   input,
   signal,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { formatCount } from '../../../../shared/format/format-count';
+import { ActionBar } from '../../../../shared/ui/action-bar/action-bar';
+import { Button } from '../../../../shared/ui/button/button';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
+import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { FileDropZone } from '../../../../shared/ui/file-drop-zone/file-drop-zone';
-import { FitPanel } from '../../../../shared/ui/fit-panel/fit-panel';
 import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
 import { DocumentListComponent } from '../../components/document-list/document-list.component';
 import { PasteTextFormComponent } from '../../components/paste-text-form/paste-text-form.component';
-import { PlanningStartPanelComponent } from '../../components/planning-start-panel/planning-start-panel.component';
+import { DocumentsSummaryComponent } from '../../components/documents-summary/documents-summary.component';
 import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { DocumentIntakeStore } from '../../data-access/document-intake.store';
 import { DocumentLiveProgressStore } from '../../data-access/document-live-progress.store';
 import { isProcessing } from '../../data-access/document-row';
 import { DocumentRowsStore } from '../../data-access/document-rows.store';
+import { PLANNING_LOAD_FAILED_MESSAGE } from '../../data-access/planning-messages';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { ProjectDetailStore } from '../../data-access/project-detail.store';
 import { ProjectFormStore } from '../../data-access/project-form.store';
@@ -29,19 +34,23 @@ import { type ProjectTabPage } from '../../project-tab-page';
 import { ProjectFocus } from '../../project-focus';
 
 /**
- * The Documents tab. For now it keeps the screen as it was before the redesign, moved here from
- * the project page; the redesigned tab follows (docs/plans/ux-redesign.md, step 13). A project
- * without a run starts planning here; once the API accepted the start, the Blueprint tab shows it.
+ * The Documents tab: the documents of the project, Add requirements beside them, and the action
+ * bar that starts planning. A project without a run starts planning here; once the API accepted
+ * the start, the Blueprint tab shows it. The project itself is loaded by the frame, so this tab
+ * has no loading or failed state of its own for the documents.
  */
 @Component({
   selector: 'rm-documents-tab-page',
   imports: [
+    ActionBar,
+    Button,
     ConfirmDialog,
     DocumentListComponent,
+    DocumentsSummaryComponent,
+    EmptyState,
     FileDropZone,
-    FitPanel,
     PasteTextFormComponent,
-    PlanningStartPanelComponent,
+    RouterLink,
     ViewLayout,
   ],
   templateUrl: './documents-tab-page.component.html',
@@ -65,9 +74,18 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
   protected readonly hasReadyDocuments = computed(() =>
     this.rows.rows().some((row) => row.stage === 'ready'),
   );
-  /** A project without a run offers to start one; with a run the Blueprint tab has the story. */
-  protected readonly canStartPlanning = computed(
-    () => this.planning.loadStatus() === 'loaded' && this.planning.run() === null,
+  protected readonly isEmpty = computed(() => this.rows.rows().length === 0);
+  protected readonly readyCount = computed(
+    () => this.rows.rows().filter((row) => row.stage === 'ready').length,
+  );
+  protected readonly startNote = computed(() =>
+    this.hasReadyDocuments()
+      ? `${formatCount(this.readyCount(), 'document', 'documents')} ready`
+      : 'Planning needs at least one ready document.',
+  );
+  /** The start error, or the failed read of the latest run; both are shown in the alert slot. */
+  protected readonly errorText = computed(() =>
+    this.planning.loadStatus() === 'failed' ? PLANNING_LOAD_FAILED_MESSAGE : this.planning.error(),
   );
   protected readonly acceptedExtensions = computed(
     () => this.form.rules()?.acceptedFileExtensions.join(',') ?? '',
@@ -100,6 +118,7 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
   private readonly dropZone = viewChild(FileDropZone);
   private readonly pasteForm = viewChild(PasteTextFormComponent);
   private readonly documentList = viewChild(DocumentListComponent);
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
   constructor() {
     this.focus.attach({
@@ -113,7 +132,7 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
   }
 
   focusHeading(): void {
-    this.documentList()?.focusHeading();
+    this.heading().nativeElement.focus();
   }
 
   protected addFiles(files: File[]): void {
@@ -185,6 +204,10 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
     if (key !== null) {
       this.focus.onRowAction(key, 'delete');
     }
+  }
+
+  protected async retryPlanningLoad(): Promise<void> {
+    await this.planning.loadLatest(this.projectId());
   }
 
   protected async startPlanning(): Promise<void> {

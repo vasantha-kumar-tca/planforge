@@ -4,7 +4,6 @@ import { type MockInstance } from 'vitest';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
-import { setScrollSize } from '../../../../shared/ui/testing/resize-observer.testing';
 import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { EVENT_SOURCE_FACTORY } from '../../data-access/document-events.service';
 import { DocumentIntakeStore } from '../../data-access/document-intake.store';
@@ -14,6 +13,7 @@ import {
   PASTE_ADDED_MESSAGE,
   documentDeletedAnnouncement,
 } from '../../data-access/projects-messages';
+import { PLANNING_LOAD_FAILED_MESSAGE } from '../../data-access/planning-messages';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { ProjectDetailStore } from '../../data-access/project-detail.store';
 import { ProjectFormStore } from '../../data-access/project-form.store';
@@ -130,9 +130,13 @@ describe('DocumentsTabPageComponent', () => {
   it('lists the documents and offers to add requirements as files or text', async () => {
     const fixture = await open();
 
-    expect(requireElement(root(fixture), 'rm-document-list', HTMLElement).textContent).toContain(
-      'scope.md',
-    );
+    expect(
+      requireElement(
+        root(fixture),
+        'rm-document-list th[scope="row"]',
+        HTMLElement,
+      ).textContent.trim(),
+    ).toBe('scope.md');
     expect(requireElement(root(fixture), '#add-heading', HTMLElement).textContent).toBe(
       'Add requirements',
     );
@@ -149,20 +153,65 @@ describe('DocumentsTabPageComponent', () => {
     expect(root(fixture).textContent).toContain(rules.acceptedFileExtensions.join(', '));
   });
 
-  describe('starting planning', () => {
-    it('is offered to a project without a run, and says what is missing', async () => {
-      const fixture = await open({ status: 'Queued' });
+  describe('the summary and the empty state', () => {
+    it('counts the documents and the ready ones', async () => {
+      const fixture = await open({
+        documents: [
+          makeDocument({ id: 'a', fileName: 'a.md', status: 'Ready' }),
+          makeDocument({ id: 'b', fileName: 'b.md', status: 'Chunking' }),
+          makeDocument({ id: 'c', fileName: 'c.md', status: 'Failed' }),
+        ],
+      });
 
-      expect(root(fixture).querySelector('rm-planning-start-panel')).not.toBeNull();
-      expect(root(fixture).textContent).toContain(
-        'Planning needs at least one ready document. Add requirements below.',
-      );
+      expect(
+        Array.from(root(fixture).querySelectorAll('rm-documents-summary li')).map((item) =>
+          item.textContent.trim(),
+        ),
+      ).toEqual(['3 documents', '1 ready', '1 processing', '1 failed']);
     });
 
-    it('is not offered once the project has a run', async () => {
+    it('invites the first document and puts Add requirements first', async () => {
+      const fixture = await open({ documents: [] });
+
+      expect(root(fixture).textContent).toContain('Add a requirements document to start.');
+      expect(root(fixture).querySelector('rm-document-list')).toBeNull();
+      expect(root(fixture).querySelector('.layout')?.classList.contains('is-empty')).toBe(true);
+    });
+
+    it('has no alert while nothing went wrong', async () => {
+      const fixture = await open();
+
+      expect(root(fixture).querySelector('[role="alert"]')).toBeNull();
+    });
+  });
+
+  describe('starting planning', () => {
+    it('is offered to a project without a run, with the number of ready documents', async () => {
+      const fixture = await open();
+
+      expect(requireElement(root(fixture), '.start-note', HTMLElement).textContent).toBe(
+        '1 document ready',
+      );
+      expect(button(fixture, 'Start planning').getAttribute('aria-describedby')).toBeNull();
+    });
+
+    it('says what is missing and describes the button by it', async () => {
+      const fixture = await open({ status: 'Queued' });
+
+      const note = requireElement(root(fixture), '.start-note', HTMLElement);
+      expect(note.textContent).toBe('Planning needs at least one ready document.');
+      expect(button(fixture, 'Start planning').getAttribute('aria-describedby')).toBe(note.id);
+    });
+
+    it('is replaced by a link to the blueprint once the project has a run', async () => {
       const fixture = await open({ run: planningRun() });
 
-      expect(root(fixture).querySelector('rm-planning-start-panel')).toBeNull();
+      expect(
+        Array.from(root(fixture).querySelectorAll('button')).map((b) => b.textContent.trim()),
+      ).not.toContain('Start planning');
+      const link = requireElement(root(fixture), 'rm-action-bar a', HTMLAnchorElement);
+      expect(link.textContent.trim()).toBe('Review the blueprint');
+      expect(link.getAttribute('href')).toBe(`/projects/${PROJECT_ID}/blueprint`);
     });
 
     it('opens the Blueprint tab once the API accepted the run', async () => {
@@ -191,7 +240,35 @@ describe('DocumentsTabPageComponent', () => {
       await fixture.whenStable();
 
       expect(navigate).not.toHaveBeenCalled();
-      expect(root(fixture).querySelector('rm-planning-start-panel .error')).not.toBeNull();
+      expect(requireElement(root(fixture), '[role="alert"]', HTMLElement).textContent).toContain(
+        'Could not start planning.',
+      );
+    });
+  });
+
+  describe('when the latest run cannot be read', () => {
+    it('shows an alert with Try again and no way to start planning', async () => {
+      const project = TestBed.inject(ProjectDetailStore).load(PROJECT_ID);
+      http.expectOne(PROJECT_URL).flush(detail([makeDocument()]));
+      await project;
+      const loading = TestBed.inject(PlanningRunStore).loadLatest(PROJECT_ID);
+      http.expectOne(`${RUNS_URL}/latest`).flush(null, SERVER_ERROR);
+      await loading;
+      const fixture = TestBed.createComponent(DocumentsTabPageComponent);
+      fixture.componentRef.setInput('projectId', PROJECT_ID);
+      document.body.append(fixture.nativeElement as HTMLElement);
+      await fixture.whenStable();
+
+      expect(requireElement(root(fixture), '[role="alert"]', HTMLElement).textContent).toContain(
+        PLANNING_LOAD_FAILED_MESSAGE,
+      );
+      expect(root(fixture).querySelector('rm-action-bar')).toBeNull();
+
+      button(fixture, 'Try again').click();
+      http.expectOne(`${RUNS_URL}/latest`).flush(planningRun());
+      await settle(fixture);
+
+      expect(root(fixture).querySelector('[role="alert"]')).toBeNull();
     });
   });
 
@@ -211,9 +288,8 @@ describe('DocumentsTabPageComponent', () => {
       await fixture.whenStable();
       await fixture.whenStable();
 
-      expect(root(fixture).querySelector('rm-document-list')?.textContent).not.toContain(
-        'scope.md',
-      );
+      expect(root(fixture).querySelector('rm-document-list')).toBeNull();
+      expect(root(fixture).textContent).toContain('Add a requirements document to start.');
     });
 
     it('removes the row and announces it when confirmed', async () => {
@@ -227,7 +303,7 @@ describe('DocumentsTabPageComponent', () => {
         .flush(null, { status: 204, statusText: 'No Content' });
       await settle(fixture);
 
-      expect(root(fixture).textContent).toContain('Documents (0)');
+      expect(root(fixture).textContent).toContain('0 documents');
       expect(TestBed.inject(DocumentAnnouncer).message()).toContain(
         documentDeletedAnnouncement('scope.md'),
       );
@@ -252,7 +328,7 @@ describe('DocumentsTabPageComponent', () => {
       await settle(fixture);
 
       expect(root(fixture).textContent).toContain('Delete scope.md?');
-      expect(root(fixture).textContent).toContain('Documents (1)');
+      expect(root(fixture).textContent).toContain('1 document');
     });
 
     it('returns focus to the row Delete button on Cancel', async () => {
@@ -298,7 +374,7 @@ describe('DocumentsTabPageComponent', () => {
       await settle(fixture);
 
       expect(box.value).toBe('');
-      expect(root(fixture).textContent).toContain('Documents (1)');
+      expect(root(fixture).textContent).toContain('1 document');
       expect(TestBed.inject(DocumentAnnouncer).message()).toContain(PASTE_ADDED_MESSAGE);
     });
 
@@ -332,12 +408,6 @@ describe('DocumentsTabPageComponent', () => {
       scrollIntoView.mockRestore();
     });
 
-    async function openWithOverflowingDocuments(): Promise<ComponentFixture<unknown>> {
-      const fixture = await open();
-      setScrollSize(requireElement(root(fixture), 'rm-document-list .body', HTMLElement), 600, 200);
-      return fixture;
-    }
-
     function revealedRowButton(): unknown {
       return scrollIntoView.mock.contexts.find(
         (context) =>
@@ -357,8 +427,8 @@ describe('DocumentsTabPageComponent', () => {
       await settle(fixture);
     }
 
-    it('scrolls the row of an added file into the Documents panel', async () => {
-      const fixture = await openWithOverflowingDocuments();
+    it('scrolls the row of an added file into view', async () => {
+      const fixture = await open();
       const drop = new Event('drop', { cancelable: true });
       Object.defineProperty(drop, 'dataTransfer', {
         value: { files: [new File(['# Scope'], 'scope.md')] },
@@ -373,20 +443,12 @@ describe('DocumentsTabPageComponent', () => {
       expect(revealedRowButton()).toBeInstanceOf(HTMLButtonElement);
     });
 
-    it('scrolls the row of pasted text into the Documents panel', async () => {
-      const fixture = await openWithOverflowingDocuments();
-
-      await pasteAndAdd(fixture);
-
-      expect(revealedRowButton()).toBeInstanceOf(HTMLButtonElement);
-    });
-
-    it('does not scroll when the Documents panel does not overflow', async () => {
+    it('scrolls the row of pasted text into view', async () => {
       const fixture = await open();
 
       await pasteAndAdd(fixture);
 
-      expect(scrollIntoView).not.toHaveBeenCalled();
+      expect(revealedRowButton()).toBeInstanceOf(HTMLButtonElement);
     });
   });
 
@@ -427,8 +489,6 @@ describe('DocumentsTabPageComponent', () => {
 
     fixture.componentInstance.focusHeading();
 
-    expect(document.activeElement).toBe(
-      requireElement(root(fixture), '#documents-heading', HTMLElement),
-    );
+    expect(document.activeElement).toBe(requireElement(root(fixture), 'h2', HTMLElement));
   });
 });

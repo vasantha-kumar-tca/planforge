@@ -29,3 +29,13 @@ if (typeof Element.prototype.scrollIntoView !== 'function') {
     // No layout, nothing to scroll.
   };
 }
+
+// jsdom does not implement `checkVisibility` (it does no layout). This stand-in treats an element
+// as hidden when it or an ancestor has `display: none`, which is what the specs hide with.
+if (typeof Element.prototype.checkVisibility !== 'function') {
+  Element.prototype.checkVisibility = function checkVisibility(this: Element): boolean {
+    return (
+      getComputedStyle(this).display !== 'none' && (this.parentElement?.checkVisibility() ?? true)
+    );
+  };
+}

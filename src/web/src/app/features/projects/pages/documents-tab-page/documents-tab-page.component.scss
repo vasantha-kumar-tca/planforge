@@ -1,5 +1,4 @@
 @use 'breakpoints' as bp;
-@use 'fit-panel';
 
 :host {
   display: block;
@@ -7,55 +6,50 @@
   min-height: 0;
 }
 
-.body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-  padding-top: var(--space-3);
+.title {
+  margin: 0;
 }
 
-// Narrow and medium: one column, the documents first, then Add requirements.
-.content {
+.error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-danger);
+}
+
+.error-text {
+  margin: 0;
+}
+
+// Below 1024px one column: the documents, then Add requirements under them.
+.layout {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
+  padding-top: var(--space-3);
 }
 
-.section-title {
-  margin: 0;
-  @include fit-panel.header;
+.documents {
+  min-width: 0;
 }
 
+// Grouped by whitespace, no border (docs/ux/redesign.md, 6.3).
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.add-title,
 .block-title {
   margin: 0;
 }
 
-.add-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: 0 var(--space-4) var(--space-4);
-
-  @media (min-width: bp.$breakpoint-medium) {
-    padding-inline: var(--space-5);
-    padding-bottom: var(--space-5);
-  }
-}
-
-.intro {
-  margin: 0;
-  color: var(--color-text-muted);
-  padding: 0 var(--space-4) var(--space-3);
-
-  @media (min-width: bp.$breakpoint-medium) {
-    padding-inline: var(--space-5);
-  }
-}
-
-.blocks {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
+// The global heading rule stops at h3; an h4 would fall back to the browser's bold.
+.block-title {
+  font-weight: var(--font-weight-semibold);
 }
 
 .block {
@@ -64,12 +58,34 @@
   gap: var(--space-3);
 }
 
-// Wide: Add requirements is a side column on the right; the table takes the rest.
+// From 1024px Add requirements is a column on the right; with no documents it moves to the left.
 @media (min-width: bp.$breakpoint-wide) {
-  .content {
+  .layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 20rem;
+    grid-template-columns: minmax(0, 1fr) var(--size-panel-wide);
     align-items: start;
-    gap: var(--space-6);
   }
+
+  .layout.is-empty {
+    grid-template-columns: var(--size-panel-wide) minmax(0, 1fr);
+  }
+
+  .layout.is-empty .add {
+    order: -1;
+  }
+}
+
+.start {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.start-note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }

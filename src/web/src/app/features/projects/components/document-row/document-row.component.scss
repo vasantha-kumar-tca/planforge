@@ -1,64 +1,19 @@
+@use 'breakpoints' as bp;
 @use 'data-table';
 
 :host {
-  display: block;
-}
-
-// Table layout: the host is a `tr` of the documents table.
-:host(tr) {
   display: table-row;
-  height: var(--size-row-height);
-
-  &:hover {
-    background: var(--color-row-hover);
-  }
 }
 
 .cell {
   @include data-table.body-cell;
 }
 
-.row-actions {
-  @include data-table.row-actions;
-}
-
-.name-cell {
+.name {
   @include data-table.row-name;
 }
 
-// Card layout (narrow): name and size, status (with its bar and reason), then the actions.
-.row {
-  display: grid;
-  grid-template-areas:
-    'name'
-    'status'
-    'actions';
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border: var(--size-border) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
-}
-
-.identity {
-  grid-area: name;
-  min-width: 0;
-}
-
-.size {
-  margin: 0;
-  color: var(--color-text-muted);
-}
-
-.name {
-  margin: 0;
-  font-weight: var(--font-weight-semibold);
-  overflow-wrap: anywhere;
-}
-
-.status {
-  grid-area: status;
+.stage {
   min-width: 0;
 }
 
@@ -69,12 +24,71 @@
 }
 
 .actions {
-  grid-area: actions;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  @include data-table.row-actions;
+}
 
-  > * {
-    flex: 1 1 8rem;
+// The row has one quiet icon button for Delete: shown on hover or focus, and always on a screen
+// that cannot hover.
+.trash {
+  opacity: 0;
+}
+
+:host(:hover) .trash,
+:host(:focus-within) .trash,
+.trash:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none), (forced-colors: active) {
+  .trash {
+    opacity: 1;
+  }
+}
+
+:host(:hover) > * {
+  background: var(--color-row-hover);
+}
+
+// Below 600px a row is a grid of two lines: the name and the actions, then the stage and the size.
+@media (max-width: bp.$breakpoint-medium - 1px) {
+  :host {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name actions'
+      'stage size';
+    align-items: center;
+    column-gap: var(--space-3);
+    padding-block: var(--space-2);
+    border-bottom: var(--size-border) solid var(--color-border);
+  }
+
+  .cell {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  :host(:hover) > * {
+    background: none;
+  }
+
+  .name {
+    grid-area: name;
+  }
+
+  .size {
+    grid-area: size;
+    color: var(--color-text-muted);
+  }
+
+  .stage {
+    grid-area: stage;
+  }
+
+  .actions-cell {
+    grid-area: actions;
   }
 }

@@ -12,7 +12,8 @@ import { Button } from '../button/button';
 /**
  * Picks files by dragging them onto the zone or through a "Choose files" button. It reports
  * the chosen files and nothing else: type and size rules belong to the owner. Messages the
- * owner passes in are shown in an alert list that the button is described by.
+ * owner passes in are shown in an alert list that the button is described by. The list is in the
+ * page only while there is a message, so a page without an error has no alert (audit C11).
  */
 @Component({
   selector: 'rm-file-drop-zone',

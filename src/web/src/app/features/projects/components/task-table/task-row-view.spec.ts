@@ -57,3 +57,44 @@ describe('toTaskRows', () => {
     expect(row.hoursLabel).toBe('Estimated hours for T1 Set up the database');
   });
 });
+
+describe('toTaskRows status and assignee', () => {
+  it('shows a skill gap chip when nobody in the pool has the skill', () => {
+    const row = toTaskRows([
+      planTask({ assignments: [], unassignedReason: 'NoQualifiedMember' }),
+    ])[0];
+
+    expect(row.chip).toEqual({ label: 'Skill gap', tone: 'gap' });
+    expect(row.assigneeText).toBe('No qualified person in the pool');
+  });
+
+  it('shows an unassigned chip when there are not enough hours', () => {
+    const row = toTaskRows([
+      planTask({ assignments: [], unassignedReason: 'InsufficientCapacity' }),
+    ])[0];
+
+    expect(row.chip).toEqual({ label: 'Unassigned', tone: 'gap' });
+  });
+
+  it('shows a split chip and lists each person for a split task', () => {
+    const row = toTaskRows([
+      planTask({
+        assignments: [
+          taskAssignment({ memberName: 'Anna Berg', hours: 8 }),
+          taskAssignment({ memberId: 'm2', memberName: 'Ben Cole', hours: 8 }),
+        ],
+      }),
+    ])[0];
+
+    expect(row.chip).toEqual({ label: 'Split', tone: 'neutral' });
+    expect(row.assigneeText).toBe('Anna Berg 8 h, Ben Cole 8 h');
+  });
+
+  it('shows no chip for a task with one assignee, and names the row menu', () => {
+    const row = toTaskRows([planTask()])[0];
+
+    expect(row.chip).toBeNull();
+    expect(row.moreLabel).toBe('More actions for T1 Set up the database');
+    expect(row.menu.map((item) => item.label)).toEqual(['Open details', 'Edit estimate']);
+  });
+});

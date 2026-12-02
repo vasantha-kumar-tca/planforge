@@ -57,7 +57,7 @@
           [headingLevel]="3"
           message="Start planning on the Documents tab to get a blueprint."
         >
-          <a class="link" [routerLink]="['/projects', projectId(), 'documents']">
+          <a class="standalone-link" [routerLink]="['/projects', projectId(), 'documents']">
             Go to documents
           </a>
         </rm-empty-state>
@@ -135,7 +135,9 @@
     <rm-action-bar rmViewActions label="Blueprint actions">
       @if (isApproved()) {
         @if (hasPlan()) {
-          <a class="link" [routerLink]="['/projects', projectId(), 'plan']">Go to the plan</a>
+          <a class="standalone-link" [routerLink]="['/projects', projectId(), 'plan']"
+            >Go to the plan</a
+          >
         }
         <button
           rmButton

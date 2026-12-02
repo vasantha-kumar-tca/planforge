@@ -1,54 +1,43 @@
 @use 'breakpoints' as bp;
 @use 'data-table';
-@use 'fit-panel';
 
-// The panel is the grid item of the page, so the host adds no box of its own.
 :host {
-  display: contents;
+  display: block;
 }
 
-.title {
-  margin: 0;
-  @include fit-panel.header;
-}
-
-.empty {
-  margin: 0;
-  color: var(--color-text-muted);
-  @include fit-panel.body;
-}
-
-// Narrow: the cards stack inside the panel body.
-.documents {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin: 0;
-  list-style: none;
-  @include fit-panel.body;
-}
-
-// The table runs edge to edge in the panel body.
 .table {
   @include data-table.table;
+  table-layout: fixed;
+}
 
-  th[scope='col'] {
-    @include data-table.head-cell;
+thead th {
+  @include data-table.head-cell;
+}
+
+.size-head {
+  width: 7rem;
+}
+
+.stage-head {
+  width: 16rem;
+}
+
+.actions-head {
+  width: 8rem;
+}
+
+// Below 600px each row is its own grid (see the row): the head row is only for screen readers.
+@media (max-width: bp.$breakpoint-medium - 1px) {
+  .table,
+  tbody {
+    display: block;
   }
 
-  // Fit mode: the header row stays visible while the rows scroll in the panel. It is opaque so
-  // rows never show through, and a hairline replaces the shadow the scroll would hide.
-  @include bp.fit-to-screen {
-    thead th {
-      position: sticky;
-      top: 0;
-      z-index: 1;
-      background: var(--color-surface-muted);
-      box-shadow: 0 var(--size-border) 0 var(--color-border);
-    }
-  }
-
-  .size-column {
-    width: 6rem;
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

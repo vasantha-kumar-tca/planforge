@@ -1,26 +1,67 @@
 <rm-view>
   <div rmViewSummary class="summary">
     <h2 #heading class="title" tabindex="-1">Plan</h2>
-    @if (plan.plan(); as version) {
-      <rm-summary-line>Version {{ version.number }}</rm-summary-line>
+    @if (view() === 'plan') {
+      @if (plan.plan(); as version) {
+        <rm-plan-summary
+          [taskCount]="version.tasks.length"
+          [totals]="version.totals"
+          [reloading]="plan.reloading()"
+        />
+      }
+    } @else if (view() === 'run' && planning.run()?.status === 'Running') {
+      <rm-summary-line>Building the plan…</rm-summary-line>
+    } @else if (view() === 'none') {
+      <rm-summary-line>No plan yet</rm-summary-line>
     }
   </div>
 
-  <div class="body">
+  @if (showsAlert()) {
+    <div #alerts rmViewError class="error" role="alert">
+      @if (plan.alert(); as alert) {
+        <p class="error-text"><span class="visually-hidden">Error: </span>{{ alert.message }}</p>
+        @if (alert.detail; as detail) {
+          <p class="error-text">{{ detail }}</p>
+        }
+      }
+      @if (planning.error(); as startError) {
+        <p class="error-text"><span class="visually-hidden">Error: </span>{{ startError }}</p>
+      }
+      @if (offersProjects()) {
+        <a class="standalone-link" routerLink="/projects">Back to projects</a>
+      }
+    </div>
+  }
+
+  <div class="body" [attr.aria-busy]="plan.reloading()">
     @switch (view()) {
       @case ('loading') {
-        <div role="status"><rm-loading-state [label]="loadingLabel" /></div>
+        <rm-skeleton-rows [count]="skeletonRows" [label]="loadingLabel" />
       }
       @case ('none') {
         <rm-empty-state
           heading="No plan yet"
           [headingLevel]="3"
-          message="A plan appears here once you approve a blueprint and planning finishes."
+          message="The plan appears after you approve the blueprint."
         >
-          <a class="link" [routerLink]="['/projects', projectId(), 'blueprint']">
+          <a class="standalone-link" [routerLink]="['/projects', projectId(), 'blueprint']">
             Go to the blueprint
           </a>
         </rm-empty-state>
+      }
+      @case ('run') {
+        @if (planning.run(); as run) {
+          <rm-planning-run-panel
+            [run]="run"
+            [streamState]="planning.streamState()"
+            [busy]="planning.busy()"
+            [error]="planning.error()"
+            [notResumable]="planning.notResumable()"
+            (retryRequested)="retryRun()"
+            (startNewRequested)="startNew()"
+            (refreshRequested)="refreshStatus()"
+          />
+        }
       }
       @case ('failed') {
         <rm-error-state
@@ -41,51 +82,67 @@
       }
       @case ('plan') {
         @if (plan.plan(); as version) {
-          <div class="plan" [attr.aria-busy]="plan.reloading()">
-            <rm-plan-summary
-              [number]="version.number"
-              [createdAt]="version.createdAt"
-              [basedOnVersionNumber]="version.basedOnVersionNumber"
-              [estimateChange]="version.estimateChange"
-              [totals]="version.totals"
-              [tasks]="version.tasks"
-              [busy]="planning.busy() === 'starting'"
-              [reloading]="plan.reloading()"
-              [startError]="planning.error()"
-              (startNewRequested)="startNew()"
-            />
-            <div #alerts class="alerts" role="alert">
-              @if (plan.alert(); as alert) {
-                <p class="error"><span class="visually-hidden">Error: </span>{{ alert.message }}</p>
-                @if (alert.detail; as detail) {
-                  <p class="detail">{{ detail }}</p>
-                }
-              }
-              @if (planning.error(); as startError) {
-                <p class="error" [id]="startErrorId">
-                  <span class="visually-hidden">Error: </span>{{ startError }}
-                </p>
-              }
-              @if (plan.alert()?.backToProjects || planning.projectGone()) {
-                <a class="link" routerLink="/projects">Back to projects</a>
-              }
-            </div>
-            <rm-task-breakdown
-              [tasks]="version.tasks"
-              [versionNumber]="version.number"
-              [maxTaskHours]="version.policy.maxTaskHours"
-              [editingTaskId]="plan.editingTaskId()"
-              [saving]="plan.saving()"
-              [reloading]="plan.reloading()"
-              [fieldError]="plan.fieldError()"
-              (editStarted)="plan.startEdit($event)"
-              (editCancelled)="plan.cancelEdit()"
-              (estimateSaved)="saveEstimate($event)"
-            />
-            <rm-utilisation-summary [members]="version.members" />
-          </div>
+          <rm-task-table
+            [tasks]="version.tasks"
+            [versionNumber]="version.number"
+            [maxTaskHours]="version.policy.maxTaskHours"
+            [editingTaskId]="plan.editingTaskId()"
+            [saving]="plan.saving()"
+            [reloading]="plan.reloading()"
+            [fieldError]="plan.fieldError()"
+            [selectedTaskId]="selectedTask()?.taskId ?? null"
+            [panelId]="detailsPanelId"
+            (detailsRequested)="selectTask($event)"
+            (editStarted)="plan.startEdit($event)"
+            (editCancelled)="plan.cancelEdit()"
+            (estimateSaved)="saveEstimate($event)"
+          />
+          <rm-people-table [members]="version.members" />
         }
       }
     }
   </div>
+
+  @if (view() === 'plan') {
+    <rm-details-panel
+      rmViewPanel
+      heading="Task details"
+      [panelId]="detailsPanelId"
+      [open]="selectedTask() !== null"
+      (closed)="closePanel()"
+    >
+      <!-- Two blocks, not one: the footer button is projected into its own slot, which needs it at the top level. -->
+      @if (selectedTask(); as task) {
+        <rm-task-details [task]="task" />
+      }
+      @if (selectedTask(); as task) {
+        <button
+          rmPanelFooter
+          rmButton
+          type="button"
+          variant="secondary"
+          [unavailable]="plan.reloading()"
+          (click)="editSelected(task.taskId)"
+        >
+          Edit estimate
+        </button>
+      }
+    </rm-details-panel>
+  }
+
+  @if (view() === 'plan') {
+    <rm-action-bar rmViewActions label="Plan actions">
+      <button
+        rmButton
+        type="button"
+        variant="secondary"
+        busyLabel="Starting…"
+        [busy]="planning.busy() === 'starting'"
+        [unavailable]="plan.reloading()"
+        (click)="startNew()"
+      >
+        Start new run
+      </button>
+    </rm-action-bar>
+  }
 </rm-view>
