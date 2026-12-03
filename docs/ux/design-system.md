@@ -55,8 +55,8 @@ requirement. Each cell gives light, then dark.
 | `--color-danger-hover` | `#8F1E18` | `#F7B3A8` | danger fill on hover and active | 8.8:1 / 10.0:1 (`--color-on-danger` on it) |
 | `--color-on-danger` | `#FFFFFF` | `#1A1815` | text on `--color-danger` | 6.5:1 / 8.1:1 (on `--color-danger`) |
 | `--color-danger-surface` | `#FBEAE5` | `#3B211C` | error summary and error state background | 14.7:1 / 12.1:1 (`--color-text` on it) |
-| `--color-success` | `#1E7A3C` | `#7CCB8F` | success icon, Ready, success-message border | 5.2:1 / 8.3:1 (`--color-surface`); 4.5:1 / 7.3:1 (`--color-surface-muted`); 4.8:1 / 7.3:1 (`--color-success-surface`) |
-| `--color-success-surface` | `#EAF5EE` | `#1F2E22` | success status message background | 15.4:1 / 11.6:1 (`--color-text` on it) |
+| `--color-success` | `#1E7A3C` | `#7CCB8F` | success icon, Ready, toast icon and border | 5.2:1 / 8.3:1 (`--color-surface`); 4.5:1 / 7.3:1 (`--color-surface-muted`); 4.8:1 / 7.3:1 (`--color-success-surface`) |
+| `--color-success-surface` | `#EAF5EE` | `#1F2E22` | toast background | 15.4:1 / 11.6:1 (`--color-text` on it); 7.3:1 / 6.7:1 (`--color-primary` on it, the toast's Close and action) |
 | `--color-backdrop` | `rgb(28 27 25 / 45%)` | `rgb(0 0 0 / 60%)` | modal dialog backdrop | decorative |
 
 **Status colours** (each always comes with text or an icon, see the pattern that uses it):
@@ -166,6 +166,8 @@ element use `min-height`.
 | `--size-target-min` | `1.5rem` (24 px) | the smallest target allowed anywhere (WCAG 2.5.8) |
 | `--size-dialog-md` | `40rem` | width of a form dialog on medium and wide screens |
 | `--size-dialog-sm` | `28rem` | width of a confirm dialog on medium and wide screens |
+| `--size-dialog-lg` | `56rem` | width of a details dialog on medium and wide screens (new, 2026-12-03, Redesign v2; *Dialog* size `lg`) |
+| `--size-toast-max` | `32rem` | widest toast on medium and wide screens (new, 2026-12-03, *Toast*); about 70 characters a line at 14 px |
 | `--size-focus-ring` | `2px` | focus outline width |
 | `--size-focus-offset` | `2px` | gap between the element and its focus outline |
 | `--size-focus-offset-inset` | `-2px` | focus ring drawn inside a cell where an outer ring would be clipped or overlap a neighbour |
@@ -250,11 +252,11 @@ Body text is 14 px with a 22 px line. Text must stay readable with user text spa
 | Token | Light | Dark | Use |
 |---|---|---|---|
 | `--radius-xs` | `6px` | same | heatmap cells, legend swatches, nav-link hover fill, quiet-button hover fill |
-| `--radius-sm` | `8px` | same | buttons, inputs, chips, status message, error summary, drop zone |
+| `--radius-sm` | `8px` | same | buttons, inputs, chips, toast, error summary, drop zone |
 | `--radius-md` | `12px` | same | panels, table frames, state blocks, dialogs |
 | `--radius-pill` | `999px` | same | progress track and proficiency badge only |
 | `--shadow-raised` | `0 1px 2px rgb(28 27 25 / 6%)` | `none` | panels and table frames, always together with their 1 px `--color-border` edge |
-| `--shadow-dialog` | `0 16px 40px rgb(28 27 25 / 16%)` | `0 0 0 1px rgb(237 232 222 / 12%), 0 16px 40px rgb(0 0 0 / 55%)` | dialogs; in dark the first layer is a faint light ring because a dark shadow does not show on dark paper |
+| `--shadow-dialog` | `0 16px 40px rgb(28 27 25 / 16%)` | `0 0 0 1px rgb(237 232 222 / 12%), 0 16px 40px rgb(0 0 0 / 55%)` | dialogs and the toast; in dark the first layer is a faint light ring because a dark shadow does not show on dark paper |
 
 Nested shapes use a smaller radius than their container (an 8 px chip inside a 12 px panel).
 Shadows are decorative. Every surface keeps its 1 px border, so nothing depends on a shadow, and
@@ -265,7 +267,7 @@ forced-colours mode (which drops shadows) keeps the edges.
 | Token | Value | Use |
 |---|---|---|
 | `--motion-duration-fast` | `140ms` | hover and focus colour changes |
-| `--motion-duration-base` | `200ms` | dialog fade-in, status message appearing |
+| `--motion-duration-base` | `200ms` | dialog fade-in, toast entering |
 | `--motion-easing-standard` | `cubic-bezier(0.2, 0, 0, 1)` | all transitions |
 
 Under `@media (prefers-reduced-motion: reduce)`, `styles.scss` sets both durations to `0ms`,
@@ -302,7 +304,7 @@ information is conveyed by motion alone.
   | Table row hover | no rule needed (decoration only); header row keeps `border-bottom: 1px solid CanvasText` | header is set apart by fill |
   | Panel, table frame, dialog | `border: 1px solid CanvasText` | shadow and fill are dropped |
   | Chip | `border: 1px solid CanvasText` | the fill is dropped; the label text stays |
-  | Error summary, inline alert, status message | `border: 1px solid CanvasText`; the icon and text stay | `--color-danger-surface` is dropped; the icon and text already carry the meaning |
+  | Error summary, inline alert, toast | `border: 1px solid CanvasText`; the icon and text stay | `--color-danger-surface` and `--color-success-surface` are dropped; the icon and text already carry the meaning |
   | Progress bar and utilisation heatmap cell | track and cell `border: 1px solid CanvasText`; fill `Highlight`; heat cells keep their text label | fills are dropped; the percentage text is the signal |
   | File drop zone | dashed border `CanvasText`; `Highlight` while dragging over | fill is dropped |
   | Links | leave to the browser (`LinkText`) | do not override |
@@ -330,6 +332,8 @@ Components live in `src/web/src/app/shared/ui/<name>/` and take inputs and emit 
 - **Keyboard**: Tab order is skip link, nav links, then page content. The skip link moves focus
   to `<main>`.
 - **Document title**: each route sets `<page name> · ReqMapper` (Angular route `title`).
+- **Toast host** (2026-12-03): the shell renders `rm-toast-host` once, after `<main>` in the
+  DOM, so Tab reaches a toast after the page content (see *Toast*).
 - **Implementation**: `core/layout/` (an app singleton, not `shared/`). Links, in order:
   "Resource pool" (`/resource-pool`), "Skills" (`/skills`) and "Projects" (`/projects`);
   Projects is current on `/projects` and every route below it.
@@ -620,8 +624,21 @@ and documents ([projects.md §5.2](projects.md#52-project-detail-projectsproject
   decides. While the owner reports busy, Escape is ignored. On close, the **owner** moves focus
   to the element the screen spec names (normally the trigger).
 - **ARIA**: `aria-labelledby` the title; `aria-describedby` the intro text when there is one.
+- **Size `lg`** (new, 2026-12-03, Redesign v2): `--size-dialog-lg` (56 rem) for a **details
+  dialog** that holds facts, a small table and actions (first user: the Plan tab,
+  [plan-hierarchy §V2.2](plan-hierarchy.md#v22-details-dialog-plan-node-dialog)). Full screen
+  below 600 px like the others. Optional part: a **header close** icon button (`close` icon,
+  32 px, label "Close details"); the footer still ends with a Close button. The header may hold
+  a breadcrumb; there is no Previous or Next. The footer wraps. The page
+  behind is inert, so a details dialog that writes data has its own visually hidden
+  `role="status"` region for announcements.
+- **Dialog opened from a dialog**: at most two levels. The child opens with `showModal()` on top
+  of the parent, which stays open and inert; the child is never wider than the parent (below
+  600 px both are full screen). Escape closes only the topmost dialog (the child handles and
+  `preventDefault`s it); on close, focus returns to the control in the parent that opened the
+  child. A child never opens a third dialog; confirmations inside it are inline.
 - **Implementation**: `shared/ui/dialog/`. **Changed**: padding, title face, radius, shadow,
-  edge.
+  edge; v2 adds `lg` and the header close.
 
 ### Confirm dialog
 
@@ -637,19 +654,118 @@ and documents ([projects.md §5.2](projects.md#52-project-detail-projectsproject
   action. Enter or Space activates the focused button. Escape is Cancel.
 - **Implementation**: `shared/ui/confirm-dialog/`. Built on the dialog component.
 
-### Status message
+### Toast
 
-- **Purpose**: tells the user an action succeeded ("Added Rahul Mehta to the resource pool."),
-  without moving focus.
-- **Anatomy**: **one line** above the content it is about: check icon (decorative, in
-  `--color-success`) + text in `--color-text`, on `--color-success-surface`, padding
-  `--space-3 --space-4`, radius `--radius-sm`, 1 px `--color-success` border (the 4 px left
-  border is gone). The text says what happened, so the icon and colour are not the only signal.
-- **ARIA**: the page renders one **persistent** `role="status"` container (polite live region)
-  that exists from the first render, empty; the message text is placed inside it.
-- **Lifetime**: stays until the next user action that starts something new, then it is cleared.
-  It does not time out (WCAG 2.2.1).
-- **Implementation**: `shared/ui/status-message/`. **Changed**: one-line anatomy, border.
+New (2026-12-03). Replaces the retired *Status message* line: a success is now shown as a toast
+that floats over the page instead of a line that pushes the content down.
+
+- **Purpose**: tells the user that an action they started has finished ("Added Rahul Mehta to the
+  resource pool."), without moving focus and without changing the page layout. Only for
+  outcomes the user already reached; never for errors, warnings or progress (see *Toast or
+  inline alert* below).
+- **Anatomy** (one row, left to right):
+  1. the existing `check` icon (`rm-icon`, 16 px, decorative, `aria-hidden="true"`), in
+     `--color-success`;
+  2. the message, `--font-size-md`, `--color-text`, `--line-height-base`; it wraps, never
+     truncates;
+  3. an optional **action** button (see *Action*);
+  4. a **Close** icon button.
+
+  Surface `--color-success-surface`, 1 px `--color-success` border, radius `--radius-sm`,
+  `--shadow-dialog` (it floats over content; in dark the faint ring layer keeps the edge
+  visible), padding `--space-3` (top, bottom, right) and `--space-4` (left), gap `--space-3`
+  between the parts. Buttons are top-aligned with the first line of text. Minimum height
+  `--size-control-height` (a minimum, never a fixed height, WCAG 1.4.12).
+- **Width and placement** (fixed position over the content; the page underneath does not move):
+  | Width | Placement |
+  |---|---|
+  | Medium and wide (600 px and up) | horizontally centred over the **workspace sheet** (not the window, so it never covers the sidebar); top edge `--space-4` below the top of the sheet. Width fits the text, at most `--size-toast-max` (new, 32 rem), at least `20rem` |
+  | Narrow (< 600 px, including 390 px and 320 px) | full width minus `--space-2` on each side; top edge `--space-2` below the top bar (`--size-topbar-height`), so the Menu button stays visible and usable |
+
+  The top is used, not the bottom, because the action bars of the redesign (primary actions
+  such as Approve blueprint) and the narrow bottom sheet sit at the bottom. The toast sits
+  above the sticky table headers, overflow menus and tooltips and below the skip link (the
+  skip link is `z-index: 60`; the toast uses `50`). Native modal dialogs and the navigation
+  drawer are in the top layer and always cover it; while one is open the toast is inert.
+- **Stacking**: **at most one toast at a time, no queue.** A new toast replaces the visible one
+  (text, timer and action are replaced; no exit and enter animation between them). The stores
+  already keep one current outcome, and the project announcer joins messages that arrive within
+  one second into one text, so a queue would only replay stale news.
+- **Timing** (WCAG 2.2.1 and 2.2.2):
+  | Kind | Visible for | Used for |
+  |---|---|---|
+  | `standard` | 6 s; 10 s when the text is longer than 100 characters (joined messages) | every success message |
+  | `persistent` | until closed, replaced, or dismissed by its owner | **only a toast with an action**; none today. The Day 5b apply confirmation ([plan-hierarchy §5b.8](plan-hierarchy.md#5b8-interactions)) is `standard` (user decision 2026-12-03) |
+
+  The timer **pauses** while the pointer is over the toast, while focus is inside it, and while
+  the browser tab is hidden (`document.visibilityState`). When the pause ends the timer resumes
+  with the time that was left, but never less than 2 s. Durations are named constants in the
+  toast service (`TOAST_DURATION_MS`, `TOAST_DURATION_LONG_MS`, `TOAST_RESUME_MIN_MS`), not CSS
+  tokens. A standard toast **survives navigation** (a project is created on `/projects` and its
+  toast stays visible on the new project's page); a persistent toast is dismissed by its owner
+  when the owner's page is left.
+- **Close**: the shared icon button (`button[rmIconButton]`, `shared/ui/icon-button/`, the
+  *Icon button with tooltip* of [redesign §10](redesign.md#10-design-system-changes)) with the
+  existing `close` icon, 32 × 32 px, label (accessible name and tooltip) "Close message". Closing never moves focus unless focus was inside the toast;
+  then focus goes to `<main>` (`#main-content`, already `tabindex="-1"`), never to `<body>`.
+  **Escape** closes the toast from anywhere on the page, without moving focus (this is what keeps
+  a toast that covers a focused control within WCAG 2.4.11): the host listens for `keydown` on
+  `document` in the bubble phase and ignores the event when `event.defaultPrevented` is true or a
+  modal `<dialog>` is open. Every component that uses Escape itself calls `preventDefault()` when
+  it acts on it, so one press does one thing.
+- **Action** (optional, one at most): a quiet button with a verb ("Undo"), only where an API
+  action for it exists. The action is a shortcut: the same result must also be reachable on the
+  page, because the toast sits at the end of the tab order. A toast with an action is always
+  `persistent`. Activating it runs the owner's handler, closes the toast and moves focus to
+  `<main>` unless the owner names a better target. **No toast has an action today.**
+- **Keyboard and focus**: focus never moves to a toast when it appears. The toast host is placed
+  in the app shell **after `<main>`**, so Tab from the last control of the page reaches the action
+  and Close. Escape as above. Tab order inside: action, then Close.
+- **ARIA**: the toast itself is **not a live region** (no `role="status"`, `role="alert"` or
+  `aria-live`) and not a dialog. The announcement goes through the page's **existing persistent
+  polite `role="status"` region**, which exists from the first render and gets the same text at
+  the same moment; so a screen reader hears it once, whether or not the toast is still visible.
+  A page that shows a toast must have that region (every page in this app does).
+- **Contrast** (light / dark): message text 15.4:1 / 11.6:1 on `--color-success-surface`; check
+  icon 4.8:1 / 7.3:1; border meets 3:1 against the surface it floats over (5.2:1 / 8.3:1 on
+  `--color-surface`); Close and action text (quiet button, `--color-primary`) 7.3:1 / 6.7:1 on
+  `--color-success-surface`, and 5.1:1 / 7.7:1 with the direction D values; focus ring the same.
+- **Motion**: enters with a fade and an 8 px slide down over `--motion-duration-base` with
+  `--motion-easing-standard`; leaves with a fade over `--motion-duration-fast`. Under
+  `prefers-reduced-motion: reduce` there is no slide and the durations are `0ms` (global rule):
+  it simply appears and disappears.
+- **Forced colours**: `border: 1px solid CanvasText` (the surface fill and shadow are dropped),
+  the check icon and text keep the meaning; Close and action keep the global button and focus
+  rules (`ButtonText`, `Highlight`).
+- **Reflow and zoom**: at 320 px and 400 % zoom the toast is full width and wraps; with long text
+  it grows in height, never scrolls sideways. It covers at most the page header area, and Escape
+  or Close removes it.
+- **Copy**: one or two short sentences in the past tense, naming the thing ("Saved changes to
+  Payments revamp."). No "Success!", no exclamation marks, no IDs except the domain IDs the user
+  sees on screen (task IDs, suggestion IDs, version numbers).
+- **Implementation**:
+  - `ToastService` in `core/toast/` (an app singleton, `providedIn: 'root'`): `show(text,
+    options?)` with `kind` (`standard | persistent`, default `standard`) and an optional
+    `action` (`{ label, run }`); returns an id; `dismiss(id)` (no effect when that toast has
+    already been replaced); exposes the current toast as a read-only signal. It owns the timer,
+    pause and resume.
+  - `rm-toast-host` in `core/layout/` (or `core/toast/`), rendered once by the app shell after
+    `<main>`; it reads the service, handles pointer, focus, visibility and the document Escape
+    listener, and renders the presentational `rm-toast`.
+  - `rm-toast` in `shared/ui/toast/`: inputs `message`, `actionLabel` (`string | null`);
+    outputs `closed`, `actionClicked`. No service, no timer.
+  - The toast never announces. Its caller also puts the text in the page's persistent
+    `role="status"` region (most stores already do).
+
+#### Toast or inline alert
+
+| Message | Shown as | Why |
+|---|---|---|
+| An action the user started has succeeded or had nothing left to do ("Deleted Zoe.", "Zoe was already removed …", "No new suggestions …") | Toast | The result is visible on the page; the toast only confirms it |
+| An error, a refusal or a failed load or save | Inline: error state, error summary, inline alert or the single error slot (`role="alert"`) next to the thing it is about | An error needs to stay until it is fixed and to sit where the user acts. **Never a toast** ([redesign §8](redesign.md#8-errors-and-copy)) |
+| A warning or something the user must decide ("Potential gap", "Live progress lost", unavailable suggestions) | Inline, in the region it is about | It describes the page's state, not a finished action |
+| Progress ("Uploading…", "Suggesting…") | Inline (busy button, processing status, progress label) | It changes until it ends |
+| Background news that is not an outcome ("Plan version 4 loaded.", "{n} tasks match.") | Polite live region only, no visible message | The change is already on screen |
 
 ### Progress bar
 
@@ -783,4 +899,6 @@ Named now so the visual direction can show it. Band names, colours and field nam
 | 2026-12-01 | Draft (Gate 1): reserved tokens `--color-tag-*` and `--color-status-gap` get alias values (primary, success, text-muted, status-warning; no new hex); Origin tag chip and Potential gap badge detailed in the planning spec. | [Planning run](planning-run.md) §5.5 |
 | 2026-12-01 | **Proposed, not approved (redesign, pending the direction choice):** sidebar workspace shell; patterns Route tabs, Summary line, Review table (row actions on hover, focus or selection plus an overflow menu), Details panel (side column from 1200 px, sheet below), Action bar, Icon button with tooltip; one scroll root per view; Fit-to-screen panel retired. Token names and per-direction values in [redesign §10](redesign.md#10-design-system-changes). Values here stay unchanged until the user picks A, B or C. | [Redesign](redesign.md) |
 | 2026-12-01 | **Direction chosen: D, Meridian Violet** (Meridian's styles with a lighter violet from Signal). Final colour values proposed in "Proposed for redesign (approved direction D)" under Colour; new tokens `--color-row-selected`, `--color-tab-selected`, `--color-divider`, `--color-link`, `--color-status-gap-surface`, `--color-tooltip`, `--color-on-tooltip`, `--color-sidebar*`; changed values for background, surfaces, text, borders, primary, focus and success. Existing values stay until the redesign is built. | [Redesign §9.1](redesign.md#91-chosen-d--meridian-violet) |
+| 2026-12-03 | Draft (user request): pattern *Status message* retired and replaced by *Toast* (one at a time, top of the sheet, 6 s / 10 s, pauses on hover, focus and hidden tab, Close and Escape, optional single action that makes it persistent, announced through the page's existing `role="status"` region, never focused) and the rule *Toast or inline alert* (errors are never toasts). New size token `--size-toast-max` (32 rem); no new colour value: reuses `--color-success-surface`, `--color-success`, `--color-text`, `--color-primary`, `--shadow-dialog`, `--radius-sm`, the motion tokens. Forced-colours row updated. `shared/ui/status-message/` is removed once every caller uses the toast. | [Resource pool](resource-pool.md), [Skills](skills.md), [Projects](projects.md), [Redesign](redesign.md), [Plan hierarchy §5b](plan-hierarchy.md#day-5b-plan-commentary-and-pins) |
+| 2026-12-03 | Draft (Gate 1), **Redesign v2 of the Plan tab**: *Dialog* gains size `lg` (new token `--size-dialog-lg`, 56 rem), an optional header navigation row and header close, a wrapping footer, an inner `role="status"` region for details dialogs that write, and the rule for a dialog opened from a dialog (two levels at most, Escape closes the topmost). *Toast* correction (user decision): `persistent` is only for a toast with an action (none today); the Day 5b apply confirmation is `standard`, 6 s or 10 s, top centre. Shared layout fixes for clipping: summary row `min-height`, summary items wrap, details panel footer wraps. | [Plan hierarchy, Redesign v2](plan-hierarchy.md#redesign-v2-plan-tab-details-dialog-and-tree) |
 | 2026-11-30 | Draft (Gate 1): new pattern *Fit-to-screen panel* (`shared/ui/fit-panel/`); fit-to-screen media query `(min-width: 1024px) and (min-height: 640px)` with `$breakpoint-fit-height`; new size tokens `--size-fit-content-min` and `--size-sticky-head-offset`; App shell gains the "Skills" link and a fit-mode grid; Data table gains a sticky header inside a fit panel. No new colours. | [Skills](skills.md), [Resource pool](resource-pool.md), [Projects](projects.md) |

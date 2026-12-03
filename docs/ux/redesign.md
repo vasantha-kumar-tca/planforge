@@ -602,6 +602,10 @@ Per direction, the focal point is:
 - Errors appear in an inline alert slot above the action bar (`role="alert"`), never as a toast.
   The wording comes from the API `ProblemDetails.title`, plus a "Try again" button when it can be
   retried.
+- Success outcomes (saved, deleted, added, approved, applied) appear as a *Toast*
+  ([design system](design-system.md#toast), 2026-12-03) at the top of the workspace sheet, so
+  they never cover the action bar. The page's hidden `role="status"` region announces them; the
+  toast never takes focus. Rule: [Toast or inline alert](design-system.md#toast-or-inline-alert).
 - The words are the domain's: resource pool, tech blueprint, potential gap, skill gap, pool
   holders, swap.
 - Copy uses no "Evidence (n)" or "Show more". Button labels are verbs: Approve blueprint, Start

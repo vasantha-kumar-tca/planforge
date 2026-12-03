@@ -25,6 +25,15 @@
   `/resource-pool` still works; the old fragment `#skills-aliases-heading` redirects to
   `/skills` (skills.md §3).
 
+- **Toast (Draft, user request, 2026-12-03)**: success outcomes are shown as a *Toast*
+  ([design system](design-system.md#toast)), no longer as a *Status message* line on the page.
+  Same copy and the same moments as below; only where and how long the text is visible change.
+  Wherever this spec (§5 and §8) says "status message", "status line" or "status '…'" for an
+  outcome, read "toast". The page's persistent, visually hidden `role="status"` region stays
+  and still announces each outcome, so a screen reader hears it once. "Status message cleared"
+  in the interaction tables now means the page region is emptied; a visible toast is not
+  closed by it and times out on its own. Errors stay inline (`role="alert"`), never a toast.
+
 Out of scope for this screen: the LLM endpoint status (API and logs only on Day 1) and
 projects. Skill aliases were added on Day 2 (§8).
 
@@ -231,8 +240,10 @@ chips onto more lines.
    line (narrow: stacked, button full width); then two intro lines (purpose, proficiency scale).
    The count, intro and button are shown only in the populated state (the empty state
    has its own button; loading and error show none).
-3. **Status region**: the page's persistent `role="status"` live region (design system "Status
-   message"). It always exists; it holds the loading label or a success message, or is empty.
+3. **Status region**: the page's persistent, visually hidden `role="status"` live region. It
+   always exists; it holds the loading label or a success message, or is empty. The success
+   message is also shown as a *Toast* (design system), which floats over the page and takes no
+   space in this layout.
 4. **Content**: one of loading, error, empty or the member list. Loading, error and empty are
    panels with left-aligned content (design system); the list is a data table at 600 px and up
    and a stacked list below.
@@ -278,7 +289,8 @@ on Save is the number the user typed.
 | `team-member-form` | presentational, `features/resource-pool/components/team-member-form/` | mode (`add \| edit`), member (`TeamMember \| null`, the values to start from in edit mode), member rules (`TeamMemberRules`), field errors (`Record<string, string[]>`, the API's `errors`), form error (`string \| null`), saving (boolean) | `submitted` (`AddTeamMemberRequest` in add mode, `UpdateTeamMemberRequest` in edit mode), `cancelled`, `fieldEdited` (the error key whose field changed, e.g. `skills[1].name`, so the page can clear that error) |
 | `skill-rows-editor` | presentational, `features/resource-pool/components/skill-rows-editor/` | rows (two-way `model()`, each `{ name: string; proficiency: number \| null }`), proficiency range (`TeamMemberRules.minimumProficiency`, `maximumProficiency`, for the options), group errors (`errors.skills`), row errors (`errors["skills[i].name"]`, `errors["skills[i].proficiency"]`), local shape errors per row | `rowsChange` (via `model()`), `rowRemoved` (index), `rowAdded` |
 | `rm-skill-chip` | presentational, `shared/ui/skill-chip/` | name (`MemberSkill.name`), proficiency (`MemberSkill.proficiency`) | none |
-| `rm-dialog`, `rm-confirm-dialog`, `rm-error-summary`, `rm-text-field`, `rm-number-field`, `rm-select-field`, `rmButton`, `rm-status-message`, `rm-empty-state`, `rm-loading-state`, `rm-error-state` | presentational, `shared/ui/` | see the design system | see the design system |
+| `rm-dialog`, `rm-confirm-dialog`, `rm-error-summary`, `rm-text-field`, `rm-number-field`, `rm-select-field`, `rmButton`, `rm-empty-state`, `rm-loading-state`, `rm-error-state` | presentational, `shared/ui/` | see the design system | see the design system |
+| `ToastService` | app singleton, `core/toast/` (shown by `rm-toast-host` in the app shell) | `ResourcePoolStatusStore.show(text)` also calls `show(text)` (kind `standard`) | none |
 
 The page owns which dialog is open and which element gets focus afterwards. The form owns only
 its draft values while it is open. No component checks ranges, lengths or duplicates: the API
@@ -292,7 +304,7 @@ does (plan D2).
 | Error | either load request failed | Page header with `h1` only; error state: heading "Could not load the resource pool", message "The ReqMapper API did not respond. Check that it is running, then try again.", button "Try again" |
 | Empty | loaded, zero members (e.g. the user deleted everyone; the samples are not added again) | Page header with `h1` only; empty state: heading "No team members yet", message "Add the people you plan with, with their skills and weekly hours.", primary button "Add team member" |
 | Populated | loaded, one or more members (first start: the 9 sample members, AC 1) | The wireframe above |
-| Populated + status | after a successful add, edit or delete | As populated, with the success message in the status region (copy below) |
+| Populated + status | after a successful add, edit or delete | As populated; the success message (copy below) is shown as a toast and written into the status region |
 
 **Interactions**
 
@@ -361,7 +373,7 @@ fit-to-screen media query); everything above stays the layout outside it.
 | h1 Resource pool  40 team members                                     [Add team member]   |
 | The people, skills and weekly hours that planning assigns work to.                        |
 | Skill chips show proficiency: 1 is the lowest, 5 the highest.                             |
-| (status line)                                                                             |
+| (no status line: success is a toast over the top of the sheet)                            |
 | .--------------------------------------------------------------------------------------. |
 | | h2 Team members                                                                      | |  <- header: stays
 | |--------------------------------------------------------------------------------------| |
@@ -702,7 +714,8 @@ activates; Escape cancels. After a failure, focus stays on Delete. After close, 
   32 × 32 px. Smallest text is 12 px (`--font-size-xs`).
 - **No hover-only content**: nothing appears on hover; chips are not interactive.
 - **Status messages** (4.1.3): loading and success through the persistent `role="status"`
-  region; load and delete failures through `role="alert"`; form failures by moving focus to the
+  region (success is also shown as a toast, which is not itself a live region and never takes
+  focus; design-system *Toast*); load and delete failures through `role="alert"`; form failures by moving focus to the
   error summary.
 - **Reflow and text spacing** (1.4.10, 1.4.12): the narrow layout works at 320 px; no fixed
   heights on text.
@@ -1175,7 +1188,7 @@ counts only; the member list below shows who has which skill.
 | `alias-suggestions` | presentational, `features/resource-pool/components/alias-suggestions/` | groups (`SkillAliasGroup[]`, Suggested only), suggesting (boolean), suggest error (`{ heading, message, action: 'retry' \| 'create' } \| null`, chosen by the page from `extensions.code`), busy card (`busyCard`: `{ groupId, action: 'confirm' \| 'reject' } \| null`; the busy button's accessible name includes the action and the group name: "Confirming alias group {name}" / "Rejecting alias group {name}"), card errors (`Record<groupId, string>`) | `confirmRequested` (group `id`), `editRequested` (group `id`), `rejectRequested` (group `id`), `retryRequested`, `createRequested`; exposes `focusCardAction(groupId, 'confirm')` and `focusHeading()` |
 | `skills-panel` | presentational, `features/resource-pool/components/skills-panel/` | skills (`PoolSkill[]`) | `editGroupRequested` (`aliasGroupId`), `deleteGroupRequested` (`aliasGroupId`); exposes `focusRowAction(aliasGroupId, 'edit' \| 'delete')` and `focusHeading()` |
 | `alias-group-form` | presentational, `features/resource-pool/components/alias-group-form/` (§8.5.3) | mode (`create \| edit`), group (`SkillAliasGroup \| null`), pool skill names (`string[]` from `PoolSkill.name` and `PoolSkill.aliases`, for the suggestion list), field errors (`Record<string, string[]>`), form error (`string \| null`), group gone (boolean), saving (boolean) | `submitted` (`SkillAliasGroupRequest`), `cancelled`, `fieldEdited` (error key) |
-| `rm-confirm-dialog`, `rm-dialog`, `rm-error-summary`, `rm-text-field`, `rmButton`, `rm-status-message`, `rm-empty-state`, `rm-loading-state`, `rm-error-state` | presentational, `shared/ui/` (all built on Day 1) | see the design system | see the design system |
+| `rm-confirm-dialog`, `rm-dialog`, `rm-error-summary`, `rm-text-field`, `rmButton`, `rm-empty-state`, `rm-loading-state`, `rm-error-state` | presentational, `shared/ui/` (all built on Day 1; success now shows through `ToastService`, see the Toast note at the top) | see the design system | see the design system |
 
 The page decides which dialog is open, maps `extensions.code` to the alert copy, and moves focus.
 The components only display and emit. No component counts holders, compares skill names,

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan tab, Redesign v2 preview (plan-hierarchy.md §V2)</title>
+<style>
+:root {
+  --color-background: #f5f3ff; --color-surface: #ffffff; --color-row-hover: #faf9fe;
+  --color-row-selected: #ede9fe; --color-text: #1a1530; --color-text-muted: #57536b;
+  --color-border: #e6e3f2; --color-divider: #d4cfe8; --color-primary: #7c3aed;
+  --color-link: #7c3aed; --color-backdrop: rgb(15 13 23 / 55%);
+  --color-status-gap: #9a3412; --color-status-gap-surface: #ffedd5;
+  --space-1: .25rem; --space-2: .5rem; --space-3: .75rem; --space-4: 1rem; --space-5: 1.5rem; --space-6: 2rem;
+  --size-row-height: 3.5rem; --size-row-height-compact: 2.5rem; --size-tree-indent: 1.5rem;
+  --size-icon-button: 2rem; --size-dialog-lg: 56rem; --radius-sm: .5rem; --radius-md: .75rem;
+  --font: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #0f0d17; --color-surface: #16131f; --color-row-hover: #1b1726;
+    --color-row-selected: #2a2245; --color-text: #eeebf8; --color-text-muted: #a9a3bf;
+    --color-border: #2a2539; --color-divider: #3a3450; --color-primary: #c4b5fd;
+    --color-link: #c4b5fd; --color-backdrop: rgb(0 0 0 / 60%);
+    --color-status-gap: #fdba74; --color-status-gap-surface: #431407;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 14px/1.57 var(--font); color: var(--color-text); background: var(--color-background); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); height: 100vh; }
+.sidebar { padding: var(--space-4); border-right: 1px solid var(--color-border); }
+.sidebar b { display: block; margin-bottom: var(--space-4); }
+.sidebar a { display: block; padding: var(--space-2); border-radius: var(--radius-sm); color: var(--color-text); text-decoration: none; }
+.sidebar a[aria-current] { background: var(--color-row-selected); font-weight: 600; }
+.sheet { display: flex; flex-direction: column; min-height: 0; margin: var(--space-3) var(--space-3) var(--space-3) 0;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
+.head { padding: var(--space-4) var(--space-5) 0; border-bottom: 1px solid var(--color-divider); }
+.head h1 { margin: 0; font-size: 18px; }
+.tabs { display: flex; gap: var(--space-4); margin-top: var(--space-2); }
+.tabs span { padding: var(--space-2) 0; color: var(--color-text-muted); }
+.tabs span[aria-current] { color: var(--color-text); font-weight: 600; border-bottom: 2px solid var(--color-primary); }
+.summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4);
+  min-height: 3.75rem; padding: var(--space-2) var(--space-5); }
+.summary h2 { margin: 0 var(--space-3) 0 0; font-size: 18px; display: inline; }
+.summary-items { display: inline-flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--color-text-muted); }
+.seg { display: inline-flex; border: 1px solid var(--color-divider); border-radius: var(--radius-sm); overflow: hidden; }
+.seg span { padding: var(--space-1) var(--space-3); }
+.seg span[aria-pressed] { background: var(--color-row-selected); font-weight: 600; }
+.filters { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-5) var(--space-3); border-bottom: 1px solid var(--color-divider); }
+.filters span { min-height: 2rem; padding: var(--space-1) var(--space-3); border: 1px solid var(--color-divider); border-radius: var(--radius-sm); color: var(--color-text-muted); }
+.content { flex: 1; overflow: auto; padding: 0 var(--space-5) var(--space-5); }
+table.tree { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.tree th, .tree td { padding: var(--space-2) var(--space-2); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--color-border); white-space: normal; overflow-wrap: anywhere; }
+.tree thead th { position: sticky; top: 0; background: var(--color-surface); color: var(--color-text-muted); font-weight: 600; height: 2.5rem; border-bottom-color: var(--color-divider); z-index: 1; }
+.num { text-align: right !important; font-variant-numeric: tabular-nums; }
+col.c-assigned { width: 13rem; } col.c-layer { width: 8rem; } col.c-tasks { width: 4.5rem; }
+col.c-hours { width: 5.5rem; } col.c-status { width: 12rem; } col.c-actions { width: 5rem; }
+tr.l1 td, tr.l1 th, tr.l2 td, tr.l2 th { height: var(--size-row-height); }
+tr.l3 td, tr.l3 th { height: var(--size-row-height-compact); }
+tr.sel th, tr.sel td { background: var(--color-row-selected); }
+.name { display: flex; align-items: center; gap: var(--space-1); }
+.l2 .name { padding-inline-start: var(--size-tree-indent); }
+.l3 .name { padding-inline-start: calc(var(--size-tree-indent) * 2 + var(--size-icon-button)); }
+.chev { flex: none; width: 2rem; height: 2rem; display: grid; place-items: center; color: var(--color-text-muted); }
+.id { display: inline-block; min-width: 4.5ch; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.l1 .title { font-weight: 600; }
+.muted { color: var(--color-text-muted); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.chip { display: inline-flex; gap: var(--space-1); align-items: center; padding: 0 var(--space-2); border-radius: var(--radius-sm);
+  background: var(--color-status-gap-surface); color: var(--color-status-gap); font-size: 13px; white-space: nowrap; }
+.pencil { width: 2rem; height: 2rem; border: 0; background: none; color: var(--color-text-muted); border-radius: var(--radius-sm); }
+/* dialog */
+.backdrop { position: fixed; inset: 0; z-index: 10; background: var(--color-backdrop); display: grid; place-items: center; padding: var(--space-5); }
+.dialog { display: flex; flex-direction: column; width: min(var(--size-dialog-lg), 100%); max-height: 90dvh;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 25%); }
+.d-head { padding: var(--space-5) var(--space-6) var(--space-3); border-bottom: 1px solid var(--color-divider); }
+.d-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.crumbs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--space-1); color: var(--color-text-muted); }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--color-link); font-weight: 500; cursor: pointer; text-align: left; min-height: 1.5rem; }
+.close { width: 2rem; height: 2rem; border: 0; background: none; border-radius: var(--radius-sm); font-size: 18px; }
+.d-head h2 { margin: var(--space-2) 0 0; font-size: 18px; }
+.d-head h2 .type { color: var(--color-text-muted); font-weight: 400; }
+.d-body { overflow: auto; padding: var(--space-4) var(--space-6); }
+dl.facts { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-5); }
+dl.facts dt { color: var(--color-text-muted); }
+dl.facts dd { margin: 0; }
+.hint { margin: 0; color: var(--color-text-muted); font-size: 13px; }
+.d-body h3 { margin: 0 0 var(--space-2); font-size: 14px; }
+table.inner { width: 100%; border-collapse: collapse; }
+.inner th, .inner td { padding: var(--space-2); text-align: left; border-bottom: 1px solid var(--color-border); vertical-align: top; }
+.inner thead th { color: var(--color-text-muted); font-weight: 600; }
+.d-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-6); border-top: 1px solid var(--color-divider); }
+.btn { min-height: 2.5rem; padding: 0 var(--space-4); border-radius: var(--radius-sm); border: 1px solid var(--color-divider); background: var(--color-surface); font-weight: 500; }
+.hidden-sm { }
+@media (max-width: 1439px) { .c-layer, .c-tasks, .layer, .tasks { display: none; } }
+@media (max-width: 1023px) {
+  .shell { grid-template-columns: 4.5rem minmax(0, 1fr); }
+  .sidebar b, .sidebar a span { display: none; }
+  .tree thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tree, .tree tbody { display: block; }
+  .tree colgroup { display: none; }
+  .tree tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); padding: var(--space-2); border-bottom: 1px solid var(--color-border); min-height: 4.25rem; align-items: center; }
+  .tree th, .tree td { display: block; border: 0; padding: 0; height: auto !important; }
+  .tree .assigned { grid-area: 2 / 1; padding-inline-start: var(--size-icon-button); color: var(--color-text-muted); }
+  .tree .status { grid-area: 2 / 2; }
+  .tree .actions { display: none; }
+  .l3 .name { padding-inline-start: calc(1rem * 2 + var(--size-icon-button)); }
+  .l2 .name { padding-inline-start: 1rem; }
+}
+@media (max-width: 599px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { display: none; }
+  .sheet { margin: 0; border-radius: 0; }
+  .head, .summary, .filters, .content { padding-inline: var(--space-3); }
+  .backdrop { padding: 0; }
+  .dialog { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; }
+  .d-head, .d-body, .d-foot { padding-inline: var(--space-4); }
+  dl.facts { grid-template-columns: minmax(0, 1fr); gap: 0 0; }
+  dl.facts dd { margin-bottom: var(--space-2); }
+  .inner thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .inner, .inner tbody, .inner tr { display: block; }
+  .inner tr { padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); }
+  .inner td { display: inline; border: 0; padding: 0 var(--space-2) 0 0; }
+  .inner td:first-child { display: block; }
+  .d-foot { justify-content: stretch; }
+  .d-foot .btn { flex: 1 1 100%; min-height: 2.75rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="sidebar" aria-label="Main">
+    <b>ReqMapper</b>
+    <a href="#">▦ <span>Resource pool</span></a>
+    <a href="#">◇ <span>Skills</span></a>
+    <a href="#" aria-current="page">▤ <span>Projects</span></a>
+  </nav>
+  <main class="sheet" inert>
+    <div class="head">
+      <h1>TalentFlow AI</h1>
+      <div class="tabs"><span>Documents</span><span>Blueprint</span><span aria-current="page">Plan</span></div>
+    </div>
+    <div class="summary">
+      <div><h2>Plan</h2>
+        <span class="summary-items"><span>4 epics · 12 stories · 48 tasks</span><span>⚠ 3 unassigned</span><span>⚠ 2 skill gaps</span><span>820 h estimated</span></span>
+      </div>
+      <span class="seg" role="group" aria-label="Plan view"><span aria-pressed="true">Breakdown</span><span>Charts</span></span>
+    </div>
+    <div class="filters"><span>Search</span><span>Assignee: All people</span><span>Layer: All layers</span><span>Status: Any status</span></div>
+    <div class="content" data-scroll-root>
+      <table class="tree" role="treegrid" aria-label="Plan breakdown">
+        <colgroup><col><col class="c-assigned"><col class="c-layer"><col class="c-tasks"><col class="c-hours"><col class="c-status"><col class="c-actions"></colgroup>
+        <thead><tr><th>Name</th><th>Assigned to</th><th class="layer">Layer</th><th class="num tasks">Tasks</th><th class="num">Hours</th><th>Status</th><th class="actions"><span class="hint">Actions</span></th></tr></thead>
+        <tbody>
+          <tr class="l1"><th class="name-cell"><span class="name"><span class="chev">⌄</span><span class="id">E1</span><span class="title">Candidate intake and screening of applications</span></span></th><td class="assigned"></td><td class="layer"></td><td class="num tasks">14</td><td class="num">260 h</td><td class="status"><span class="chips"><span class="chip">⚠ 1 skill gap</span><span class="chip">⚠ 2 unassigned</span></span></td><td class="actions"></td></tr>
+          <tr class="l2"><th><span class="name"><span class="chev">⌄</span><span class="id">S1.1</span><span class="title">Job posting API</span></span></th><td class="assigned">Owner: Asha Rao</td><td class="layer"></td><td class="num tasks">5</td><td class="num">96 h</td><td class="status"></td><td class="actions"></td></tr>
+          <tr class="l3"><th><span class="name"><span class="id">T1</span><span>Posting endpoint</span></span></th><td class="assigned muted">Asha Rao 24 h</td><td class="layer muted">Backend</td><td class="tasks"></td><td class="num">24 h</td><td class="status"></td><td class="actions"><button class="pencil" aria-label="Edit estimate for T1 Posting endpoint (F2)">✎</button></td></tr>
+          <tr class="l3"><th><span class="name"><span class="id">T2</span><span>Posting form with rich text description and preview</span></span></th><td class="assigned muted">Ben Ortiz 10 h, Chen Li 6 h</td><td class="layer muted">Frontend</td><td class="tasks"></td><td class="num">16 h</td><td class="status"><span class="chips"><span class="chip" style="background:transparent;color:var(--color-text-muted)">Split</span></span></td><td class="actions"><button class="pencil" aria-label="Edit estimate for T2">✎</button></td></tr>
+          <tr class="l2 sel"><th><span class="name"><span class="chev">›</span><span class="id">S1.2</span><span class="title">Upload CV</span></span></th><td class="assigned">Owner: Ben Ortiz</td><td class="layer"></td><td class="num tasks">4</td><td class="num">72 h</td><td class="status"><span class="chips"><span class="chip">⚠ 1 skill gap</span></span></td><td class="actions"></td></tr>
+          <tr class="l2"><th><span class="name"><span class="chev">›</span><span class="id">S1.3</span><span class="title">Screening questions</span></span></th><td class="assigned">No owner</td><td class="layer"></td><td class="num tasks">5</td><td class="num">92 h</td><td class="status"><span class="chips"><span class="chip">⚠ 2 unassigned</span></span></td><td class="actions"></td></tr>
+          <tr class="l1"><th><span class="name"><span class="chev">›</span><span class="id">E2</span><span class="title">Interview scheduling</span></span></th><td class="assigned"></td><td class="layer"></td><td class="num tasks">12</td><td class="num">210 h</td><td class="status"><span class="chips"><span class="chip">⚠ 1 unassigned</span></span></td><td class="actions"></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<div class="backdrop">
+  <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="d-title">
+    <header class="d-head">
+      <div class="d-nav">
+        <nav class="crumbs" aria-label="Parents"><button class="linkbtn">E1 Candidate intake and screening of applications<span aria-hidden="true"> ›</span></button></nav>
+        <button class="close" aria-label="Close details">✕</button>
+      </div>
+      <h2 id="d-title" tabindex="-1"><span class="type">Story</span> S1.2 Upload CV</h2>
+    </header>
+    <div class="d-body">
+      <dl class="facts">
+        <dt>Owner</dt><dd>Ben Ortiz<p class="hint">Owns the story: most assigned hours in it.</p></dd>
+        <dt>Description</dt><dd>Candidates upload a CV in PDF or Word. The file is scanned and parsed into the profile.</dd>
+        <dt>Tasks</dt><dd>4</dd>
+        <dt>Hours</dt><dd>72 h estimated · 56 h assigned · <span class="chip">⚠ 16 h skill gap</span></dd>
+        <dt>Status</dt><dd><span class="chip">⚠ 1 skill gap</span></dd>
+      </dl>
+      <h3>Tasks in this story</h3>
+      <table class="inner">
+        <thead><tr><th>Task</th><th class="num">Hours</th><th>Assigned to</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td><button class="linkbtn">T5 Upload endpoint</button></td><td class="num">24 h</td><td>Asha Rao 24 h</td><td></td></tr>
+          <tr><td><button class="linkbtn">T6 Virus scan</button></td><td class="num">16 h</td><td>—</td><td><span class="chip">⚠ Skill gap</span></td></tr>
+          <tr><td><button class="linkbtn">T7 CV parser</button></td><td class="num">20 h</td><td>Ben Ortiz 20 h</td><td></td></tr>
+          <tr><td><button class="linkbtn">T8 Upload form</button></td><td class="num">12 h</td><td>Ben Ortiz 12 h</td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <footer class="d-foot"><button class="btn">Close</button></footer>
+  </section>
+</div>
+</body>
+</html>

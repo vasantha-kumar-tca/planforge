@@ -27,6 +27,14 @@
   §5.2 and the new checklist items in §6. The nav gains "Skills" between Resource pool and
   Projects ([skills.md](skills.md)). No copy, data or behaviour changes otherwise.
 
+- **Toast (Draft, user request, 2026-12-03)**: a success message (project saved, deleted,
+  already deleted, created, requirements added, document ready, estimate saved, blueprint
+  approved, plan ready) is shown as a *Toast* ([design system](design-system.md#toast)) instead
+  of a visible status line. Wherever §5.1 or §5.2 says "status message", "status line" or
+  "success message" for an outcome, read "toast". The page's persistent hidden `role="status"`
+  region stays and still announces the text; the toast is not a live region and never takes
+  focus. Errors stay inline. Copy is unchanged.
+
 Out of scope for these screens: analysis and planning steps, plan versions and sample documents.
 Accepted files: `.txt`, `.md`, `.markdown`, and (Day 3b) text-based `.pdf`, `.docx` and `.pptx`.
 The copy and the accepted-type list come from the API, so adding these formats changed no
@@ -223,8 +231,9 @@ shown.
 2. **Page header**: `h1` "Projects" (`tabindex="-1"`, focus target after a reload); the project
    count; one intro line; **Create project** primary button. Count, intro and button show only
    in the populated state.
-3. **Status region**: the page's persistent `role="status"` region (loading label or success
-   message).
+3. **Status region**: the page's persistent, visually hidden `role="status"` region (loading
+   label or success message). The success message is also shown as a toast, which takes no
+   space in the page.
 4. **Content**: loading, error, empty or the project list (design system *Record list*, full
    variant: each project name is an `h3` under a visually hidden `h2` "Your projects").
 5. **Dialogs**: create/edit (§5.3) and delete confirm (§5.4).
@@ -248,7 +257,8 @@ shown.
 | `projects-page` | page (smart), `pages/projects-page/` | store: projects (`ProjectSummary[]`), rules (`ProjectRules \| null`), load status, save status and field errors (`ValidationProblem.errors`), form error, delete status and error, status message | navigation to `/projects/{id}` after create; calls `loadProjects()` (list and rules in parallel), `createProject(ProjectRequest)`, `updateProject(id, ProjectRequest)`, `deleteProject(id)`, `clearSaveErrors()` |
 | `project-list` | presentational, `features/projects/components/project-list/` | projects (`ProjectSummary[]`) | `editRequested` (project `id`), `deleteRequested` (project `id`); the name is a `routerLink`, not an output; exposes `focusAction(projectId, 'edit' \| 'delete')` |
 | `project-form` | presentational, `features/projects/components/project-form/` (shared by both pages of this feature) | mode (`create \| edit`), project (`ProjectSummary \| ProjectDetail \| null`), rules (`ProjectRules \| null`), field errors, form error, saving | `submitted` (`ProjectRequest`), `cancelled`, `fieldEdited` (error key) |
-| `rm-dialog`, `rm-confirm-dialog`, `rm-error-summary`, `rm-text-field`, `rm-number-field`, `rmButton`, `rm-status-message`, `rm-empty-state`, `rm-loading-state`, `rm-error-state` | presentational, `shared/ui/` | see the design system | see the design system |
+| `rm-dialog`, `rm-confirm-dialog`, `rm-error-summary`, `rm-text-field`, `rm-number-field`, `rmButton`, `rm-empty-state`, `rm-loading-state`, `rm-error-state` | presentational, `shared/ui/` | see the design system | see the design system |
+| `ToastService` | singleton, `core/toast/` (shown by `rm-toast-host` in the app shell) | the store's status message: when `ProjectsStore` sets it, the page calls `show(text)` (kind standard) | none |
 
 **States**
 
@@ -258,7 +268,7 @@ shown.
 | Error | the request failed | `h1` only; error state "Could not load your projects", message from §4, "Try again" |
 | Empty | zero projects | `h1` only; empty state heading "No projects yet", message "Create a project for each piece of work you want to plan. You add its requirements next.", primary button "Create project" |
 | Populated | one or more projects | the wireframe |
-| Populated + status | after edit or delete | as populated, with the success message |
+| Populated + status | after edit or delete | as populated; the success message is a toast and is written into the status region |
 
 **Interactions**
 
@@ -306,7 +316,8 @@ shown.
 **Fit-to-screen mode (2026-11-30, Draft for Gate 1)**: only at wide widths (≥ 1024 px) and at
 least 640 px tall; outside it the layout above applies and the page scrolls.
 
-- The page is a grid filling `<main>`: page header, status region and status line (`auto`), then
+- The page is a grid filling `<main>`: page header and the hidden status region (`auto`; no
+  status line, the toast floats over the sheet), then
   the panel row `minmax(var(--size-fit-content-min), 1fr)`; bottom padding `--space-6`.
 - The list panel is an `rm-fit-panel` **without a visible header**: the page header already holds
   the `h1`, the count and Create project, which stay in view. The visually hidden `h2` "Your
@@ -437,9 +448,9 @@ On narrow screens the drop zone keeps its border but drops the "Drag files here,
    before anything is written to it. It carries the loading label, the created-project message
    and the processing announcements below. The created-project message is held by the store
    when the create succeeds and written into this region by the page; it does not travel in
-   router state. Failure messages are announced only in this hidden region. The visible
-   *Status message* line above the Documents section is used only for success messages; the
-   success text is placed in the hidden region as well.
+   router state. Failure messages are announced only in this hidden region. Success messages
+   are shown as a *Toast* (design system), not as a line above the Documents section; the
+   success text is placed in the hidden region as well, which announces it.
 5. **Documents** (`section`, panel with `h2` "Documents ({n})"; **first in reading and keyboard
    order**): from 600 px up a *Data table* with columns Name (row header, with the size in its own
    column), Size, Stage and Actions; below 600 px stacked cards (*Record list*, compact variant:
@@ -506,7 +517,7 @@ so this rule and the API's messages agree.
 | `rm-processing-status` | presentational, `shared/ui/processing-status/` (new pattern) | kind (`running` for uploading, checking, extracting, chunking; `done` for ready; `failed`), label (the stage label from the stage table), percentage (`number \| null`), detail (chunk count text or reason), progress label (accessible name). `document-list` maps the row's UI stage to these inputs | none |
 | `rm-progress-bar` | presentational, `shared/ui/progress-bar/` (new pattern) | value (0–100), label | none |
 | `rm-text-area-field` | presentational, `shared/ui/text-area-field/` (new form-field kind) | label, hint, errors, fieldId, rows | value (`model()`) |
-| `project-form`, `rm-dialog`, `rm-confirm-dialog`, `rmButton`, `rm-status-message`, `rm-loading-state`, `rm-error-state`, `rm-empty-state` | as in §5.1 and the design system | | |
+| `project-form`, `rm-dialog`, `rm-confirm-dialog`, `rmButton`, `ToastService` (success, via `DocumentAnnouncer` kind success), `rm-loading-state`, `rm-error-state`, `rm-empty-state` | as in §5.1 and the design system | | |
 
 The store owns the HTTP upload, the event streams and the merge of events into rows. The
 components only display rows and emit intent. The UI never decides whether a document is
@@ -701,7 +712,7 @@ applies, panels size to their content and the page scrolls.
 +------------------------------------------------------------------------------------------+
 | Back to projects                                                                          |
 | h1 Billing portal  12 weeks                                                       [Edit]  |
-| (status line)                                                                             |
+| (no status line: success is a toast over the top of the sheet)                            |
 | .------------------------------------------------------------.  .----------------------. |
 | | h2 Documents (30)                                          |  | h2 Add requirements  | |  <- headers stay
 | |------------------------------------------------------------|  | Add the requirements | |
@@ -716,8 +727,8 @@ applies, panels size to their content and the page scrolls.
 +------------------------------------------------------------------------------------------+
 ```
 
-- **Layout**: the page is a grid filling `<main>`: back link, page header, status region and
-  status line (`auto`), then the panel row `minmax(var(--size-fit-content-min), 1fr)` holding the
+- **Layout**: the page is a grid filling `<main>`: back link, page header and the hidden
+  status region (`auto`; no status line, the toast floats over the sheet), then the panel row `minmax(var(--size-fit-content-min), 1fr)` holding the
   two columns as today (`minmax(0, 1fr)` and `20rem`, gap `--space-6`). Bottom padding
   `--space-6`. Each panel is top-aligned and as tall as its content, at most the row's height.
 - **Documents panel** (`rm-fit-panel`, `labelledBy` `documents-heading`): header holds the `h2`

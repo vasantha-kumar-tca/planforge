@@ -112,7 +112,7 @@ unchanged, with the same copy. Two changes that come from the move:
 | Situation (API status / case) | What the user sees | What they can do |
 |---|---|---|
 | `GET skills` or `GET skill-alias-groups` fails (network, 5xx) | Page-level error state (a panel under the page header): "Could not load skills and aliases" + "The ReqMapper API did not respond. Check that it is running, then try again." The member list is no longer on this page, so the Day 2 note "the member list still works" is dropped | **Try again** reloads both; focus moves to the `h1` "Skills" when it settles |
-| Reload after a change fails | The change was saved (its status message stays); the page shows the same error state in place of both panels | **Try again**; focus moves to the `h1` |
+| Reload after a change fails | The change was saved (its toast runs its normal time); the page shows the same error state in place of both panels | **Try again**; focus moves to the `h1` |
 
 ## 5. Screens
 
@@ -129,7 +129,7 @@ list (30 rows)
 | h1 Skills (serif)                                  [Suggest aliases] [Create alias group] |
 | Skills that mean the same thing count as one once you confirm them as an alias group.     |
 | Planning uses confirmed groups only.                                                      |
-| (status line: "Confirmed the alias group .NET. Skill counts are updated." - after action)|
+| (toast over the sheet top: "Confirmed the alias group .NET. Skill counts are updated.")   |
 |                                                                                           |
 | .-------------------------------------------.  .---------------------------------------. |
 | | h2 Alias suggestions to review            |  | h2 Skills in the pool                 | |  <- panel headers:
@@ -168,7 +168,7 @@ scrolls as before. Wide keeps the two columns; medium stacks them, suggestions f
 | Skills that mean the same... |
 | [     Suggest aliases      ] |
 | [    Create alias group    ] |
-| (status line)                |
+| (no status line; toast)      |
 | .--------------------------. |
 | | h2 Alias suggestions to  | |
 | |    review                | |
@@ -200,8 +200,10 @@ scrolls as before. Wide keeps the two columns; medium stacks them, suggestions f
 3. **Progress region**: the persistent, visually hidden `role="status"` container that holds the
    loading label and the suggesting label (the Day 2 "section status region", now the page's).
    The visible loading panel sits outside it and has no role.
-4. **Status line**: the *Status message* (design system), fed by `ResourcePoolStatusStore`, for
-   outcomes ("Confirmed the alias group .NET. …"). Persistent `role="status"`, as on Day 2.
+4. **Outcomes (2026-12-03)**: no visible status line. An outcome ("Confirmed the alias group
+   .NET. …") from `ResourcePoolStatusStore` is shown as a *Toast* (design system) and written
+   into the progress region (3), which announces it. The toast is not a live region and never
+   takes focus.
 5. **Content** (one of): loading panel, error panel, or the two panels:
    - **Alias suggestions to review** (*Fit-to-screen panel*): header with `h2` (`tabindex="-1"`)
      and the count line; body with the suggestion alert (when present), then the cards or the
@@ -232,7 +234,8 @@ from `SkillAliasSuggestionsResponse`. Nothing new is shown.
 | `skills-panel` | presentational, existing, `features/resource-pool/components/skills-panel/` | unchanged (skills `PoolSkill[]`). **Changed**: renders in an `rm-fit-panel` (header: `h2` + explanation; body: the list); heading `h2` | unchanged; exposes `focusRowAction(aliasGroupId, action)`, `focusHeading()`, and **new** `revealRow(aliasGroupId)` (scrolls that row into view in the panel body without moving focus; returns `false` when the row is not shown) |
 | `alias-group-form` | presentational, existing | unchanged | unchanged |
 | `rm-fit-panel` | presentational, **new**, `shared/ui/fit-panel/` (design system *Fit-to-screen panel*) | heading id (`string`, the id of the `h2` projected into the header, used as the scroll region's name) | none; exposes `reveal(element)` (scroll an element in the body into view, `block: 'nearest'`, no smooth scrolling) |
-| `rm-confirm-dialog`, `rm-dialog`, `rm-error-summary`, `rm-text-field`, `rmButton`, `rm-status-message`, `rm-empty-state`, `rm-loading-state`, `rm-error-state` | presentational, `shared/ui/` | see the design system | see the design system |
+| `rm-confirm-dialog`, `rm-dialog`, `rm-error-summary`, `rm-text-field`, `rmButton`, `rm-empty-state`, `rm-loading-state`, `rm-error-state` | presentational, `shared/ui/` | see the design system | see the design system |
+| `ToastService` | singleton, `core/toast/` (shown by `rm-toast-host`) | `ResourcePoolStatusStore.show(text)` also calls `show(text)`, kind standard | none |
 
 The page decides which dialog is open, maps `extensions.code` to the alert copy and moves focus,
 as the section does today. No component counts holders or compares skill names.
@@ -276,16 +279,16 @@ added, edited or deleted" (no longer on this page). Additions for the panels:
   the element is never hidden under anything sticky (design system). No smooth scrolling.
 - **Keys**: Enter or Space activate buttons; the scroll keys above scroll a focused panel body.
   No custom shortcuts.
-- **Announced**: as Day 2 (progress region for loading and suggesting, status line for outcomes,
-  `role="alert"` for load and suggest failures and card errors). Scrolling a row into view is not
-  announced: the status line already says what changed.
+- **Announced**: progress region for loading, suggesting and outcomes (outcomes are also shown
+  as a toast); `role="alert"` for load and suggest failures and card errors. Scrolling a row into
+  view is not announced: the outcome already says what changed.
 
 **Responsive** (breakpoints and the fit rule from the design system)
 
 - **Fit-to-screen mode: wide (≥ 1024 px) and at least 640 px tall.** Content column at most
   `--size-content-max`, padding `--space-6` on all sides (bottom `--space-6`, not `--space-8`,
   so the panels can reach lower). The page is a grid that fills the space under the app bar:
-  rows header, progress region, status line, then the panels row
+  rows header and progress region (no status line; the toast floats over the sheet), then the panels row
   (`minmax(var(--size-fit-content-min), 1fr)`). The panels row is a two-column grid
   (`minmax(0, 1fr) minmax(0, 1fr)`, gap `--space-6`), suggestions left, skills right, each
   panel top-aligned, as tall as its content and at most the row's height. Skills list rows keep

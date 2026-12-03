@@ -1,6 +1,9 @@
 # UX spec: Plan tab as an epic → story → task hierarchy
 
-- **Status**: Draft for Gate 1 (2026-12-02)
+- **Status**: Draft for Gate 1 (2026-12-02). **Redesign v2 (2026-12-03, draft)**: details move
+  from the side panel into a modal dialog, epics and stories lose their people lists, the tree
+  gets new columns per width. Where this file and [Redesign v2](#redesign-v2-plan-tab-details-dialog-and-tree)
+  disagree, Redesign v2 wins; superseded parts carry a "Superseded by v2" note.
 - **Plan**: Plan hierarchy (epics, stories, tasks); contract in the backend plan's §3, written in
   parallel by solution-architect. §9 lists every field these screens need, for reconciliation.
 - **Module**: Guided Planning Wizard, checkpoint 2 (the plan).
@@ -127,7 +130,8 @@ Wide, 1440 px, panel open on a story:
    the **whole plan** (`members[]`), even with filters on. The People load chart in the Charts
    view (§5.2) follows the filters and does not replace this table.
 5. **Details panel** (redesign.md L3): a column from 1200 px, a sheet below. One panel; its title
-   follows the selected row type.
+   follows the selected row type. **Superseded by v2 (§V2.2)**: the details dialog replaces the
+   panel at every width; the scroll root takes the full width.
 6. Action bar (fixed): "Start new run", unchanged.
 
 **Tree grid**
@@ -137,7 +141,8 @@ Wide, 1440 px, panel open on a story:
   `aria-setsize`, `aria-posinset`, and `aria-expanded` on epic and story rows. The first cell of a
   row is `role="rowheader"`, the others `role="gridcell"`. Explicit roles stay when rows become
   grid rows below 600 px.
-- Columns, left to right:
+- Columns, left to right. **Superseded by v2 (§V2.4)**: column set, widths, the People column
+  and the epic and story cell content change; the ellipsis rule goes.
 
 | Column | Epic row | Story row | Task row | Shown at |
 |---|---|---|---|---|
@@ -267,7 +272,8 @@ above). The No match state replaces the tree body only; the People table stays.
 - Focus is never hidden: `scroll-padding-top` on the scroll root equals the sticky header height
   plus 8 px (L6); a focused row scrolls into view with `block: nearest`.
 
-**Responsive**
+**Responsive** (**superseded by v2, §V2.4 and §V2.5**: no panel column or sheet; tree columns
+and the two-line row breakpoint change)
 
 - **≥ 1920 px**: as 1440, panel 28 rem; Name column takes the free width, other columns keep
   their widths (Layer 9 rem, People 16 rem, Tasks 5 rem, Hours 6 rem, Status 12 rem, actions
@@ -441,6 +447,9 @@ and for People "Assigned", "Available", "Utilisation"; "Loading the charts…".
 
 ### 5.3 Details panel by row type
 
+> **Superseded by v2 (§V2.2, §V2.3).** The content moves into the details dialog; the epic People
+> list and the story Assignees list are removed. Kept here for the history of the decision.
+
 One panel (shared `DetailsPanel`), redesign.md L3. Head: h2 title by type. Body: h3 "{id}
 {title}" (takes focus on open), then a definition list. Footer: only for tasks.
 
@@ -488,7 +497,8 @@ One panel (shared `DetailsPanel`), redesign.md L3. Head: h2 title by type. Body:
 - [ ] Breakdown: a context row is muted and has hidden "(context)" text; a match is normal.
 - [ ] Breakdown: levels differ by indentation, id prefix and (epic) weight, not by colour; every
       gap shows ⚠ and words.
-- [ ] Breakdown: every row has the same height at each width; the header stays opaque mid-scroll
+- [ ] ~~Breakdown: every row has the same height at each width~~ (**superseded by v2, §V2.7**:
+      row heights are minimums, rows grow when text wraps); the header stays opaque mid-scroll
       (redesign §5.3).
 - [ ] Breakdown: after a save, every roll-up, chip, chart and the summary show the new version's
       numbers, and focus follows §5.1 (pencil, or story row with the "no longer matches" note).
@@ -511,12 +521,13 @@ One panel (shared `DetailsPanel`), redesign.md L3. Head: h2 title by type. Body:
 - [ ] Counts: unassigned and skill-gap counts and hours are shown separately; a story with no
       assigned task shows "No owner".
 - [ ] Charts: no chart package added; no animation under `prefers-reduced-motion`.
-- [ ] Panel: the title is h2 "{Epic|Story|Task} details" and the h3 is the row's id and title;
-      only the task panel has a footer (Edit estimate).
+- [ ] ~~Panel: the title is h2 "{Epic|Story|Task} details" and the h3 is the row's id and title;
+      only the task panel has a footer (Edit estimate).~~ **Superseded by v2 (§V2.7)**: see the
+      details dialog items there.
 - [ ] Layout: one `data-scroll-root` at 390, 1280, 1920 and 2560 px; summary row and filter bar
       are outside it; the columns and the compact filter bar switch at the widths in §5.1
       Responsive. Judged by `ux-review` from the templates and SCSS and by audit C1–C12.
-- [ ] 390 px: two-line rows, Edit estimate in the task sheet footer, view switch on its own line
+- [ ] 390 px: two-line rows, Edit estimate in the full-screen details dialog footer (v2), view switch on its own line
       in the compact summary row, Search in the filter bar (not in the Filters dialog), 24 px
       minimum targets (chevron target 32 px).
 
@@ -699,7 +710,6 @@ Wide, 1440 px, Breakdown, commentary ready:
 | .content [data-scroll-root]                                                                          |
 | v Suggestions (2)                                                                                    |
 |   Checked against capacity and skills. Text written by the Resource Matcher (AI).                    |
-|   Applied suggestion SG1. Now plan version 4. To undo, unpin T2.         (only after an apply)       |
 |   ------------------------------------------------------------------------------------------------   |
 |   SG2 Pin T9 to Chen so that T11 can be assigned to Dev.                                   [Apply]   |
 |       Change   T9 Interview slots API: Dev 24 h → Chen, whole task                                   |
@@ -778,11 +788,14 @@ one `--color-divider` line under the region, §5.7):
    default from 600 px; the choice is kept for the session per project.
 2. **Intro** (muted, size 1): "Checked against capacity and skills. Text written by the Resource
    Matcher (AI)." Plus the filter sentence when filters are on (§5b.2).
-3. **Confirmation line** (after an apply only, §5b.8).
-4. **Suggestion list**: `<ul>` of rows, one per `commentary.suggestions[]` in API order, separated
+3. **Suggestion list**: `<ul>` of rows, one per `commentary.suggestions[]` in API order, separated
    by `--color-border` hairlines. No cards.
-5. **Rejected list**: a disclosure "Rejected suggestions ({n})", collapsed by default, shown only
+4. **Rejected list**: a disclosure "Rejected suggestions ({n})", collapsed by default, shown only
    when `commentary.rejected` is not empty (§5b.4).
+
+The apply confirmation is not part of the region: it is a standard, timed *Toast* (§5b.8; user
+decision 2026-12-03). The built `confirmation` input and its `.confirmation` line in the region
+are removed.
 
 **Suggestion row** (a grid: ID column 3 rem, text column `minmax(0, 64rem)`, Apply column `auto`;
 text left, Apply top-aligned with line 1):
@@ -891,6 +904,9 @@ in `tasks[]`). When it is null, the generic copy is used.
 
 ### 5b.6 Task details panel additions
 
+> **Moved by v2 (§V2.3).** The facts below are unchanged; they now sit in the task details dialog,
+> and the footer rules are §V2.3's. "Below 600 px" now means the full-screen dialog.
+
 Order in the definition list (after the Story and Epic links and the built facts):
 
 | Fact | Content |
@@ -945,7 +961,8 @@ Order in the definition list (after the Story and Epic links and the built facts
 - Keyboard: on open, focus on the checked radio, or the first one. Arrow keys move within the
   group; Tab goes to Cancel, then Pin. Enter in the group submits. Escape is Cancel (ignored while
   busy). On close, focus returns to the trigger (the row's More button in cell mode, or the panel
-  footer button); after a successful pin see §5b.9.
+  footer button); after a successful pin see §5b.9. **v2**: opened from the details dialog it
+  stacks on top of it (§V2.6); "panel footer" reads "details dialog footer".
 
 ### 5b.8 Interactions
 
@@ -953,20 +970,27 @@ Order in the definition list (after the Story and Epic links and the built facts
 |---|---|---|
 | Plan version shown with `commentary.status = NotRequested` | Region Loading; nothing else waits | page → `PlanStore.requestCommentary(versionId)` (once per version) |
 | Try again | Region Loading | `retryRequested` → `PlanStore.requestCommentary(versionId)` |
-| Apply | "Applying…", then the new version: tree, roll-ups, chips, charts, People and summary from it; region shows the confirmation line "Applied suggestion {suggestionId}. Now plan version {number}. To undo, unpin {taskIds}." then Loading for the new version | `applyRequested` (suggestion ID) → `PlanStore.applySuggestion(suggestionId, filters)` |
+| Apply | "Applying…", then the new version: tree, roll-ups, chips, charts, People and summary from it; a standard (timed) toast "Applied suggestion {suggestionId}. Now plan version {number}. To undo, unpin {taskIds}."; region Loading for the new version | `applyRequested` (suggestion ID) → `PlanStore.applySuggestion(suggestionId, filters)` |
 | More › Pin to a person… / Change pin…, or panel footer | Pin dialog | `pinRequested` (task ID) → page opens dialog |
 | Pin in the dialog | "Pinning…", dialog closes on `201`; new version shown; region Loading | `pinChosen` (member ID) → `PlanStore.changePin(taskId, memberId, filters)` |
 | More › Unpin, or panel Unpin | Button "Unpinning…" (panel) or grid `aria-busy`; new version shown | `unpinRequested` (task ID) → `PlanStore.changePin(taskId, null, filters)` |
 | Expand or collapse the region or the rejected list | Body shows or hides | `expandedChange`, `rejectedExpandedChange` → page state |
 | Tap the region row (< 600 px) | Suggestions sheet opens | `openRequested` → page |
 
-- The confirmation line is plain text in the region (not a live region; the page's live region
-  speaks, §5b.9). It is cleared by the next write or by Start new run.
+- **Apply confirmation is a standard, timed toast** (design system *Toast*, kind `standard`;
+  user decision 2026-12-03, replacing the earlier persistent draft). It shows at the top centre of
+  the workspace sheet for 6 s, or 10 s when the text is longer than 100 characters; the timer
+  pauses on hover, focus and a hidden tab, as for every toast. It has no action: there is no undo
+  endpoint. Timing out loses nothing (WCAG 2.2.1): what the toast names stays on the page, because
+  each pinned task shows the pin icon and the "Pinned" chip in the tree and Unpin in its row menu
+  and details dialog. The page calls `ToastService.show(text)` and keeps no id; a later toast
+  replaces it, and the user can close it (Close, Escape). The toast is not a live region; the
+  page's live region speaks the §5b.9 announcement. Focus follows §5b.9, never the toast.
 - `POST commentary` returns its own `PlanCommentaryResponse` (with `versionId`), never filtered. The
   store keeps it only when its `versionId` is the shown version, and it never replaces the filtered
   tree on screen.
 - Pin, unpin and apply send the current filter and get a filtered `201`, so the store replaces the
-  version in one call, with no follow-up `GET`. The apply confirmation line takes `suggestionId`
+  version in one call, with no follow-up `GET`. The apply confirmation toast takes `suggestionId`
   from `appliedSuggestionId` and the task IDs to unpin from `pinChanges[].taskId`.
 - Change pin sends the new member ID in one `POST pin-changes` (no unpin first); that response's
   `pinChanges[]` carries `fromMemberName` and `toMemberName`, used in the pin announcement
@@ -1037,8 +1061,8 @@ Order in the definition list (after the Story and Epic links and the built facts
 
 | Component | Kind | Inputs (UX terms, DTO field) | Outputs |
 |---|---|---|---|
-| `plan-tab-page` | page (changed) | `PlanStore`: plan version, commentary view state and reason, applying ID, write in flight, apply error, confirmation text | opens and closes the pin dialog and the suggestions sheet |
-| `allocation-commentary` | presentational, `features/projects/components/` (new) | view state, unavailable reason, suggestion view models (ID, reason, change lines, hours lines, newly assigned lines, built in a store `computed()` by lookup in `tasks[]` and `members[]`), rejected view models, `applyingId`, `writeInFlight`, `applyError`, confirmation, `filtersOn`, `expanded`, `rejectedExpanded`, `compact` (< 600 px) | `applyRequested` (suggestion ID), `retryRequested`, `expandedChange`, `rejectedExpandedChange`, `openRequested` |
+| `plan-tab-page` | page (changed) | `PlanStore`: plan version, commentary view state and reason, applying ID, write in flight, apply error, confirmation text; `ToastService` (shows the apply confirmation as a standard toast, §5b.8; keeps no id) | opens and closes the pin dialog and the suggestions sheet |
+| `allocation-commentary` | presentational, `features/projects/components/` (new) | view state, unavailable reason, suggestion view models (ID, reason, change lines, hours lines, newly assigned lines, built in a store `computed()` by lookup in `tasks[]` and `members[]`), rejected view models, `applyingId`, `writeInFlight`, `applyError`, `filtersOn`, `expanded`, `rejectedExpanded`, `compact` (< 600 px) | `applyRequested` (suggestion ID), `retryRequested`, `expandedChange`, `rejectedExpandedChange`, `openRequested` |
 | `pin-member-dialog` | presentational (new; shared `Dialog`) | task (`taskId`, `title`, `skillName`, `minimumProficiency`, `estimatedHours`, `pinnedMemberId`), people (`members[]`), `busy`, `error` | `pinChosen` (member ID), `cancelled` |
 | `plan-tree-grid` | presentational (changed) | task rows add `pinnedMemberName`, pin flag, pin reason | `pinRequested`, `unpinRequested` (task ID) |
 | `task-details` | presentational (changed) | adds pin, explanations for the task, commentary state, suggestion IDs naming the task, `writeInFlight` | `pinRequested`, `unpinRequested` |
@@ -1062,13 +1086,16 @@ and `aria-controls`, `chevron` icon), used by the region and the rejected list.
 - [ ] Suggestion rows show ID, reason, Change, Hours and Assigns lines from the listed fields; the
       UI computes no hours; arrows have hidden "from … to" text.
 - [ ] Apply: accessible name "Apply suggestion {id}", busy "Applying…", new version shown,
-      confirmation line and announcement as specified, focus to the region disclosure.
+      a standard confirmation toast (6 s, or 10 s over 100 characters; no action) and the
+      announcement as specified, focus to the region disclosure; the region shows no confirmation
+      line of its own.
 - [ ] Rejected: collapsed by default, count in its label, each row starts "Not applied:" with the
       §5b.4 reason copy and has no control.
 - [ ] Tree: a pinned task shows the pin icon with hidden "Pinned to" and the "Pinned" chip, or the
       pin reason text with "⚠ Unassigned"; epic and story rows show no pin.
-- [ ] Row menu and task panel footer offer Pin to a person / Change pin / Unpin by pin state.
-- [ ] Task panel: Pinned to, Unassigned because (pin reasons), Why with the AI caption and its
+- [ ] Row menu and task details dialog footer (v2) offer Pin to a person / Change pin / Unpin by
+      pin state.
+- [ ] Task details dialog (v2): Pinned to, Unassigned because (pin reasons), Why with the AI caption and its
       loading, unavailable and none texts.
 - [ ] Pin dialog: radio group of `members[]` with hours, current pin checked, "Choose a person."
       error, focus on open and close as §5b.7; every person selectable.
@@ -1079,8 +1106,330 @@ and `aria-controls`, `chevron` icon), used by the region and the rejected list.
       as §5b.9; announcements as §5b.9; loading is not announced.
 - [ ] Status is never colour alone: Pinned and Unassigned are words; Unavailable has text and an
       icon and uses no danger colour.
-- [ ] 390 px: the region is one 48 px row opening the Suggestions sheet; pin actions in the task
-      sheet footer, wrapping, at least 44 px high; one `data-scroll-root` (judged from templates
+- [ ] 390 px: the region is one 48 px row opening the Suggestions sheet; pin actions in the
+      full-screen details dialog footer (v2), wrapping, at least 44 px high; one `data-scroll-root` (judged from templates
       and SCSS, and audit C1–C12).
 - [ ] No template or component decides a fit, a qualification or a match (checked in `.ts` and
       `.html`).
+
+## Redesign v2: Plan tab details dialog and tree
+
+Status: draft, 2026-12-03, for gate 1. Wins over §5.1, §5.3, §5b.6 and §5b.7 where they disagree.
+Why: users find the Plan tab clumsy. The side panel squeezes the tree, people lists are cut off,
+and the estimate editor and panel buttons overflow. No API change: every value below comes from
+the §9 and §5b.11 fields.
+
+### V2.1 Visibility audit (built screen, from templates and SCSS)
+
+Widths in CSS px; sidebar 240 px from 1024 px, rail 72 px from 600 to 1023 px. Measured from the
+code, not from rendered screenshots.
+
+| # | Where (file:line) | What is hidden | Widths | Fix (section) |
+|---|---|---|---|---|
+| F1 | `components/plan-tree/plan-tree.component.scss:13-18` | Every cell is `nowrap` + `overflow: hidden` + ellipsis: titles, people, chips and roll-ups are cut | all | No ellipsis; cells wrap (V2.4) |
+| F2 | `plan-tree.component.scss:40-93` | Fixed columns (Layer 9, Tasks 5, People 16, Hours 6, Status 12, Actions 5.75 rem = 860 px at 1440) starve Name. Panel open: Name 0 px at 1440 and 1200, the grid scrolls sideways. Panel closed: Name about 278 px at 1440, 110 px at 1024, 102 px at 768 | 1440, 1200, 1024, 768 | Panel goes (V2.2); new column set with a Name minimum (V2.4) |
+| F3 | `plan-tree.component.html:78-95`, `estimate-editor.component.scss` | The inline editor (field, hint, Save, Cancel) sits in the 6 rem Hours cell, spills over Assigned to and Status, and the hint wraps one word per line | all ≥ 600 | Editor moves into the dialog (V2.3) |
+| F4 | `shared/ui/details-panel/details-panel.scss:102-112` | Footer is a non-wrapping flex row: Edit estimate, Change pin and Unpin (about 334 px) do not fit the 264 px inner panel and are clipped | 1200–1439, sheets | Footer wraps (V2.5); plan no longer uses the panel |
+| F5 | `shared/ui/summary-items.scss:34-41` | From 600 px the summary is `nowrap` + `overflow: hidden` + ellipsis: gap counts and "Showing n of m" / "Updating…" are cut | 768, 1024 | Wrap, no clipping (V2.5) |
+| F6 | `shared/ui/view-layout.scss:57` | `.summary` has a fixed 60 px height; at 390 px the h2, the 2 × 2 summary and the view switch need about 130 px, and the overflow paints under the opaque filter row | 390 | `min-height` (V2.5) |
+| F7 | `shared/ui/status-chip.scss:15` | `nowrap` chip "1 skill gap, 2 unassigned" (about 230 px) does not fit the 12 rem cell | 1024–1439 | One chip per kind; chips wrap (V2.4) |
+| F8 | `shared/ui/_data-table.scss:130-140` | `row-link-button` ellipsis cuts names; at 390 px F1 still applies inside the two-line rows | all, 390 | Plan tree overrides to wrap (V2.4) |
+| F9 | `data-access/plan-tree-rows.ts:62` | Epic People cell: all names joined with ", ", then cut by F1 | all | Epic cell empty (V2.3, V2.4) |
+| F10 | `details-panel.scss:79-86` | Panel title ellipsis | all | Plan no longer uses the panel; title wraps in the dialog |
+
+Also found (content, not clipping): `plan-node-details.ts:85-86` (epic "People" list),
+`plan-node-details.ts:106-107` (story "Assignees" list) and `task-row-view.ts:129` (task
+assignees joined with ", "; kept for task rows, it wraps now).
+
+### V2.2 Details dialog (`plan-node-dialog`)
+
+Opening a row (name click, Enter, More › Open details, a link in the dialog) opens a modal dialog
+built on the shared `Dialog`, new size `lg`. The side panel and the bottom sheet for plan rows are
+removed at every width; the scroll root takes the full width. Preview (light and dark, 390,
+1280, 2560 px): [plan-tab-v2.html](visual-directions/plan-tab-v2.html). The breadcrumb wraps
+beside the Close button. There is no Previous or Next (U2).
+
+Wide (≥ 600 px), story open:
+
+```
++--------------------------------------------------------------------------- 56rem ---+
+| E1 Candidate intake  ›                                                      [x]  |
+| Story S1.2 Upload CV                                                    (h2)       |
+|------------------------------------------------------------------------------------|
+| Owner        Ben Ortiz                                                             |
+|              Owns the story: most assigned hours in it.                            |
+| Description  Candidates upload a CV in PDF or Word …                               |
+| Tasks  4     Hours  72 h estimated · 56 h assigned · ⚠ 16 h skill gap              |
+| Status       ⚠ 1 skill gap                                                         |
+|                                                                                    |
+| Tasks in this story (h3)                                                           |
+| Task                         Hours   Assigned to             Status                |
+| [T5 Upload endpoint]          24 h   Asha Rao 24 h                                 |
+| [T6 Virus scan]               16 h   —                       ⚠ Skill gap           |
+| …                                                                                  |
+|------------------------------------------------------------------------------------|
+|                                                                          [Close]   |
++------------------------------------------------------------------------------------+
+```
+
+390 px, task open (full screen, existing `Dialog` rule below 600 px):
+
+```
++------------------------------+
+| E1 › S1.2                [x] |
+| Task T6 Virus scan (h2)      |
+|------------------------------|  scrolls
+| Layer     Backend            |
+| Skill     Security, level 3  |
+| Hours     16 h               |
+| Assigned  None               |
+| Unassigned because           |
+|  ⚠ No one has Security …     |
+| Pinned to Not pinned         |
+| Depends on T5 Upload …       |
+| Why  …                       |
+|------------------------------|  sticky footer, wraps
+| [Edit estimate]              |
+| [Pin to a person]            |
++------------------------------+
+```
+
+**Structure** (all from DTO fields):
+
+- Header row 1: breadcrumb of link-style buttons, epic (`epicId` `title`) › story (`storyId`
+  `title`), only the ancestors of the open row; then the close icon button "Close details"
+  (32 px).
+- Header row 2: h2 "{Epic|Story|Task} {id} {title}", `tabindex="-1"`. The title wraps; no ellipsis.
+- Body (the dialog's only scroll area): the content in V2.3.
+- Footer (sticky, wraps, buttons at least 44 px high below 600 px): task actions (V2.3), then
+  **Close** (secondary) at the end. Epic and story footers hold only Close.
+- A visually hidden `role="status"` region inside the dialog, because the page behind is inert.
+- Accessible name: `aria-labelledby` the h2. `aria-describedby`: none (long content).
+
+**Size**: `--size-dialog-lg` (56rem, 896 px), `max-height: 90dvh`; width `min(56rem, 100% - 2 ×
+--space-5)`. Below 600 px it is full screen (existing rule).
+
+**Keyboard and focus**
+
+- Open: focus on the h2. Opened by the pencil, F2 or More › Edit estimate: the dialog opens with
+  the editor open and focus on the Hours field.
+- Focus trap: native `showModal()`; the page behind is inert.
+- Tab order: breadcrumb links → Close details (x) → body controls (story or task
+  links in the tables, Hours field when editing) → footer buttons → Close.
+- Escape closes the topmost layer only: the pin dialog if open (V2.6); else, while the editor is
+  open, it cancels the editor (focus to Edit estimate) and the dialog stays; else the dialog closes.
+- Close (x, Close button, Escape, backdrop click is **not** a close action): focus returns to the
+  row of the item open at close time (row mode). If a breadcrumb or table link moved the dialog
+  to another item, that item's row gets focus and scrolls into view. If the row is gone (filters,
+  new version), the §5.1 fallback applies: story row, then epic row, then the grid's first row.
+- Moving inside the dialog (breadcrumb, a table row): focus goes to the new h2; the status
+  region says nothing (the h2 is read).
+
+**URL and deep links**
+
+- The open item is in the URL as `?item=<id>` (`E1`, `S1.2`, `T7`), next to `view` and the
+  filters. **Opening a row pushes a history entry; Back closes the dialog and keeps the tree**
+  (filters, expansion and scroll stay). Moving to another item inside the dialog (breadcrumb,
+  table link) uses `replaceUrl`, so one Back closes the dialog. Closing with the Close button,
+  x or Escape navigates back one entry when the dialog was opened in this session, else
+  replaces the URL without `item`. (User decision U1.)
+- A link with `?item` opens the dialog after the plan version loads; ancestors expand and the row
+  scrolls into view behind the dialog. Focus on close goes to that row.
+- The id is not in the shown tree (wrong id, or the filters hide it): the param is dropped
+  (`replaceUrl`) and the error slot shows an inline alert "{id} is not in this plan version, or
+  the filters hide it." with "Clear filters" when filters are on.
+- Switching to Charts closes the dialog and drops `item`.
+
+**States inside the dialog**
+
+| State | Shown |
+|---|---|
+| Populated | V2.3 content |
+| Loading | Not used: the dialog opens only from a loaded version. While a new version loads after a save or pin, the body keeps the old values with `aria-busy="true"` and the footer buttons are `aria-disabled`, busy labels as built ("Saving…", "Unpinning…") |
+| Error (write failed) | The §4 / §5b.10 copy as an inline alert at the top of the body (`role="alert"`), focus stays on the control; the dialog stays open |
+| Item gone after a new version | Body replaced by "{id} is not in plan version {n}." + Close; on close the §5.1 fallback |
+| Item filtered out after a save | Dialog stays on the item (it still exists) with a note at the top: "{id} no longer matches the filters. It is hidden in the tree."; on close focus goes per the §5.1 fallback |
+| Empty lists | Story with no tasks in view: "No tasks match the filters in this story." Epic with no stories in view: "No stories match the filters in this epic." |
+
+### V2.3 Content by type (epic, story, task)
+
+People rule: **epics show no people at all**, only roll-ups. **Stories show one owner**
+(`stories[].owner`), never a list. Tasks show their assignments (one task can be split).
+
+| Type | Facts (`<dl>`, label column 9rem from 600 px, stacked below) | Table (h3) | Footer |
+|---|---|---|---|
+| Epic | Description (`description`, or omit); Stories `stories.length`; Tasks `rollup.taskCount`; Hours "{estimatedHours} h estimated · {assignedHours} h assigned", then "⚠ {unassignedHours} h unassigned" and "⚠ {skillGapHours} h skill gap" when above 0; Status: gap chips (V2.4) or "No gaps" | "Stories in this epic": Story (button, `storyId` `title`), Owner (`owner.memberName`, "No owner", or "Unnamed person" when `memberName` is null), Tasks, Hours (`rollup.estimatedHours`), Status chips | Close |
+| Story | Epic (breadcrumb only, no duplicate fact); Owner (`owner.memberName` or "No owner"; hint "Owns the story: most assigned hours in it." when there is an owner); Description; Tasks; Hours and Status as epic | "Tasks in this story": Task (button, `taskId` `title`, looked up from `taskIds` in `tasks[]`), Hours (`estimatedHours`), Assigned to ("{memberName} {hours} h", one per line, or "—"), Status (as the tree) | Close |
+| Task | As built in `task-details` (Layer, Skill, Hours, Assignees as a list, Pinned to, Unassigned because, Depends on, Why), minus the Story and Epic facts (they move to the breadcrumb). Hours holds the estimate editor (below) | none | Edit estimate; Pin to a person / Change pin; Unpin (when pinned); Close |
+
+- Table rows in the dialog are plain tables (not a treegrid); each name is a link-style button
+  that moves the dialog to that item. The tables scroll inside the body; columns wrap; below
+  600 px each row stacks (name line, then "Hours · Assigned to · Status").
+- `epics[].people[]` and `stories[].people[]` are no longer shown anywhere (open issue for the
+  architect: keep or drop the fields).
+- The owner hint text above is copy only; the owner is chosen by the API.
+
+**Estimate editor in the dialog** (replaces the inline row editor, F3)
+
+- Edit estimate (footer) or pencil / F2 (tree) shows the editor in the Hours fact: field "Hours"
+  (5rem, `inputmode="numeric"`), hint "Whole hours, 1 to {policy.maxTaskHours}.", Save, Cancel,
+  in one wrapping row, aligned left. The Edit estimate button is hidden while the editor is open.
+- Enter saves; Escape cancels (focus to Edit estimate); field errors as built under the field.
+- Save keeps the dialog open on the same task in the new version; focus goes to Edit estimate;
+  the dialog's status region says "Estimate saved. Now plan version {n}. Assignments were
+  recalculated." (the page region says nothing, it is inert). If the task no longer matches the
+  filters, the V2.2 "no longer matches" note shows and the announcement adds "{id} no longer
+  matches the filters."
+- The tree keeps its pencil (`✎`, "Edit estimate for {id} {title} (F2)") as a shortcut that opens
+  the dialog with the editor open; the tree has no editor of its own.
+
+**Pin controls in the dialog** (§5b.6, §5b.7 moved): Pin to a person / Change pin opens the
+`pin-member-dialog` on top (V2.6). Unpin works in place (busy "Unpinning…"). After a pin or unpin
+the dialog shows the task in the new version; focus to the Pin / Change pin button (§5b.9);
+the dialog's status region announces as §5b.9.
+
+### V2.4 Tree: columns, density, indentation and roll-ups
+
+The "People" column is renamed **Assigned to**. Epic cell: empty. Story cell: "Owner: {name}" or
+"No owner". Task cell: "{memberName} {hours} h" per assignment, wrapping, or the unassigned reason
+text, or "Pinned to {name}" text as §5b.5. Nothing is truncated: names and chips wrap and the row
+grows.
+
+| Width | Columns (rem; Name takes the rest, with a minimum) |
+|---|---|
+| ≥ 1920 | Name (min 24) · Assigned to 16 · Layer 9 · Tasks 5 · Hours 6 · Status 13 · Actions 5 |
+| 1440–1919 | Name (min 18, about 370 px at 1440) · Assigned to 13 · Layer 8 · Tasks 4.5 · Hours 5.5 · Status 12 · Actions 5 |
+| 1200–1439 | Name (min 16) · Assigned to 12 · Hours 5.5 · Status 12 · Actions 5 (Layer and Tasks are in the dialog; U3) |
+| 1024–1199 | Name (min 14) · Assigned to 10 · Hours 5.5 · Status 10 · Actions 5 |
+| < 1024 | Two-line rows (the grid switch at `plan-tree.component.scss:165` moves from medium to wide): line 1 Name + Hours; line 2 Assigned to + Status chips, indented to the title. No Actions column: Enter or a tap opens the dialog, which holds every action |
+
+- **Density**: epic and story rows `min-height: var(--size-row-height)` (56 px); task rows
+  `min-height: var(--size-row-height-compact)` (40 px); two-line rows
+  `min-height: var(--size-row-height-two-line)`. Vertical padding `--space-2`. Heights are
+  minimums.
+- **Indentation**: `--size-tree-indent` per level (24 px; 16 px below 1024 px). Task rows without
+  a chevron keep the `--size-icon-button` gap so ids align.
+- **Ids**: in a muted span with `min-width: 4.5ch` (`font-variant-numeric: tabular-nums`) so
+  titles line up within a level.
+- **Roll-ups** (epic and story): Hours "{rollup.estimatedHours} h"; Tasks `rollup.taskCount`;
+  Status shows **one chip per gap kind**, "⚠ {skillGapTaskCount} skill gap(s)" and
+  "⚠ {unassignedTaskCount} unassigned", each only when above 0, wrapping onto a second line if
+  needed. No chip when there is no gap (empty cell; the dialog says "No gaps").
+- Epic title weight 600 (as built); context rows muted with hidden "(context)" (as built).
+- Row actions (pencil, More) stay visible on focus and on touch; on hover-capable pointers they
+  show on row hover or focus-within (as built), never hover-only for keyboard.
+- Keyboard: as §5.1, with Enter = open the dialog, F2 = open the dialog with the editor open.
+
+### V2.5 Responsive and shared layout fixes
+
+| Fix | File | Change |
+|---|---|---|
+| Summary row grows | `shared/ui/view-layout.scss:57` | `height` → `min-height: var(--size-view-summary-height)` (F6) |
+| Summary wraps | `shared/ui/summary-items.scss:34-41` | Remove `nowrap`, `overflow: hidden` and ellipsis from 600 px; items wrap with `--space-1` row gap (F5). Shared: also improves other tabs |
+| Panel footer wraps | `shared/ui/details-panel/details-panel.scss:102-112` | `flex-wrap: wrap` with `--space-2` gap (F4); still used by the suggestions sheet and other features |
+| Chips wrap | `shared/ui/status-chip.scss:15` | Keep the chip `nowrap` (short text) but the Status cell wraps chips (`flex-wrap: wrap`) (F7) |
+| Tree wraps | `plan-tree.component.scss:13-18`, `_data-table.scss:130-140` | Plan tree overrides: `white-space: normal`, no `overflow: hidden`, no ellipsis; `overflow-wrap: anywhere` on the title (F1, F8) |
+| One scroll root | page | The scroll root is full width at every size; the dialog body is a separate scroll area only while the modal is open (the page is inert) |
+
+Checked widths: 1440, 1200, 1024, 768 and 390 px; the dialog at 1024 is 896 px wide with 64 px
+margins, at 768 it is `100% - 48 px`.
+
+### V2.6 Nested dialogs and the commentary region
+
+**Dialog opened from a dialog** (design-system Dialog rule):
+
+- At most two levels. The child (`pin-member-dialog`, size `md`) opens with `showModal()` on top;
+  the parent stays open and inert under the child's backdrop.
+- The child is never wider than the parent. Below 600 px both are full screen; the child covers
+  the parent.
+- Escape closes only the child; focus returns to the button that opened it (Pin to a person /
+  Change pin) in the parent. After a pin, focus goes to that button per §5b.9.
+- No third level: a child never opens another dialog. Confirmations inside a child are inline.
+
+**Commentary region** (`allocation-commentary`):
+
+- Stays in the scroll root above the tree, never inside the details dialog. It is inert while
+  the dialog is open. Apply is only in the region.
+- The task dialog's **Why** fact shows the task's explanations and, when a suggestion names the
+  task, "Named in suggestion {id}. See Suggestions above the plan." (text, no control).
+- Below 600 px the Suggestions bottom sheet (`DetailsPanel`) stays as built. Only one of the
+  sheet and the details dialog is open at a time: opening a row from behind the sheet is not
+  possible (the sheet is modal at that width); the sheet has no link into the dialog.
+- The apply confirmation is the standard timed toast (§5b.8). Apply runs only from the region,
+  so no details dialog is open when the toast appears (a modal dialog is in the top layer and
+  would cover it). The page's status region announces it; the region's own confirmation line is
+  gone. Writes made inside the dialog (save, pin, unpin) show no toast; the dialog's own status
+  region announces them.
+
+### V2.7 Deviations, superseded parts and checklist
+
+Superseded (marked in place): §5.1 region 5, the §5.1 column table and ellipsis rule, §5.1
+Responsive, §5.1 "one row height", §5.3 (panel content, epic People, story Assignees), §5b.6 (now
+the task dialog), §5b.7 (stacks on the dialog), the inline editor in §5.1 Keyboard (now in the
+dialog), §6 "same height" and "Panel" items.
+
+Deviations from `redesign.md` L3 (details panel pattern): the Plan tab uses a dialog instead of
+the panel, because plan items have tables and actions that need more width than a panel column.
+Other tabs keep the panel.
+
+Checklist (replaces the superseded §6 items):
+
+- [ ] No plan row opens `rm-details-panel`; Enter, name click and More › Open details open the
+      `lg` dialog; at 390 px it is full screen.
+- [ ] Dialog: h2 "{type} {id} {title}" labels it; focus on the h2 (or the Hours field from the
+      pencil or F2); trapped; Escape closes the topmost layer only; focus returns to the row.
+- [ ] The dialog has no Previous or Next; the header holds the breadcrumb and Close details.
+- [ ] `?item=<id>` opens the dialog on load; unknown or filtered-out ids show the V2.2 alert;
+      opening a row pushes history and Back closes the dialog with the tree kept; moves inside
+      the dialog use `replaceUrl`.
+- [ ] Epics show no people anywhere; stories show one owner, never a list; the stories and tasks
+      tables in the dialog navigate inside it.
+- [ ] Estimate editor, Pin, Change pin and Unpin live in the task dialog; the pin dialog stacks
+      on top; save and pin are announced by the dialog's status region.
+- [ ] Nothing in the tree, summary, chips or dialog is cut with an ellipsis or `overflow: hidden`
+      at 1440, 1200, 1024, 768 and 390 px; row heights are minimums.
+- [ ] Columns per V2.4 at each width; two-line rows below 1024 px; Name never below its minimum.
+- [ ] One `data-scroll-root`; targets at least 24 px (44 px footer buttons below 600 px).
+
+### V2.8 Frontend change list (one pass)
+
+1. `shared/ui/dialog`: size `lg` (`--size-dialog-lg`), a header close icon button, sticky
+   wrapping footer, nested-dialog support (Escape handled by the topmost only).
+2. `styles.scss`: token `--size-dialog-lg: 56rem`.
+3. New `features/projects/components/plan-node-dialog` (presentational): inputs node view model,
+   breadcrumb, editing state, write state, errors, status text,
+   `policy.maxTaskHours`; outputs `navigated` (id), `closed`, `editStarted`, `editCancelled`,
+   `estimateSaved`, `pinRequested`, `unpinRequested`. Hosts `epic-details`, `story-details`,
+   `task-details` and `estimate-editor`.
+4. `plan-tab-page`: remove the plan `rm-details-panel` and its footer; open the dialog from
+   `select`; `?item` read, pushed on open (Back closes), `replaceUrl` for moves inside; focus return to the row; pin dialog stacks
+   on the details dialog.
+5. `plan-tree`: no inline editor (pencil and F2 emit `editRequested` → dialog); new columns per
+   V2.4; no ellipsis; two-line rows below 1024 px; per-kind gap chips; compact task rows.
+6. `plan-tree-rows.ts:62-67, 96`: epic Assigned to empty; story "Owner: {name}".
+7. `plan-node-details.ts:85-86, 106-107`: drop epic People and story Assignees; add stories and
+   tasks table view models.
+8. `task-details`: drop Story and Epic facts (breadcrumb instead).
+9. Remove `confirmation` from `plan-store.ts` (91, 234, 383), `allocation-commentary` (html
+   40-41, scss 62) and the page (77, 290); call `ToastService.show(text)` (standard toast).
+10. Shared fixes in V2.5 (`view-layout`, `summary-items`, `details-panel`, Status cell wrap).
+11. Tests for each item above (test-engineer).
+
+### V2.9 User decisions and open issues
+
+- **U1** Decided 2026-12-03: opening a row pushes a history entry (`?item=...`); Back closes
+  the dialog and keeps the tree.
+- **U2** Decided 2026-12-03: no Previous or Next in the details dialog. Close button and size
+  `lg` stay.
+- **U3** Decided 2026-12-03: Layer and Tasks columns are dropped below 1440 px; both stay in
+  the dialog.
+- **U4** Open question 1 (§8, the user role) is still open.
+- Architect: `epics[].people[]` and `stories[].people[]` become unused by the UI.
+
+### Change log
+
+- 2026-12-03 **Redesign v2 approved (gate 1)**: U1 Back closes the dialog (history push), U2 no
+  Previous or Next, U3 Layer and Tasks columns dropped below 1440 px. Spec and preview updated.
+- 2026-12-03 **Redesign v2**: details move into a `lg` modal dialog with a `?item` deep link; epics lose people lists, stories show one owner; tree columns per width, no
+  ellipsis, minimum row heights, per-kind gap chips; visibility audit F1–F10 and shared layout
+  fixes; the Day 5b apply confirmation becomes a standard timed toast (user decision).
