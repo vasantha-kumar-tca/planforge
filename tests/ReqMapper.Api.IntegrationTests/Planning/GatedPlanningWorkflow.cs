@@ -11,9 +11,10 @@ namespace ReqMapper.Api.IntegrationTests.Planning;
 /// review; a blueprint decision reports the blueprint approved and then a proposed plan. A run named in <see cref="FailRun"/> reports a
 /// failure once instead. The failure is tied to the run, because runs that earlier tests left Running are resumed by
 /// every new host and must not take it. A run therefore stays Running for as long as the test needs, and no LLM is
-/// involved.
+/// involved. A test that needs people in the plan passes its own proposal, such as <see cref="ProposalWith"/>; the default
+/// proposal has an empty pool.
 /// </summary>
-internal sealed class GatedPlanningWorkflow : IPlanningWorkflow
+internal sealed class GatedPlanningWorkflow(PlanProposal? proposal = null) : IPlanningWorkflow
 {
     private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ConcurrentDictionary<PlanningRunId, FailureCode> _failures = new();
@@ -41,6 +42,21 @@ internal sealed class GatedPlanningWorkflow : IPlanningWorkflow
         new PoolAvailability([], []),
         new AllocationPolicy(0.8m, 4m, 400m),
         9);
+
+    /// <summary>The default plan with one qualified member in the pool, who holds task T1.</summary>
+    public static PlanProposal ProposalWith(Guid memberId)
+    {
+        var member = new MemberId(memberId);
+        return Proposal with
+        {
+            Allocation = new AllocationResult(
+                [new Assignment("T1", member, 20m)],
+                [],
+                [new MemberLoad(member, 256m, 20m)],
+                [new StoryOwner("S1.1", member, 20m)]),
+            Pool = new PoolAvailability([new MemberAvailability(member, [new SkillLevel("C#", 5)], 40m, 0m)], []),
+        };
+    }
 
     /// <summary>The decisions the workflow was given, in order.</summary>
     public List<BlueprintDecision> Decisions { get; } = [];
@@ -87,6 +103,6 @@ internal sealed class GatedPlanningWorkflow : IPlanningWorkflow
         yield return new StageProgressed(PlanningStage.ApplyingDecision, null, 0, 1);
         yield return new BlueprintApproved(Blueprint);
         yield return new StageProgressed(PlanningStage.AllocatingCapacity, null, 0, 1);
-        yield return new PlanProposed(Proposal);
+        yield return new PlanProposed(proposal ?? Proposal);
     }
 }

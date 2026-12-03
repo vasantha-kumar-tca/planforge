@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.Planning;
@@ -20,6 +21,11 @@ internal sealed class PlanVersionConfiguration : IEntityTypeConfiguration<PlanVe
 
     /// <summary>The shadow column that holds the plan content as JSON.</summary>
     internal const string ContentColumn = "Content";
+
+    /// <summary>The shadow column that holds the matcher's verified review as JSON; empty until one is stored.</summary>
+    internal const string CommentaryColumn = "Commentary";
+
+    private const int AppliedSuggestionIdMaxLength = 20;
 
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
 
@@ -71,6 +77,19 @@ internal sealed class PlanVersionConfiguration : IEntityTypeConfiguration<PlanVe
                 json => JsonSerializer.Deserialize<EstimateChange>(json, _json))
             .HasColumnType("jsonb");
 
+        builder.Property(version => version.PinChanges)
+            .HasConversion(
+                changes => JsonSerializer.Serialize(changes, _json),
+                json => JsonSerializer.Deserialize<List<PinChange>>(json, _json),
+                new ValueComparer<IReadOnlyList<PinChange>?>(
+                    (left, right) => left == null ? right == null : right != null && left.SequenceEqual(right),
+                    changes => changes == null ? 0 : changes.Aggregate(0, (hash, change) => HashCode.Combine(hash, change)),
+                    changes => changes == null ? null : changes.ToList()))
+            .HasColumnType("jsonb");
+
+        builder.Property(version => version.AppliedSuggestionId).HasMaxLength(AppliedSuggestionIdMaxLength);
+
         builder.Property<string>(ContentColumn).HasColumnType("jsonb").IsRequired();
+        builder.Property<string?>(CommentaryColumn).HasColumnType("jsonb");
     }
 }

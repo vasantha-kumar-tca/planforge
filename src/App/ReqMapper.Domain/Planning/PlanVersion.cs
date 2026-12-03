@@ -20,7 +20,9 @@ public sealed class PlanVersion
         int number,
         DateTimeOffset createdAt,
         PlanVersionId? basedOnVersionId,
-        EstimateChange? estimateChange)
+        EstimateChange? estimateChange,
+        IReadOnlyList<PinChange>? pinChanges,
+        string? appliedSuggestionId)
     {
         Id = id;
         OwnerId = ownerId;
@@ -30,6 +32,8 @@ public sealed class PlanVersion
         CreatedAt = createdAt;
         BasedOnVersionId = basedOnVersionId;
         EstimateChange = estimateChange;
+        PinChanges = pinChanges;
+        AppliedSuggestionId = appliedSuggestionId;
     }
 
     // EF Core cannot bind the constructor's value objects to columns, so it needs this constructor and then
@@ -59,6 +63,15 @@ public sealed class PlanVersion
     /// <summary>The edit that made this version; <see langword="null"/> for the first version.</summary>
     public EstimateChange? EstimateChange { get; }
 
+    /// <summary>
+    /// The pins this version changed, when a pin or an applied suggestion made it; never empty. A version has an
+    /// estimate change or pin changes, never both.
+    /// </summary>
+    public IReadOnlyList<PinChange>? PinChanges { get; }
+
+    /// <summary>The ID of the matcher suggestion (<c>SG1</c>) whose pins made this version, if one did.</summary>
+    public string? AppliedSuggestionId { get; }
+
     /// <summary>The version the run proposed. <paramref name="number"/> is the project's next free number.</summary>
     public static PlanVersion CreateFirst(
         UserId ownerId, ProjectId projectId, PlanningRunId runId, int number, DateTimeOffset now)
@@ -69,7 +82,7 @@ public sealed class PlanVersion
             throw new ArgumentException("A plan version needs an owner.", nameof(ownerId));
         }
 
-        return new PlanVersion(PlanVersionId.New(), ownerId, projectId, runId, number, now, null, null);
+        return new PlanVersion(PlanVersionId.New(), ownerId, projectId, runId, number, now, null, null, null, null);
     }
 
     /// <summary>The version that follows this one after the user's edit. This version is not changed.</summary>
@@ -77,6 +90,21 @@ public sealed class PlanVersion
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        return new PlanVersion(PlanVersionId.New(), OwnerId, ProjectId, RunId, Number + 1, now, Id, change);
+        return new PlanVersion(PlanVersionId.New(), OwnerId, ProjectId, RunId, Number + 1, now, Id, change, null, null);
+    }
+
+    /// <summary>
+    /// The version that follows this one after pins changed, by the user or by applying a suggestion
+    /// (<paramref name="suggestionId"/>). This version is not changed.
+    /// </summary>
+    public PlanVersion CreateNextWithPins(IReadOnlyList<PinChange> changes, string? suggestionId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        if (changes.Count == 0)
+        {
+            throw new ArgumentException("A version made by pins needs at least one pin change.", nameof(changes));
+        }
+
+        return new PlanVersion(PlanVersionId.New(), OwnerId, ProjectId, RunId, Number + 1, now, Id, null, [.. changes], suggestionId);
     }
 }

@@ -1,3 +1,4 @@
+using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 
@@ -20,6 +21,12 @@ public sealed record PlanContent(
     AllocationPolicy Policy,
     int ProjectWeeks)
 {
+    /// <summary>
+    /// The tasks the user pinned to a person, carried from version to version. An init property rather than a
+    /// constructor parameter so that content stored before pins existed reads as no pins.
+    /// </summary>
+    public IReadOnlyList<TaskPin> Pins { get; init; } = [];
+
     /// <summary>The content of version 1: what the planning workflow proposed.</summary>
     public static PlanContent From(PlanProposal proposal)
     {

@@ -1,3 +1,4 @@
+using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
@@ -12,7 +13,7 @@ namespace ReqMapper.Application.Helpers.Plans;
 /// Turns a stored plan version into its response. Member names are looked up now, not stored, so a renamed member
 /// shows the new name and a deleted one shows none. Every figure comes from the stored allocation; nothing is
 /// recomputed here except the display percentage. The tree, the charts and the matched count follow the filter;
-/// the tasks, members, totals and filter options always cover the whole plan. The tree and its roll-ups come from <see cref="PlanBreakdownBuilder"/>.
+/// the tasks, members, totals, filter options and commentary always cover the whole plan. The tree and its roll-ups come from <see cref="PlanBreakdownBuilder"/>.
 /// </summary>
 public sealed class PlanVersionPresenter(ITeamMemberRepository members)
 {
@@ -26,6 +27,7 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members)
         IReadOnlyList<TeamMember> team = await members.ListAsync(cancellationToken);
         Dictionary<Guid, string> names = team.ToDictionary(member => member.Id.Value, member => member.Name);
 
+        Dictionary<string, TaskPin> pins = content.Pins.ToDictionary(pin => pin.TaskId);
         Dictionary<string, PlanStory> stories = content.Stories.ToDictionary(story => story.StoryId);
         List<ClassifiedTask> classified = [.. content.Tasks.Select(task => TaskStatusClassifier.Classify(task, content.Allocation))];
         List<ClassifiedTask> inScope = PlanTaskMatcher.InScope(content, classified, filter);
@@ -41,20 +43,33 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members)
             version.EstimateChange is null
                 ? null
                 : new EstimateChangeResponse(version.EstimateChange.TaskId, version.EstimateChange.FromHours, version.EstimateChange.ToHours),
+            version.PinChanges is null ? null : [.. version.PinChanges.Select(change => ViewPinChange(change, names))],
+            version.AppliedSuggestionId,
             new AllocationPolicyResponse(content.Policy.CapacityCeiling, content.Policy.MinimumSplitHours, content.Policy.MaxTaskHours),
-            [.. classified.Select(task => ViewTask(task, stories[task.Task.StoryId].EpicId, names))],
+            [.. classified.Select(task => ViewTask(task, stories[task.Task.StoryId].EpicId, pins.GetValueOrDefault(task.Task.TaskId), names))],
             [.. content.Pool.Members.Select(member => ViewMember(member, content.Allocation, names))],
             Totals(content, classified),
             PlanBreakdownBuilder.Build(content, classified, filter, names),
             ViewFilter(filter, inScope.Count),
             PlanFilterOptionsBuilder.Build(content, classified, names),
-            PlanChartsBuilder.Build(content, inScope, names));
+            PlanChartsBuilder.Build(content, inScope, names),
+            PlanCommentaryBuilder.Build(version.Id.Value, stored.Commentary, names));
+    }
+
+    /// <summary>The commentary of a version alone, for the request that writes it; never filtered.</summary>
+    public async Task<PlanCommentaryResponse> ViewCommentaryAsync(StoredPlanVersion stored, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+
+        IReadOnlyList<TeamMember> team = await members.ListAsync(cancellationToken);
+        return PlanCommentaryBuilder.Build(
+            stored.Version.Id.Value, stored.Commentary, team.ToDictionary(member => member.Id.Value, member => member.Name));
     }
 
     // A version is always based on the one just before it, so its number says which one that is.
     private static int? BasedOnNumber(PlanVersion version) => version.BasedOnVersionId is null ? null : version.Number - 1;
 
-    private static PlanTaskResponse ViewTask(ClassifiedTask classified, string epicId, Dictionary<Guid, string> names)
+    private static PlanTaskResponse ViewTask(ClassifiedTask classified, string epicId, TaskPin? pin, Dictionary<Guid, string> names)
     {
         PlanTask task = classified.Task;
 
@@ -71,8 +86,18 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members)
             classified.UnassignedReason?.ToString(),
             task.StoryId,
             epicId,
-            classified.Status.ToString());
+            classified.Status.ToString(),
+            pin?.MemberId.Value,
+            pin is null ? null : NameOf(pin.MemberId, names));
     }
+
+    private static PinChangeResponse ViewPinChange(PinChange change, Dictionary<Guid, string> names) =>
+        new(
+            change.TaskId,
+            change.FromMemberId,
+            PlanMemberNames.Of(change.FromMemberId, names),
+            change.ToMemberId,
+            PlanMemberNames.Of(change.ToMemberId, names));
 
     private static MemberUtilisationResponse ViewMember(MemberAvailability member, AllocationResult allocation, Dictionary<Guid, string> names)
     {
@@ -110,5 +135,5 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members)
     }
 
     private static string? NameOf(Agents.Abstractions.Matching.MemberId member, Dictionary<Guid, string> names) =>
-        names.TryGetValue(member.Value, out string? name) ? name : null;
+        PlanMemberNames.Of(member.Value, names);
 }

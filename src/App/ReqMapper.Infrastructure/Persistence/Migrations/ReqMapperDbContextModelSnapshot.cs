@@ -151,8 +151,15 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AppliedSuggestionId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<Guid?>("BasedOnVersionId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Commentary")
+                        .HasColumnType("jsonb");
 
                     b.Property<string>("Content")
                         .IsRequired()
@@ -169,6 +176,9 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("PinChanges")
+                        .HasColumnType("jsonb");
 
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid");

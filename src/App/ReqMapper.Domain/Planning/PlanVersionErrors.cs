@@ -8,6 +8,7 @@ public static class PlanVersionErrors
 {
     public const string EstimatedHoursProperty = "EstimatedHours";
     public const string TaskIdProperty = "TaskId";
+    public const string MemberIdProperty = "MemberId";
 
     public const string FilterTextProperty = "Q";
     public const string FilterStatusProperty = "Status";
@@ -25,6 +26,35 @@ public static class PlanVersionErrors
 
     public static ResultError TaskIdRequired { get; } = new(
         "Plans.TaskIdRequired", "Choose the task whose estimate changes.", ErrorType.Validation, TaskIdProperty);
+
+    public static ResultError PinTaskIdRequired { get; } = new(
+        "Plans.TaskIdRequired", "Choose the task to pin.", ErrorType.Validation, TaskIdProperty);
+
+    public static ResultError TaskNotPinned { get; } = new(
+        "Plans.TaskNotPinned", "This task is not pinned to anyone.", ErrorType.Validation, TaskIdProperty);
+
+    public static ResultError PinUnchanged { get; } = new(
+        "Plans.PinUnchanged", "This task is already pinned to that person.", ErrorType.Validation, MemberIdProperty);
+
+    public static ResultError SuggestionNotFound(string suggestionId) => new(
+        "Plans.SuggestionNotFound", $"This plan version has no suggestion '{suggestionId}'.", ErrorType.NotFound);
+
+    public static ResultError CommentaryNotAvailable { get; } = new(
+        "Plans.CommentaryNotAvailable", "Explanations have not been written for this plan version yet.", ErrorType.NotFound);
+
+    public static ResultError CommentaryLlmNotConfigured { get; } = new(
+        "Plans.CommentaryLlmNotConfigured",
+        "Explanations need an AI model, and none is configured.",
+        ErrorType.Unavailable);
+
+    public static ResultError CommentaryLlmUnavailable { get; } = new(
+        "Plans.CommentaryLlmUnavailable", "The AI model did not respond. Try again later.", ErrorType.Unavailable);
+
+    public static ResultError CommentaryInvalid { get; } = new(
+        "Plans.CommentaryInvalid", "The AI model gave an answer that could not be used. Try again.", ErrorType.Unavailable);
+
+    public static ResultError UnknownMember(Guid memberId) => new(
+        "Plans.UnknownMember", $"The team in this plan has no member '{memberId}'.", ErrorType.BadRequest);
 
     public static ResultError UnknownTask(string taskId) => new(
         "Plans.UnknownTask", $"This plan has no task '{taskId}'.", ErrorType.BadRequest);

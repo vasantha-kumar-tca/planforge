@@ -1,3 +1,4 @@
+using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
@@ -17,6 +18,8 @@ internal static class PlanVersionBuilder
     public const decimal MaxTaskHours = 400m;
 
     public static readonly Guid MemberId = Guid.Parse("c1b2a3d4-0000-4000-8000-000000000001");
+
+    public static readonly Guid OtherMemberId = Guid.Parse("c1b2a3d4-0000-4000-8000-000000000002");
 
     public static StoredPlanVersion First(ProjectId? projectId = null, decimal available = AvailableHours, Guid? memberId = null)
     {
@@ -38,6 +41,31 @@ internal static class PlanVersionBuilder
             8);
         return new StoredPlanVersion(version, content);
     }
+
+    /// <summary>The same plan with a second member in its pool, who has nothing assigned.</summary>
+    public static StoredPlanVersion WithOtherMember(StoredPlanVersion stored)
+    {
+        var other = new ReqMapper.Agents.Abstractions.Matching.MemberId(OtherMemberId);
+        PlanContent content = stored.Content;
+        return stored with
+        {
+            Content = content with
+            {
+                Pool = content.Pool with { Members = [.. content.Pool.Members, new MemberAvailability(other, [], 40m, 0m)] },
+                Allocation = content.Allocation with { Loads = [.. content.Allocation.Loads, new MemberLoad(other, AvailableHours, 0m)] },
+            },
+        };
+    }
+
+    /// <summary>The same plan with these tasks pinned to these members.</summary>
+    public static StoredPlanVersion WithPins(StoredPlanVersion stored, params (string TaskId, Guid MemberId)[] pins) =>
+        stored with
+        {
+            Content = stored.Content with
+            {
+                Pins = [.. pins.Select(pin => new TaskPin(pin.TaskId, new ReqMapper.Agents.Abstractions.Matching.MemberId(pin.MemberId)))],
+            },
+        };
 
     public static PlanTask Task(string taskId, decimal hours, string layer = "Backend", string storyId = "S1.1") =>
         new(taskId, storyId, $"Task {taskId}", layer, "C#", "C#", 3, hours, []);

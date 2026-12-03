@@ -90,4 +90,81 @@ public sealed class PlanVersionTests
     {
         Should.Throw<ArgumentException>(() => new EstimateChange(taskId, (decimal)from, (decimal)to));
     }
+
+    [Fact]
+    public void A_version_made_by_pins_counts_up_and_records_the_pin_changes_and_the_suggestion()
+    {
+        PlanVersion first = PlanVersion.CreateFirst(_owner, _project, _run, 1, _now);
+        Guid asha = Guid.NewGuid();
+        Guid ben = Guid.NewGuid();
+        PinChange[] changes = [new("T1", null, asha), new("T2", asha, ben)];
+
+        PlanVersion second = first.CreateNextWithPins(changes, "SG1", _later);
+
+        second.Number.ShouldBe(2);
+        second.CreatedAt.ShouldBe(_later);
+        second.BasedOnVersionId.ShouldBe(first.Id);
+        second.PinChanges.ShouldBe(changes);
+        second.AppliedSuggestionId.ShouldBe("SG1");
+        second.EstimateChange.ShouldBeNull();
+        first.PinChanges.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_version_made_by_one_pin_has_no_suggestion()
+    {
+        PlanVersion first = PlanVersion.CreateFirst(_owner, _project, _run, 1, _now);
+
+        PlanVersion second = first.CreateNextWithPins([new PinChange("T1", null, Guid.NewGuid())], null, _later);
+
+        second.AppliedSuggestionId.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_version_made_by_pins_needs_at_least_one_change()
+    {
+        PlanVersion first = PlanVersion.CreateFirst(_owner, _project, _run, 1, _now);
+
+        Should.Throw<ArgumentException>(() => first.CreateNextWithPins([], null, _later));
+        Should.Throw<ArgumentNullException>(() => first.CreateNextWithPins(null!, null, _later));
+    }
+
+    [Fact]
+    public void A_pin_change_keeps_the_task_and_both_people()
+    {
+        Guid from = Guid.NewGuid();
+        Guid to = Guid.NewGuid();
+
+        var change = new PinChange("T3", from, to);
+
+        change.TaskId.ShouldBe("T3");
+        change.FromMemberId.ShouldBe(from);
+        change.ToMemberId.ShouldBe(to);
+    }
+
+    [Fact]
+    public void A_pin_change_may_pin_or_unpin()
+    {
+        Guid member = Guid.NewGuid();
+
+        new PinChange("T3", null, member).FromMemberId.ShouldBeNull();
+        new PinChange("T3", member, null).ToMemberId.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void A_pin_change_needs_a_task(string taskId)
+    {
+        Should.Throw<ArgumentException>(() => new PinChange(taskId, null, Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void A_pin_change_must_change_who_the_task_is_pinned_to()
+    {
+        Guid member = Guid.NewGuid();
+
+        Should.Throw<ArgumentException>(() => new PinChange("T3", member, member));
+        Should.Throw<ArgumentException>(() => new PinChange("T3", null, null));
+    }
 }

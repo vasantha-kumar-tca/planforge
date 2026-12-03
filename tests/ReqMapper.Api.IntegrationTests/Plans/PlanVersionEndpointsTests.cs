@@ -2,20 +2,15 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Api.IntegrationTests.Planning;
+using static ReqMapper.Api.IntegrationTests.Plans.PlanApiCalls;
 using static ReqMapper.Api.IntegrationTests.Projects.ProjectApiCalls;
 
 namespace ReqMapper.Api.IntegrationTests.Plans;
 
 public sealed class PlanVersionEndpointsTests(ReqMapperApiFactory factory) : IClassFixture<ReqMapperApiFactory>
 {
-    private static readonly TimeSpan _runTimeout = TimeSpan.FromSeconds(30);
-
-    private static string VersionsRoute(string projectId) => $"{ProjectsRoute}/{projectId}/plan-versions";
+    private WebApplicationFactory<Program> HostWith(GatedPlanningWorkflow workflow) => factory.HostWith(workflow);
 
     [Fact]
     public async Task The_latest_version_of_a_planned_project_is_version_one_with_its_tasks_and_totals()
@@ -393,56 +388,6 @@ public sealed class PlanVersionEndpointsTests(ReqMapperApiFactory factory) : ICl
         (await LatestAsync(client, projectId)).GetProperty("number").GetInt32().ShouldBe(1);
     }
 
-    private WebApplicationFactory<Program> HostWith(GatedPlanningWorkflow workflow) =>
-        factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            services.RemoveAll<IPlanningWorkflow>();
-            services.AddSingleton<IPlanningWorkflow>(workflow);
-        }));
-
     private static Task<HttpResponseMessage> ChangeAsync(HttpClient client, string projectId, string versionId, string taskId, decimal hours) =>
         client.PostAsJsonAsync(Route($"{VersionsRoute(projectId)}/{versionId}/estimate-changes"), new { taskId, estimatedHours = hours }, Cancellation);
-
-    private static async Task<JsonElement> LatestAsync(HttpClient client, string projectId)
-    {
-        HttpResponseMessage response = await client.GetAsync(Route($"{VersionsRoute(projectId)}/latest"), Cancellation);
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        return await ReadAsync(response);
-    }
-
-    /// <summary>Creates a project, runs the planning to the review, approves the blueprint and waits for plan version 1.</summary>
-    private static async Task<string> PlannedProjectAsync(HttpClient client, WebApplicationFactory<Program> host, string name)
-    {
-        GatedPlanningWorkflow workflow = (GatedPlanningWorkflow)host.Services.GetRequiredService<IPlanningWorkflow>();
-        string projectId = await CreateProjectAsync(client, name);
-        string documentId = await UploadAcceptedAsync(client, projectId, "spec.md", "# Data\n\nUse PostgreSQL.\n");
-        await ReadProgressUntilClosedAsync(client, projectId, documentId);
-        string runsRoute = $"{ProjectsRoute}/{projectId}/planning-runs";
-        HttpResponseMessage started = await client.PostAsync(Route(runsRoute), content: null, Cancellation);
-        started.StatusCode.ShouldBe(HttpStatusCode.Accepted);
-        string runId = (await ReadAsync(started)).RequiredString("runId");
-        workflow.Release();
-        await WaitUntilStatusAsync(client, $"{runsRoute}/{runId}", "AwaitingBlueprintReview");
-        HttpResponseMessage decided = await client.PostAsJsonAsync(
-            Route($"{runsRoute}/{runId}/blueprint-decision"), new { swaps = Array.Empty<object>() }, Cancellation);
-        decided.StatusCode.ShouldBe(HttpStatusCode.Accepted);
-        await WaitUntilStatusAsync(client, $"{runsRoute}/{runId}", "PlanReady");
-        return projectId;
-    }
-
-    private static async Task WaitUntilStatusAsync(HttpClient client, string runRoute, string status)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
-        timeout.CancelAfter(_runTimeout);
-        while (true)
-        {
-            JsonElement run = await ReadAsync(await client.GetAsync(Route(runRoute), timeout.Token));
-            if (run.GetProperty("status").GetString() == status)
-            {
-                return;
-            }
-
-            await Task.Delay(TimeSpan.FromMilliseconds(50), timeout.Token);
-        }
-    }
 }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
@@ -134,6 +135,96 @@ public sealed class PlanVersionRepositoryTests(PostgresDatabaseFixture database)
     }
 
     [Fact]
+    public async Task A_version_made_by_pins_keeps_the_pin_changes_and_the_suggestion()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion first = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        Guid asha = Guid.NewGuid();
+        Guid ben = Guid.NewGuid();
+        PlanVersion second = first.CreateNextWithPins([new PinChange("T1", null, asha), new PinChange("T2", asha, ben)], "SG1", PlanningData.Now.AddHours(1));
+        await AddAsync(first, Content(), ct);
+        await AddAsync(second, Content() with { Pins = [new TaskPin("T1", new MemberId(asha))] }, ct);
+
+        StoredPlanVersion loaded = await FindAsync(project.Id, second.Id, ct);
+
+        loaded.Version.PinChanges.ShouldNotBeNull().ShouldBe([new PinChange("T1", null, asha), new PinChange("T2", asha, ben)]);
+        loaded.Version.AppliedSuggestionId.ShouldBe("SG1");
+        loaded.Version.EstimateChange.ShouldBeNull();
+        loaded.Content.Pins.ShouldHaveSingleItem().ShouldBe(new TaskPin("T1", new MemberId(asha)));
+        (await FindAsync(project.Id, first.Id, ct)).Version.PinChanges.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_plan_stored_before_pins_existed_reads_back_with_no_pins()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        await AddAsync(version, Content(), ct);
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            Guid id = version.Id.Value;
+            await context.Database.ExecuteSqlAsync($"UPDATE \"PlanVersions\" SET \"Content\" = \"Content\" - {"pins"} WHERE \"Id\" = {id}", ct);
+        }
+
+        StoredPlanVersion loaded = await FindAsync(project.Id, version.Id, ct);
+
+        loaded.Content.Pins.ShouldBeEmpty();
+        loaded.Content.Tasks.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task A_version_has_no_commentary_until_one_is_stored()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        await AddAsync(version, Content(), ct);
+
+        (await FindAsync(project.Id, version.Id, ct)).Commentary.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task The_commentary_is_stored_once_and_the_first_review_wins()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        await AddAsync(version, Content(), ct);
+        var member = new MemberId(Guid.NewGuid());
+        var first = new AllocationReview(
+            [new AllocationExplanation("T1", member, "First.")],
+            [new AcceptedSuggestion("SG1", new SuggestedChange([new TaskPin("T2", member)], "Reason."), [new MemberHoursChange(member, 0m, 12.25m)], ["T2"], [new MovedTask("T1", member)])],
+            [new RejectedSuggestion(new SuggestedChange([new TaskPin("T9", member)], "Nope."), RejectionReason.UnknownTask, "T9")]);
+        var second = new AllocationReview([new AllocationExplanation("T1", null, "Second.")], [], []);
+
+        bool storedFirst = await SetCommentaryAsync(project.Id, version.Id, first, ct);
+        bool storedSecond = await SetCommentaryAsync(project.Id, version.Id, second, ct);
+
+        storedFirst.ShouldBeTrue();
+        storedSecond.ShouldBeFalse();
+        JsonSerializer.Serialize((await FindAsync(project.Id, version.Id, ct)).Commentary).ShouldBe(JsonSerializer.Serialize(first));
+    }
+
+    [Fact]
+    public async Task Another_owner_cannot_store_commentary_on_the_version()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        await AddAsync(version, Content(), ct);
+        var review = new AllocationReview([], [], []);
+
+        await using (ReqMapperDbContext other = database.CreateContext(TestOwners.Fresh()))
+        {
+            (await new PlanVersionRepository(other).TrySetCommentaryAsync(project.Id, version.Id, review, ct)).ShouldBeFalse();
+        }
+
+        (await FindAsync(project.Id, version.Id, ct)).Commentary.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task Deleting_the_project_deletes_its_versions()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
@@ -163,6 +254,12 @@ public sealed class PlanVersionRepositoryTests(PostgresDatabaseFixture database)
         await using ReqMapperDbContext context = database.CreateContext(_owner);
         new PlanVersionRepository(context).Add(version, content);
         await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<bool> SetCommentaryAsync(ProjectId projectId, PlanVersionId versionId, AllocationReview review, CancellationToken cancellationToken)
+    {
+        await using ReqMapperDbContext context = database.CreateContext(_owner);
+        return await new PlanVersionRepository(context).TrySetCommentaryAsync(projectId, versionId, review, cancellationToken);
     }
 
     private async Task<StoredPlanVersion> FindAsync(ProjectId projectId, PlanVersionId versionId, CancellationToken cancellationToken)

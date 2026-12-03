@@ -3,7 +3,8 @@ namespace ReqMapper.Application.Models.Plans;
 /// <summary>
 /// A task of the plan with who works on it and where it sits in the tree. A task is split when it has more than
 /// one assignment; it is unassigned when it has none, and then <paramref name="UnassignedReason"/> says why.
-/// <paramref name="Status"/> is the <see cref="PlanTaskStatus"/> name.
+/// <paramref name="Status"/> is the <see cref="PlanTaskStatus"/> name. A pinned task names its person
+/// (the name is null when that member was deleted).
 /// </summary>
 public sealed record PlanTaskResponse(
     string TaskId,
@@ -17,4 +18,6 @@ public sealed record PlanTaskResponse(
     string? UnassignedReason,
     string StoryId,
     string EpicId,
-    string Status);
+    string Status,
+    Guid? PinnedMemberId,
+    string? PinnedMemberName);

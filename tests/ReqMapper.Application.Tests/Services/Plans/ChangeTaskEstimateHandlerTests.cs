@@ -31,7 +31,7 @@ public sealed class ChangeTaskEstimateHandlerTests
         _allocator.Allocate(Arg.Any<AllocationRequest>()).Returns(_stored.Content.Allocation);
         _projects.FindAsync(_stored.Version.ProjectId, Arg.Any<CancellationToken>()).Returns(ProjectBuilder.Valid());
         _handler = new ChangeTaskEstimateHandler(
-            _projects, _plans, _allocator, new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>()), _time);
+            new NextPlanVersionWriter(_projects, _plans, _allocator, new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>()), _time));
     }
 
     [Fact]
@@ -58,6 +58,25 @@ public sealed class ChangeTaskEstimateHandlerTests
             Arg.Is<PlanVersion>(version => version.Number == 2 && version.BasedOnVersionId == _stored.Version.Id),
             Arg.Any<PlanContent>(),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_pins_of_the_version_are_kept_by_the_edit()
+    {
+        StoredPlanVersion pinned = PlanVersionBuilder.WithPins(_stored, ("T3", PlanVersionBuilder.MemberId));
+        _plans.FindAsync(pinned.Version.ProjectId, pinned.Version.Id, Arg.Any<CancellationToken>()).Returns(pinned);
+        AllocationRequest? seen = null;
+        _allocator.Allocate(Arg.Do<AllocationRequest>(request => seen = request)).Returns(_stored.Content.Allocation);
+
+        Result<PlanVersionResponse> result = await ChangeAsync("T1", 30m);
+
+        result.IsSuccess.ShouldBeTrue();
+        seen.ShouldNotBeNull().Pins.ShouldHaveSingleItem().TaskId.ShouldBe("T3");
+        await _plans.Received(1).TryAddAsync(
+            Arg.Any<PlanVersion>(),
+            Arg.Is<PlanContent>(content => content.Pins.Count == 1 && content.Pins[0].TaskId == "T3"),
+            Arg.Any<CancellationToken>());
+        result.Value.Tasks.Single(task => task.TaskId == "T3").PinnedMemberId.ShouldBe(PlanVersionBuilder.MemberId);
     }
 
     [Fact]

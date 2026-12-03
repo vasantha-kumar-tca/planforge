@@ -1,3 +1,5 @@
+using ReqMapper.Agents.Abstractions.Allocation;
+using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
 using ReqMapper.Application.Helpers.Plans;
@@ -206,4 +208,123 @@ public sealed class PlanVersionPresenterTests
 
         response.Epics[0].Stories[0].Owner.ShouldNotBeNull().MemberName.ShouldBeNull();
     }
+
+    [Fact]
+    public async Task A_pinned_task_names_the_member_it_is_pinned_to()
+    {
+        TeamMember member = MemberBuilder.Valid("Asha");
+        _members.ListAsync(Arg.Any<CancellationToken>()).Returns([member]);
+        StoredPlanVersion stored = PlanVersionBuilder.WithPins(PlanVersionBuilder.First(memberId: member.Id.Value), ("T2", member.Id.Value));
+
+        PlanVersionResponse response = await _presenter.ViewAsync(stored, PlanBreakdownFilter.None, TestContext.Current.CancellationToken);
+
+        PlanTaskResponse pinned = response.Tasks.Single(task => task.TaskId == "T2");
+        pinned.PinnedMemberId.ShouldBe(member.Id.Value);
+        pinned.PinnedMemberName.ShouldBe("Asha");
+        response.Tasks.Single(task => task.TaskId == "T1").PinnedMemberId.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_pin_to_a_member_deleted_since_has_an_id_and_no_name()
+    {
+        StoredPlanVersion stored = PlanVersionBuilder.WithPins(PlanVersionBuilder.First(), ("T2", PlanVersionBuilder.MemberId));
+
+        PlanVersionResponse response = await _presenter.ViewAsync(stored, PlanBreakdownFilter.None, TestContext.Current.CancellationToken);
+
+        PlanTaskResponse pinned = response.Tasks.Single(task => task.TaskId == "T2");
+        pinned.PinnedMemberId.ShouldBe(PlanVersionBuilder.MemberId);
+        pinned.PinnedMemberName.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_version_made_by_a_pin_lists_the_pin_changes_with_names_and_the_suggestion()
+    {
+        TeamMember asha = MemberBuilder.Valid("Asha");
+        _members.ListAsync(Arg.Any<CancellationToken>()).Returns([asha]);
+        StoredPlanVersion first = PlanVersionBuilder.First(memberId: asha.Id.Value);
+        Guid gone = Guid.NewGuid();
+        PlanVersion second = first.Version.CreateNextWithPins([new PinChange("T2", gone, asha.Id.Value)], "SG2", ProjectBuilder.Now);
+
+        PlanVersionResponse response = await _presenter.ViewAsync(first with { Version = second }, PlanBreakdownFilter.None, TestContext.Current.CancellationToken);
+
+        response.PinChanges.ShouldNotBeNull().ShouldHaveSingleItem().ShouldBe(new PinChangeResponse("T2", gone, null, asha.Id.Value, "Asha"));
+        response.AppliedSuggestionId.ShouldBe("SG2");
+        response.EstimateChange.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_version_made_by_an_estimate_has_no_pin_changes()
+    {
+        PlanVersionResponse response = await _presenter.ViewAsync(PlanVersionBuilder.First(), PlanBreakdownFilter.None, TestContext.Current.CancellationToken);
+
+        response.PinChanges.ShouldBeNull();
+        response.AppliedSuggestionId.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(UnassignedReason.PinnedMemberNotQualified)]
+    [InlineData(UnassignedReason.PinnedMemberOverCapacity)]
+    public async Task A_task_left_unassigned_by_its_pin_is_unassigned_and_not_a_skill_gap(UnassignedReason reason)
+    {
+        StoredPlanVersion stored = PlanVersionBuilder.WithPins(PlanVersionBuilder.First(), ("T2", PlanVersionBuilder.MemberId));
+        stored = stored with
+        {
+            Content = stored.Content with
+            {
+                Allocation = stored.Content.Allocation with { Unassigned = [new UnassignedTask("T2", reason)] },
+            },
+        };
+
+        PlanVersionResponse all = await _presenter.ViewAsync(stored, PlanBreakdownFilter.None, TestContext.Current.CancellationToken);
+        PlanVersionResponse unassigned = await _presenter.ViewAsync(
+            stored, new PlanBreakdownFilter(null, null, null, PlanTaskStatus.Unassigned), TestContext.Current.CancellationToken);
+        PlanVersionResponse gaps = await _presenter.ViewAsync(
+            stored, new PlanBreakdownFilter(null, null, null, PlanTaskStatus.SkillGap), TestContext.Current.CancellationToken);
+
+        PlanTaskResponse task = all.Tasks.Single(candidate => candidate.TaskId == "T2");
+        task.Status.ShouldBe("Unassigned");
+        task.UnassignedReason.ShouldBe(reason.ToString());
+        TaskIdsInTree(unassigned).ShouldContain("T2");
+        TaskIdsInTree(gaps).ShouldNotContain("T2");
+    }
+
+    [Fact]
+    public async Task The_assignee_filter_does_not_match_a_task_only_pinned_to_that_member()
+    {
+        StoredPlanVersion stored = PlanVersionBuilder.WithPins(PlanVersionBuilder.First(), ("T2", PlanVersionBuilder.MemberId));
+
+        PlanVersionResponse response = await _presenter.ViewAsync(
+            stored, new PlanBreakdownFilter(null, PlanVersionBuilder.MemberId, null, null), TestContext.Current.CancellationToken);
+
+        TaskIdsInTree(response).ShouldBe(["T1"]);
+    }
+
+    [Fact]
+    public async Task Commentary_is_not_requested_until_a_review_is_stored()
+    {
+        StoredPlanVersion stored = PlanVersionBuilder.First();
+
+        PlanVersionResponse response = await _presenter.ViewAsync(stored, PlanBreakdownFilter.None, TestContext.Current.CancellationToken);
+
+        response.Commentary.ShouldBe(new PlanCommentaryResponse(stored.Version.Id.Value, "NotRequested", [], [], []));
+    }
+
+    [Fact]
+    public async Task Stored_commentary_is_ready_with_member_names_and_is_never_filtered()
+    {
+        TeamMember asha = MemberBuilder.Valid("Asha");
+        _members.ListAsync(Arg.Any<CancellationToken>()).Returns([asha]);
+        var member = new ReqMapper.Agents.Abstractions.Matching.MemberId(asha.Id.Value);
+        var review = new AllocationReview([new AllocationExplanation("T2", member, "Asha knows it.")], [], []);
+        StoredPlanVersion stored = PlanVersionBuilder.First(memberId: asha.Id.Value) with { Commentary = review };
+
+        PlanVersionResponse response = await _presenter.ViewAsync(
+            stored, new PlanBreakdownFilter("nothing matches this", null, null, null), TestContext.Current.CancellationToken);
+
+        response.Commentary.Status.ShouldBe("Ready");
+        response.Commentary.Explanations.ShouldHaveSingleItem().ShouldBe(new CommentaryExplanationResponse("T2", asha.Id.Value, "Asha", "Asha knows it."));
+    }
+
+    private static IEnumerable<string> TaskIdsInTree(PlanVersionResponse response) =>
+        response.Epics.SelectMany(epic => epic.Stories).SelectMany(story => story.TaskIds);
 }

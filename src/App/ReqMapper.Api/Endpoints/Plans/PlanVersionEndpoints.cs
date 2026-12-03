@@ -8,9 +8,10 @@ using ReqMapper.Domain.Results;
 namespace ReqMapper.Api.Endpoints.Plans;
 
 /// <summary>
-/// The plan routes of a project: read its newest or a given plan version, and change one task's estimate, which
-/// makes a new version. The two reads and the edit take the optional filter query values
-/// (<c>q</c>, <c>assignee</c>, <c>layer</c>, <c>status</c>) and answer through it. No rules live here.
+/// The plan routes of a project: read its newest or a given plan version, change one task's estimate, pin or unpin a task, or
+/// apply a matcher suggestion (each makes a new version), and ask for the matcher's commentary on a version. The two
+/// reads and the three edits take the optional filter query values
+/// (<c>q</c>, <c>assignee</c>, <c>layer</c>, <c>status</c>) and answer through it; the commentary is never filtered. No rules live here.
 /// </summary>
 internal static class PlanVersionEndpoints
 {
@@ -24,6 +25,9 @@ internal static class PlanVersionEndpoints
         group.MapGet("/latest", GetLatestVersionAsync).WithName("GetLatestPlanVersion");
         group.MapGet("/{versionId:guid}", GetVersionAsync).WithName("GetPlanVersion");
         group.MapPost("/{versionId:guid}/estimate-changes", ChangeEstimateAsync).WithName("ChangeTaskEstimate");
+        group.MapPost("/{versionId:guid}/pin-changes", ChangePinAsync).WithName("ChangeTaskPin");
+        group.MapPost("/{versionId:guid}/suggestions/{suggestionId}/apply", ApplySuggestionAsync).WithName("ApplyAllocationSuggestion");
+        group.MapPost("/{versionId:guid}/commentary", ReviewAsync).WithName("ReviewPlanVersion");
 
         return app;
     }
@@ -63,8 +67,50 @@ internal static class PlanVersionEndpoints
             new ChangeTaskEstimateCommand(projectId, versionId, request.TaskId, request.EstimatedHours ?? 0m, filter),
             cancellationToken);
 
-        return result.IsSuccess
+        return ToCreated(projectId, result);
+    }
+
+    private static Results<Created<PlanVersionResponse>, ProblemHttpResult> ToCreated(Guid projectId, Result<PlanVersionResponse> result) =>
+        result.IsSuccess
             ? TypedResults.Created($"{ProjectEndpoints.ProjectsRoute}/{projectId}/{VersionsSegment}/{result.Value.VersionId}", result.Value)
             : result.Errors.ToProblem();
+
+    private static async Task<Results<Created<PlanVersionResponse>, ProblemHttpResult>> ChangePinAsync(
+        Guid projectId,
+        Guid versionId,
+        PinChangeRequest request,
+        [AsParameters] PlanFilterRequest filter,
+        ChangeTaskPinHandler handler,
+        CancellationToken cancellationToken)
+    {
+        Result<PlanVersionResponse> result = await handler.HandleAsync(
+            new ChangeTaskPinCommand(projectId, versionId, request.TaskId, request.MemberId, filter), cancellationToken);
+
+        return ToCreated(projectId, result);
+    }
+
+    private static async Task<Results<Created<PlanVersionResponse>, ProblemHttpResult>> ApplySuggestionAsync(
+        Guid projectId,
+        Guid versionId,
+        string suggestionId,
+        [AsParameters] PlanFilterRequest filter,
+        ApplyAllocationSuggestionHandler handler,
+        CancellationToken cancellationToken)
+    {
+        Result<PlanVersionResponse> result = await handler.HandleAsync(
+            new ApplyAllocationSuggestionCommand(projectId, versionId, suggestionId, filter), cancellationToken);
+
+        return ToCreated(projectId, result);
+    }
+
+    private static async Task<Results<Ok<PlanCommentaryResponse>, ProblemHttpResult>> ReviewAsync(
+        Guid projectId,
+        Guid versionId,
+        ReviewPlanVersionHandler handler,
+        CancellationToken cancellationToken)
+    {
+        Result<PlanCommentaryResponse> result = await handler.HandleAsync(new ReviewPlanVersionCommand(projectId, versionId), cancellationToken);
+
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Errors.ToProblem();
     }
 }

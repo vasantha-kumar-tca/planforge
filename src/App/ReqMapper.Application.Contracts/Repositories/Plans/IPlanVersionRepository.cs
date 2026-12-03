@@ -1,3 +1,4 @@
+using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
@@ -31,4 +32,11 @@ public interface IPlanVersionRepository
     /// saved first (two edits of the same version raced); other failures propagate.
     /// </summary>
     Task<bool> TryAddAsync(PlanVersion version, PlanContent content, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Stores the matcher's review of a version, once. Returns <see langword="false"/> when the version already has one
+    /// (two requests raced; the first stays) or the version is not visible to the owner.
+    /// </summary>
+    Task<bool> TrySetCommentaryAsync(
+        ProjectId projectId, PlanVersionId versionId, AllocationReview review, CancellationToken cancellationToken);
 }

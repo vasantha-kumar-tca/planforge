@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
 using ReqMapper.Domain.Planning;
@@ -12,7 +13,8 @@ namespace ReqMapper.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Stores plan versions in PostgreSQL. It never filters by owner: the context's owner filter does (ADR 0012).
 /// The content is the agents library's types, so it is stored as JSON in the version's shadow <c>Content</c>
-/// column and read back whole.
+/// column and read back whole. The matcher's review is stored beside it in the nullable <c>Commentary</c> column,
+/// written once with a conditional update.
 /// </summary>
 public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVersionRepository
 {
@@ -59,11 +61,33 @@ public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVer
         }
     }
 
+    public async Task<bool> TrySetCommentaryAsync(
+        ProjectId projectId, PlanVersionId versionId, AllocationReview review, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+
+        string json = JsonSerializer.Serialize(review, _json);
+        int updated = await context.PlanVersions
+            .Where(version => version.ProjectId == projectId
+                && version.Id == versionId
+                && EF.Property<string?>(version, PlanVersionConfiguration.CommentaryColumn) == null)
+            .ExecuteUpdateAsync(
+                set => set.SetProperty(version => EF.Property<string?>(version, PlanVersionConfiguration.CommentaryColumn), json),
+                cancellationToken);
+
+        return updated > 0;
+    }
+
     private static async Task<StoredPlanVersion?> FirstAsync(IQueryable<PlanVersion> query, CancellationToken cancellationToken)
     {
         var row = await query
             .AsNoTracking()
-            .Select(version => new { Version = version, Json = EF.Property<string>(version, PlanVersionConfiguration.ContentColumn) })
+            .Select(version => new
+            {
+                Version = version,
+                Json = EF.Property<string>(version, PlanVersionConfiguration.ContentColumn),
+                CommentaryJson = EF.Property<string?>(version, PlanVersionConfiguration.CommentaryColumn),
+            })
             .FirstOrDefaultAsync(cancellationToken);
 
         return row is null
@@ -71,7 +95,8 @@ public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVer
             : new StoredPlanVersion(
                 row.Version,
                 JsonSerializer.Deserialize<PlanContent>(row.Json, _json)
-                    ?? throw new InvalidOperationException("A stored plan is empty."));
+                    ?? throw new InvalidOperationException("A stored plan is empty."),
+                row.CommentaryJson is null ? null : JsonSerializer.Deserialize<AllocationReview>(row.CommentaryJson, _json));
     }
 
     private static JsonSerializerOptions CreateJsonOptions()
