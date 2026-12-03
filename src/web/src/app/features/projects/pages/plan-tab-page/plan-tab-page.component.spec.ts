@@ -10,19 +10,27 @@ import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { EVENT_SOURCE_FACTORY } from '../../data-access/document-events.service';
 import { PlanSelectionStore } from '../../data-access/plan-selection.store';
 import { PlanTreeStore } from '../../data-access/plan-tree.store';
+import { PlanCommentaryStore } from '../../data-access/plan-commentary.store';
 import { PlanStore } from '../../data-access/plan.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { START_FAILED_MESSAGE } from '../../data-access/planning-messages';
 import { type PlanningRun, type PlanningStage } from '../../models/planning.model';
 import { FakeEventSources } from '../../testing/fake-event-source.testing';
 import { planFilter, planTotals } from '../../testing/plan-hierarchy.testing';
-import { RUN_ID, VERSION_ID, planVersion, planningRun } from '../../testing/planning.testing';
+import {
+  RUN_ID,
+  VERSION_ID,
+  planVersion,
+  planningRun,
+  readyCommentary,
+} from '../../testing/planning.testing';
 import { PROJECT_ID } from '../../testing/projects.testing';
 import { PlanTabPageComponent } from './plan-tab-page.component';
 
 const RUNS_URL = `/api/projects/${PROJECT_ID}/planning-runs`;
 const LATEST_RUN_URL = `${RUNS_URL}/latest`;
 const LATEST_PLAN_URL = `/api/projects/${PROJECT_ID}/plan-versions/latest`;
+const COMMENTARY_URL = `/api/projects/${PROJECT_ID}/plan-versions/${VERSION_ID}/commentary`;
 const SERVER_ERROR = { status: 500, statusText: 'Error' };
 const CONFLICT = { status: 409, statusText: 'Conflict' };
 
@@ -38,6 +46,7 @@ describe('PlanTabPageComponent', () => {
       providers: [
         PlanningRunStore,
         PlanStore,
+        PlanCommentaryStore,
         PlanTreeStore,
         PlanSelectionStore,
         DocumentAnnouncer,
@@ -53,6 +62,9 @@ describe('PlanTabPageComponent', () => {
   });
 
   afterEach(() => {
+    // The page asks for the commentary of every new version; the tests above do not look at it
+    // (the commentary tests below answer the request themselves).
+    http.match((request) => request.method === 'POST' && request.url.endsWith('/commentary'));
     http.verify();
     document.body.replaceChildren();
   });
@@ -739,6 +751,76 @@ describe('PlanTabPageComponent', () => {
       expect(root(fixture).textContent).toContain('No tasks match these filters');
       expect(root(fixture).querySelector('rm-plan-charts')).toBeNull();
       expect(root(fixture).querySelectorAll('rm-empty-state button')).toHaveLength(1);
+    });
+  });
+
+  describe('commentary', () => {
+    const APPLY_URL = `/api/projects/${PROJECT_ID}/plan-versions/${VERSION_ID}/suggestions/SG1/apply`;
+
+    function suggestionText(fixture: ComponentFixture<unknown>): string {
+      return root(fixture).querySelector('rm-allocation-commentary')?.textContent ?? '';
+    }
+
+    it('asks once for the explanations and shows the suggestions', async () => {
+      const fixture = await openPlan();
+      await settle();
+
+      const request = http.expectOne(COMMENTARY_URL);
+      expect(request.request.method).toBe('POST');
+      expect(suggestionText(fixture)).toContain('Writing explanations');
+      request.flush(readyCommentary());
+      await settle();
+      await fixture.whenStable();
+
+      expect(suggestionText(fixture)).toContain('Ben can take T1 so Anna has room for T2.');
+      expect(root(fixture).querySelector('rm-allocation-commentary button.apply')).not.toBeNull();
+    });
+
+    it('says so, and offers a retry, when the explanations are unavailable', async () => {
+      const fixture = await openPlan();
+      await settle();
+
+      http.expectOne(COMMENTARY_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+      await settle();
+      await fixture.whenStable();
+
+      expect(suggestionText(fixture)).toContain('unavailable right now');
+      expect(button(fixture, 'Try again')).toBeTruthy();
+    });
+
+    it('moves focus to the disclosure while Try again waits, as the button is gone', async () => {
+      const fixture = await openPlan();
+      await settle();
+      http.expectOne(COMMENTARY_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+      await settle();
+      await fixture.whenStable();
+
+      button(fixture, 'Try again').click();
+      await fixture.whenStable();
+
+      expect(root(fixture).textContent).not.toContain('Try again');
+      expect(document.activeElement).toBe(
+        requireElement(root(fixture), 'rm-allocation-commentary button.disclosure', HTMLElement),
+      );
+      http.expectOne(COMMENTARY_URL).flush(readyCommentary());
+    });
+
+    it('applies a suggestion and shows the line that says how to undo it', async () => {
+      const fixture = await openPlan();
+      await settle();
+      http.expectOne(COMMENTARY_URL).flush(readyCommentary());
+      await settle();
+      await fixture.whenStable();
+
+      button(fixture, 'Apply').click();
+      await settle();
+      const request = http.expectOne(APPLY_URL);
+      request.flush(planVersion({ number: 2 }), { status: 201, statusText: 'Created' });
+      await settle();
+      await fixture.whenStable();
+
+      expect(plan.confirmation()).toContain('Applied suggestion SG1.');
+      expect(plan.confirmation()).toContain('unpin T1');
     });
   });
 

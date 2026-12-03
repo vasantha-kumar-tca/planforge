@@ -31,6 +31,8 @@ Acceptance criteria (Given/When/Then):
 - **AC2** Given a matcher answer, when suggestions are returned, then each shown suggestion passed
   `AllocationSuggestionChecker` (qualified members, within available hours, no user pin overridden,
   no previously assigned task left unassigned); failed ones are listed collapsed with a C# reason.
+  A malformed suggestion (no pins, too many, a task pinned twice, a bad member id, text with a number) is
+  dropped without a reason and only the dropped count is logged.
 - **AC3** Given the latest version, when the user applies a suggestion or pins/unpins a task, then a
   new version (number + 1) is saved with the allocation, story owners and utilisation recomputed in
   C#, the `201` is filtered like the request, and pins carry forward to later versions; given a

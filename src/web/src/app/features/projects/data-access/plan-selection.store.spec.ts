@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { planVersion } from '../testing/planning.testing';
 import { PROJECT_ID } from '../testing/projects.testing';
 import { DocumentAnnouncer } from './document-announcer.store';
+import { PlanCommentaryStore } from './plan-commentary.store';
 import { PlanSelectionStore } from './plan-selection.store';
 import { PlanTreeStore } from './plan-tree.store';
 import { PlanStore } from './plan.store';
@@ -15,6 +16,7 @@ describe('PlanSelectionStore', () => {
     TestBed.configureTestingModule({
       providers: [
         PlanStore,
+        PlanCommentaryStore,
         PlanTreeStore,
         PlanSelectionStore,
         DocumentAnnouncer,

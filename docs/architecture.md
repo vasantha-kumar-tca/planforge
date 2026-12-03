@@ -83,7 +83,7 @@ dependency. There is no arrow from Infrastructure to Application. The rules (enf
   `AddApplication()` registers each handler under its interface. Every other handler stays a
   concrete class that only the Api calls; there is still no mediator (ADR 0005).
 - **Application** calls the library only through Abstractions: on-demand facades
-  (`ISkillAliasSuggester`, `ISkillHolderCounter`) inside the request, and the planning workflow
+  (`ISkillAliasSuggester`, `ISkillHolderCounter`, `IAllocationReviewer`) inside the request, and the planning workflow
   through a queued job ([ADR 0023](adr/0023-application-calls-on-demand-library-facades.md)).
 - **Api** maps HTTP to use cases. It never touches agents or the database directly. From the
   Domain it may use only the `ReqMapper.Domain.Results` namespace (`Result`, `Result<T>`,
@@ -351,7 +351,8 @@ sequenceDiagram
     Wf-->>Planner: PlanProposal (workflow ends)
     Note over Planner: Saved as plan version 1 = checkpoint 2 (app state)
     User->>Web: Filter the plan tree and charts, edit an estimate
-    Note over User,Web: Planned, not built: on-demand Resource Matcher review per version (Day 5b),<br/>Gap & Risk Reviewer, What-If chat, deck export
+    User->>Web: Ask for explanations (on-demand Resource Matcher review, outside the workflow)
+    Note over User,Web: Planned, not built: Gap & Risk Reviewer, What-If chat, deck export
 ```
 
 - **Code-driven workflow.** The run is a fixed Microsoft Agent Framework graph. A C# verifier
@@ -362,8 +363,8 @@ sequenceDiagram
 - **C# assigns, the LLM explains.** A deterministic allocator assigns each task in full or
   leaves it unassigned, specialists first. An estimate edit recomputes the allocation in
   Application through the pure `IPlanAllocator`, with no model call, and saves a new plan version.
-  An accepted Resource Matcher suggestion will change the plan only when the user applies it
-  (planned, see below).
+  An accepted Resource Matcher suggestion changes the plan only when the user applies it
+  (see [Resource Matcher review](#resource-matcher-review-on-demand-per-plan-version)).
 - **External tools through a port.** The host connects to MCP servers (v1: Microsoft Learn,
   HTTP only) and passes `AIFunction`s through `IExternalToolSource`. Only the Solution Architect
   and the Gap & Risk Reviewer get them; results are untrusted and never set a number. A failing
@@ -427,18 +428,45 @@ and the four chart series in
 totals always cover the whole plan. The browser only expands and collapses nodes and draws the
 charts (SVG, no chart package); it sums nothing.
 
-### Planned, not yet built: Resource Matcher review (Day 5b)
+### Resource Matcher review (on demand, per plan version)
 
-Status: **planned**; [ADR 0039](adr/0039-resource-matcher-reviews-each-plan-version-on-demand.md)
-is Accepted, the code does not exist yet. Plan:
-[day5b-matcher-suggestions.md](plans/day5b-matcher-suggestions.md). The Resource Matcher will run
-**on demand for each plan version, outside the planning workflow**, behind an
-`IAllocationReviewer` facade in Abstractions that Application calls inside the request
-([ADR 0023](adr/0023-application-calls-on-demand-library-facades.md)). It explains the allocation
-and suggests pins, and C# verifies every explanation and suggestion. A failure shows an
-"unavailable" state and never blocks the plan. It adds no workflow step, so the topology stays at 4.
-This replaces the earlier placement after the allocator in the
+Built (Day 5b). [ADR 0039](adr/0039-resource-matcher-reviews-each-plan-version-on-demand.md)
+decides it; plan: [day5b-matcher-suggestions.md](plans/day5b-matcher-suggestions.md). The Resource
+Matcher runs **on demand for one plan version, outside the planning workflow**. It adds no workflow
+step, so the topology stays at 4. This replaces the earlier placement after the allocator in the
 [agentic architecture plan](plans/agentic-architecture.md) (§4.1, §4.4).
+
+- **Facade.** [IAllocationReviewer](../src/Agents/ReqMapper.Agents.Abstractions/Allocation/IAllocationReviewer.cs)
+  in Abstractions is called by `ReviewPlanVersionHandler` inside the request
+  ([ADR 0023](adr/0023-application-calls-on-demand-library-facades.md)). The implementation is
+  [AllocationReviewer](../src/Agents/ReqMapper.Agents/Allocation/AllocationReviewer.cs).
+- **The LLM proposes.** The matcher step
+  ([ResourceMatcherStep](../src/Agents/ReqMapper.Agents/Agents/ResourceMatcher/ResourceMatcherStep.cs),
+  prompt [ResourceMatcher.md](../src/Agents/ReqMapper.Agents/Prompts/ResourceMatcher.md)) writes an
+  explanation for allocation decisions and proposes pin suggestions (move a task to a person).
+- **C# checks.** The agent can call
+  [CheckAllocationAdjustmentTool](../src/Agents/ReqMapper.Agents/Tools/CheckAllocationAdjustmentTool.cs),
+  which uses [AllocationSuggestionChecker](../src/Agents/ReqMapper.Agents/Allocation/AllocationSuggestionChecker.cs)
+  to re-run the deterministic allocator with the pin added. Then
+  [AllocationCommentaryVerifier](../src/Agents/ReqMapper.Agents/Allocation/AllocationCommentaryVerifier.cs)
+  rejects explanations that name made-up ids or numbers. Finally `AllocationReviewer` accepts or
+  rejects each suggestion with a
+  [RejectionReason](../src/Agents/ReqMapper.Agents.Abstractions/Allocation/RejectionReason.cs)
+  (for example `UnknownTask`, `MemberNotQualified`, `ExceedsAvailableHours`,
+  `WouldUnassignOtherTask`, `ConflictsWithUserPin`, `NoChange`). The LLM proposes, C# decides
+  ([ADR 0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md)).
+- **Storage.** The app stores the commentary once per plan version
+  (`POST /api/.../plan-versions/{versionId}/commentary`; a read returns
+  `Plans.CommentaryNotAvailable` until it exists). Nothing changes the plan by itself: applying a
+  suggestion (`.../suggestions/{suggestionId}/apply`) or pinning a task (`.../pin-changes`) writes
+  a **new plan version** through
+  [NextPlanVersionWriter](../src/App/ReqMapper.Application/Helpers/Plans/NextPlanVersionWriter.cs),
+  which reallocates with the pin through `IPlanAllocator`.
+- **Failures never block the plan.** The review returns 503 ProblemDetails with the code
+  `Plans.CommentaryLlmNotConfigured` (no LLM configured), `Plans.CommentaryLlmUnavailable` (the
+  model did not respond) or `Plans.CommentaryInvalid` (its output was unusable), defined in
+  [PlanVersionErrors](../src/App/ReqMapper.Domain/Planning/PlanVersionErrors.cs). The UI shows an
+  "unavailable" state.
 
 ### Run status
 
@@ -469,7 +497,7 @@ stateDiagram-v2
 | Skill matching | Free-text skills, deterministic matching through user-confirmed alias groups | [0013](adr/0013-confirmed-skill-aliases-for-matching.md) |
 | Planning workflow | Fixed MAF workflow (topology 4); C# allocator assigns; checkpoint 2 is app state | [0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
 | Plan hierarchy | Epic → story → task in the plan JSON; the LLM proposes, C# validates, derives story owners and computes roll-ups, filters and chart series | [0040](adr/0040-plan-hierarchy-checked-in-csharp-with-derived-owners-and-rollups.md) |
-| Resource Matcher (planned) | On-demand review per plan version behind `IAllocationReviewer`, outside the workflow; not built yet | [0039](adr/0039-resource-matcher-reviews-each-plan-version-on-demand.md) |
+| Resource Matcher | On-demand review per plan version behind `IAllocationReviewer`, outside the workflow; C# verifies every explanation and suggestion | [0039](adr/0039-resource-matcher-reviews-each-plan-version-on-demand.md) |
 | External tools | MCP owned by the host, supplied through `IExternalToolSource`; Microsoft Learn, HTTP only, two agents | [0015](adr/0015-external-mcp-tools-through-a-host-port.md) |
 | Application boundary | Ports and boundary records in `ReqMapper.Application.Contracts`; Infrastructure never references Application; hosted services call six inbound `Handlers/` ports; both projects laid out by category, then feature | [0038](adr/0038-application-contracts-project-and-category-feature-layout.md) |
 | HTTP API | Minimal APIs, one explicit endpoint group per feature; no mediator library | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md) |

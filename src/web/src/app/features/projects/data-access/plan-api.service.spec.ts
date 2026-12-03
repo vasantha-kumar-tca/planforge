@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { type PlanVersion } from '../models/plan.model';
-import { planVersion } from '../testing/planning.testing';
+import { planVersion, readyCommentary } from '../testing/planning.testing';
 import { PlanApiService } from './plan-api.service';
 
 const BASE = '/api/projects/p1/plan-versions';
@@ -68,5 +68,48 @@ describe('PlanApiService', () => {
     const request = http.expectOne(`${BASE}/v1/estimate-changes`);
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ taskId: 'T2', estimatedHours: 24 });
+  });
+
+  it('posts a pin change with the filters in the query, not in the body', () => {
+    api
+      .changePin('p1', 'v1', { taskId: 'T2', memberId: 'm1' }, { assignee: 'm1', q: 'api' })
+      .subscribe();
+
+    const request = http.expectOne((candidate) => candidate.url === `${BASE}/v1/pin-changes`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ taskId: 'T2', memberId: 'm1' });
+    expect(request.request.params.get('assignee')).toBe('m1');
+    expect(request.request.params.get('q')).toBe('api');
+  });
+
+  it('unpins with a null member', () => {
+    api.changePin('p1', 'v1', { taskId: 'T2', memberId: null }).subscribe();
+
+    expect(http.expectOne(`${BASE}/v1/pin-changes`).request.body).toEqual({
+      taskId: 'T2',
+      memberId: null,
+    });
+  });
+
+  it('applies a suggestion with no body and the filters in the query', () => {
+    api.applySuggestion('p1', 'v1', 'SG2', { layer: 'Backend' }).subscribe();
+
+    const request = http.expectOne(`${BASE}/v1/suggestions/SG2/apply?layer=Backend`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeNull();
+  });
+
+  it('requests the commentary without any filter', () => {
+    const received: string[] = [];
+    api
+      .requestCommentary('p1', 'v1')
+      .subscribe((commentary) => received.push(commentary.versionId));
+
+    const request = http.expectOne(`${BASE}/v1/commentary`);
+    request.flush(readyCommentary({ versionId: 'v1' }));
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeNull();
+    expect(received).toEqual(['v1']);
   });
 });

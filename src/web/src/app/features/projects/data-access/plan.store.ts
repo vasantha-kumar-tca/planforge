@@ -10,57 +10,32 @@ import { DocumentAnnouncer } from './document-announcer.store';
 import { PlanApiService } from './plan-api.service';
 import {
   classifyEstimateError,
+  classifyPlanWriteError,
   isInvalidFilter,
   isNoPlanYet,
   type EstimateError,
+  type PlanWriteKind,
 } from './plan-errors';
 import {
   estimateSavedAnnouncement,
-  FILTER_FAILED_MESSAGE,
-  FILTER_INVALID_MESSAGE,
   filterResultAnnouncement,
+  pinSavedAnnouncement,
   planLoadedAnnouncement,
+  suggestionAppliedAnnouncement,
+  suggestionAppliedConfirmation,
 } from './plan-messages';
-import { type LoadStatus } from './projects-outcomes';
-
-/** What happened to an estimate change: the page moves focus differently for each. */
-export type EstimateOutcome = 'saved' | 'invalid' | 'reloaded' | 'failed' | 'gone';
-
-/** A message above the task table, with the API's own words below it when it gave some. */
-export interface PlanAlert {
-  readonly message: string;
-  readonly detail: string | null;
-  /** The project is gone: the alert offers a link back to the projects. */
-  readonly backToProjects: boolean;
-}
-
-interface PlanState {
-  readonly loadStatus: LoadStatus;
-  readonly plan: PlanVersion | null;
-  readonly editingTaskId: string | null;
-  readonly saving: boolean;
-  readonly fieldError: string | null;
-  readonly alert: PlanAlert | null;
-  /** The filters the plan on screen was read with. */
-  readonly filter: PlanFilterQuery;
-  /** Filters the API could not apply (network or server failure), kept for "Try again". */
-  readonly rejectedFilter: PlanFilterQuery | null;
-}
-
-const INITIAL_STATE: PlanState = {
-  loadStatus: 'idle',
-  plan: null,
-  editingTaskId: null,
-  saving: false,
-  fieldError: null,
-  alert: null,
-  filter: {},
-  rejectedFilter: null,
-};
-
-function filterAlert(message: string): PlanAlert {
-  return { message, detail: null, backToProjects: false };
-}
+import {
+  alertOf,
+  FILTER_FAILED_ALERT,
+  FILTER_INVALID_ALERT,
+  INITIAL_PLAN_STATE,
+  WRITE_IDLE,
+  writeFinished,
+  writeStarted,
+  type EstimateOutcome,
+  type PlanAlert,
+  type PlanState,
+} from './plan-store-state';
 
 /**
  * The latest plan version of the open project, its filters and the inline estimate edit. The
@@ -74,7 +49,7 @@ function filterAlert(message: string): PlanAlert {
 export class PlanStore {
   private readonly api = inject(PlanApiService);
   private readonly announcer = inject(DocumentAnnouncer);
-  private readonly state = signal<PlanState>(INITIAL_STATE);
+  private readonly state = signal<PlanState>(INITIAL_PLAN_STATE);
   /** The charts shown as a table. Kept outside `state`, so it survives `reset()`: a choice for the session. */
   private readonly tableViewCharts = signal<ReadonlySet<PlanChartId>>(new Set());
   private projectId = '';
@@ -123,6 +98,13 @@ export class PlanStore {
     () => new Map((this.plan()?.tasks ?? []).map((task) => [task.taskId, task])),
   );
 
+  /** The suggestion being applied. */
+  readonly applyingId = computed(() => this.state().applyingId);
+  readonly pinningTaskId = computed(() => this.state().pinningTaskId);
+  readonly pinError = computed(() => this.state().pinError);
+  readonly applyError = computed(() => this.state().applyError);
+  readonly confirmation = computed(() => this.state().confirmation);
+
   /** Reads the latest version; 404 `Plans.NoPlanYet` is "no plan yet", other failures are retryable. */
   async loadLatest(projectId: string): Promise<void> {
     if (projectId !== this.projectId) {
@@ -137,7 +119,7 @@ export class PlanStore {
   reset(): void {
     this.projectId = '';
     this.latestRead++;
-    this.state.set(INITIAL_STATE);
+    this.state.set(INITIAL_PLAN_STATE);
   }
 
   /**
@@ -173,15 +155,64 @@ export class PlanStore {
 
   /** Remembers whether a chart shows its table instead of its bars. */
   showChartAsTable(chart: PlanChartId, on: boolean): void {
-    this.tableViewCharts.update((current) => {
-      const next = new Set(current);
-      if (on) {
-        next.add(chart);
-      } else {
-        next.delete(chart);
-      }
-      return next;
-    });
+    this.tableViewCharts.update((current) =>
+      on ? new Set(current).add(chart) : new Set([...current].filter((id) => id !== chart)),
+    );
+  }
+
+  /** The pin dialog closed without saving: its message goes with it. */
+  dismissPinError(): void {
+    this.patch({ pinError: null });
+  }
+
+  /** Pins a task to a person (a repin too), or unpins it when `memberId` is null. */
+  async changePin(taskId: string, memberId: string | null): Promise<EstimateOutcome> {
+    const current = this.state().plan;
+    if (current === null) {
+      return 'failed';
+    }
+    const kind: PlanWriteKind = memberId === null ? 'unpin' : 'pin';
+    const sentFilter = this.beginWrite({ pinningTaskId: taskId });
+    try {
+      const next = await firstValueFrom(
+        this.api.changePin(this.projectId, current.versionId, { taskId, memberId }, sentFilter),
+      );
+      this.finishWrite(next, sentFilter, { pinningTaskId: null });
+      this.announcer.announce(pinSavedAnnouncement(next, taskId, memberId), 'success');
+      return 'saved';
+    } catch (error: unknown) {
+      const failure = classifyPlanWriteError(error, kind);
+      const inline = (message: string): Partial<PlanState> =>
+        kind === 'pin' ? { pinError: message } : { alert: { ...alertOf(failure), message } };
+      return await this.failWrite(failure, inline);
+    }
+  }
+
+  /** Applies a suggestion: the API pins its tasks (`pinnedTaskIds`, for the way to undo it) and sends the new version. */
+  async applySuggestion(
+    suggestionId: string,
+    pinnedTaskIds: readonly string[],
+  ): Promise<EstimateOutcome> {
+    const current = this.state().plan;
+    if (current === null) {
+      return 'failed';
+    }
+    const sentFilter = this.beginWrite({ applyingId: suggestionId });
+    try {
+      const next = await firstValueFrom(
+        this.api.applySuggestion(this.projectId, current.versionId, suggestionId, sentFilter),
+      );
+      this.finishWrite(next, sentFilter, {
+        applyingId: null,
+        confirmation: suggestionAppliedConfirmation(suggestionId, next.number, pinnedTaskIds),
+      });
+      this.announcer.announce(suggestionAppliedAnnouncement(suggestionId, next.number), 'success');
+      return 'saved';
+    } catch (error: unknown) {
+      return await this.failWrite(classifyPlanWriteError(error, 'apply'), (message) => ({
+        applyError: { suggestionId, message },
+      }));
+    }
   }
 
   startEdit(taskId: string): void {
@@ -202,9 +233,7 @@ export class PlanStore {
       return 'failed';
     }
     // A filter read still in flight is overtaken by this save: its answer is for the old version.
-    this.latestRead++;
-    const sentFilter = this.state().filter;
-    this.patch({ saving: true, fieldError: null, alert: null, loadStatus: 'loaded' });
+    const sentFilter = this.beginWrite({});
     try {
       const next = await firstValueFrom(
         this.api.changeEstimate(
@@ -214,44 +243,60 @@ export class PlanStore {
           sentFilter,
         ),
       );
-      // The 201 is already the filtered view of the new version, for the filters sent with it. The
-      // new reference makes the filter bar show them, whatever was picked while the save ran.
-      this.latestRead++;
-      this.patch({
-        plan: next,
-        filter: { ...sentFilter },
-        loadStatus: 'loaded',
-        editingTaskId: null,
-        saving: false,
-      });
+      this.finishWrite(next, sentFilter, {});
       this.announcer.announce(estimateSavedAnnouncement(next.number), 'success');
       return 'saved';
     } catch (error: unknown) {
-      return await this.failEstimate(classifyEstimateError(error));
+      const failure = classifyEstimateError(error);
+      return await this.failWrite(failure, (message) =>
+        failure.effect === 'invalid' ? { fieldError: message } : { alert: alertOf(failure) },
+      );
     }
   }
 
-  private async failEstimate(failure: EstimateError): Promise<EstimateOutcome> {
-    if (failure.effect === 'invalid') {
-      this.patch({ saving: false, fieldError: failure.message });
-      return 'invalid';
+  /** A write that failed: `inline` is where the message goes for a 400 or a network failure. */
+  private async failWrite(
+    failure: EstimateError,
+    inline: (message: string) => Partial<PlanState>,
+  ): Promise<EstimateOutcome> {
+    if (failure.effect === 'invalid' || failure.effect === 'failed') {
+      this.patch({ ...WRITE_IDLE, ...inline(failure.message) });
+      return failure.effect;
     }
-    const alert = { message: failure.message, detail: failure.detail, backToProjects: false };
-    if (failure.effect === 'failed') {
-      this.patch({ saving: false, alert });
-      return 'failed';
-    }
+    return await this.leaveWrite(failure);
+  }
+
+  /** The version moved on or the project is gone: say so, and read the latest version if it moved. */
+  private async leaveWrite(failure: EstimateError): Promise<EstimateOutcome> {
+    const alert = alertOf(failure);
+    const idle = { ...WRITE_IDLE, editingTaskId: null };
     if (failure.effect === 'gone') {
-      this.patch({ saving: false, editingTaskId: null, alert: { ...alert, backToProjects: true } });
+      this.patch({ ...idle, alert: { ...alert, backToProjects: true } });
       return 'gone';
     }
-    this.patch({ saving: false, editingTaskId: null, alert });
+    this.patch({ ...idle, alert });
     await this.readLatest(this.projectId);
     const reloaded = this.state().plan;
     if (this.state().loadStatus === 'loaded' && reloaded !== null) {
       this.announcer.announce(planLoadedAnnouncement(reloaded.number));
     }
     return 'reloaded';
+  }
+
+  /** Starts a write: a read in flight is overtaken. Returns the filter that is sent with it. */
+  private beginWrite(busy: Partial<PlanState>): PlanFilterQuery {
+    this.latestRead++;
+    this.patch(writeStarted(busy));
+    return this.state().filter;
+  }
+
+  private finishWrite(
+    next: PlanVersion,
+    sentFilter: PlanFilterQuery,
+    done: Partial<PlanState>,
+  ): void {
+    this.latestRead++;
+    this.patch(writeFinished(next, sentFilter, done));
   }
 
   private async readLatest(projectId: string): Promise<void> {
@@ -294,14 +339,14 @@ export class PlanStore {
         return;
       }
       if (isInvalidFilter(error)) {
-        await this.readFiltered(versionId, {}, filterAlert(FILTER_INVALID_MESSAGE));
+        await this.readFiltered(versionId, {}, FILTER_INVALID_ALERT);
         return;
       }
       // A new filter reference makes the filter bar show the applied filters, not the failed ones.
       this.patch({
         loadStatus: 'loaded',
         filter: { ...this.state().filter },
-        alert: filterAlert(FILTER_FAILED_MESSAGE),
+        alert: FILTER_FAILED_ALERT,
         rejectedFilter: query,
       });
     }

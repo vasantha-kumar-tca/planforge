@@ -1,0 +1,61 @@
+<rm-dialog
+  [heading]="heading()"
+  [open]="true"
+  [busy]="busy()"
+  [descriptionId]="introId"
+  (cancelRequested)="cancelled.emit()"
+>
+  <div [id]="introId">
+    <p class="intro">
+      The whole task goes to the person you choose. Assignments are recalculated and a new plan
+      version is saved.
+    </p>
+    <p class="needs">{{ needs() }}</p>
+  </div>
+  <fieldset class="people" [attr.aria-describedby]="hintId">
+    <legend>Person</legend>
+    @for (option of options(); track option.memberId) {
+      <label class="option">
+        <input
+          #radio
+          type="radio"
+          [name]="groupName"
+          [value]="option.memberId"
+          [checked]="chosen() === option.memberId"
+          [attr.data-initial-focus]="option.memberId === initialMemberId() ? '' : null"
+          (change)="choose(option.memberId)"
+          (keydown.enter)="$event.preventDefault(); submit()"
+        />
+        <span class="name">{{ option.name }}</span>
+        <span class="load">{{ option.load }}</span>
+      </label>
+    }
+  </fieldset>
+  <p class="hint" [id]="hintId">
+    If this person lacks the skill or the hours, the task stays unassigned and shows why.
+  </p>
+  @if (message(); as text) {
+    <p class="error" role="alert" [id]="errorId">{{ text }}</p>
+  }
+  <ng-container rmDialogFooter>
+    <button
+      rmButton
+      type="button"
+      variant="secondary"
+      [unavailable]="busy()"
+      (click)="cancelled.emit()"
+    >
+      Cancel
+    </button>
+    <button
+      rmButton
+      type="button"
+      variant="primary"
+      busyLabel="Pinning…"
+      [busy]="busy()"
+      (click)="submit()"
+    >
+      Pin
+    </button>
+  </ng-container>
+</rm-dialog>

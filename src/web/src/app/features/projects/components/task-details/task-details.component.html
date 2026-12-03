@@ -35,6 +35,16 @@
       </ul>
     }
   </dd>
+  <dt>Pinned to</dt>
+  <dd>
+    @if (task().pinnedTo; as name) {
+      <span class="pin"><rm-icon name="pin" /></span>
+      {{ name }}
+    } @else {
+      Not pinned
+    }
+    <p class="hint">A pinned task goes whole to this person, and stays pinned in later versions.</p>
+  </dd>
   @if (task().unassignedText; as reason) {
     <dt>Unassigned because</dt>
     <dd class="gap">{{ reason }}</dd>
@@ -51,4 +61,31 @@
       </ul>
     }
   </dd>
+  @if (commentary(); as why) {
+    <dt>Why</dt>
+    <dd>
+      @switch (why.state) {
+        @case ('loading') {
+          <p class="hint">The explanation is being written…</p>
+        }
+        @case ('unavailable') {
+          <p class="hint">No explanation: explanations are unavailable.</p>
+        }
+        @case ('none') {
+          <p class="hint">No explanation for this task.</p>
+        }
+        @default {
+          <ul class="list" role="list">
+            @for (line of why.explanations; track $index) {
+              <li>{{ line }}</li>
+            }
+          </ul>
+          <p class="hint">Written by the Resource Matcher (AI).</p>
+        }
+      }
+      @if (why.namedIn; as named) {
+        <p class="hint">{{ named }}</p>
+      }
+    </dd>
+  }
 </dl>

@@ -19,6 +19,8 @@ const NAMES: readonly IconName[] = [
   'nav-skills',
   'collapse',
   'expand',
+  'pin',
+  'pin-off',
 ];
 
 describe('Icon', () => {

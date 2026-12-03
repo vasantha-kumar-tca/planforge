@@ -3,14 +3,17 @@ import { Injectable, inject } from '@angular/core';
 import { type Observable } from 'rxjs';
 import {
   type EstimateChangeRequest,
+  type PinChangeRequest,
+  type PlanCommentary,
   type PlanFilterQuery,
   type PlanVersion,
 } from '../models/plan.model';
 
 /**
- * The plan version HTTP calls (plan day5a-tasks-allocator, section 3.2; filters: plan-hierarchy,
- * section 3.4). No state, no error handling. The two reads and the estimate edit take the same
- * optional filter, so every answer is the filtered view of one version.
+ * The plan version HTTP calls (plans day5a-tasks-allocator and day5b-matcher-suggestions,
+ * section 3.2; filters: plan-hierarchy, section 3.4). No state, no error handling. The two reads and the three writes that make a
+ * version take the same optional filter, so every answer is the filtered view of one version.
+ * Commentary is whole-plan and never filtered.
  */
 @Injectable({ providedIn: 'root' })
 export class PlanApiService {
@@ -45,6 +48,55 @@ export class PlanApiService {
       `${versionsUrl(projectId)}/${versionId}/estimate-changes`,
       change,
       { params: filterParams(filter) },
+    );
+  }
+
+  /**
+   * Answers 201 with the new version, filtered by `filter`. A null `memberId` unpins; a new member
+   * on a pinned task repins in this one call. 400 (unknown task, person not in the pool, unpin of
+   * an unpinned task, or a filter error); 404 `Plans.VersionNotFound`; 409 `Plans.VersionStale`.
+   */
+  changePin(
+    projectId: string,
+    versionId: string,
+    change: PinChangeRequest,
+    filter: PlanFilterQuery = {},
+  ): Observable<PlanVersion> {
+    return this.http.post<PlanVersion>(
+      `${versionsUrl(projectId)}/${versionId}/pin-changes`,
+      change,
+      {
+        params: filterParams(filter),
+      },
+    );
+  }
+
+  /**
+   * Answers 201 with the new version, filtered by `filter`. 404 `Plans.VersionNotFound` or
+   * `Plans.SuggestionNotFound`; 409 `Plans.VersionStale`.
+   */
+  applySuggestion(
+    projectId: string,
+    versionId: string,
+    suggestionId: string,
+    filter: PlanFilterQuery = {},
+  ): Observable<PlanVersion> {
+    return this.http.post<PlanVersion>(
+      `${versionsUrl(projectId)}/${versionId}/suggestions/${suggestionId}/apply`,
+      null,
+      { params: filterParams(filter) },
+    );
+  }
+
+  /**
+   * Answers 200 with the commentary of the version (idempotent, no filter). 404
+   * `Plans.VersionNotFound`; 503 with `code` `Plans.CommentaryLlmNotConfigured`,
+   * `Plans.CommentaryLlmUnavailable` or `Plans.CommentaryInvalid`.
+   */
+  requestCommentary(projectId: string, versionId: string): Observable<PlanCommentary> {
+    return this.http.post<PlanCommentary>(
+      `${versionsUrl(projectId)}/${versionId}/commentary`,
+      null,
     );
   }
 }

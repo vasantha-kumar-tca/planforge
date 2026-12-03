@@ -1,7 +1,11 @@
-// Mirrors the API's plan version DTOs (plan day5a-tasks-allocator, section 3.2).
+// Mirrors the API's plan version DTOs (plans day5a-tasks-allocator and day5b-matcher-suggestions, section 3.2).
 
 /** Why a task has nobody assigned. */
-export type UnassignedReason = 'NoQualifiedMember' | 'InsufficientCapacity';
+export type UnassignedReason =
+  | 'NoQualifiedMember'
+  | 'InsufficientCapacity'
+  | 'PinnedMemberNotQualified'
+  | 'PinnedMemberOverCapacity';
 
 /** Each task is exactly one of these; `SkillGap` means nobody in the pool is qualified. */
 export type PlanTaskStatus = 'Assigned' | 'Unassigned' | 'SkillGap';
@@ -41,6 +45,9 @@ export interface PlanTask {
   readonly dependsOn: readonly string[];
   readonly assignments: readonly TaskAssignment[];
   readonly unassignedReason: UnassignedReason | null;
+  /** The person the task is pinned to, or null when it is not pinned. The name is null for a deleted member. */
+  readonly pinnedMemberId: string | null;
+  readonly pinnedMemberName: string | null;
   /** The story ("S1.2") and epic ("E1") the task belongs to. */
   readonly storyId: string;
   readonly epicId: string;
@@ -169,13 +176,95 @@ export interface PlanFilterOptions {
   readonly layers: readonly string[];
 }
 
-/** The filter query parameters of the two reads and the estimate edit. All optional. */
+/** The filter query parameters of the two reads and the three writes. All optional. */
 export interface PlanFilterQuery {
   readonly q?: string;
   readonly assignee?: string;
   readonly layer?: string;
   readonly status?: PlanTaskStatus;
 }
+
+/** One pin set, moved or removed by the version's pin change. A null member is "no pin". */
+export interface TaskPinChange {
+  readonly taskId: string;
+  readonly fromMemberId: string | null;
+  readonly fromMemberName: string | null;
+  readonly toMemberId: string | null;
+  readonly toMemberName: string | null;
+}
+
+/** An explanation of one task. `memberId` is null for a task nobody got. */
+export interface AllocationExplanation {
+  readonly taskId: string;
+  readonly memberId: string | null;
+  readonly memberName: string | null;
+  readonly text: string;
+}
+
+/** A task the matcher suggests giving, whole, to one person. `memberName` is null for a deleted member. */
+export interface SuggestedPin {
+  readonly taskId: string;
+  readonly memberId: string;
+  readonly memberName: string | null;
+}
+
+/** One person's hours before and after a suggestion. */
+export interface MemberHoursChange {
+  readonly memberId: string;
+  readonly memberName: string | null;
+  readonly fromHours: number;
+  readonly toHours: number;
+}
+
+/** A task the suggestion does not pin whose person changes; `memberName` is null for a former member. */
+export interface MovedTask {
+  readonly taskId: string;
+  readonly memberId: string;
+  readonly memberName: string | null;
+}
+
+/** A suggestion C# proved fits capacity and skills. `suggestionId` is "SG1", "SG2", and so on. */
+export interface AllocationSuggestion {
+  readonly suggestionId: string;
+  readonly reason: string;
+  readonly pins: readonly SuggestedPin[];
+  readonly hoursChanges: readonly MemberHoursChange[];
+  readonly newlyAssignedTaskIds: readonly string[];
+  readonly movedTasks: readonly MovedTask[];
+}
+
+/** Why C# refused a suggestion. */
+export type RejectionReason =
+  | 'UnknownTask'
+  | 'UnknownMember'
+  | 'MemberNotQualified'
+  | 'ExceedsAvailableHours'
+  | 'WouldUnassignOtherTask'
+  | 'ConflictsWithUserPin'
+  | 'NoChange';
+
+/** A suggestion that failed the check. `affectedTaskId` is the task that failed; null for `NoChange`. */
+export interface RejectedSuggestion {
+  readonly reason: string;
+  readonly rejectionReason: RejectionReason;
+  readonly affectedTaskId: string | null;
+  readonly pins: readonly SuggestedPin[];
+}
+
+/** `PlanCommentaryResponse`: whole-plan, never filtered. Explanations exist only when `Ready`. */
+export interface PlanCommentary {
+  readonly versionId: string;
+  readonly status: 'NotRequested' | 'Ready';
+  readonly explanations: readonly AllocationExplanation[];
+  readonly suggestions: readonly AllocationSuggestion[];
+  readonly rejected: readonly RejectedSuggestion[];
+}
+
+/** What the commentary region of the shown version is doing. */
+export type CommentaryViewState = 'idle' | 'loading' | 'ready' | 'unavailable';
+
+/** Why commentary is unavailable: no model is configured (retrying cannot help) or the request failed. */
+export type CommentaryUnavailableReason = 'NotConfigured' | 'Failed';
 
 /** `PlanVersionResponse`: every number in it was computed by the API, none by the UI. */
 export interface PlanVersion {
@@ -187,6 +276,10 @@ export interface PlanVersion {
   readonly basedOnVersionId: string | null;
   readonly basedOnVersionNumber: number | null;
   readonly estimateChange: EstimateChange | null;
+  /** The pin changes that made this version, or null when it was made by something else. */
+  readonly pinChanges: readonly TaskPinChange[] | null;
+  /** The suggestion this version applied ("SG1"), or null. */
+  readonly appliedSuggestionId: string | null;
   readonly policy: AllocationPolicy;
   readonly tasks: readonly PlanTask[];
   readonly members: readonly MemberUtilisation[];
@@ -195,10 +288,18 @@ export interface PlanVersion {
   readonly filter: PlanFilter;
   readonly filterOptions: PlanFilterOptions;
   readonly charts: PlanCharts;
+  /** The version's own stored commentary: `NotRequested` until `POST commentary` has succeeded. */
+  readonly commentary: PlanCommentary;
 }
 
 /** `EstimateChangeRequest`: the body of POST estimate-changes. */
 export interface EstimateChangeRequest {
   readonly taskId: string;
   readonly estimatedHours: number;
+}
+
+/** `PinChangeRequest`: the body of POST pin-changes. A null `memberId` unpins; a new member repins. */
+export interface PinChangeRequest {
+  readonly taskId: string;
+  readonly memberId: string | null;
 }

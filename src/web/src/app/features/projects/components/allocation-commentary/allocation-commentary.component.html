@@ -1,0 +1,169 @@
+@if (layout() === 'row') {
+  <button #rowButton type="button" class="row-button" (click)="openRequested.emit()">
+    <span>{{ headingText() }}</span>
+    <rm-icon name="chevron-right" />
+  </button>
+} @else {
+  <section
+    #sheetSection
+    class="region"
+    [class.sheet]="layout() === 'sheet'"
+    [attr.aria-labelledby]="layout() === 'region' ? headingId : null"
+    [attr.aria-label]="layout() === 'sheet' ? 'Suggestions' : null"
+    [attr.tabindex]="layout() === 'sheet' ? -1 : null"
+  >
+    @if (layout() === 'region') {
+      <h3 class="heading" [id]="headingId">
+        <button
+          #disclosure
+          type="button"
+          class="disclosure"
+          [attr.aria-expanded]="expanded()"
+          [attr.aria-controls]="bodyId"
+          (click)="expandedChange.emit(!expanded())"
+        >
+          <rm-icon [name]="expanded() ? 'chevron' : 'chevron-right'" />
+          {{ headingText() }}
+        </button>
+      </h3>
+    }
+    <div class="body" [id]="bodyId" [hidden]="!isBodyShown()">
+      @switch (viewState()) {
+        @case ('ready') {
+          <p class="muted">
+            {{ intro }}
+            @if (filtersOn()) {
+              {{ filterSentence }}
+            }
+          </p>
+          @if (confirmation(); as line) {
+            <p class="confirmation">{{ line }}</p>
+          }
+          @if (hasSuggestions()) {
+            <ul class="suggestions" role="list">
+              @for (suggestion of suggestions(); track suggestion.id) {
+                <li class="suggestion">
+                  <span class="id">{{ suggestion.id }}</span>
+                  <div class="text">
+                    <p class="reason" [id]="bodyId + '-' + suggestion.id">
+                      {{ suggestion.reason }}
+                    </p>
+                    <dl class="lines">
+                      @for (change of suggestion.changes; track $index) {
+                        <dt>Change</dt>
+                        <dd>
+                          <span aria-hidden="true">{{ change.text }}</span>
+                          <span class="visually-hidden">{{ change.spoken }}</span>
+                        </dd>
+                      }
+                      @if (suggestion.hours; as hours) {
+                        <dt>Hours</dt>
+                        <dd>
+                          <span aria-hidden="true">{{ hours.text }}</span>
+                          <span class="visually-hidden">{{ hours.spoken }}</span>
+                        </dd>
+                      }
+                      @if (suggestion.assigns; as assigns) {
+                        <dt>Assigns</dt>
+                        <dd>{{ assigns }}</dd>
+                      }
+                      @if (suggestion.moves; as moves) {
+                        <dt>Moves</dt>
+                        <dd>
+                          <span aria-hidden="true">{{ moves.text }}</span>
+                          <span class="visually-hidden">{{ moves.spoken }}</span>
+                        </dd>
+                      }
+                    </dl>
+                    @if (errorFor(suggestion.id); as message) {
+                      <p class="error" role="alert">{{ message }}</p>
+                    }
+                  </div>
+                  <button
+                    rmButton
+                    type="button"
+                    variant="secondary"
+                    class="apply"
+                    busyLabel="Applying…"
+                    [attr.aria-label]="'Apply suggestion ' + suggestion.id"
+                    [attr.aria-describedby]="bodyId + '-' + suggestion.id"
+                    [busy]="applyingId() === suggestion.id"
+                    [unavailable]="writeInFlight()"
+                    (click)="applyRequested.emit(suggestion.id)"
+                  >
+                    Apply
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else if (hasRejected()) {
+            <p>No suggestion passed the capacity and skill checks.</p>
+          } @else {
+            <p>
+              No suggestions. The Resource Matcher found no change that fits better. Open a task to
+              read why it went to whom.
+            </p>
+          }
+          @if (hasRejected()) {
+            <div class="rejected">
+              <h4 class="heading">
+                <button
+                  type="button"
+                  class="disclosure"
+                  [attr.aria-expanded]="rejectedExpanded()"
+                  [attr.aria-controls]="rejectedId"
+                  (click)="rejectedExpandedChange.emit(!rejectedExpanded())"
+                >
+                  <rm-icon [name]="rejectedExpanded() ? 'chevron' : 'chevron-right'" />
+                  Rejected suggestions ({{ rejected().length }})
+                </button>
+              </h4>
+              <ul class="suggestions" role="list" [id]="rejectedId" [hidden]="!rejectedExpanded()">
+                @for (item of rejected(); track $index) {
+                  <li class="refused">
+                    <p class="refusal">{{ item.refusal }}</p>
+                    <dl class="lines">
+                      @for (change of item.changes; track $index) {
+                        <dt>Change</dt>
+                        <dd>
+                          <span aria-hidden="true">{{ change.text }}</span>
+                          <span class="visually-hidden">{{ change.spoken }}</span>
+                        </dd>
+                      }
+                      <dt>Suggested</dt>
+                      <dd class="muted">“{{ item.suggested }}”</dd>
+                    </dl>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        }
+        @case ('unavailable') {
+          <p class="unavailable">
+            <rm-icon name="warning" />
+            @if (unavailableReason() === 'NotConfigured') {
+              <span>
+                No language model is configured, so there are no explanations or suggestions. The
+                plan is complete without them.
+              </span>
+            } @else {
+              <span>
+                Explanations and suggestions are unavailable right now. The plan is complete without
+                them.
+              </span>
+            }
+          </p>
+          @if (unavailableReason() !== 'NotConfigured') {
+            <button rmButton type="button" variant="secondary" (click)="retryRequested.emit()">
+              Try again
+            </button>
+          }
+        }
+        @default {
+          <rm-processing-status kind="running" label="Writing explanations and suggestions…" />
+        }
+      }
+    </div>
+  </section>
+}

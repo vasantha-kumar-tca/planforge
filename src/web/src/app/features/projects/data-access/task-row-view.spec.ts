@@ -96,6 +96,10 @@ describe('toTaskRows status and assignee', () => {
 
     expect(row.chip).toBeNull();
     expect(row.moreLabel).toBe('More actions for T1 Set up the database');
-    expect(row.menu.map((item) => item.label)).toEqual(['Open details', 'Edit estimate']);
+    expect(row.menu.map((item) => item.label)).toEqual([
+      'Open details',
+      'Edit estimate',
+      'Pin to a person…',
+    ]);
   });
 });

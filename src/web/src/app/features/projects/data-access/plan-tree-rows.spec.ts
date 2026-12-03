@@ -121,7 +121,7 @@ describe('toTreeRows', () => {
     expect(task?.kind).toBe('task');
     expect(task?.expandable).toBe(false);
     expect(task?.task?.taskId).toBe('T2');
-    expect(task?.menu.map((item) => item.id)).toEqual(['open', 'edit']);
+    expect(task?.menu.map((item) => item.id)).toEqual(['open', 'edit', 'pin']);
   });
 
   it('gives an epic or story row a menu without an edit and no task', () => {

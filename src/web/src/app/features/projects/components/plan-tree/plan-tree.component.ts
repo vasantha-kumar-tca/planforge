@@ -68,6 +68,10 @@ export class PlanTreeComponent {
   readonly editStarted = output<string>();
   readonly editCancelled = output();
   readonly estimateSaved = output<EstimateChangeRequest>();
+  /** More › Pin to a person… or Change pin…: the task ID. */
+  readonly pinRequested = output<string>();
+  /** More › Unpin: the task ID. */
+  readonly unpinRequested = output<string>();
 
   /** The row that was last focused; it holds the one tab stop. */
   private readonly activeKey = signal<string | null>(null);
@@ -106,6 +110,19 @@ export class PlanTreeComponent {
     });
   }
 
+  /** Moves keyboard focus to the More button of a task, or to its row when the actions are not shown. */
+  focusMoreButton(taskId: string): void {
+    this.afterRender(() => {
+      const row = this.host.nativeElement.querySelector<HTMLElement>(selectorOf(taskId));
+      const button = row?.querySelector<HTMLElement>('rm-overflow-menu button');
+      if (button?.checkVisibility() === true) {
+        button.focus();
+      } else {
+        row?.focus();
+      }
+    });
+  }
+
   /** Moves keyboard focus back to the hours field, where its message is read. */
   focusHoursField(): void {
     this.afterRender(() => {
@@ -118,6 +135,10 @@ export class PlanTreeComponent {
       this.detailsRequested.emit(key);
     } else if (id === 'edit') {
       this.editStarted.emit(key);
+    } else if (id === 'pin') {
+      this.pinRequested.emit(key);
+    } else if (id === 'unpin') {
+      this.unpinRequested.emit(key);
     }
   }
 

@@ -34,7 +34,9 @@ describe('TaskDetailsComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('h3')?.textContent).toBe(
       'T2 Build the API',
     );
-    expect(facts(fixture)).toEqual(
+    const listed = facts(fixture);
+    listed.delete('Pinned to');
+    expect(listed).toEqual(
       new Map([
         ['Layer', 'Backend'],
         ['Skill', 'C#, Level 3+'],
@@ -43,6 +45,10 @@ describe('TaskDetailsComponent', () => {
         ['Depends on', 'T1 Set up the database'],
       ]),
     );
+  });
+
+  it('says a task is not pinned, and explains what a pin does', async () => {
+    expect(facts(await render(1)).get('Pinned to')).toContain('Not pinned');
   });
 
   it('says that a task without dependencies depends on none', async () => {

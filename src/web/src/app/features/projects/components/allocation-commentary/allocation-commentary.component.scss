@@ -1,0 +1,150 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.region {
+  padding-bottom: var(--space-3);
+  border-bottom: var(--size-border) solid var(--color-divider);
+
+  &.sheet {
+    padding: 0;
+    border-bottom: 0;
+  }
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.disclosure,
+.row-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-icon-gap);
+  min-height: var(--size-target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.row-button {
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--size-row-height);
+  font-weight: var(--font-weight-semibold);
+  border-bottom: var(--size-border) solid var(--color-divider);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+
+/* A collapsed body stays in the page, so the disclosure's aria-controls always names an element. */
+.body[hidden] {
+  display: none;
+}
+
+.body p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.confirmation {
+  font-weight: var(--font-weight-semibold);
+}
+
+.suggestions {
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggestion {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: var(--size-border) solid var(--color-border);
+}
+
+.suggestion:first-child {
+  border-top: 0;
+}
+
+.id {
+  color: var(--color-text-muted);
+}
+
+.refused {
+  padding: var(--space-3) 0;
+  border-top: var(--size-border) solid var(--color-border);
+}
+
+.refusal {
+  font-weight: var(--font-weight-semibold);
+}
+
+.lines {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+  font-variant-numeric: var(--font-numeric);
+
+  dt {
+    color: var(--color-text-muted);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.error {
+  margin: var(--space-2) 0 0;
+  color: var(--color-danger);
+}
+
+.unavailable {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-icon-gap);
+  color: var(--color-text-muted);
+}
+
+.rejected {
+  align-self: stretch;
+}
+
+.apply {
+  grid-column: 2;
+  justify-self: start;
+}
+
+@media (min-width: bp.$breakpoint-medium) {
+  .suggestion {
+    grid-template-columns: 3rem minmax(0, 64rem) auto;
+  }
+
+  .apply {
+    grid-column: auto;
+    justify-self: auto;
+  }
+}

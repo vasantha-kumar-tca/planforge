@@ -1,4 +1,5 @@
 import { formatCount } from '../../../shared/format/format-count';
+import { type PlanVersion } from '../models/plan.model';
 
 // The words the plan store shows the user. They follow docs/ux/planning-run.md, section 5.8.
 
@@ -18,6 +19,21 @@ export const ESTIMATE_SAVE_FAILED_MESSAGE =
   'Could not save the estimate. Your value is still here. Try again.';
 export const ESTIMATE_INVALID_MESSAGE = 'Enter a valid number of hours.';
 
+export const PIN_CONFLICT_MESSAGE =
+  'The plan changed before your pin was saved. Nothing was changed. The latest version is shown.';
+export const PIN_INVALID_MESSAGE = 'The pin could not be saved.';
+export const PIN_SAVE_FAILED_MESSAGE = 'Could not save the pin. Try again.';
+export const UNPIN_FAILED_MESSAGE = 'Could not unpin the task. Try again.';
+
+export const APPLY_CONFLICT_MESSAGE =
+  'The plan changed before the suggestion was applied. Nothing was changed. The latest version is shown.';
+export const APPLY_UNAVAILABLE_MESSAGE =
+  'This suggestion is no longer available. The latest plan is shown.';
+export const APPLY_FAILED_MESSAGE = 'Could not apply the suggestion. Try again.';
+
+export const COMMENTARY_UNAVAILABLE_ANNOUNCEMENT =
+  'Explanations and suggestions are unavailable. The plan is unchanged.';
+
 export const FILTER_FAILED_MESSAGE = 'Could not apply the filters.';
 export const FILTER_INVALID_MESSAGE = 'These filters are no longer valid, so they were cleared.';
 
@@ -33,4 +49,71 @@ export function estimateSavedAnnouncement(versionNumber: number): string {
 
 export function planLoadedAnnouncement(versionNumber: number): string {
   return `Plan version ${String(versionNumber)} loaded.`;
+}
+
+export function commentaryReadyAnnouncement(suggestionCount: number): string {
+  return suggestionCount === 0
+    ? 'Explanations ready. No suggestions.'
+    : `Explanations ready. ${formatCount(suggestionCount, 'suggestion', 'suggestions')}.`;
+}
+
+export function suggestionAppliedAnnouncement(suggestionId: string, versionNumber: number): string {
+  return `Suggestion ${suggestionId} applied. Now plan version ${String(versionNumber)}. Assignments were recalculated.`;
+}
+
+/** The line in the commentary region after an apply; the tasks it pinned are the ones to unpin to undo it. */
+export function suggestionAppliedConfirmation(
+  suggestionId: string,
+  versionNumber: number,
+  pinnedTaskIds: readonly string[],
+): string {
+  return `Applied suggestion ${suggestionId}. Now plan version ${String(versionNumber)}. To undo, unpin ${pinnedTaskIds.join(', ')}.`;
+}
+
+export function taskUnpinnedAnnouncement(taskId: string, versionNumber: number): string {
+  return `${taskId} unpinned. Now plan version ${String(versionNumber)}. Assignments were recalculated.`;
+}
+
+/** "T2 moved from Asha to Ben" for a repin, "T2 pinned to Ben" otherwise, then the version. */
+export function taskPinnedAnnouncement(
+  taskId: string,
+  toName: string,
+  fromName: string | null,
+  versionNumber: number,
+): string {
+  const what = fromName === null ? `pinned to ${toName}` : `moved from ${fromName} to ${toName}`;
+  return `${taskId} ${what}. Now plan version ${String(versionNumber)}. Assignments were recalculated.`;
+}
+
+/** Added to the pin announcement when the pin left the task without a person. */
+export function pinLeftUnassignedAnnouncement(
+  taskId: string,
+  name: string,
+  reason: 'PinnedMemberNotQualified' | 'PinnedMemberOverCapacity',
+): string {
+  return reason === 'PinnedMemberNotQualified'
+    ? `${taskId} is unassigned: ${name} is not qualified.`
+    : `${taskId} is unassigned: ${name} does not have enough hours.`;
+}
+
+/** The two reasons a pin leaves a task without a person. */
+const PIN_REASONS = ['PinnedMemberNotQualified', 'PinnedMemberOverCapacity'] as const;
+
+/** What a screen reader hears after a pin or unpin saved: the move, the version, and a left-over gap. */
+export function pinSavedAnnouncement(
+  next: PlanVersion,
+  taskId: string,
+  memberId: string | null,
+): string {
+  if (memberId === null) {
+    return taskUnpinnedAnnouncement(taskId, next.number);
+  }
+  const change = next.pinChanges?.find((entry) => entry.taskId === taskId);
+  const task = next.tasks.find((entry) => entry.taskId === taskId);
+  const name = change?.toMemberName ?? task?.pinnedMemberName ?? 'the person';
+  const said = taskPinnedAnnouncement(taskId, name, change?.fromMemberName ?? null, next.number);
+  const reason = PIN_REASONS.find((entry) => entry === task?.unassignedReason);
+  return reason === undefined
+    ? said
+    : `${said} ${pinLeftUnassignedAnnouncement(taskId, name, reason)}`;
 }

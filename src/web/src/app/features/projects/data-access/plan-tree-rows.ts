@@ -46,10 +46,6 @@ export interface TreeRowView {
 export type IsExpanded = (key: string, kind: TreeNodeKind) => boolean;
 
 const NODE_MENU: readonly OverflowMenuItem[] = [{ id: 'open', label: 'Open details' }];
-const TASK_MENU: readonly OverflowMenuItem[] = [
-  { id: 'open', label: 'Open details' },
-  { id: 'edit', label: 'Edit estimate' },
-];
 
 /** "1 skill gap, 2 unassigned": the counts come from the roll-up, this only picks the words. */
 function gapChipOf(rollup: PlanRollup): TaskChipView | null {
@@ -126,7 +122,7 @@ function taskRow(task: TaskRowView, place: Place): TreeRowView {
     chip: task.chip,
     chevronLabel: '',
     moreLabel: task.moreLabel,
-    menu: TASK_MENU,
+    menu: task.menu,
     task,
   };
 }

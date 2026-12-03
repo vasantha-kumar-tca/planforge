@@ -23,7 +23,9 @@ export type IconName =
   | 'nav-skills'
   | 'collapse'
   | 'expand'
-  | 'filter';
+  | 'filter'
+  | 'pin'
+  | 'pin-off';
 
 /**
  * Icons from Lucide (ISC), see THIRD-PARTY-NOTICES.md. Paths copied from Lucide commit

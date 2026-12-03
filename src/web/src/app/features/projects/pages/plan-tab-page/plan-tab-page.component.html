@@ -64,7 +64,29 @@
     </div>
   }
 
-  <div class="body" [attr.aria-busy]="plan.reloading()">
+  @if (showsCommentary()) {
+    <rm-allocation-commentary
+      [layout]="isMediumOrWider() ? 'region' : 'row'"
+      [viewState]="commentary.viewState()"
+      [unavailableReason]="commentary.unavailableReason()"
+      [suggestions]="commentary.suggestionViews()"
+      [rejected]="commentary.rejectedViews()"
+      [applyingId]="plan.applyingId()"
+      [writeInFlight]="plan.saving()"
+      [applyError]="plan.applyError()"
+      [confirmation]="plan.confirmation()"
+      [filtersOn]="plan.isFiltered()"
+      [expanded]="suggestionsExpanded()"
+      [rejectedExpanded]="commentary.rejectedExpanded()"
+      (applyRequested)="applySuggestion($event)"
+      (retryRequested)="retryCommentary()"
+      (expandedChange)="commentary.setSuggestionsExpanded(projectId(), $event)"
+      (rejectedExpandedChange)="commentary.setRejectedExpanded($event)"
+      (openRequested)="openSuggestionsSheet()"
+    />
+  }
+
+  <div class="body" [attr.aria-busy]="plan.reloading() || plan.pinningTaskId() !== null">
     @switch (view()) {
       @case ('loading') {
         <rm-skeleton-rows
@@ -160,6 +182,8 @@
               (editStarted)="plan.startEdit($event)"
               (editCancelled)="plan.cancelEdit()"
               (estimateSaved)="saveEstimate($event)"
+              (pinRequested)="pinFlow.open($event, 'row')"
+              (unpinRequested)="pinFlow.unpin($event, 'row')"
             />
           }
           @if (layout() === 'breakdown') {
@@ -185,6 +209,7 @@
               [task]="selected.task"
               [story]="selected.story"
               [epic]="selected.epic"
+              [commentary]="taskCommentary()"
               (storyRequested)="followLink($event)"
               (epicRequested)="followLink($event)"
             />
@@ -212,7 +237,61 @@
           </button>
         }
       }
+      @if (selection(); as selected) {
+        @if (selected.kind === 'task') {
+          <rm-pin-control
+            rmPanelFooter
+            [pinned]="selected.task.pinned"
+            [unpinning]="pinFlow.unpinningTaskId() === selected.key"
+            [unavailable]="plan.saving()"
+            (pinRequested)="pinFlow.open(selected.key, 'panel')"
+            (unpinRequested)="pinFlow.unpin(selected.key, 'panel')"
+          />
+        }
+      }
     </rm-details-panel>
+  }
+
+  @if (showsCommentary() && !isMediumOrWider()) {
+    <rm-details-panel
+      rmViewPanel
+      heading="Suggestions"
+      [open]="suggestionsSheetOpen()"
+      (closed)="closeSuggestionsSheet()"
+    >
+      <rm-allocation-commentary
+        layout="sheet"
+        [viewState]="commentary.viewState()"
+        [unavailableReason]="commentary.unavailableReason()"
+        [suggestions]="commentary.suggestionViews()"
+        [rejected]="commentary.rejectedViews()"
+        [applyingId]="plan.applyingId()"
+        [writeInFlight]="plan.saving()"
+        [applyError]="plan.applyError()"
+        [confirmation]="plan.confirmation()"
+        [filtersOn]="plan.isFiltered()"
+        [expanded]="suggestionsExpanded()"
+        [rejectedExpanded]="commentary.rejectedExpanded()"
+        (applyRequested)="applySuggestion($event)"
+        (retryRequested)="retryCommentary()"
+        (expandedChange)="commentary.setSuggestionsExpanded(projectId(), $event)"
+        (rejectedExpandedChange)="commentary.setRejectedExpanded($event)"
+        (openRequested)="openSuggestionsSheet()"
+      />
+    </rm-details-panel>
+  }
+
+  @if (pinFlow.dialogTask(); as task) {
+    @if (plan.plan(); as version) {
+      <rm-pin-member-dialog
+        [task]="task"
+        [members]="version.members"
+        [busy]="plan.pinningTaskId() !== null"
+        [error]="plan.pinError()"
+        (pinChosen)="pinFlow.pin($event)"
+        (cancelled)="pinFlow.cancel()"
+      />
+    }
   }
 
   @if (view() === 'plan') {

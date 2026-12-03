@@ -6,7 +6,9 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { Icon } from '../../../../shared/ui/icon/icon';
 import { type NodeLink } from '../../data-access/plan-node-details';
+import { type TaskCommentaryView } from '../../data-access/commentary-view';
 import { type TaskRowView } from '../../data-access/task-row-view';
 
 /**
@@ -15,6 +17,7 @@ import { type TaskRowView } from '../../data-access/task-row-view';
  */
 @Component({
   selector: 'rm-task-details',
+  imports: [Icon],
   templateUrl: './task-details.component.html',
   styleUrl: './task-details.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -24,6 +27,8 @@ export class TaskDetailsComponent {
   /** The story and epic the task sits in, as links; null when the plan no longer lists them. */
   readonly story = input<NodeLink | null>(null);
   readonly epic = input<NodeLink | null>(null);
+  /** The "Why" of this task, from the commentary; null while the page has none to give. */
+  readonly commentary = input<TaskCommentaryView | null>(null);
   readonly storyRequested = output<string>();
   readonly epicRequested = output<string>();
 

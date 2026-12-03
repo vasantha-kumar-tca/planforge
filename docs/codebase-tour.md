@@ -69,6 +69,14 @@ Read in this order. Each entry is one place worth opening, with why.
 - [StoryOwnerSelector.cs](../src/Agents/ReqMapper.Agents/Allocation/StoryOwnerSelector.cs): picks each story's owner in C# after the tasks are allocated (ADR 0040).
 - [CapacityAllocator.cs](../src/Agents/ReqMapper.Agents/Allocation/CapacityAllocator.cs): the allocation rule that assigns each task within the members' available hours.
 - [IPlanAllocator.cs](../src/Agents/ReqMapper.Agents.Abstractions/Allocation/IPlanAllocator.cs): the allocator contract the host calls on demand.
+- [ResourceMatcherStep.cs](../src/Agents/ReqMapper.Agents/Agents/ResourceMatcher/ResourceMatcherStep.cs): the Resource Matcher agent step that explains a plan version's allocation and proposes pin suggestions.
+- [ResourceMatcher prompt](../src/Agents/ReqMapper.Agents/Prompts/ResourceMatcher.md): the instructions the matcher follows; it never does arithmetic.
+- [CheckAllocationAdjustmentTool.cs](../src/Agents/ReqMapper.Agents/Tools/CheckAllocationAdjustmentTool.cs): the tool the matcher calls to ask C# whether a pin would fit before it suggests one.
+- [AllocationSuggestionChecker.cs](../src/Agents/ReqMapper.Agents/Allocation/AllocationSuggestionChecker.cs): re-runs each suggested pin through the allocator and records it as accepted, or rejected with a reason (ADR 0039).
+- [AllocationCommentaryVerifier.cs](../src/Agents/ReqMapper.Agents/Allocation/AllocationCommentaryVerifier.cs): checks in C# that the matcher's commentary names only tasks and members that exist in the plan.
+- [TaskIdNormaliser.cs](../src/Agents/ReqMapper.Agents/Allocation/TaskIdNormaliser.cs): maps the task ids the model writes onto the plan's own ids before they are checked.
+- [AllocationReviewer.cs](../src/Agents/ReqMapper.Agents/Allocation/AllocationReviewer.cs): the facade behind `IAllocationReviewer`; it runs the matcher, then the checks, and returns the reviewed result.
+- [IAllocationReviewer.cs](../src/Agents/ReqMapper.Agents.Abstractions/Allocation/IAllocationReviewer.cs): the on-demand review contract the host calls for one plan version; it is outside the planning workflow (ADR 0039).
 - [AllocationPolicy.cs](../src/Agents/ReqMapper.Agents.Abstractions/Planning/AllocationPolicy.cs): the capacity ceiling, minimum split and maximum task hours that the host configures.
 - [PlanningRunStream.cs](../src/Agents/ReqMapper.Agents/Workflow/PlanningRunStream.cs): the stream of progress updates that one planning run produces.
 
@@ -143,7 +151,12 @@ evidence. Read the domain first, then the use cases, then the worker and the end
 - [PlanVersionPresenter.cs](../src/App/ReqMapper.Application/Helpers/Plans/PlanVersionPresenter.cs): builds the plan response, with member names and utilisation computed here.
 - [IPlanVersionRepository.cs](../src/App/ReqMapper.Application.Contracts/Repositories/Plans/IPlanVersionRepository.cs): the persistence port for plan versions.
 - [PlanVersionRepository.cs](../src/App/ReqMapper.Infrastructure/Persistence/Repositories/PlanVersionRepository.cs): saves versions to PostgreSQL; a duplicate number is reported as a conflict, not an error.
-- [PlanVersionEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Plans/PlanVersionEndpoints.cs): the routes that read the latest or a given plan version and post an estimate change.
+- [PlanVersionEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Plans/PlanVersionEndpoints.cs): the routes that read a plan version, post an estimate change, pin a task, apply a matcher suggestion and request matcher commentary.
+- [ReviewPlanVersionHandler.cs](../src/App/ReqMapper.Application/Services/Plans/ReviewPlanVersionHandler.cs): runs the Resource Matcher review for one plan version through `IAllocationReviewer` (ADR 0039).
+- [ChangeTaskPinHandler.cs](../src/App/ReqMapper.Application/Services/Plans/ChangeTaskPinHandler.cs): validates a pin change and saves it as the next plan version.
+- [ApplyAllocationSuggestionHandler.cs](../src/App/ReqMapper.Application/Services/Plans/ApplyAllocationSuggestionHandler.cs): applies one accepted matcher suggestion, only when the user asks for it, as a new plan version.
+- [NextPlanVersionWriter.cs](../src/App/ReqMapper.Application/Helpers/Plans/NextPlanVersionWriter.cs): numbers and saves the next plan version for every change that creates one.
+- [PlanCommentaryBuilder.cs](../src/App/ReqMapper.Application/Helpers/Plans/PlanCommentaryBuilder.cs): builds the commentary response the UI shows, from the review result.
 - [plan-tree component](../src/web/src/app/features/projects/components/plan-tree/plan-tree.component.ts): the epic, story and task tree, with filters applied and the inline estimate editor.
 - [plan-filter-bar component](../src/web/src/app/features/projects/components/plan-filter-bar/plan-filter-bar.component.ts): the filters above the plan tree and charts.
 - [plan-charts component](../src/web/src/app/features/projects/components/plan-charts/plan-charts.component.ts): the charts of the plan's hierarchy, drawn from the series the API returns.
@@ -153,6 +166,13 @@ evidence. Read the domain first, then the use cases, then the worker and the end
 - [plan-summary component](../src/web/src/app/features/projects/components/plan-summary/plan-summary.component.ts): the one-line summary of the plan (tasks, unassigned, hours).
 - [people-table component](../src/web/src/app/features/projects/components/people-table/people-table.component.ts): each member's assigned hours against available hours.
 - [PlanStore](../src/web/src/app/features/projects/data-access/plan.store.ts): the signal store that loads the latest plan and applies estimate changes.
+- [PlanCommentaryStore](../src/web/src/app/features/projects/data-access/plan-commentary.store.ts): the signal store that requests the matcher's commentary and holds its suggestions.
+- [plan-page-focus](../src/web/src/app/features/projects/pages/plan-tab-page/plan-page-focus.ts): decides which part of the plan page has focus after a pin or suggestion action.
+- [plan-pin-flow](../src/web/src/app/features/projects/pages/plan-tab-page/plan-pin-flow.ts): the steps of pinning a task to a member, from choosing the member to saving the pin.
+- [pin-control component](../src/web/src/app/features/projects/components/pin-control/pin-control.component.ts): the control on a task row that shows its pin and opens the pin dialog.
+- [pin-member-dialog component](../src/web/src/app/features/projects/components/pin-member-dialog/pin-member-dialog.component.ts): the dialog where the user picks the member a task is pinned to.
+- [allocation-commentary component](../src/web/src/app/features/projects/components/allocation-commentary/allocation-commentary.component.ts): shows the matcher's explanations and suggestions, each with a button to apply it.
+- Decisions and plans: [ADR 0039](adr/0039-resource-matcher-reviews-each-plan-version-on-demand.md) explains why the matcher reviews each version on demand; the [day 5b matcher suggestions plan](plans/day5b-matcher-suggestions.md) describes the pins and suggestions.
 - [Demo requirements](../samples/requirements/README.md): a synthetic PDF with an implicit Azure mandate on page 2, to try the analyst on.
 - Decisions and plans: [ADR 0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md), [ADR 0032](adr/0032-evidence-cites-the-section-where-the-quote-starts.md), [ADR 0040](adr/0040-plan-hierarchy-checked-in-csharp-with-derived-owners-and-rollups.md), the [plan hierarchy plan](plans/plan-hierarchy.md), the [day 4 workflow analyst plan](plans/day4-workflow-analyst.md), the [day 4 architect checkpoint plan](plans/day4-architect-checkpoint.md) and its [planning run UX spec](ux/planning-run.md).
 

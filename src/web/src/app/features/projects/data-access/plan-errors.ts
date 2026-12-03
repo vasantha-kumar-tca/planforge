@@ -4,12 +4,20 @@ import {
   problemCodeFrom,
   problemFromError,
 } from '../../../core/http/problem-details';
+import { type CommentaryUnavailableReason } from '../models/plan.model';
 import {
+  APPLY_CONFLICT_MESSAGE,
+  APPLY_FAILED_MESSAGE,
+  APPLY_UNAVAILABLE_MESSAGE,
   ESTIMATE_CONFLICT_MESSAGE,
   ESTIMATE_INVALID_MESSAGE,
   ESTIMATE_PROJECT_GONE_MESSAGE,
   ESTIMATE_SAVE_FAILED_MESSAGE,
   ESTIMATE_UNKNOWN_TASK_MESSAGE,
+  PIN_CONFLICT_MESSAGE,
+  PIN_INVALID_MESSAGE,
+  PIN_SAVE_FAILED_MESSAGE,
+  UNPIN_FAILED_MESSAGE,
 } from './plan-messages';
 
 /**
@@ -82,4 +90,89 @@ export function classifyEstimateError(error: unknown): EstimateError {
     }
   }
   return { effect: 'failed', message: ESTIMATE_SAVE_FAILED_MESSAGE, detail: null };
+}
+
+/** The three writes that are not an estimate edit; each has its own words. */
+export type PlanWriteKind = 'pin' | 'unpin' | 'apply';
+
+const CONFLICT_MESSAGE: Readonly<Record<PlanWriteKind, string>> = {
+  pin: PIN_CONFLICT_MESSAGE,
+  unpin: PIN_CONFLICT_MESSAGE,
+  apply: APPLY_CONFLICT_MESSAGE,
+};
+
+const FAILED_MESSAGE: Readonly<Record<PlanWriteKind, string>> = {
+  pin: PIN_SAVE_FAILED_MESSAGE,
+  unpin: UNPIN_FAILED_MESSAGE,
+  apply: APPLY_FAILED_MESSAGE,
+};
+
+function firstValidationMessage(error: HttpErrorResponse): string | null {
+  const problem = problemFromError(error);
+  if (!isValidationProblem(problem)) {
+    return null;
+  }
+  const errors: Partial<Record<string, string[]>> = problem.errors;
+  return Object.values(errors).at(0)?.at(0) ?? null;
+}
+
+function pinBadRequestOf(error: HttpErrorResponse): EstimateError {
+  const detail = problemFromError(error)?.detail ?? null;
+  if (problemCodeFrom(error) === 'Plans.UnknownTask') {
+    return { effect: 'reload', message: ESTIMATE_UNKNOWN_TASK_MESSAGE, detail };
+  }
+  return {
+    effect: 'invalid',
+    message: firstValidationMessage(error) ?? detail ?? PIN_INVALID_MESSAGE,
+    detail: null,
+  };
+}
+
+/**
+ * What the Plan tab does after a failed pin, unpin or apply. 400: `invalid` with the API's message
+ * (an unknown task is `reload`); 409 and 404 `Plans.VersionNotFound`: `reload` with the words of the
+ * write; 404 `Plans.SuggestionNotFound`: `reload`, the suggestion is gone; any other 404: the project
+ * is `gone`; anything else `failed`.
+ */
+export function classifyPlanWriteError(error: unknown, kind: PlanWriteKind): EstimateError {
+  if (!(error instanceof HttpErrorResponse)) {
+    return { effect: 'failed', message: FAILED_MESSAGE[kind], detail: null };
+  }
+  if (error.status === 400) {
+    return pinBadRequestOf(error);
+  }
+  if (error.status === 404 || error.status === 409) {
+    return missingOrConflictOf(error, kind);
+  }
+  return { effect: 'failed', message: FAILED_MESSAGE[kind], detail: null };
+}
+
+function missingOrConflictOf(error: HttpErrorResponse, kind: PlanWriteKind): EstimateError {
+  const code = problemCodeFrom(error);
+  if (error.status === 404 && code === 'Plans.SuggestionNotFound') {
+    return { effect: 'reload', message: APPLY_UNAVAILABLE_MESSAGE, detail: null };
+  }
+  if (error.status === 404 && code !== 'Plans.VersionNotFound') {
+    return { effect: 'gone', message: ESTIMATE_PROJECT_GONE_MESSAGE, detail: null };
+  }
+  const message =
+    error.status === 404 && kind === 'apply' ? APPLY_UNAVAILABLE_MESSAGE : CONFLICT_MESSAGE[kind];
+  return { effect: 'reload', message, detail: null };
+}
+
+/**
+ * Why a commentary request failed. Only `Plans.CommentaryLlmNotConfigured` is "not configured":
+ * retrying cannot help. Every other failure (503 unavailable or invalid, a network error) can be tried again.
+ */
+export function commentaryUnavailableReasonOf(error: unknown): CommentaryUnavailableReason {
+  return error instanceof HttpErrorResponse &&
+    error.status === 503 &&
+    problemCodeFrom(error) === 'Plans.CommentaryLlmNotConfigured'
+    ? 'NotConfigured'
+    : 'Failed';
+}
+
+/** `POST commentary` answers 404 when the version is no longer there. */
+export function isCommentaryVersionGone(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 404;
 }

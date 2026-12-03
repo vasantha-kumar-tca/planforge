@@ -3,11 +3,39 @@ import { type OverflowMenuItem } from '../../../shared/ui/overflow-menu/overflow
 import { type StatusTone } from '../../../shared/ui/status-chip/status-chip';
 import { type PlanTask, type UnassignedReason } from '../models/plan.model';
 
-/** The words for a task nobody could take. The API gives the reason, this gives it a sentence. */
-export const UNASSIGNED_REASON_TEXT: Readonly<Record<UnassignedReason, string>> = {
-  NoQualifiedMember: 'No qualified person in the pool',
-  InsufficientCapacity: 'Not enough available hours',
-};
+/**
+ * The words for a task nobody could take, as the task panel shows them. The API gives the
+ * reason, this gives it a sentence. The pin reasons name the person, so they need the task.
+ */
+export function unassignedReasonText(task: PlanTask, reason: UnassignedReason): string {
+  switch (reason) {
+    case 'NoQualifiedMember':
+      return 'No qualified person in the pool';
+    case 'InsufficientCapacity':
+      return 'Not enough available hours';
+    case 'PinnedMemberNotQualified':
+      return `Pinned to ${pinnedName(task)}, who does not have ${task.skillName} at level ${String(task.minimumProficiency)}+. Pin someone else or unpin the task.`;
+    case 'PinnedMemberOverCapacity':
+      return `Pinned to ${pinnedName(task)}, who does not have enough available hours for the whole task (${String(task.estimatedHours)} h). Pin someone else, unpin, or lower the estimate.`;
+  }
+}
+
+/** The short reason in the People cell: the same as the panel's, except for the pin reasons. */
+function unassignedShortText(task: PlanTask, reason: UnassignedReason): string {
+  switch (reason) {
+    case 'PinnedMemberNotQualified':
+      return `Pinned to ${pinnedName(task)} · not qualified`;
+    case 'PinnedMemberOverCapacity':
+      return `Pinned to ${pinnedName(task)} · not enough hours`;
+    case 'NoQualifiedMember':
+    case 'InsufficientCapacity':
+      return unassignedReasonText(task, reason);
+  }
+}
+
+function pinnedName(task: PlanTask): string {
+  return task.pinnedMemberName ?? FORMER_MEMBER_NAME;
+}
 
 /** The status chip a task row shows, if any. A person nobody has the skill for is a skill gap. */
 export interface TaskChipView {
@@ -18,10 +46,20 @@ export interface TaskChipView {
 const SKILL_GAP_CHIP: TaskChipView = { label: 'Skill gap', tone: 'gap' };
 const UNASSIGNED_CHIP: TaskChipView = { label: 'Unassigned', tone: 'gap' };
 const SPLIT_CHIP: TaskChipView = { label: 'Split', tone: 'neutral' };
+const PINNED_CHIP: TaskChipView = { label: 'Pinned', tone: 'neutral' };
 
-const TASK_MENU: readonly OverflowMenuItem[] = [
+const OPEN_AND_EDIT: readonly OverflowMenuItem[] = [
   { id: 'open', label: 'Open details' },
   { id: 'edit', label: 'Edit estimate' },
+];
+const TASK_MENU: readonly OverflowMenuItem[] = [
+  ...OPEN_AND_EDIT,
+  { id: 'pin', label: 'Pin to a person…' },
+];
+const PINNED_TASK_MENU: readonly OverflowMenuItem[] = [
+  ...OPEN_AND_EDIT,
+  { id: 'pin', label: 'Change pin…' },
+  { id: 'unpin', label: 'Unpin' },
 ];
 
 function chipOf(task: PlanTask): TaskChipView | null {
@@ -30,6 +68,9 @@ function chipOf(task: PlanTask): TaskChipView | null {
   }
   if (task.unassignedReason !== null) {
     return UNASSIGNED_CHIP;
+  }
+  if (task.pinnedMemberId !== null) {
+    return PINNED_CHIP;
   }
   return task.assignments.length > 1 ? SPLIT_CHIP : null;
 }
@@ -58,6 +99,12 @@ export interface TaskRowView {
   /** Who does the task, or why nobody does, as one line for the table. */
   readonly assigneeText: string;
   readonly chip: TaskChipView | null;
+  /** Pinned to a person: the People cell and the panel show the pin. */
+  readonly pinned: boolean;
+  /** The pinned person ("Former member" for a deleted one), or null when not pinned. */
+  readonly pinnedTo: string | null;
+  /** Hidden text before the People cell's name, when the pin icon stands for "Pinned to". */
+  readonly pinnedPrefix: string;
   readonly name: string;
   readonly moreLabel: string;
   readonly menu: readonly OverflowMenuItem[];
@@ -88,8 +135,9 @@ function toRow(task: PlanTask, titlesById: ReadonlyMap<string, string>): TaskRow
     memberId: assignment.memberId,
     text: `${assignment.memberName ?? FORMER_MEMBER_NAME} ${String(assignment.hours)} h`,
   }));
-  const unassignedText =
-    task.unassignedReason === null ? null : UNASSIGNED_REASON_TEXT[task.unassignedReason];
+  const reason = task.unassignedReason;
+  const unassignedText = reason === null ? null : unassignedReasonText(task, reason);
+  const pinned = task.pinnedMemberId !== null;
   return {
     taskId: task.taskId,
     storyId: task.storyId,
@@ -104,11 +152,17 @@ function toRow(task: PlanTask, titlesById: ReadonlyMap<string, string>): TaskRow
     assignments,
     isSplit: task.assignments.length > 1,
     unassignedText,
-    assigneeText: assigneeTextOf(assignments, unassignedText),
+    assigneeText: assigneeTextOf(
+      assignments,
+      reason === null ? null : unassignedShortText(task, reason),
+    ),
     chip: chipOf(task),
+    pinned,
+    pinnedTo: pinned ? pinnedName(task) : null,
+    pinnedPrefix: pinned && reason === null ? 'Pinned to ' : '',
     name,
     moreLabel: `More actions for ${name}`,
-    menu: TASK_MENU,
+    menu: pinned ? PINNED_TASK_MENU : TASK_MENU,
     editLabel: `Edit estimate for ${name}`,
     saveLabel: `Save estimate for ${task.taskId}`,
     cancelLabel: `Cancel editing ${task.taskId}`,

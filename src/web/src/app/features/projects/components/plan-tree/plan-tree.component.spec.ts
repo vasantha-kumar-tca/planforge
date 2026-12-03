@@ -247,7 +247,7 @@ describe('PlanTreeComponent', () => {
       expect(row('S1.1').querySelector('[data-edit]')).toBeNull();
     });
 
-    it('offers Open details and Edit estimate in the menu of a task', async () => {
+    it('offers Open details, Edit estimate and Pin to a person in the menu of a task', async () => {
       await render();
 
       inRow('T1', 'rm-overflow-menu button', HTMLButtonElement).click();
@@ -256,7 +256,7 @@ describe('PlanTreeComponent', () => {
       const items = Array.from(root.querySelectorAll('[role="menuitem"]')).map((item) =>
         item.textContent.trim(),
       );
-      expect(items).toEqual(['Open details', 'Edit estimate']);
+      expect(items).toEqual(['Open details', 'Edit estimate', 'Pin to a person…']);
     });
 
     it('makes the pencil unavailable while an estimate is saving', async () => {

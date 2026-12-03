@@ -1,5 +1,7 @@
 import {
+  type AllocationSuggestion,
   type MemberUtilisation,
+  type PlanCommentary,
   type PlanTask,
   type PlanVersion,
   type TaskAssignment,
@@ -27,9 +29,55 @@ export function planTask(overrides: Partial<PlanTask> = {}): PlanTask {
     dependsOn: [],
     assignments: [taskAssignment()],
     unassignedReason: null,
+    pinnedMemberId: null,
+    pinnedMemberName: null,
     storyId: 'S1.1',
     epicId: 'E1',
     status: 'Assigned',
+    ...overrides,
+  };
+}
+
+/** The commentary of a version nobody has asked for yet. */
+export function notRequestedCommentary(versionId = VERSION_ID): PlanCommentary {
+  return { versionId, status: 'NotRequested', explanations: [], suggestions: [], rejected: [] };
+}
+
+export function allocationSuggestion(
+  overrides: Partial<AllocationSuggestion> = {},
+): AllocationSuggestion {
+  return {
+    suggestionId: 'SG1',
+    reason: 'Ben can take T1 so Anna has room for T2.',
+    pins: [{ taskId: 'T1', memberId: MEMBER_BEN, memberName: 'Ben Cole' }],
+    hoursChanges: [
+      { memberId: MEMBER_ANNA, memberName: 'Anna Berg', fromHours: 36, toHours: 20 },
+      { memberId: MEMBER_BEN, memberName: 'Ben Cole', fromHours: 8, toHours: 24 },
+    ],
+    newlyAssignedTaskIds: ['T3'],
+    movedTasks: [],
+    ...overrides,
+  };
+}
+
+/** Ready commentary of `planVersion()`: two explanations, one suggestion, one rejected. */
+export function readyCommentary(overrides: Partial<PlanCommentary> = {}): PlanCommentary {
+  return {
+    versionId: VERSION_ID,
+    status: 'Ready',
+    explanations: [
+      { taskId: 'T1', memberId: MEMBER_ANNA, memberName: 'Anna Berg', text: 'Anna knows SQL.' },
+      { taskId: 'T3', memberId: null, memberName: null, text: 'Nobody has Angular.' },
+    ],
+    suggestions: [allocationSuggestion()],
+    rejected: [
+      {
+        reason: 'Ben could take T2 to free Anna.',
+        rejectionReason: 'MemberNotQualified',
+        affectedTaskId: 'T2',
+        pins: [{ taskId: 'T2', memberId: MEMBER_BEN, memberName: 'Ben Cole' }],
+      },
+    ],
     ...overrides,
   };
 }
@@ -61,6 +109,8 @@ export function planVersion(overrides: Partial<PlanVersion> = {}): PlanVersion {
     basedOnVersionId: null,
     basedOnVersionNumber: null,
     estimateChange: null,
+    pinChanges: null,
+    appliedSuggestionId: null,
     policy: { capacityCeiling: 0.9, minimumSplitHours: 4, maxTaskHours: 80 },
     tasks: [
       planTask(),
@@ -102,6 +152,7 @@ export function planVersion(overrides: Partial<PlanVersion> = {}): PlanVersion {
       }),
     ],
     ...planHierarchy(),
+    commentary: notRequestedCommentary(),
     ...overrides,
   };
 }

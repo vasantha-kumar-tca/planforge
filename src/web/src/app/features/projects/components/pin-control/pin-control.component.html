@@ -1,0 +1,22 @@
+<button
+  rmButton
+  type="button"
+  variant="secondary"
+  [unavailable]="unavailable()"
+  (click)="pinRequested.emit()"
+>
+  {{ pinned() ? 'Change pin' : 'Pin to a person' }}
+</button>
+@if (pinned()) {
+  <button
+    rmButton
+    type="button"
+    variant="secondary"
+    busyLabel="Unpinning…"
+    [busy]="unpinning()"
+    [unavailable]="unavailable()"
+    (click)="unpinRequested.emit()"
+  >
+    Unpin
+  </button>
+}

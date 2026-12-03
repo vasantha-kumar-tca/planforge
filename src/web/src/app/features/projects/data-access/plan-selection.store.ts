@@ -1,7 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { PlanCommentaryStore } from './plan-commentary.store';
 import { PlanStore } from './plan.store';
 import { PlanTreeStore } from './plan-tree.store';
 import { panelHeadingOf, selectionOf } from './plan-selection';
+import { toTaskCommentary, type TaskCommentaryView } from './commentary-view';
 import { type TaskRowView, toTaskRows } from './task-row-view';
 
 /**
@@ -11,6 +13,7 @@ import { type TaskRowView, toTaskRows } from './task-row-view';
 @Injectable()
 export class PlanSelectionStore {
   private readonly plan = inject(PlanStore);
+  private readonly commentary = inject(PlanCommentaryStore);
   private readonly tree = inject(PlanTreeStore);
   private readonly key = signal<string | null>(null);
 
@@ -25,6 +28,13 @@ export class PlanSelectionStore {
   readonly selection = computed(() =>
     selectionOf(this.key(), this.taskRows(), this.tree.storiesById(), this.tree.epicsById()),
   );
+  /** The "Why" of the open task; null when no task is open. */
+  readonly taskCommentary = computed<TaskCommentaryView | null>(() => {
+    const selection = this.selection();
+    return selection?.kind === 'task'
+      ? toTaskCommentary(selection.key, this.commentary.viewState(), this.commentary.commentary())
+      : null;
+  });
   readonly panelHeading = computed(() => panelHeadingOf(this.selection()));
 
   /** The task row for a task id, as the panel shows it. */

@@ -226,3 +226,10 @@ tbody td {
     display: none;
   }
 }
+
+.pin {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-right: var(--space-1);
+  color: var(--color-text-muted);
+}

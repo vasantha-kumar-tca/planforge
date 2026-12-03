@@ -67,7 +67,13 @@
           </span>
         </th>
         <td role="gridcell" class="layer">{{ row.layer }}</td>
-        <td role="gridcell" class="people">{{ row.people }}</td>
+        <td role="gridcell" class="people">
+          @if (row.task?.pinned) {
+            <span class="pin"><rm-icon name="pin" /></span>
+            <span class="visually-hidden">{{ row.task?.pinnedPrefix }}</span>
+          }
+          {{ row.people }}
+        </td>
         <td role="gridcell" class="tasks numeric">{{ row.taskCount }}</td>
         <td role="gridcell" class="hours-cell numeric">
           @if (row.task; as task) {
