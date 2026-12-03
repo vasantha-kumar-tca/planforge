@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using ReqMapper.Agents.Agents.RequirementsAnalyst;
+using ReqMapper.Agents.Agents.ResourceMatcher;
 using ReqMapper.Agents.Agents.SkillAliasSuggester;
 using ReqMapper.Agents.Agents.SolutionArchitect;
 using ReqMapper.Agents.Agents.TaskDecomposer;
@@ -15,10 +16,14 @@ namespace ReqMapper.Agents;
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     RespectNullableAnnotations = true)]
 [JsonSerializable(typeof(AliasProposal))]
+[JsonSerializable(typeof(AllocationCommentary))]
 [JsonSerializable(typeof(ArchitectDigest))]
 [JsonSerializable(typeof(BlueprintProposal))]
 [JsonSerializable(typeof(ChunkAnalysis))]
 [JsonSerializable(typeof(DecomposerBlueprint))]
+[JsonSerializable(typeof(MatcherAllocation))]
+[JsonSerializable(typeof(MatcherMember[]), TypeInfoPropertyName = "MatcherMemberArray")]
+[JsonSerializable(typeof(MatcherPlan))]
 [JsonSerializable(typeof(PlanHierarchyProposal))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(string[]))]

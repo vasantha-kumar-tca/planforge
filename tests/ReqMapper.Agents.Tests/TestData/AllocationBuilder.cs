@@ -29,5 +29,5 @@ internal static class AllocationBuilder
     public static PoolAvailability Pool(IReadOnlyList<ConfirmedAliasGroup> groups, params MemberAvailability[] members) => new(members, groups);
 
     public static AllocationRequest Request(PoolAvailability pool, params PlanTask[] tasks) =>
-        new(tasks, pool, Policy, Weeks);
+        new(tasks, pool, Policy, Weeks, []);
 }

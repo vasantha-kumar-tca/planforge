@@ -8,8 +8,10 @@ namespace ReqMapper.Agents.Abstractions.Allocation;
 /// <param name="Pool">The members and their availability.</param>
 /// <param name="Policy">The limits to respect.</param>
 /// <param name="ProjectWeeks">The project length in weeks.</param>
+/// <param name="Pins">Tasks to give whole to a named member, at most one pin per task. Empty when nothing is pinned.</param>
 public sealed record AllocationRequest(
     IReadOnlyList<PlanTask> Tasks,
     PoolAvailability Pool,
     AllocationPolicy Policy,
-    int ProjectWeeks);
+    int ProjectWeeks,
+    IReadOnlyList<TaskPin> Pins);

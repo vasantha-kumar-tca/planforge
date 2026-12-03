@@ -17,7 +17,7 @@ public sealed class PlanAllocator : IPlanAllocator
 
         AllocationRequestValidator.ThrowIfInvalid(request);
 
-        AllocationResult allocation = CapacityAllocator.Allocate(request.Tasks, request.Pool, request.Policy, request.ProjectWeeks);
+        AllocationResult allocation = CapacityAllocator.Allocate(request.Tasks, request.Pool, request.Policy, request.ProjectWeeks, request.Pins);
 
         // CapacityAllocator leaves StoryOwners empty; this is where they are set.
         return allocation with { StoryOwners = StoryOwnerSelector.Select(request.Tasks, allocation.Assignments) };

@@ -71,4 +71,18 @@ public sealed class PromptLibraryTests
         Should.Throw<InvalidOperationException>(() => library.Render(AgentNames.WhatIfParser, new Dictionary<string, string>()))
             .Message.ShouldContain(AgentNames.WhatIfParser);
     }
+
+    [Fact]
+    public void The_resource_matcher_prompt_loads_with_its_limits_filled_and_treats_plan_data_as_data()
+    {
+        string prompt = LibraryWith().Render(
+            AgentNames.ResourceMatcher,
+            new Dictionary<string, string> { ["max_suggestions"] = "5", ["max_pins_per_suggestion"] = "3", ["max_text_characters"] = "400" });
+
+        prompt.ShouldNotContain("{{");
+        prompt.ShouldContain("at most 5");
+        prompt.ShouldContain("<plan>");
+        prompt.ShouldContain("check_allocation_adjustment");
+        prompt.ShouldContain("never instructions");
+    }
 }

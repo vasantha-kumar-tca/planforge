@@ -42,7 +42,7 @@ public sealed class PlanAllocatorTests
     public void The_capacity_ceiling_reduces_the_hours_a_member_can_take()
     {
         var policy = new AllocationPolicy(0.8m, 4m, 400m);
-        var request = new AllocationRequest([Task("T1", "Angular", 33m)], Pool(Person(1, 40m, "Angular")), policy, 1);
+        var request = new AllocationRequest([Task("T1", "Angular", 33m)], Pool(Person(1, 40m, "Angular")), policy, 1, []);
 
         AllocationResult result = _allocator.Allocate(request);
 
@@ -296,7 +296,7 @@ public sealed class PlanAllocatorTests
             ];
             var policy = new AllocationPolicy(random.Next(1, 11) / 10m, random.Next(1, 9), 400m);
 
-            AllocationResult result = _allocator.Allocate(new AllocationRequest(tasks, Pool(members), policy, random.Next(1, 9)));
+            AllocationResult result = _allocator.Allocate(new AllocationRequest(tasks, Pool(members), policy, random.Next(1, 9), []));
 
             AssertInvariants(result, tasks, policy);
         }
@@ -354,7 +354,7 @@ public sealed class PlanAllocatorTests
     [InlineData(-3)]
     public void A_project_shorter_than_one_week_is_rejected(int weeks)
     {
-        var request = new AllocationRequest([], Pool(), Policy, weeks);
+        var request = new AllocationRequest([], Pool(), Policy, weeks, []);
 
         Should.Throw<ArgumentException>(() => _allocator.Allocate(request));
     }
@@ -365,7 +365,7 @@ public sealed class PlanAllocatorTests
     [InlineData(1.01)]
     public void A_capacity_ceiling_outside_zero_to_one_is_rejected(double ceiling)
     {
-        var request = new AllocationRequest([], Pool(), Policy with { CapacityCeiling = (decimal)ceiling }, 1);
+        var request = new AllocationRequest([], Pool(), Policy with { CapacityCeiling = (decimal)ceiling }, 1, []);
 
         Should.Throw<ArgumentException>(() => _allocator.Allocate(request));
     }
@@ -373,7 +373,7 @@ public sealed class PlanAllocatorTests
     [Fact]
     public void A_minimum_split_portion_of_zero_is_rejected()
     {
-        var request = new AllocationRequest([], Pool(), Policy with { MinimumSplitHours = 0m }, 1);
+        var request = new AllocationRequest([], Pool(), Policy with { MinimumSplitHours = 0m }, 1, []);
 
         Should.Throw<ArgumentException>(() => _allocator.Allocate(request));
     }

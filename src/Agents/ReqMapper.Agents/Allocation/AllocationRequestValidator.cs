@@ -13,10 +13,12 @@ internal static class AllocationRequestValidator
         ArgumentNullException.ThrowIfNull(request.Tasks);
         ArgumentNullException.ThrowIfNull(request.Pool);
         ArgumentNullException.ThrowIfNull(request.Policy);
+        ArgumentNullException.ThrowIfNull(request.Pins);
 
         ThrowIfPolicyInvalid(request.Policy, request.ProjectWeeks);
         ThrowIfTasksInvalid(request.Tasks);
         ThrowIfMembersInvalid(request.Pool.Members);
+        ThrowIfPinsInvalid(request.Pins, request.Tasks, request.Pool.Members);
     }
 
     private static void ThrowIfPolicyInvalid(AllocationPolicy policy, int projectWeeks)
@@ -56,6 +58,31 @@ internal static class AllocationRequestValidator
             if (!seen.Add(task.TaskId))
             {
                 throw new ArgumentException($"Task id '{task.TaskId}' is used more than once.", nameof(tasks));
+            }
+        }
+    }
+
+    private static void ThrowIfPinsInvalid(IReadOnlyList<TaskPin> pins, IReadOnlyList<PlanTask> tasks, IReadOnlyList<MemberAvailability> members)
+    {
+        HashSet<string> taskIds = [.. tasks.Select(task => task.TaskId)];
+        HashSet<MemberId> memberIds = [.. members.Select(member => member.MemberId)];
+        HashSet<string> pinned = new(StringComparer.Ordinal);
+
+        foreach (TaskPin pin in pins)
+        {
+            if (!taskIds.Contains(pin.TaskId))
+            {
+                throw new ArgumentException($"A pin names task {pin.TaskId}, which is not in the plan.", nameof(pins));
+            }
+
+            if (!memberIds.Contains(pin.MemberId))
+            {
+                throw new ArgumentException($"A pin names member {pin.MemberId.Value}, who is not in the pool.", nameof(pins));
+            }
+
+            if (!pinned.Add(pin.TaskId))
+            {
+                throw new ArgumentException($"Task {pin.TaskId} is pinned more than once.", nameof(pins));
             }
         }
     }

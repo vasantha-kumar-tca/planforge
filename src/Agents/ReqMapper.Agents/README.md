@@ -76,6 +76,7 @@ The host calls these; the Application layer never sees Agent Framework types.
 - `ISkillAliasSuggester`: proposes skill alias groups for the user to confirm and returns `AliasSuggestions`.
 - `ISkillHolderCounter`: counts the pool members who hold each skill, with each confirmed alias group counted as one skill.
 - `IPlanAllocator`: assigns tasks to pool members within capacity. It is pure C# with no model call, so the host can call it on demand (for example when a user edits an estimate). It throws `ArgumentException` for an invalid request, for example a task with a blank `StoryId`. After the capacity rule it names the owner of each story (`AllocationResult.StoryOwners`): the member with the most assigned hours in the story, then the one with more of its tasks, then the lowest member id. Owning a story uses no capacity, and a story with no assigned task has no owner.
+- `IAllocationReviewer`: reviews one plan version on demand. The Resource Matcher explains the allocation and suggests pins; C# re-runs every suggestion through the allocator, and only checked suggestions are returned. It is outside the planning workflow (ADR 0039).
 - `IWhatIfParser` (planned): turns a What-If sentence into a structured change set that C# then checks.
 
 ## Options

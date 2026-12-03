@@ -8,6 +8,7 @@ using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.SkillAliases;
 using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Agents.RequirementsAnalyst;
+using ReqMapper.Agents.Agents.ResourceMatcher;
 using ReqMapper.Agents.Agents.SkillAliasSuggester;
 using ReqMapper.Agents.Agents.SolutionArchitect;
 using ReqMapper.Agents.Agents.TaskDecomposer;
@@ -51,6 +52,8 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<RequirementsAnalystStep>();
         services.TryAddSingleton<SolutionArchitectStep>();
         services.TryAddSingleton<TaskDecomposerStep>();
+        services.TryAddSingleton<AllocationSuggestionChecker>();
+        services.TryAddSingleton<ResourceMatcherStep>();
 
         // Scoped: they depend on the host's normaliser and chat clients, whose lifetimes the host chooses.
         services.TryAddScoped<AgentChatClientResolver>();
@@ -63,6 +66,12 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<ISkillNameNormaliser>(),
             provider.GetRequiredService<IOptions<ReqMapperAgentsOptions>>(),
             provider.GetRequiredService<ILogger<SkillAliasSuggester>>()));
+
+        services.TryAddScoped<IAllocationReviewer>(provider => new AllocationReviewer(
+            provider.GetRequiredService<AgentChatClientResolver>(),
+            provider.GetRequiredService<ResourceMatcherStep>(),
+            provider.GetRequiredService<AllocationSuggestionChecker>(),
+            provider.GetRequiredService<ILogger<AllocationReviewer>>()));
 
         AddPlanningWorkflow(services);
 

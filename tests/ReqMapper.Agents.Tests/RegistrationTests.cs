@@ -135,6 +135,15 @@ public sealed class RegistrationTests
     }
 
     [Fact]
+    public void The_allocation_reviewer_is_available_as_its_abstraction_without_any_chat_client()
+    {
+        using ServiceProvider provider = AgentServices.Build();
+        using IServiceScope scope = provider.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<IAllocationReviewer>().ShouldNotBeNull();
+    }
+
+    [Fact]
     public void The_plan_allocator_needs_no_host_registration_and_no_chat_client()
     {
         using ServiceProvider provider = AgentServices.Build();

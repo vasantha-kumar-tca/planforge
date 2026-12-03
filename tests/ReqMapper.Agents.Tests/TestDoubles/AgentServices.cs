@@ -65,9 +65,11 @@ internal static class AgentServices
         return services.BuildServiceProvider();
     }
 
-    public static ServiceProvider Build(IChatClient? defaultClient = null, Action<ReqMapperAgentsOptions>? configure = null)
+    public static ServiceProvider Build(
+        IChatClient? defaultClient = null, Action<ReqMapperAgentsOptions>? configure = null, Action<IServiceCollection>? configureServices = null)
     {
         ServiceCollection services = Host();
+        configureServices?.Invoke(services);
         if (defaultClient is not null)
         {
             services.AddSingleton(defaultClient);

@@ -1,3 +1,4 @@
+using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Matching;
@@ -9,12 +10,13 @@ namespace ReqMapper.Agents.Allocation;
 /// each goes to specialists before multi-skilled members, so those stay free for other work. A task is given whole to
 /// the first candidate with enough hours, or split when it is at least twice the minimum portion. It is all or
 /// nothing: a task that cannot be covered completely consumes no hours and is reported unassigned.
-/// The result does not depend on the order of the input.
+/// Pinned tasks are placed first (see <c>AllocatePinned</c>) and are never split. The result does not depend on the order of the input.
 /// </summary>
 internal static class CapacityAllocator
 {
     /// <summary>Allocates <paramref name="tasks"/> within the capacity of the pool. The input is assumed valid.</summary>
-    public static AllocationResult Allocate(IReadOnlyList<PlanTask> tasks, PoolAvailability pool, AllocationPolicy policy, int projectWeeks)
+    public static AllocationResult Allocate(
+        IReadOnlyList<PlanTask> tasks, PoolAvailability pool, AllocationPolicy policy, int projectWeeks, IReadOnlyList<TaskPin> pins)
     {
         var matcher = new SkillMatcher(pool.AliasGroups);
         Dictionary<MemberId, decimal> available = pool.Members.ToDictionary(
@@ -26,7 +28,10 @@ internal static class CapacityAllocator
         List<Assignment> assignments = [];
         List<UnassignedTask> unassigned = [];
 
-        foreach ((PlanTask task, IReadOnlyList<MemberAvailability> qualified) in InAllocationOrder(tasks, pool.Members, matcher))
+        AllocatePinned(tasks, pins, pool.Members, matcher, free, assignments, unassigned);
+        IReadOnlyList<PlanTask> unpinned = [.. tasks.Where(task => pins.All(pin => pin.TaskId != task.TaskId))];
+
+        foreach ((PlanTask task, IReadOnlyList<MemberAvailability> qualified) in InAllocationOrder(unpinned, pool.Members, matcher))
         {
             List<Assignment>? portions = TryAssign(task, InCandidateOrder(qualified, qualifications, free), free, policy.MinimumSplitHours);
 
@@ -51,6 +56,54 @@ internal static class CapacityAllocator
                 .OrderBy(member => OrdinalKey(member.MemberId), StringComparer.Ordinal)
                 .Select(member => new MemberLoad(member.MemberId, available[member.MemberId], available[member.MemberId] - free[member.MemberId]))],
             []); // Story owners are left empty here; PlanAllocator fills them in.
+    }
+
+    /// <summary>
+    /// Pinned tasks go first, in task id order, whole to their member or not at all, so a pin is never silently
+    /// re-routed. The reason order is: nobody in the pool qualifies, then the pinned member does not, then the hours do not fit.
+    /// </summary>
+    private static void AllocatePinned(
+        IReadOnlyList<PlanTask> tasks,
+        IReadOnlyList<TaskPin> pins,
+        IReadOnlyList<MemberAvailability> members,
+        SkillMatcher matcher,
+        Dictionary<MemberId, decimal> free,
+        List<Assignment> assignments,
+        List<UnassignedTask> unassigned)
+    {
+        Dictionary<string, PlanTask> taskById = tasks.ToDictionary(task => task.TaskId, StringComparer.Ordinal);
+
+        foreach (TaskPin pin in pins.OrderBy(pin => pin.TaskId, StringComparer.Ordinal))
+        {
+            PlanTask task = taskById[pin.TaskId];
+            UnassignedReason? reason = PinProblem(task, pin, members, matcher, free);
+
+            if (reason is { } unassignedReason)
+            {
+                unassigned.Add(new UnassignedTask(task.TaskId, unassignedReason));
+                continue;
+            }
+
+            free[pin.MemberId] -= task.EstimatedHours;
+            assignments.Add(new Assignment(task.TaskId, pin.MemberId, task.EstimatedHours));
+        }
+    }
+
+    private static UnassignedReason? PinProblem(
+        PlanTask task, TaskPin pin, IReadOnlyList<MemberAvailability> members, SkillMatcher matcher, Dictionary<MemberId, decimal> free)
+    {
+        if (!members.Any(member => Holds(matcher, member, task.SkillKey, task.MinimumProficiency)))
+        {
+            return UnassignedReason.NoQualifiedMember;
+        }
+
+        MemberAvailability pinned = members.Single(member => member.MemberId == pin.MemberId);
+        if (!Holds(matcher, pinned, task.SkillKey, task.MinimumProficiency))
+        {
+            return UnassignedReason.PinnedMemberNotQualified;
+        }
+
+        return free[pin.MemberId] < task.EstimatedHours ? UnassignedReason.PinnedMemberOverCapacity : null;
     }
 
     private static Dictionary<MemberId, int> CountQualifications(
