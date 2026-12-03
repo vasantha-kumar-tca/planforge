@@ -74,6 +74,15 @@ describe('AppShell', () => {
       expect(main.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
+    it('is out of the grid flow, so main and the sidebar keep their own cells', async () => {
+      await render('desktop');
+
+      const host = requireElement(root, 'rm-toast-host', HTMLElement);
+
+      expect(getComputedStyle(host).position).toBe('fixed');
+      expect(getComputedStyle(requireElement(root, 'main', HTMLElement)).position).not.toBe('fixed');
+    });
+
     it('shows the toast the service is given, outside main', async () => {
       await render('desktop');
 

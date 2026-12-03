@@ -60,15 +60,19 @@
   background: var(--color-surface);
 }
 
-// The toast host shares the workspace's grid cell, so the toast floats top centre over the sheet and
-// never over the sidebar. Above sticky headers and menus, below the skip link (60).
+// The toast host is out of the grid flow, so it can never take a cell from the sidebar or the
+// workspace. It floats top centre over the workspace, starting right of the sidebar or rail, above
+// sticky headers and menus and below the skip link (60). Only the toast itself takes the pointer.
 .toast-layer {
-  grid-column: 2;
-  grid-row: 1;
+  position: fixed;
+  top: calc(var(--space-3) + var(--space-4));
+  inset-inline: var(--size-sidebar-width) var(--space-3);
   z-index: 50;
-  align-self: start;
-  min-width: 0;
-  margin: calc(var(--space-3) + var(--space-4)) var(--space-3) 0 0;
+  pointer-events: none;
+}
+
+:host(.rail) .toast-layer {
+  inset-inline-start: var(--size-rail-width);
 }
 
 .topbar {
@@ -150,9 +154,8 @@
 
   // Full width below the top bar, so the Menu button stays usable.
   .toast-layer {
-    grid-column: 1;
-    grid-row: 2;
-    margin: var(--space-2);
+    top: calc(var(--size-topbar-height) + var(--space-2));
+    inset-inline: var(--space-2);
   }
 
   .sheet {
