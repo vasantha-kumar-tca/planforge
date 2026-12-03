@@ -1,0 +1,28 @@
+### Plan versions: filters and estimate edits.
+### Start the API (dotnet run --project src/App/ReqMapper.Api), then set the ids below from your own project.
+@host = http://localhost:5080
+@projectId = 00000000-0000-0000-0000-000000000000
+@versionId = 00000000-0000-0000-0000-000000000000
+@memberId = 00000000-0000-0000-0000-000000000000
+
+### The newest plan version, whole plan.
+GET {{host}}/api/projects/{{projectId}}/plan-versions/latest
+
+### Only the tasks that are skill gaps in the Backend layer whose title, story or epic mentions "invoice".
+### q is at most 100 characters; status is Assigned, Unassigned or SkillGap (any case).
+GET {{host}}/api/projects/{{projectId}}/plan-versions/latest?q=invoice&layer=Backend&status=skillGap
+
+### One person's tasks (matches task assignees, not story owners), on a given version.
+GET {{host}}/api/projects/{{projectId}}/plan-versions/{{versionId}}?assignee={{memberId}}
+
+### An unknown status is a 400 ValidationProblem with an error on "status".
+GET {{host}}/api/projects/{{projectId}}/plan-versions/latest?status=Done
+
+### A filtered estimate edit: 201 with the NEW version, shown through the same filter.
+POST {{host}}/api/projects/{{projectId}}/plan-versions/{{versionId}}/estimate-changes?status=skillGap&layer=Backend
+Content-Type: application/json
+
+{
+  "taskId": "T1",
+  "estimatedHours": 30
+}

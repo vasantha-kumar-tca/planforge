@@ -11,16 +11,15 @@ namespace ReqMapper.Application.Helpers.Plans;
 /// <summary>
 /// Turns a stored plan version into its response. Member names are looked up now, not stored, so a renamed member
 /// shows the new name and a deleted one shows none. Every figure comes from the stored allocation; nothing is
-/// recomputed here except the display percentage. The tree and its roll-ups come from <see cref="PlanBreakdownBuilder"/>.
+/// recomputed here except the display percentage. The tree, the charts and the matched count follow the filter;
+/// the tasks, members, totals and filter options always cover the whole plan. The tree and its roll-ups come from <see cref="PlanBreakdownBuilder"/>.
 /// </summary>
 public sealed class PlanVersionPresenter(ITeamMemberRepository members)
 {
-    private const decimal Hundred = 100m;
-    private const int PercentDecimals = 1;
-
-    public async Task<PlanVersionResponse> ViewAsync(StoredPlanVersion stored, CancellationToken cancellationToken)
+    public async Task<PlanVersionResponse> ViewAsync(StoredPlanVersion stored, PlanBreakdownFilter filter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stored);
+        ArgumentNullException.ThrowIfNull(filter);
 
         PlanVersion version = stored.Version;
         PlanContent content = stored.Content;
@@ -29,6 +28,7 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members)
 
         Dictionary<string, PlanStory> stories = content.Stories.ToDictionary(story => story.StoryId);
         List<ClassifiedTask> classified = [.. content.Tasks.Select(task => TaskStatusClassifier.Classify(task, content.Allocation))];
+        List<ClassifiedTask> inScope = PlanTaskMatcher.InScope(content, classified, filter);
 
         return new PlanVersionResponse(
             version.Id.Value,
@@ -45,7 +45,10 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members)
             [.. classified.Select(task => ViewTask(task, stories[task.Task.StoryId].EpicId, names))],
             [.. content.Pool.Members.Select(member => ViewMember(member, content.Allocation, names))],
             Totals(content, classified),
-            PlanBreakdownBuilder.Build(content, classified, PlanBreakdownFilter.None, names));
+            PlanBreakdownBuilder.Build(content, classified, filter, names),
+            ViewFilter(filter, inScope.Count),
+            PlanFilterOptionsBuilder.Build(content, classified, names),
+            PlanChartsBuilder.Build(content, inScope, names));
     }
 
     // A version is always based on the one just before it, so its number says which one that is.
@@ -84,8 +87,11 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members)
             member.LeaveHours,
             available,
             assigned,
-            available > 0m ? Math.Round(assigned / available * Hundred, PercentDecimals) : null);
+            UtilisationPercentage.Of(assigned, available));
     }
+
+    private static PlanFilterResponse ViewFilter(PlanBreakdownFilter filter, int matchedTaskCount) =>
+        new(filter.Text, filter.Assignee, filter.Layer, filter.Status?.ToString(), matchedTaskCount);
 
     private static PlanTotalsResponse Totals(PlanContent content, IReadOnlyList<ClassifiedTask> classified)
     {

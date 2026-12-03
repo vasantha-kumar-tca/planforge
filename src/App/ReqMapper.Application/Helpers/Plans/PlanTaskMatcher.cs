@@ -1,4 +1,5 @@
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Application.Contracts.Models.Plans;
 
 namespace ReqMapper.Application.Helpers.Plans;
 
@@ -25,6 +26,26 @@ public static class PlanTaskMatcher
                 || ContainsText(filter.Text, task.TaskId, task.Title)
                 || ContainsText(filter.Text, story.StoryId, story.Title)
                 || ContainsText(filter.Text, epic.EpicId, epic.Title));
+    }
+
+    /// <summary>The tasks that are in scope of the filter, in the order given.</summary>
+    public static List<ClassifiedTask> InScope(PlanContent content, IReadOnlyList<ClassifiedTask> tasks, PlanBreakdownFilter filter)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(tasks);
+        ArgumentNullException.ThrowIfNull(filter);
+
+        Dictionary<string, PlanStory> stories = content.Stories.ToDictionary(story => story.StoryId);
+        Dictionary<string, PlanEpic> epics = content.Epics.ToDictionary(epic => epic.EpicId);
+
+        return
+        [
+            .. tasks.Where(classified =>
+            {
+                PlanStory story = stories[classified.Task.StoryId];
+                return Matches(classified, story, epics[story.EpicId], filter);
+            }),
+        ];
     }
 
     /// <summary>True when the text is in the id or in the title, ignoring case.</summary>

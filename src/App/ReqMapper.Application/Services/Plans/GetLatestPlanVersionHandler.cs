@@ -18,6 +18,12 @@ public sealed class GetLatestPlanVersionHandler(IPlanVersionRepository plans, Pl
     {
         ArgumentNullException.ThrowIfNull(query);
 
+        Result<PlanBreakdownFilter> filter = PlanFilterRequestValidator.Validate(query.Filter);
+        if (filter.IsFailure)
+        {
+            return Result.Failure<PlanVersionResponse>(filter.Errors);
+        }
+
         // An empty GUID cannot be an ID, and nothing can have it.
         StoredPlanVersion? latest = query.ProjectId == Guid.Empty
             ? null
@@ -25,6 +31,6 @@ public sealed class GetLatestPlanVersionHandler(IPlanVersionRepository plans, Pl
 
         return latest is null
             ? Result.Failure<PlanVersionResponse>(PlanVersionErrors.NoPlanYet)
-            : Result.Success(await presenter.ViewAsync(latest, cancellationToken));
+            : Result.Success(await presenter.ViewAsync(latest, filter.Value, cancellationToken));
     }
 }

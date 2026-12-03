@@ -9,6 +9,9 @@ public static class PlanVersionErrors
     public const string EstimatedHoursProperty = "EstimatedHours";
     public const string TaskIdProperty = "TaskId";
 
+    public const string FilterTextProperty = "Q";
+    public const string FilterStatusProperty = "Status";
+
     public static ResultError NoPlanYet { get; } = new(
         "Plans.NoPlanYet", "This project has no plan yet. Run planning first.", ErrorType.NotFound);
 
@@ -25,6 +28,18 @@ public static class PlanVersionErrors
 
     public static ResultError UnknownTask(string taskId) => new(
         "Plans.UnknownTask", $"This plan has no task '{taskId}'.", ErrorType.BadRequest);
+
+    public static ResultError UnknownTaskStatus(string value) => new(
+        "Plans.UnknownTaskStatus",
+        $"'{value}' is not a task status. Use Assigned, Unassigned or SkillGap.",
+        ErrorType.Validation,
+        FilterStatusProperty);
+
+    public static ResultError FilterTextTooLong(int maxLength) => new(
+        "Plans.FilterTextTooLong",
+        $"Search text can have at most {maxLength} characters.",
+        ErrorType.Validation,
+        FilterTextProperty);
 
     public static ResultError EstimateOutOfRange(decimal maxHours) => new(
         "Plans.EstimateOutOfRange",

@@ -73,6 +73,31 @@ public sealed class ChangeTaskEstimateHandlerTests
     }
 
     [Fact]
+    public async Task The_new_version_is_returned_through_the_filter_of_the_command()
+    {
+        var command = new ChangeTaskEstimateCommand(
+            _stored.Version.ProjectId.Value, _stored.Version.Id.Value, "T1", 30m, new PlanFilterRequest(null, null, null, "Assigned"));
+
+        Result<PlanVersionResponse> result = await _handler.HandleAsync(command, TestContext.Current.CancellationToken);
+
+        result.Value.Filter.ShouldBe(new PlanFilterResponse(null, null, null, "Assigned", 1));
+        result.Value.Epics.ShouldHaveSingleItem().Rollup.EstimatedHours.ShouldBe(30m);
+        result.Value.Totals.TaskCount.ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task An_invalid_filter_is_a_validation_error_and_nothing_is_saved()
+    {
+        var command = new ChangeTaskEstimateCommand(
+            _stored.Version.ProjectId.Value, _stored.Version.Id.Value, "T1", 30m, new PlanFilterRequest(null, null, null, "Done"));
+
+        Result<PlanVersionResponse> result = await _handler.HandleAsync(command, TestContext.Current.CancellationToken);
+
+        result.Errors.ShouldHaveSingleItem().Code.ShouldBe("Plans.UnknownTaskStatus");
+        await _plans.DidNotReceive().TryAddAsync(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Editing_a_task_to_its_current_hours_still_creates_the_next_version_with_equal_from_and_to_hours()
     {
         Result<PlanVersionResponse> result = await ChangeAsync("T1", 20m);
@@ -127,7 +152,7 @@ public sealed class ChangeTaskEstimateHandlerTests
     public async Task A_missing_or_blank_task_id_is_a_validation_error_on_task_id(string? taskId)
     {
         Result<PlanVersionResponse> result = await _handler.HandleAsync(
-            new ChangeTaskEstimateCommand(_stored.Version.ProjectId.Value, _stored.Version.Id.Value, taskId, 5m),
+            new ChangeTaskEstimateCommand(_stored.Version.ProjectId.Value, _stored.Version.Id.Value, taskId, 5m, PlanFilterRequest.None),
             TestContext.Current.CancellationToken);
 
         ResultError error = result.Errors.ShouldHaveSingleItem();
@@ -140,7 +165,7 @@ public sealed class ChangeTaskEstimateHandlerTests
     public async Task An_unknown_version_is_not_found()
     {
         Result<PlanVersionResponse> result = await _handler.HandleAsync(
-            new ChangeTaskEstimateCommand(_stored.Version.ProjectId.Value, Guid.NewGuid(), "T1", 5m),
+            new ChangeTaskEstimateCommand(_stored.Version.ProjectId.Value, Guid.NewGuid(), "T1", 5m, PlanFilterRequest.None),
             TestContext.Current.CancellationToken);
 
         result.Errors.ShouldHaveSingleItem().ShouldBe(PlanVersionErrors.VersionNotFound);
@@ -152,7 +177,7 @@ public sealed class ChangeTaskEstimateHandlerTests
         Guid unknownProjectId = Guid.NewGuid();
 
         Result<PlanVersionResponse> result = await _handler.HandleAsync(
-            new ChangeTaskEstimateCommand(unknownProjectId, _stored.Version.Id.Value, "T1", 5m),
+            new ChangeTaskEstimateCommand(unknownProjectId, _stored.Version.Id.Value, "T1", 5m, PlanFilterRequest.None),
             TestContext.Current.CancellationToken);
 
         result.Errors.ShouldHaveSingleItem().ShouldBe(ProjectErrors.ProjectNotFound);
@@ -181,6 +206,6 @@ public sealed class ChangeTaskEstimateHandlerTests
     }
 
     private Task<Result<PlanVersionResponse>> ChangeAsync(string taskId, decimal hours) => _handler.HandleAsync(
-        new ChangeTaskEstimateCommand(_stored.Version.ProjectId.Value, _stored.Version.Id.Value, taskId, hours),
+        new ChangeTaskEstimateCommand(_stored.Version.ProjectId.Value, _stored.Version.Id.Value, taskId, hours, PlanFilterRequest.None),
         TestContext.Current.CancellationToken);
 }

@@ -18,7 +18,8 @@ namespace ReqMapper.Application.Services.Plans;
 /// edit always gives the same plan, whatever the team looks like by now. A project that does not exist or is
 /// another owner's is ProjectNotFound; an existing project without that version is VersionNotFound. Only the latest version can be edited
 /// (VersionStale otherwise); when two edits race for the same number, the one that saves second gets VersionStale
-/// too. The edited version stays as it was.
+/// too. The edited version stays as it was. The filter only shapes the
+/// answer: the new version is shown through it, and a bad filter is a validation error before anything is saved.
 /// </summary>
 public sealed class ChangeTaskEstimateHandler(
     IProjectRepository projects,
@@ -35,6 +36,12 @@ public sealed class ChangeTaskEstimateHandler(
         if (invalid.Count > 0)
         {
             return Result.Failure<PlanVersionResponse>(invalid);
+        }
+
+        Result<PlanBreakdownFilter> filter = PlanFilterRequestValidator.Validate(command.Filter);
+        if (filter.IsFailure)
+        {
+            return Result.Failure<PlanVersionResponse>(filter.Errors);
         }
 
         // Plan versions go with their project, so a missing project must be told apart from a missing version.
@@ -63,7 +70,7 @@ public sealed class ChangeTaskEstimateHandler(
             return Result.Failure<PlanVersionResponse>(PlanVersionErrors.VersionStale);
         }
 
-        return await SaveNextAsync(stored, change.Value, cancellationToken);
+        return await SaveNextAsync(stored, change.Value, filter.Value, cancellationToken);
     }
 
     private static Result<EstimateChange> Check(ChangeTaskEstimateCommand command, PlanContent content)
@@ -85,7 +92,7 @@ public sealed class ChangeTaskEstimateHandler(
     }
 
     private async Task<Result<PlanVersionResponse>> SaveNextAsync(
-        StoredPlanVersion stored, EstimateChange change, CancellationToken cancellationToken)
+        StoredPlanVersion stored, EstimateChange change, PlanBreakdownFilter filter, CancellationToken cancellationToken)
     {
         PlanContent content = stored.Content;
         List<PlanTask> tasks =
@@ -99,7 +106,7 @@ public sealed class ChangeTaskEstimateHandler(
             content with { Tasks = tasks, Allocation = allocation });
 
         return await plans.TryAddAsync(next.Version, next.Content, cancellationToken)
-            ? Result.Success(await presenter.ViewAsync(next, cancellationToken))
+            ? Result.Success(await presenter.ViewAsync(next, filter, cancellationToken))
             : Result.Failure<PlanVersionResponse>(PlanVersionErrors.VersionStale);
     }
 }

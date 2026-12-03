@@ -18,12 +18,18 @@ public sealed class GetPlanVersionHandler(IPlanVersionRepository plans, PlanVers
     {
         ArgumentNullException.ThrowIfNull(query);
 
+        Result<PlanBreakdownFilter> filter = PlanFilterRequestValidator.Validate(query.Filter);
+        if (filter.IsFailure)
+        {
+            return Result.Failure<PlanVersionResponse>(filter.Errors);
+        }
+
         StoredPlanVersion? stored = query.ProjectId == Guid.Empty || query.VersionId == Guid.Empty
             ? null
             : await plans.FindAsync(new ProjectId(query.ProjectId), new PlanVersionId(query.VersionId), cancellationToken);
 
         return stored is null
             ? Result.Failure<PlanVersionResponse>(PlanVersionErrors.VersionNotFound)
-            : Result.Success(await presenter.ViewAsync(stored, cancellationToken));
+            : Result.Success(await presenter.ViewAsync(stored, filter.Value, cancellationToken));
     }
 }

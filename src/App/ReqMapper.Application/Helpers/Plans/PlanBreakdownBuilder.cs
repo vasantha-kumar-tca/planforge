@@ -23,14 +23,7 @@ public static class PlanBreakdownBuilder
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(names);
 
-        Dictionary<string, PlanStory> stories = content.Stories.ToDictionary(story => story.StoryId);
-        Dictionary<string, PlanEpic> epics = content.Epics.ToDictionary(epic => epic.EpicId);
-        ILookup<string, ClassifiedTask> inScope = tasks
-            .Where(classified =>
-            {
-                PlanStory story = stories[classified.Task.StoryId];
-                return PlanTaskMatcher.Matches(classified, story, epics[story.EpicId], filter);
-            })
+        ILookup<string, ClassifiedTask> inScope = PlanTaskMatcher.InScope(content, tasks, filter)
             .OrderBy(classified => classified.Task.TaskId, PlanKeyComparer.Instance)
             .ToLookup(classified => classified.Task.StoryId);
         Dictionary<string, StoryOwner> owners = content.Allocation.StoryOwners.ToDictionary(owner => owner.StoryId);
