@@ -1,0 +1,124 @@
+// Parts shared by the two charts (figure head, legend, bar rows, table). Included with @use.
+@mixin chart-frame {
+  :host {
+    display: block;
+  }
+
+  .chart {
+    margin: 0;
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+
+  .title {
+    margin: 0;
+  }
+
+  .empty {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    list-style: none;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .swatch {
+    display: inline-block;
+    width: var(--space-4);
+    height: var(--space-3);
+    border-radius: var(--radius-xs);
+  }
+
+  .bars {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .bar-row {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .bar-label {
+    overflow-wrap: anywhere;
+  }
+
+  .bar-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .track {
+    position: relative;
+    display: flex;
+    flex: 1 1 12rem;
+    height: var(--size-chart-bar);
+    border-radius: var(--radius-xs);
+    background: var(--color-chart-track);
+    overflow: hidden;
+  }
+
+  .bar-value {
+    color: var(--color-text);
+    font-variant-numeric: var(--font-numeric);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+  }
+
+  .table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: var(--font-numeric);
+
+    th,
+    td {
+      padding: var(--space-2) var(--space-3);
+      border-bottom: var(--size-border) solid var(--color-border);
+      text-align: left;
+      font-weight: var(--font-weight-regular);
+    }
+
+    thead th {
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .number {
+      text-align: right;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .track {
+      border: var(--size-border) solid CanvasText;
+    }
+  }
+}

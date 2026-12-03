@@ -8,6 +8,7 @@ import { ViewLayout } from './view-layout';
     <rm-view>
       <h1 rmViewHeader>Projects</h1>
       <p rmViewSummary>3 projects</p>
+      <div rmViewFilters>Filters</div>
       <p>Rows</p>
       <aside rmViewPanel>Panel</aside>
       <div rmViewActions>Actions</div>
@@ -35,7 +36,13 @@ describe('ViewLayout', () => {
     const element = await render();
     const root = element.querySelector('[data-scroll-root]');
 
-    for (const selector of ['h1', 'aside', '[rmViewActions]', '[rmViewSummary]']) {
+    for (const selector of [
+      'h1',
+      'aside',
+      '[rmViewActions]',
+      '[rmViewSummary]',
+      '[rmViewFilters]',
+    ]) {
       expect(root?.contains(element.querySelector(selector))).toBe(false);
     }
   });

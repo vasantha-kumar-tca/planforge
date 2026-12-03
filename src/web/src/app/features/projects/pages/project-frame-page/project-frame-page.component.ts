@@ -33,6 +33,8 @@ import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { DocumentIntakeStore } from '../../data-access/document-intake.store';
 import { DocumentLiveProgressStore } from '../../data-access/document-live-progress.store';
 import { DocumentRowsStore } from '../../data-access/document-rows.store';
+import { PlanSelectionStore } from '../../data-access/plan-selection.store';
+import { PlanTreeStore } from '../../data-access/plan-tree.store';
 import { PlanStore } from '../../data-access/plan.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { ProjectDetailStore } from '../../data-access/project-detail.store';
@@ -88,6 +90,8 @@ function blueprintNote(run: PlanningRun | null): RouteTabNote | undefined {
     PlanningRunStore,
     BlueprintReviewStore,
     PlanStore,
+    PlanTreeStore,
+    PlanSelectionStore,
   ],
   templateUrl: './project-frame-page.component.html',
   styleUrl: './project-frame-page.component.scss',

@@ -17,11 +17,13 @@ export type IconName =
   | 'done'
   | 'check'
   | 'chevron'
+  | 'chevron-right'
   | 'nav-projects'
   | 'nav-pool'
   | 'nav-skills'
   | 'collapse'
-  | 'expand';
+  | 'expand'
+  | 'filter';
 
 /**
  * Icons from Lucide (ISC), see THIRD-PARTY-NOTICES.md. Paths copied from Lucide commit

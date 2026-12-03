@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { type MemberUtilisation } from '../../models/plan.model';
-import { FORMER_MEMBER_NAME } from '../task-table/task-row-view';
+import { FORMER_MEMBER_NAME } from '../../../../shared/format/former-member-name';
 
 const NO_AVAILABLE_HOURS = 'No available hours';
 

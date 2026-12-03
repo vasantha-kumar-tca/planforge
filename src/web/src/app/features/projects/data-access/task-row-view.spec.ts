@@ -1,5 +1,6 @@
-import { planTask, taskAssignment } from '../../testing/planning.testing';
-import { FORMER_MEMBER_NAME, toTaskRows } from './task-row-view';
+import { FORMER_MEMBER_NAME } from '../../../shared/format/former-member-name';
+import { planTask, taskAssignment } from '../testing/planning.testing';
+import { toTaskRows } from './task-row-view';
 
 describe('toTaskRows', () => {
   it('keeps the API order and formats hours and skill', () => {

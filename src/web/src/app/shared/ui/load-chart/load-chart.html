@@ -1,0 +1,81 @@
+<figure class="chart" [attr.aria-busy]="busy() ? 'true' : null">
+  <figcaption class="head">
+    @switch (headingLevel()) {
+      @case (2) {
+        <h2 class="title">{{ heading() }}</h2>
+      }
+      @case (4) {
+        <h4 class="title">{{ heading() }}</h4>
+      }
+      @default {
+        <h3 class="title">{{ heading() }}</h3>
+      }
+    }
+    @if (rows().length > 0) {
+      <button
+        rmButton
+        type="button"
+        variant="quiet"
+        size="compact"
+        [attr.aria-pressed]="tableView()"
+        (click)="toggleTableView()"
+      >
+        Table view
+      </button>
+    }
+  </figcaption>
+
+  @if (rows().length === 0) {
+    <p class="empty">{{ emptyMessage() }}</p>
+  } @else {
+    @if (!tableView()) {
+      <ul class="legend" aria-hidden="true">
+        <li class="legend-item"><span class="swatch swatch--assigned"></span>Assigned</li>
+        <li class="legend-item"><span class="swatch swatch--available"></span>Available</li>
+      </ul>
+      <ul class="bars" aria-hidden="true">
+        @for (bar of bars(); track bar.row.memberId) {
+          <li class="bar-row">
+            <span class="bar-label">{{ bar.name }}</span>
+            <span class="bar-line">
+              <span class="track">
+                <span class="load" [style.width.%]="bar.assignedWidthPercent"></span>
+                <span class="marker" [style.left.%]="bar.capacityPositionPercent"></span>
+              </span>
+              <span class="bar-value">{{ bar.value }}</span>
+            </span>
+          </li>
+        }
+      </ul>
+    }
+    <div [class.visually-hidden]="!tableView()" class="table-wrap">
+      <table class="table">
+        <caption class="visually-hidden">
+          {{
+            heading()
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Person</th>
+            <th scope="col" class="number">Assigned</th>
+            <th scope="col" class="number">Available</th>
+            <th scope="col" class="number">Utilisation</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (bar of bars(); track bar.row.memberId) {
+            <tr>
+              <th scope="row">{{ bar.name }}</th>
+              <td class="number">{{ bar.row.assignedHours }} h</td>
+              <td class="number">{{ bar.row.availableHours }} h</td>
+              <td class="number">
+                {{ bar.utilisation }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</figure>

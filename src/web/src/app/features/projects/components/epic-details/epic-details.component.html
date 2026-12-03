@@ -1,0 +1,39 @@
+<h3 #heading class="name" tabindex="-1">{{ epic().name }}</h3>
+@if (epic().description; as description) {
+  <p class="description">{{ description }}</p>
+}
+
+<dl class="facts">
+  <dt>Stories</dt>
+  <dd>{{ epic().stories }}</dd>
+  <dt>Tasks</dt>
+  <dd>{{ epic().tasks }}</dd>
+  <dt>Hours</dt>
+  <dd>{{ epic().hours }}</dd>
+  <dt>Unassigned</dt>
+  <dd [class.gap]="epic().unassigned.isGap">
+    @if (epic().unassigned.isGap) {
+      <rm-icon name="warning" />
+    }
+    {{ epic().unassigned.text }}
+  </dd>
+  <dt>Skill gaps</dt>
+  <dd [class.gap]="epic().skillGaps.isGap">
+    @if (epic().skillGaps.isGap) {
+      <rm-icon name="warning" />
+    }
+    {{ epic().skillGaps.text }}
+  </dd>
+  <dt>{{ epic().peopleLabel }}</dt>
+  <dd>
+    @if (epic().people.length === 0) {
+      None
+    } @else {
+      <ul class="list" role="list">
+        @for (person of epic().people; track $index) {
+          <li>{{ person }}</li>
+        }
+      </ul>
+    }
+  </dd>
+</dl>

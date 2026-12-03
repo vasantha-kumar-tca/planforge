@@ -1,0 +1,36 @@
+<div class="grid">
+  <rm-stacked-bar-chart
+    heading="Hours by epic"
+    rowHeading="Epic"
+    [rows]="charts().hoursByEpic"
+    [busy]="busy()"
+    [tableView]="tableViews().has('epic')"
+    (tableViewChange)="report('epic', $event)"
+  />
+  <rm-load-chart
+    heading="People load"
+    [rows]="charts().peopleLoad"
+    [emptyMessage]="noPeopleMessage"
+    [busy]="busy()"
+    [tableView]="tableViews().has('people')"
+    (tableViewChange)="report('people', $event)"
+  />
+  <rm-stacked-bar-chart
+    heading="Hours by layer"
+    rowHeading="Layer"
+    [showsKey]="false"
+    [rows]="charts().hoursByLayer"
+    [busy]="busy()"
+    [tableView]="tableViews().has('layer')"
+    (tableViewChange)="report('layer', $event)"
+  />
+  <rm-stacked-bar-chart
+    heading="Hours by skill"
+    rowHeading="Skill"
+    [showsKey]="false"
+    [rows]="charts().hoursBySkill"
+    [busy]="busy()"
+    [tableView]="tableViews().has('skill')"
+    (tableViewChange)="report('skill', $event)"
+  />
+</div>

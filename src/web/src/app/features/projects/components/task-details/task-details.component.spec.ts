@@ -1,6 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { planVersion } from '../../testing/planning.testing';
-import { toTaskRows } from '../task-table/task-row-view';
+import { toTaskRows } from '../../data-access/task-row-view';
 import { TaskDetailsComponent } from './task-details.component';
 
 describe('TaskDetailsComponent', () => {

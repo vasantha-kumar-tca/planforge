@@ -1,20 +1,46 @@
 <rm-view>
   <div rmViewSummary class="summary">
-    <h2 #heading class="title" tabindex="-1">Plan</h2>
-    @if (view() === 'plan') {
-      @if (plan.plan(); as version) {
-        <rm-plan-summary
-          [taskCount]="version.tasks.length"
-          [totals]="version.totals"
-          [reloading]="plan.reloading()"
-        />
+    <div class="summary-text">
+      <h2 #heading class="title" tabindex="-1">Plan</h2>
+      @if (view() === 'plan') {
+        @if (plan.plan(); as version) {
+          <rm-plan-summary
+            id="plan-summary"
+            [totals]="version.totals"
+            [compact]="!isMediumOrWider()"
+            [showing]="plan.isFiltered() ? plan.showing() : null"
+            [reloading]="plan.reloading()"
+          />
+        }
+      } @else if (view() === 'run' && planning.run()?.status === 'Running') {
+        <rm-summary-line>Building the plan…</rm-summary-line>
+      } @else if (view() === 'none') {
+        <rm-summary-line>No plan yet</rm-summary-line>
       }
-    } @else if (view() === 'run' && planning.run()?.status === 'Running') {
-      <rm-summary-line>Building the plan…</rm-summary-line>
-    } @else if (view() === 'none') {
-      <rm-summary-line>No plan yet</rm-summary-line>
+    </div>
+    @if (view() === 'plan' && !hasNoTasks()) {
+      <rm-segmented-control
+        label="Plan view"
+        [options]="viewOptions"
+        [value]="layout()"
+        (changed)="switchLayout($event)"
+      />
     }
   </div>
+
+  @if (view() === 'plan' && !hasNoTasks()) {
+    <rm-plan-filter-bar
+      rmViewFilters
+      [options]="plan.filterOptions()"
+      [applied]="plan.filter()"
+      [isFiltered]="plan.isFiltered()"
+      [offersTreeActions]="layout() === 'breakdown'"
+      (filtersChanged)="applyFilters($event)"
+      (cleared)="clearFilters()"
+      (expandAll)="tree.expandAll()"
+      (collapseAll)="tree.collapseAll()"
+    />
+  }
 
   @if (showsAlert()) {
     <div #alerts rmViewError class="error" role="alert">
@@ -27,6 +53,11 @@
       @if (planning.error(); as startError) {
         <p class="error-text"><span class="visually-hidden">Error: </span>{{ startError }}</p>
       }
+      @if (plan.canRetryFilter()) {
+        <button rmButton type="button" variant="secondary" (click)="retryFilter()">
+          Try again
+        </button>
+      }
       @if (offersProjects()) {
         <a class="standalone-link" routerLink="/projects">Back to projects</a>
       }
@@ -36,7 +67,10 @@
   <div class="body" [attr.aria-busy]="plan.reloading()">
     @switch (view()) {
       @case ('loading') {
-        <rm-skeleton-rows [count]="skeletonRows" [label]="loadingLabel" />
+        <rm-skeleton-rows
+          [count]="skeletonRows"
+          [label]="layout() === 'charts' ? chartsLoadingLabel : loadingLabel"
+        />
       }
       @case ('none') {
         <rm-empty-state
@@ -82,50 +116,101 @@
       }
       @case ('plan') {
         @if (plan.plan(); as version) {
-          <rm-task-table
-            [tasks]="version.tasks"
-            [versionNumber]="version.number"
-            [maxTaskHours]="version.policy.maxTaskHours"
-            [editingTaskId]="plan.editingTaskId()"
-            [saving]="plan.saving()"
-            [reloading]="plan.reloading()"
-            [fieldError]="plan.fieldError()"
-            [selectedTaskId]="selectedTask()?.taskId ?? null"
-            [panelId]="detailsPanelId"
-            (detailsRequested)="selectTask($event)"
-            (editStarted)="plan.startEdit($event)"
-            (editCancelled)="plan.cancelEdit()"
-            (estimateSaved)="saveEstimate($event)"
-          />
-          <rm-people-table [members]="version.members" />
+          @if (hasNoTasks()) {
+            <rm-empty-state
+              heading="This plan has no tasks."
+              [headingLevel]="3"
+              message="Use Start new run below."
+            />
+          } @else if (matchesNothing()) {
+            <rm-empty-state
+              heading="No tasks match these filters"
+              [headingLevel]="3"
+              message="Try a different search, or clear the filters."
+            >
+              <button
+                rmButton
+                type="button"
+                variant="secondary"
+                aria-label="Clear filters and show the whole plan"
+                (click)="clearFilters()"
+              >
+                Clear filters
+              </button>
+            </rm-empty-state>
+          } @else if (layout() === 'charts') {
+            <rm-plan-charts
+              [charts]="version.charts"
+              [busy]="plan.reloading()"
+              [tableViews]="plan.chartTableViews()"
+              (tableViewChanged)="plan.showChartAsTable($event.chart, $event.on)"
+            />
+          } @else {
+            <rm-plan-tree
+              [rows]="tree.rows()"
+              describedBy="plan-summary"
+              [maxTaskHours]="version.policy.maxTaskHours"
+              [editingTaskId]="plan.editingTaskId()"
+              [saving]="plan.saving()"
+              [fieldError]="plan.fieldError()"
+              [selectedKey]="selection()?.key ?? null"
+              [panelId]="detailsPanelId"
+              (toggled)="tree.toggle($event)"
+              (detailsRequested)="select($event)"
+              (editStarted)="plan.startEdit($event)"
+              (editCancelled)="plan.cancelEdit()"
+              (estimateSaved)="saveEstimate($event)"
+            />
+          }
+          @if (layout() === 'breakdown') {
+            <rm-people-table [members]="version.members" />
+          }
         }
       }
     }
   </div>
 
-  @if (view() === 'plan') {
+  @if (view() === 'plan' && layout() === 'breakdown') {
     <rm-details-panel
       rmViewPanel
-      heading="Task details"
+      [heading]="panelHeading()"
       [panelId]="detailsPanelId"
-      [open]="selectedTask() !== null"
+      [open]="selection() !== null"
       (closed)="closePanel()"
     >
-      <!-- Two blocks, not one: the footer button is projected into its own slot, which needs it at the top level. -->
-      @if (selectedTask(); as task) {
-        <rm-task-details [task]="task" />
+      @if (selection(); as selected) {
+        @switch (selected.kind) {
+          @case ('task') {
+            <rm-task-details
+              [task]="selected.task"
+              [story]="selected.story"
+              [epic]="selected.epic"
+              (storyRequested)="followLink($event)"
+              (epicRequested)="followLink($event)"
+            />
+          }
+          @case ('story') {
+            <rm-story-details [story]="selected.story" (epicRequested)="followLink($event)" />
+          }
+          @case ('epic') {
+            <rm-epic-details [epic]="selected.epic" />
+          }
+        }
       }
-      @if (selectedTask(); as task) {
-        <button
-          rmPanelFooter
-          rmButton
-          type="button"
-          variant="secondary"
-          [unavailable]="plan.reloading()"
-          (click)="editSelected(task.taskId)"
-        >
-          Edit estimate
-        </button>
+      <!-- A separate block: the footer button is projected into its own slot, which needs it at the top level. -->
+      @if (selection(); as selected) {
+        @if (selected.kind === 'task') {
+          <button
+            rmPanelFooter
+            rmButton
+            type="button"
+            variant="secondary"
+            [unavailable]="plan.saving()"
+            (click)="editSelected(selected.key)"
+          >
+            Edit estimate
+          </button>
+        }
       }
     </rm-details-panel>
   }
@@ -138,7 +223,7 @@
         variant="secondary"
         busyLabel="Starting…"
         [busy]="planning.busy() === 'starting'"
-        [unavailable]="plan.reloading()"
+        [unavailable]="plan.saving()"
         (click)="startNew()"
       >
         Start new run

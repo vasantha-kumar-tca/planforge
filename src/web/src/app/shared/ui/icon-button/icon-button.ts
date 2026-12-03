@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { nextUniqueId } from '../unique-id';
 
 /**
@@ -30,6 +30,13 @@ export class IconButton {
   /** What the button does, for example "Edit Atlas". */
   readonly label = input.required<string>();
 
+  /** A keyboard shortcut for the same action, for example "F2"; the tooltip shows it after the label. */
+  readonly shortcut = input<string | null>(null);
+
+  protected readonly tipText = computed(() => {
+    const shortcut = this.shortcut();
+    return shortcut === null ? this.label() : `${this.label()} (${shortcut})`;
+  });
   protected readonly tooltipId = nextUniqueId('rm-icon-button-tip');
   protected readonly tipVisible = signal(false);
 

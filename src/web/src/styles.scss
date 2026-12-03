@@ -53,6 +53,12 @@
   --color-heat-available: #e4e6f7;
   --color-heat-at-capacity: #c3c7ee;
   --color-heat-overloaded: #f6d2c8;
+  // Charts: aliases, so the dark theme follows the tokens they point to.
+  --color-chart-assigned: var(--color-primary);
+  --color-chart-unassigned: var(--color-border-strong);
+  --color-chart-gap: var(--color-status-gap);
+  --color-chart-track: var(--color-surface-muted);
+  --color-chart-capacity: var(--color-text);
 
   // Spacing (4px steps plus a half step)
   --space-half: 0.125rem;
@@ -90,12 +96,16 @@
   --size-border: 1px;
   --size-border-invalid: 2px;
   --size-progress-height: 0.375rem;
+  --size-chart-bar: 1.5rem;
+  --size-chart-segment-gap: 2px;
+  --size-chart-marker: 2px;
   --size-border-drop-zone: 1px;
   // Fit-to-screen mode: the smallest panel row, and the room a sticky table header takes.
   --size-fit-content-min: 16rem;
   --size-sticky-head-offset: 3rem;
   // Icon buttons are 32px so the target clears the 24px minimum (WCAG 2.5.8).
   --size-icon-button: 2rem;
+  --size-tree-indent: 1.5rem;
   --size-icon: 1rem;
   // Details panel: a column at 1200px and up (19.5rem, 21rem from 1440px, 28rem from 1920px), a sheet below.
   --size-panel-width: 19.5rem;

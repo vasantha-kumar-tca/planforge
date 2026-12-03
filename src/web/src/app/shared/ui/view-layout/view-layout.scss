@@ -9,6 +9,7 @@
     'header header' auto
     'tabs tabs' auto
     'summary summary' auto
+    'filters filters' auto
     'error error' auto
     'content panel' minmax(0, 1fr)
     'actions actions' auto
@@ -23,6 +24,7 @@
 .header,
 .tabs,
 .summary,
+.filters,
 .error {
   min-width: 0;
   padding: var(--space-3) var(--space-5) 0;
@@ -53,6 +55,11 @@
 .summary {
   grid-area: summary;
   height: var(--size-view-summary-height);
+}
+
+.filters {
+  grid-area: filters;
+  padding-block: var(--space-2) 0;
 }
 
 .error {
@@ -91,6 +98,7 @@
 .header,
 .tabs,
 .summary,
+.filters,
 .error,
 .content {
   @include view-inset.narrow-inset;
@@ -104,6 +112,7 @@
   .header,
   .tabs,
   .summary,
+  .filters,
   .error {
     padding-inline: var(--space-6);
   }

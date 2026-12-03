@@ -1,0 +1,57 @@
+:host {
+  display: inline-block;
+  min-width: 0;
+}
+
+.track {
+  box-sizing: border-box;
+  display: flex;
+  min-height: var(--size-control-height);
+  gap: var(--space-half);
+  width: max-content;
+  max-width: 100%;
+  padding: var(--space-half);
+  border: var(--size-border) solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+}
+
+.segment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-control-height-compact);
+  padding: 0 var(--space-4);
+  border: var(--size-border) solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-md);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-text);
+  }
+
+  // The track draws the ring inside the pill, as the route tabs do.
+  &:focus-visible {
+    outline-offset: var(--size-focus-offset-inset);
+  }
+
+  &.current {
+    border-color: var(--color-divider);
+    background: var(--color-tab-selected);
+    color: var(--color-text);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  @media (forced-colors: active) {
+    &.current {
+      border-color: Highlight;
+      color: Highlight;
+    }
+  }
+}

@@ -7,6 +7,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
  * - `[rmViewHeader]`: the h1, meta and Edit.
  * - `[rmViewTabs]`: `rm-route-tabs` (project views only).
  * - `[rmViewSummary]`: the h2 and `rm-summary-line`.
+ * - `[rmViewFilters]`: a filter bar that stays put above the content.
  * - `[rmViewError]`: an error or notice that must stay visible.
  * - the default slot: the content, inside the only scroll root.
  * - `[rmViewPanel]`: `rm-details-panel`, a column beside the content from 1200px.

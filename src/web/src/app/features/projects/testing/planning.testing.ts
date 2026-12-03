@@ -5,12 +5,12 @@ import {
   type TaskAssignment,
 } from '../models/plan.model';
 import { type PlanningRun, type TechBlueprint, type TechChoice } from '../models/planning.model';
+import { MEMBER_ANNA, MEMBER_BEN, planHierarchy } from './plan-hierarchy.testing';
 import { PROJECT_ID } from './projects.testing';
 
 export const RUN_ID = '22222222-2222-2222-2222-222222222222';
 export const VERSION_ID = '33333333-3333-3333-3333-333333333333';
-export const MEMBER_ANNA = '44444444-4444-4444-4444-444444444441';
-export const MEMBER_BEN = '44444444-4444-4444-4444-444444444442';
+export { MEMBER_ANNA, MEMBER_BEN };
 
 export function taskAssignment(overrides: Partial<TaskAssignment> = {}): TaskAssignment {
   return { memberId: MEMBER_ANNA, memberName: 'Anna Berg', hours: 16, ...overrides };
@@ -27,6 +27,9 @@ export function planTask(overrides: Partial<PlanTask> = {}): PlanTask {
     dependsOn: [],
     assignments: [taskAssignment()],
     unassignedReason: null,
+    storyId: 'S1.1',
+    epicId: 'E1',
+    status: 'Assigned',
     ...overrides,
   };
 }
@@ -44,7 +47,10 @@ export function memberUtilisation(overrides: Partial<MemberUtilisation> = {}): M
   };
 }
 
-/** Version 1: a database task, an API task split over two people, and one unassigned task. */
+/**
+ * Version 1: epic E1 (data model: a database task; services: an API task split over two people)
+ * and epic E2 (dashboard: one task nobody is qualified for).
+ */
 export function planVersion(overrides: Partial<PlanVersion> = {}): PlanVersion {
   return {
     versionId: VERSION_ID,
@@ -64,6 +70,7 @@ export function planVersion(overrides: Partial<PlanVersion> = {}): PlanVersion {
         layer: 'Backend',
         skillName: 'C#',
         estimatedHours: 20,
+        storyId: 'S1.2',
         dependsOn: ['T1'],
         assignments: [
           taskAssignment({ hours: 12 }),
@@ -79,6 +86,9 @@ export function planVersion(overrides: Partial<PlanVersion> = {}): PlanVersion {
         dependsOn: ['T1', 'T2'],
         assignments: [],
         unassignedReason: 'NoQualifiedMember',
+        storyId: 'S2.1',
+        epicId: 'E2',
+        status: 'SkillGap',
       }),
     ],
     members: [
@@ -91,13 +101,7 @@ export function planVersion(overrides: Partial<PlanVersion> = {}): PlanVersion {
         utilisationPercent: null,
       }),
     ],
-    totals: {
-      estimatedHours: 46,
-      assignedHours: 36,
-      unassignedHours: 10,
-      unassignedTaskCount: 1,
-      skillGapTaskCount: 0,
-    },
+    ...planHierarchy(),
     ...overrides,
   };
 }

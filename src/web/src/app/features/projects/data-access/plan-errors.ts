@@ -38,6 +38,11 @@ export function isNoPlanYet(error: unknown): boolean {
   );
 }
 
+/** A read answers 400 when a filter value is invalid (for example a person deleted since). */
+export function isInvalidFilter(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 400;
+}
+
 function validationMessageOf(error: HttpErrorResponse): string | null {
   const problem = problemFromError(error);
   if (!isValidationProblem(problem)) {

@@ -8,11 +8,11 @@ import {
   effect,
   inject,
   input,
-  signal,
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ActionBar } from '../../../../shared/ui/action-bar/action-bar';
 import { Button } from '../../../../shared/ui/button/button';
 import { DetailsPanel } from '../../../../shared/ui/details-panel/details-panel';
@@ -20,34 +20,43 @@ import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { SkeletonRows } from '../../../../shared/ui/skeleton-rows/skeleton-rows';
 import { SummaryLine } from '../../../../shared/ui/summary-line/summary-line';
+import { SegmentedControl } from '../../../../shared/ui/segmented-control/segmented-control';
+import { MEDIUM_AND_UP_QUERY, matchesMedia } from '../../../../shared/ui/media-query';
 import { nextUniqueId } from '../../../../shared/ui/unique-id';
 import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
+import { PlanChartsComponent } from '../../components/plan-charts/plan-charts.component';
+import { EpicDetailsComponent } from '../../components/epic-details/epic-details.component';
+import { PlanFilterBarComponent } from '../../components/plan-filter-bar/plan-filter-bar.component';
+import { PlanTreeComponent } from '../../components/plan-tree/plan-tree.component';
+import { StoryDetailsComponent } from '../../components/story-details/story-details.component';
 import { PlanningRunPanelComponent } from '../../components/planning-run-panel/planning-run-panel.component';
 import { PeopleTableComponent } from '../../components/people-table/people-table.component';
 import { PlanSummaryComponent } from '../../components/plan-summary/plan-summary.component';
 import { TaskDetailsComponent } from '../../components/task-details/task-details.component';
-import { TaskTableComponent } from '../../components/task-table/task-table.component';
-import { toTaskRows } from '../../components/task-table/task-row-view';
 import {
+  CHARTS_LOADING_LABEL,
   PLAN_LOAD_FAILED_HEADING,
   PLAN_LOADING_LABEL,
   PLAN_MISSING_HEADING,
   PLAN_MISSING_MESSAGE,
 } from '../../data-access/plan-messages';
+import { focusKeyAfterLosingTask } from '../../data-access/plan-selection';
+import { PlanSelectionStore } from '../../data-access/plan-selection.store';
+import { filterQueryOf, writeFilterToUrl } from '../../data-access/plan-filter-query';
+import { PlanTreeStore } from '../../data-access/plan-tree.store';
 import { PlanStore } from '../../data-access/plan.store';
+import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { PLANNING_LOAD_FAILED_MESSAGE } from '../../data-access/planning-messages';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
-import { type EstimateChangeRequest } from '../../models/plan.model';
-import { isPlanInProgress } from '../../plan-progress';
+import { type EstimateChangeRequest, type PlanFilterQuery } from '../../models/plan.model';
+import { PLAN_LAYOUT_OPTIONS, type PlanView, planViewOf, layoutOf } from '../../plan-page-view';
 import { type ProjectTabPage } from '../../project-tab-page';
-
-type PlanView = 'loading' | 'none' | 'run' | 'failed' | 'missing' | 'plan';
 
 const SKELETON_ROWS = 6;
 
 /**
  * The Plan tab. The frame loads the plan once the latest run is Plan ready; this page shows it
- * (summary, task table with its details panel, people) and handles estimate edits and a new run.
+ * (summary, filters, the plan tree with its details panel, people) and handles estimate edits and a new run.
  * After the blueprint is approved and until the plan is ready it shows the live run instead.
  * The API decides every number; the page wires the stores to the components and moves focus.
  */
@@ -58,15 +67,20 @@ const SKELETON_ROWS = 6;
     Button,
     DetailsPanel,
     EmptyState,
+    EpicDetailsComponent,
     ErrorState,
     PeopleTableComponent,
+    PlanChartsComponent,
+    PlanFilterBarComponent,
     PlanSummaryComponent,
+    PlanTreeComponent,
     PlanningRunPanelComponent,
     RouterLink,
+    SegmentedControl,
     SkeletonRows,
+    StoryDetailsComponent,
     SummaryLine,
     TaskDetailsComponent,
-    TaskTableComponent,
     ViewLayout,
   ],
   templateUrl: './plan-tab-page.component.html',
@@ -77,8 +91,11 @@ export class PlanTabPageComponent implements ProjectTabPage {
   /** Bound from the frame route's `:projectId`. */
   readonly projectId = input.required<string>();
 
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   protected readonly planning = inject(PlanningRunStore);
   protected readonly plan = inject(PlanStore);
+  protected readonly tree = inject(PlanTreeStore);
 
   protected readonly skeletonRows = SKELETON_ROWS;
   protected readonly loadingLabel = PLAN_LOADING_LABEL;
@@ -86,40 +103,35 @@ export class PlanTabPageComponent implements ProjectTabPage {
   protected readonly failedMessage = PLANNING_LOAD_FAILED_MESSAGE;
   protected readonly missingHeading = PLAN_MISSING_HEADING;
   protected readonly missingMessage = PLAN_MISSING_MESSAGE;
+  protected readonly viewOptions = PLAN_LAYOUT_OPTIONS;
+  protected readonly chartsLoadingLabel = CHARTS_LOADING_LABEL;
+  /** Below 600px the summary drops the epic and story counts. */
+  protected readonly isMediumOrWider = matchesMedia(MEDIUM_AND_UP_QUERY);
   protected readonly detailsPanelId = nextUniqueId('rm-details-panel');
 
-  protected readonly view = computed<PlanView>(() => {
-    if (this.planning.loadStatus() === 'failed') {
-      return 'failed';
-    }
-    const run = this.planning.run();
-    if (run === null) {
-      return this.planning.loadStatus() === 'loaded' ? 'none' : 'loading';
-    }
-    if (isPlanInProgress(run)) {
-      return 'run';
-    }
-    if (run.status !== 'PlanReady') {
-      return 'none';
-    }
-    const status = this.plan.loadStatus();
-    if (status === 'failed') {
-      return 'failed';
-    }
-    if (status === 'notFound') {
-      return 'missing';
-    }
-    return this.plan.plan() === null ? 'loading' : 'plan';
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
   });
+  /** Breakdown or Charts, from `?view=charts` in the address. */
+  protected readonly layout = computed(() => layoutOf(this.queryParams().get('view')));
 
-  /** The task whose details are open. */
-  protected readonly selectedTaskId = signal<string | null>(null);
-  /** The open task as the table shows it; null once the plan no longer has it. */
-  protected readonly selectedTask = computed(() => {
-    const selected = this.selectedTaskId();
-    const tasks = this.plan.plan()?.tasks ?? [];
-    return toTaskRows(tasks).find((row) => row.taskId === selected) ?? null;
-  });
+  protected readonly view = computed<PlanView>(() =>
+    planViewOf({
+      runLoadStatus: this.planning.loadStatus(),
+      run: this.planning.run(),
+      planLoadStatus: this.plan.loadStatus(),
+      plan: this.plan.plan(),
+    }),
+  );
+
+  private readonly selected = inject(PlanSelectionStore);
+  /** The open node; null once the plan no longer has it. */
+  protected readonly selection = this.selected.selection;
+  protected readonly panelHeading = this.selected.panelHeading;
+  protected readonly hasNoTasks = computed(() => (this.plan.plan()?.totals.taskCount ?? 0) === 0);
+  protected readonly matchesNothing = computed(
+    () => this.plan.isFiltered() && this.tree.rows().length === 0,
+  );
   protected readonly showsAlert = computed(
     () => this.view() === 'plan' && (this.plan.alert() !== null || this.planning.error() !== null),
   );
@@ -128,21 +140,26 @@ export class PlanTabPageComponent implements ProjectTabPage {
   );
 
   private readonly injector = inject(Injector);
-  private readonly router = inject(Router);
+  private readonly announcer = inject(DocumentAnnouncer);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
-  private readonly table = viewChild(TaskTableComponent);
-  private readonly details = viewChild(TaskDetailsComponent);
+  private readonly treeGrid = viewChild(PlanTreeComponent);
+  private readonly filterBar = viewChild(PlanFilterBarComponent);
   private readonly errorState = viewChild(ErrorState);
   private readonly alerts = viewChild<ElementRef<HTMLElement>>('alerts');
   private readonly runPanel = viewChild(PlanningRunPanelComponent);
+  private readonly taskDetails = viewChild(TaskDetailsComponent);
+  private readonly storyDetails = viewChild(StoryDetailsComponent);
+  private readonly epicDetails = viewChild(EpicDetailsComponent);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** The user watched the run: it stays set through the loading of the plan that follows. */
   private watchedTheRun = false;
+  private restoredFilters = false;
 
   constructor() {
     effect(() => {
       const view = this.view();
       untracked(() => {
+        this.restoreFiltersFromUrl(view);
         this.focusHeadingWhenPlanArrives(view);
       });
     });
@@ -182,36 +199,76 @@ export class PlanTabPageComponent implements ProjectTabPage {
     }
   }
 
-  protected selectTask(taskId: string): void {
-    this.selectedTaskId.set(taskId);
+  protected select(key: string): void {
+    this.selected.open(key);
     this.afterRender(() => {
-      this.details()?.focusHeading();
+      (this.taskDetails() ?? this.storyDetails() ?? this.epicDetails())?.focusHeading();
     });
   }
 
+  /** The view switch keeps focus; the new view starts at the top and has no panel open. */
+  protected switchLayout(value: string): void {
+    this.selected.close();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { view: value === 'charts' ? 'charts' : null },
+      queryParamsHandling: 'merge',
+    });
+    this.afterRender(() => {
+      // The scroll root belongs to the shared view layout, which exposes it only by this attribute.
+      this.host.nativeElement
+        .querySelector<HTMLElement>('[data-scroll-root]')
+        ?.scrollTo({ top: 0 });
+    });
+  }
+
+  /** A link inside the panel: the target row opens in the tree and its details replace these. */
+  protected followLink(key: string): void {
+    this.tree.reveal(key);
+    this.select(key);
+  }
+
   protected closePanel(): void {
-    const taskId = this.selectedTaskId();
-    this.selectedTaskId.set(null);
-    if (taskId !== null) {
+    const key = this.selected.selectedKey();
+    this.selected.close();
+    if (key !== null) {
       this.afterRender(() => {
-        this.table()?.focusTask(taskId);
+        this.treeGrid()?.focusRow(key);
       });
     }
   }
 
-  /** The editor opens in the table, so the panel closes first. */
+  /** The editor opens in the tree, so the panel closes first. */
   protected editSelected(taskId: string): void {
-    this.selectedTaskId.set(null);
+    this.selected.close();
     this.plan.startEdit(taskId);
+  }
+
+  protected async applyFilters(query: PlanFilterQuery): Promise<void> {
+    await this.plan.applyFilter(query);
+    writeFilterToUrl(this.router, this.route, this.plan.filter());
+  }
+
+  /** Shows the whole plan; focus goes to Search, as the button that was pressed is gone. */
+  protected clearFilters(): void {
+    void this.applyFilters({}).then(() => {
+      this.afterRender(() => {
+        this.filterBar()?.focusSearch();
+      });
+    });
+  }
+
+  protected retryFilter(): void {
+    void this.plan.retryFilter();
   }
 
   protected async saveEstimate(change: EstimateChangeRequest): Promise<void> {
     this.planning.dismissError();
     const outcome = await this.plan.changeEstimate(change.taskId, change.estimatedHours);
     if (outcome === 'saved') {
-      this.table()?.focusEditButton(change.taskId);
+      this.focusAfterSave(change.taskId);
     } else if (outcome === 'invalid') {
-      this.table()?.focusHoursField();
+      this.treeGrid()?.focusHoursField();
     } else if (outcome === 'reloaded') {
       this.afterRender(() => {
         this.focusAfterReload();
@@ -220,6 +277,21 @@ export class PlanTabPageComponent implements ProjectTabPage {
       this.afterRender(() => {
         this.alerts()?.nativeElement.querySelector<HTMLElement>('a')?.focus();
       });
+    }
+  }
+
+  /** The Edit button; when the filters no longer show the task, its story, its epic or the first row. */
+  private focusAfterSave(taskId: string): void {
+    const grid = this.treeGrid();
+    const keys = this.tree.rows().map((row) => row.key);
+    if (keys.includes(taskId)) {
+      grid?.focusEditButton(taskId);
+      return;
+    }
+    this.announcer.announce(`${taskId} no longer matches the filters.`);
+    const fallback = focusKeyAfterLosingTask(this.selected.taskRow(taskId), keys);
+    if (fallback !== null) {
+      grid?.focusRow(fallback);
     }
   }
 
@@ -254,6 +326,18 @@ export class PlanTabPageComponent implements ProjectTabPage {
           this.focusHeading();
         }
       });
+    }
+  }
+
+  /** A link or a reload with filters in the address shows the filtered plan, once per page. */
+  private restoreFiltersFromUrl(view: PlanView): void {
+    if (view !== 'plan' || this.restoredFilters) {
+      return;
+    }
+    this.restoredFilters = true;
+    const query = filterQueryOf(this.route.snapshot.queryParamMap);
+    if (Object.keys(query).length > 0) {
+      void this.plan.applyFilter(query);
     }
   }
 

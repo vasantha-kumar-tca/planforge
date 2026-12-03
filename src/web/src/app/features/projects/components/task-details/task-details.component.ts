@@ -3,12 +3,14 @@ import {
   Component,
   type ElementRef,
   input,
+  output,
   viewChild,
 } from '@angular/core';
-import { type TaskRowView } from '../task-table/task-row-view';
+import { type NodeLink } from '../../data-access/plan-node-details';
+import { type TaskRowView } from '../../data-access/task-row-view';
 
 /**
- * The body of the Plan tab's details panel for one task: its layer, skill, hours, who does it (or
+ * The body of the Plan tab's details panel for one task: its story and epic, layer, skill, hours, who does it (or
  * why nobody does) and what it depends on. It shows the row it is given and decides nothing.
  */
 @Component({
@@ -19,6 +21,11 @@ import { type TaskRowView } from '../task-table/task-row-view';
 })
 export class TaskDetailsComponent {
   readonly task = input.required<TaskRowView>();
+  /** The story and epic the task sits in, as links; null when the plan no longer lists them. */
+  readonly story = input<NodeLink | null>(null);
+  readonly epic = input<NodeLink | null>(null);
+  readonly storyRequested = output<string>();
+  readonly epicRequested = output<string>();
 
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 

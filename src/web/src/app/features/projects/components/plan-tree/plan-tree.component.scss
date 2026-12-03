@@ -1,0 +1,228 @@
+@use 'breakpoints' as bp;
+@use 'data-table';
+
+:host {
+  display: block;
+}
+
+.grid {
+  @include data-table.table;
+  table-layout: fixed;
+}
+
+th,
+td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+thead th {
+  @include data-table.head-cell;
+}
+
+tbody th,
+tbody td {
+  @include data-table.body-cell;
+}
+
+// Columns (docs/ux/plan-hierarchy.md, section 5.1): Layer and Tasks from 1440px, People from 600px.
+.layer-head,
+.layer,
+.tasks-head,
+.tasks,
+.people-head,
+.people {
+  display: none;
+  color: var(--color-text-muted);
+}
+
+.layer-head,
+.layer {
+  width: 9rem;
+}
+
+.tasks-head,
+.tasks {
+  width: 5rem;
+}
+
+.people-head,
+.people {
+  width: 11rem;
+  color: var(--color-text-muted);
+}
+
+.hours-head,
+.hours-cell {
+  width: 6rem;
+}
+
+.status-head,
+.status {
+  width: 12rem;
+}
+
+.actions-head,
+.actions-cell {
+  width: 5.75rem;
+  overflow: visible;
+}
+
+@media (min-width: bp.$breakpoint-medium) {
+  .people-head,
+  .people {
+    display: table-cell;
+  }
+}
+
+@media (min-width: bp.$breakpoint-wide) {
+  .people-head,
+  .people {
+    width: 16rem;
+  }
+}
+
+@media (min-width: bp.$breakpoint-source) {
+  .layer-head,
+  .layer,
+  .tasks-head,
+  .tasks {
+    display: table-cell;
+  }
+}
+
+.row {
+  @include data-table.row-clickable;
+  @include data-table.row-states;
+
+  &:focus-visible {
+    outline-offset: var(--size-focus-offset-inset);
+  }
+}
+
+// Levels differ by indentation, id and weight, never by colour alone.
+.name-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.row[data-level='2'] .name-line {
+  padding-inline-start: var(--size-tree-indent);
+}
+
+.row[data-level='3'] .name-line {
+  padding-inline-start: calc(var(--size-tree-indent) * 2);
+}
+
+.chevron {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+
+.chevron-gap {
+  flex: none;
+  width: var(--size-icon-button);
+}
+
+// The button is the row's one click target.
+.link {
+  @include data-table.row-link-button;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.row[data-level='1'] .title {
+  font-weight: var(--font-weight-semibold);
+}
+
+.id {
+  color: var(--color-text-muted);
+}
+
+.is-context .link {
+  color: var(--color-text-muted);
+}
+
+.actions {
+  @include data-table.row-actions;
+  @include data-table.row-actions-on-hover;
+}
+
+// The open editor needs room and sits above the stretched link of its row.
+.row.is-editing .hours-cell {
+  position: relative;
+  z-index: 1;
+  overflow: visible;
+  white-space: normal;
+}
+
+// Below 600px every row is a two-line grid: the name and the hours on the first line, the people and
+// the status on the second. Layer, tasks and actions are in the details; the tree indents less.
+@media (max-width: bp.$breakpoint-medium - 1px) {
+  :host {
+    --size-tree-indent: 1rem;
+  }
+
+  .grid,
+  tbody {
+    display: block;
+  }
+
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-3);
+    align-items: center;
+    min-height: var(--size-row-height-two-line);
+    padding: var(--space-2) var(--space-2);
+    border-bottom: var(--size-border) solid var(--color-border);
+  }
+
+  tbody th,
+  tbody td {
+    display: block;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .name-cell {
+    grid-area: 1 / 1;
+  }
+
+  .hours-cell {
+    grid-area: 1 / 2;
+  }
+
+  .people {
+    display: block;
+    grid-area: 2 / 1;
+    width: auto;
+    padding-inline-start: var(--size-icon-button);
+  }
+
+  .status {
+    grid-area: 2 / 2;
+  }
+
+  .layer,
+  .tasks,
+  .actions-cell {
+    display: none;
+  }
+}

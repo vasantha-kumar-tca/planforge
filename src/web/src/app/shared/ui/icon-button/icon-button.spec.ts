@@ -7,13 +7,14 @@ import { IconButton } from './icon-button';
 @Component({
   imports: [IconButton, Icon],
   template: `
-    <button rmIconButton type="button" [label]="label()">
+    <button rmIconButton type="button" [label]="label()" [shortcut]="shortcut()">
       <rm-icon name="pencil" />
     </button>
   `,
 })
 class Host {
   readonly label = input('Edit Atlas');
+  readonly shortcut = input<string | null>(null);
 }
 
 describe('IconButton', () => {
@@ -96,5 +97,13 @@ describe('IconButton', () => {
     await fixture.whenStable();
 
     expect(tooltip()?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('adds its keyboard shortcut to the tooltip but not to the accessible name', async () => {
+    fixture.componentRef.setInput('shortcut', 'F2');
+    await fixture.whenStable();
+
+    expect(tooltip()?.textContent).toBe('Edit Atlas (F2)');
+    expect(button.getAttribute('aria-label')).toBe('Edit Atlas');
   });
 });

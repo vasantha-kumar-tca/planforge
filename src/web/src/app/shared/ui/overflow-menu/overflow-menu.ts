@@ -45,6 +45,8 @@ export class OverflowMenu {
   readonly items = input.required<readonly OverflowMenuItem[]>();
   /** The trigger is disabled, for example while the owner applies a decision. */
   readonly disabled = input(false);
+  /** False takes the trigger out of the Tab order, for a grid that moves focus with arrow keys. */
+  readonly tabbable = input(true);
   readonly selected = output<string>();
 
   protected readonly menuId = nextUniqueId('rm-overflow-menu');

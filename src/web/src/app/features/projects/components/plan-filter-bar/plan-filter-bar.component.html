@@ -1,0 +1,80 @@
+<ng-template #searchTemplate>
+  <rm-text-field
+    class="search"
+    [fieldId]="idPrefix + '-search'"
+    label="Search"
+    hint="Task, story or epic name or key"
+    autocomplete="off"
+    [spellcheck]="false"
+    [value]="search()"
+    (valueChange)="typeSearch($event)"
+  />
+</ng-template>
+
+<ng-template #selectsTemplate>
+  <rm-select-field
+    [fieldId]="idPrefix + '-assignee'"
+    label="Assignee"
+    placeholder="All people"
+    [options]="peopleOptions()"
+    [value]="assignee()"
+    (valueChange)="pickAssignee($event)"
+  />
+  <rm-select-field
+    [fieldId]="idPrefix + '-layer'"
+    label="Layer"
+    placeholder="All layers"
+    [options]="layerOptions()"
+    [value]="layer()"
+    (valueChange)="pickLayer($event)"
+  />
+  <rm-select-field
+    [fieldId]="idPrefix + '-status'"
+    label="Status"
+    placeholder="Any status"
+    [options]="statusOptions"
+    [value]="status()"
+    (valueChange)="pickStatus($event)"
+  />
+</ng-template>
+
+<div class="bar" role="group" aria-label="Plan filters">
+  @if (isRow()) {
+    <ng-container [ngTemplateOutlet]="searchTemplate" />
+    <ng-container [ngTemplateOutlet]="selectsTemplate" />
+  } @else {
+    <ng-container [ngTemplateOutlet]="searchTemplate" />
+    <button rmButton type="button" variant="secondary" (click)="openDialog()">
+      <rm-icon name="filter" />
+      {{ filtersLabel() }}
+    </button>
+  }
+  <div class="actions">
+    @if (isFiltered()) {
+      <button rmButton type="button" variant="quiet" (click)="clear()">Clear filters</button>
+    }
+    @if (offersTreeActions() && isRow()) {
+      <button rmButton type="button" variant="quiet" (click)="expandAll.emit()">Expand all</button>
+      <button rmButton type="button" variant="quiet" (click)="collapseAll.emit()">
+        Collapse all
+      </button>
+    } @else if (offersTreeActions()) {
+      <rm-overflow-menu
+        label="More view actions"
+        [items]="viewActions"
+        (selected)="pickViewAction($event)"
+      />
+    }
+  </div>
+</div>
+
+@if (!isRow()) {
+  <rm-dialog heading="Filters" [open]="dialogOpen()" (cancelRequested)="closeDialog()">
+    <div class="dialog-fields">
+      <ng-container [ngTemplateOutlet]="selectsTemplate" />
+    </div>
+    <button rmDialogFooter rmButton type="button" variant="primary" (click)="closeDialog()">
+      Done
+    </button>
+  </rm-dialog>
+}

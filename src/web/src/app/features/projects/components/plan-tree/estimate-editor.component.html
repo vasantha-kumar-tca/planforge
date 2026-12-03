@@ -1,0 +1,54 @@
+<div class="editor">
+  <label class="label" for="hours-field">Hours</label>
+  <div class="line">
+    <input
+      #field
+      id="hours-field"
+      class="input"
+      type="text"
+      inputmode="decimal"
+      autocomplete="off"
+      [attr.aria-label]="task().hoursLabel"
+      [attr.aria-describedby]="describedBy()"
+      [attr.aria-invalid]="shownError() === null ? null : 'true'"
+      [attr.aria-disabled]="saving() ? 'true' : null"
+      [readOnly]="saving()"
+      [value]="draft()"
+      (input)="typed(field.value)"
+      (keydown.enter)="save()"
+      (keydown.escape)="cancel()"
+    />
+    <span aria-hidden="true">h</span>
+  </div>
+  <p class="hint" id="hours-hint">{{ hint() }}</p>
+  @if (shownError(); as message) {
+    <p class="field-error" id="hours-error">
+      <span class="visually-hidden">Error: </span>{{ message }}
+    </p>
+  }
+  <div class="actions">
+    <button
+      rmButton
+      type="button"
+      size="compact"
+      variant="primary"
+      busyLabel="Saving…"
+      [busy]="saving()"
+      [attr.aria-label]="saving() ? null : task().saveLabel"
+      (click)="save()"
+    >
+      Save
+    </button>
+    <button
+      rmButton
+      type="button"
+      size="compact"
+      variant="secondary"
+      [unavailable]="saving()"
+      [attr.aria-label]="task().cancelLabel"
+      (click)="cancel()"
+    >
+      Cancel
+    </button>
+  </div>
+</div>

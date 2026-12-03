@@ -1,0 +1,53 @@
+@use '../chart-shared';
+
+@include chart-shared.chart-frame;
+
+// Percentage widths include the separator, so the segments always fit the track.
+.segment {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  height: 100%;
+
+  & + & {
+    border-inline-start: var(--size-chart-segment-gap) solid var(--color-surface);
+  }
+}
+
+.segment--assigned,
+.swatch--assigned {
+  background: var(--color-chart-assigned);
+}
+
+.segment--unassigned,
+.swatch--unassigned {
+  background: var(--color-chart-unassigned);
+}
+
+// Skill gap carries a diagonal hatch, so it is not told apart by colour alone.
+.segment--gap,
+.swatch--gap {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--color-chart-gap) 0 3px,
+    var(--color-surface) 3px 6px
+  );
+  outline: var(--size-border) solid var(--color-chart-gap);
+  outline-offset: calc(-1 * var(--size-border));
+}
+
+@media (forced-colors: active) {
+  .segment--assigned,
+  .swatch--assigned {
+    background: Highlight;
+  }
+
+  .segment--unassigned,
+  .swatch--unassigned {
+    background: GrayText;
+  }
+
+  .segment--gap,
+  .swatch--gap {
+    background: repeating-linear-gradient(45deg, CanvasText 0 3px, Canvas 3px 6px);
+  }
+}

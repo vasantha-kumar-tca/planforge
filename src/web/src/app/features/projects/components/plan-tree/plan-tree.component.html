@@ -1,0 +1,124 @@
+<table
+  class="grid"
+  role="treegrid"
+  aria-label="Plan breakdown"
+  aria-keyshortcuts="F2"
+  [attr.aria-describedby]="describedBy()"
+>
+  <thead role="rowgroup">
+    <tr role="row">
+      <th role="columnheader" class="name-head">Name</th>
+      <th role="columnheader" class="layer-head">Layer</th>
+      <th role="columnheader" class="people-head">People</th>
+      <th role="columnheader" class="tasks-head numeric">Tasks</th>
+      <th role="columnheader" class="hours-head numeric">Hours</th>
+      <th role="columnheader" class="status-head">Status</th>
+      <th role="columnheader" class="actions-head">
+        <span class="visually-hidden">Actions</span>
+      </th>
+    </tr>
+  </thead>
+  <tbody role="rowgroup">
+    @for (row of rows(); track row.key) {
+      <tr
+        role="row"
+        class="row"
+        [attr.data-row]="row.key"
+        [attr.data-level]="row.level"
+        [attr.aria-level]="row.level"
+        [attr.aria-setsize]="row.setSize"
+        [attr.aria-posinset]="row.position"
+        [attr.aria-expanded]="row.expandable ? row.expanded : null"
+        [attr.tabindex]="row.key === tabStopKey() ? 0 : -1"
+        [class.is-selected]="row.key === selectedKey()"
+        [class.is-context]="row.isContext"
+        [class.is-editing]="row.key === editingTaskId()"
+      >
+        <th role="rowheader" class="name-cell">
+          <span class="name-line">
+            @if (row.expandable) {
+              <button
+                rmIconButton
+                type="button"
+                class="chevron"
+                tabindex="-1"
+                [label]="row.chevronLabel"
+                (click)="toggled.emit(row.key)"
+              >
+                <rm-icon [name]="row.expanded ? 'chevron' : 'chevron-right'" />
+              </button>
+            } @else {
+              <span class="chevron-gap" aria-hidden="true"></span>
+            }
+            <button
+              type="button"
+              class="link"
+              tabindex="-1"
+              [attr.data-name]="row.key"
+              [attr.aria-expanded]="row.key === selectedKey()"
+              [attr.aria-controls]="row.key === selectedKey() ? panelId() : null"
+              (click)="detailsRequested.emit(row.key)"
+            >
+              <span class="id">{{ row.key }}</span> <span class="title">{{ row.title }}</span>
+              @if (row.isContext) {
+                <span class="visually-hidden"> (context)</span>
+              }
+            </button>
+          </span>
+        </th>
+        <td role="gridcell" class="layer">{{ row.layer }}</td>
+        <td role="gridcell" class="people">{{ row.people }}</td>
+        <td role="gridcell" class="tasks numeric">{{ row.taskCount }}</td>
+        <td role="gridcell" class="hours-cell numeric">
+          @if (row.task; as task) {
+            @if (editingTaskId() === row.key) {
+              <rm-estimate-editor
+                [task]="task"
+                [maxTaskHours]="maxTaskHours()"
+                [saving]="saving()"
+                [fieldError]="fieldError()"
+                (saved)="saveEstimate(row.key, $event)"
+                (cancelled)="cancelEdit(row.key)"
+              />
+            } @else {
+              {{ row.hours }}
+            }
+          } @else {
+            {{ row.hours }}
+          }
+        </td>
+        <td role="gridcell" class="status">
+          @if (row.chip; as chip) {
+            <rm-status-chip [label]="chip.label" [tone]="chip.tone" />
+          }
+        </td>
+        <td role="gridcell" class="actions-cell">
+          <span class="actions">
+            @if (row.task; as task) {
+              <button
+                rmIconButton
+                type="button"
+                tabindex="-1"
+                [label]="task.editLabel"
+                shortcut="F2"
+                [attr.data-edit]="row.key"
+                [disabled]="saving()"
+                [attr.aria-disabled]="saving() ? 'true' : null"
+                (click)="editStarted.emit(row.key)"
+              >
+                <rm-icon name="pencil" />
+              </button>
+            }
+            <rm-overflow-menu
+              [label]="row.moreLabel"
+              [items]="row.menu"
+              [tabbable]="false"
+              [disabled]="saving()"
+              (selected)="onMenu(row.key, $event)"
+            />
+          </span>
+        </td>
+      </tr>
+    }
+  </tbody>
+</table>

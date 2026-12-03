@@ -16,6 +16,7 @@ const ITEMS: readonly OverflowMenuItem[] = [
       label="More actions for Atlas"
       [items]="items"
       [disabled]="disabled()"
+      [tabbable]="tabbable()"
       (selected)="picked.set($event)"
     />
     <button type="button" class="outside">Outside</button>
@@ -25,6 +26,7 @@ class Host {
   readonly items = ITEMS;
   readonly picked = signal('');
   readonly disabled = signal(false);
+  readonly tabbable = signal(true);
 }
 
 function press(target: Element, key: string): void {
@@ -63,6 +65,15 @@ describe('OverflowMenu', () => {
     press(trigger(), key);
     await fixture.whenStable();
   }
+
+  it('leaves the trigger out of the Tab order when it is not tabbable', async () => {
+    expect(trigger().hasAttribute('tabindex')).toBe(false);
+
+    fixture.componentInstance.tabbable.set(false);
+    await fixture.whenStable();
+
+    expect(trigger().getAttribute('tabindex')).toBe('-1');
+  });
 
   it('is closed at first, and the trigger announces a menu', () => {
     expect(menu()).toBeNull();

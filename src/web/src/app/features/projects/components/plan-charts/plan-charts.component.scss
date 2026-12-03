@@ -1,0 +1,19 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+// One column below 1440px; two from there, each chart at most 48rem wide.
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  padding-top: var(--space-4);
+}
+
+@media (min-width: bp.$breakpoint-source) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 48rem));
+  }
+}

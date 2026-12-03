@@ -1,0 +1,88 @@
+<figure class="chart" [attr.aria-busy]="busy() ? 'true' : null">
+  <figcaption class="head">
+    @switch (headingLevel()) {
+      @case (2) {
+        <h2 class="title">{{ heading() }}</h2>
+      }
+      @case (4) {
+        <h4 class="title">{{ heading() }}</h4>
+      }
+      @default {
+        <h3 class="title">{{ heading() }}</h3>
+      }
+    }
+    @if (rows().length > 0) {
+      <button
+        rmButton
+        type="button"
+        variant="quiet"
+        size="compact"
+        [attr.aria-pressed]="tableView()"
+        (click)="toggleTableView()"
+      >
+        Table view
+      </button>
+    }
+  </figcaption>
+
+  @if (rows().length === 0) {
+    <p class="empty">{{ emptyMessage() }}</p>
+  } @else {
+    @if (!tableView()) {
+      <ul class="legend" aria-hidden="true">
+        @for (entry of legend(); track entry.kind) {
+          <li class="legend-item">
+            <span class="swatch swatch--{{ entry.kind }}"></span>{{ entry.label }}
+          </li>
+        }
+      </ul>
+      <ul class="bars" aria-hidden="true">
+        @for (bar of bars(); track bar.row.key) {
+          <li class="bar-row">
+            <span class="bar-label">{{ bar.name }}</span>
+            <span class="bar-line">
+              <span class="track">
+                @for (segment of bar.segments; track segment.kind) {
+                  <span
+                    class="segment segment--{{ segment.kind }}"
+                    [style.width.%]="segment.widthPercent"
+                  ></span>
+                }
+              </span>
+              <span class="bar-value">{{ bar.row.totalHours }} h</span>
+            </span>
+          </li>
+        }
+      </ul>
+    }
+    <div [class.visually-hidden]="!tableView()" class="table-wrap">
+      <table class="table">
+        <caption class="visually-hidden">
+          {{
+            heading()
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">{{ rowHeading() }}</th>
+            <th scope="col" class="number">Assigned</th>
+            <th scope="col" class="number">Unassigned</th>
+            <th scope="col" class="number">Skill gap</th>
+            <th scope="col" class="number">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (bar of bars(); track bar.row.key) {
+            <tr>
+              <th scope="row">{{ bar.name }}</th>
+              <td class="number">{{ bar.row.assignedHours }} h</td>
+              <td class="number">{{ bar.row.unassignedHours }} h</td>
+              <td class="number">{{ bar.row.skillGapHours }} h</td>
+              <td class="number">{{ bar.row.totalHours }} h</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</figure>

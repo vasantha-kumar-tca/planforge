@@ -1,6 +1,22 @@
 <h3 #heading class="name" tabindex="-1">{{ task().name }}</h3>
 
 <dl class="facts">
+  @if (story(); as story) {
+    <dt>Story</dt>
+    <dd>
+      <button type="button" class="link" (click)="storyRequested.emit(story.id)">
+        {{ story.label }}
+      </button>
+    </dd>
+  }
+  @if (epic(); as epic) {
+    <dt>Epic</dt>
+    <dd>
+      <button type="button" class="link" (click)="epicRequested.emit(epic.id)">
+        {{ epic.label }}
+      </button>
+    </dd>
+  }
   <dt>Layer</dt>
   <dd>{{ task().layer }}</dd>
   <dt>Skill</dt>

@@ -1,0 +1,52 @@
+<h3 #heading class="name" tabindex="-1">{{ story().name }}</h3>
+@if (story().description; as description) {
+  <p class="description">{{ description }}</p>
+}
+
+<dl class="facts">
+  @if (story().epic; as epic) {
+    <dt>Epic</dt>
+    <dd>
+      <button type="button" class="link" (click)="epicRequested.emit(epic.id)">
+        {{ epic.label }}
+      </button>
+    </dd>
+  }
+  @if (story().owner; as owner) {
+    <dt>Owner</dt>
+    <dd>
+      {{ owner.text }}
+      <p class="hint">{{ owner.hint }}</p>
+    </dd>
+  }
+  <dt>Tasks</dt>
+  <dd>{{ story().tasks }}</dd>
+  <dt>Hours</dt>
+  <dd>{{ story().hours }}</dd>
+  <dt>Unassigned</dt>
+  <dd [class.gap]="story().unassigned.isGap">
+    @if (story().unassigned.isGap) {
+      <rm-icon name="warning" />
+    }
+    {{ story().unassigned.text }}
+  </dd>
+  <dt>Skill gaps</dt>
+  <dd [class.gap]="story().skillGaps.isGap">
+    @if (story().skillGaps.isGap) {
+      <rm-icon name="warning" />
+    }
+    {{ story().skillGaps.text }}
+  </dd>
+  <dt>{{ story().peopleLabel }}</dt>
+  <dd>
+    @if (story().people.length === 0) {
+      None
+    } @else {
+      <ul class="list" role="list">
+        @for (person of story().people; track $index) {
+          <li>{{ person }}</li>
+        }
+      </ul>
+    }
+  </dd>
+</dl>

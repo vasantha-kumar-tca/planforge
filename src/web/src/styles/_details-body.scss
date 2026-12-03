@@ -1,0 +1,76 @@
+// The body of a details panel: the focusable h3 name and a definition list of facts. Shared by the
+// task, story and epic details so the three panels look alike.
+// Use: @use 'details-body'; then @include details-body.styles;
+
+@mixin styles {
+  :host {
+    display: block;
+  }
+
+  .name {
+    margin: 0 0 var(--space-3);
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+    overflow-wrap: anywhere;
+
+    &:focus-visible {
+      outline: var(--size-focus-ring) solid var(--color-focus-ring);
+      outline-offset: var(--size-focus-offset);
+    }
+  }
+
+  .description {
+    margin: 0 0 var(--space-3);
+    overflow-wrap: anywhere;
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+
+    dt {
+      color: var(--color-text-muted);
+    }
+
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hint {
+    margin: var(--space-1) 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  .gap {
+    color: var(--color-status-gap);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-link);
+    font: inherit;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: var(--size-focus-ring) solid var(--color-focus-ring);
+      outline-offset: var(--size-focus-offset);
+    }
+  }
+}

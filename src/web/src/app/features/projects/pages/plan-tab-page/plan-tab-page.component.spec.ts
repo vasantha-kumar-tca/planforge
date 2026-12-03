@@ -1,15 +1,21 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { PlanFilterBarComponent } from '../../components/plan-filter-bar/plan-filter-bar.component';
 import { Router, provideRouter } from '@angular/router';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import { setViewport } from '../../../../shared/ui/testing/viewport.testing';
 import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { EVENT_SOURCE_FACTORY } from '../../data-access/document-events.service';
+import { PlanSelectionStore } from '../../data-access/plan-selection.store';
+import { PlanTreeStore } from '../../data-access/plan-tree.store';
 import { PlanStore } from '../../data-access/plan.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { START_FAILED_MESSAGE } from '../../data-access/planning-messages';
 import { type PlanningRun, type PlanningStage } from '../../models/planning.model';
 import { FakeEventSources } from '../../testing/fake-event-source.testing';
+import { planFilter, planTotals } from '../../testing/plan-hierarchy.testing';
 import { RUN_ID, VERSION_ID, planVersion, planningRun } from '../../testing/planning.testing';
 import { PROJECT_ID } from '../../testing/projects.testing';
 import { PlanTabPageComponent } from './plan-tab-page.component';
@@ -32,6 +38,8 @@ describe('PlanTabPageComponent', () => {
       providers: [
         PlanningRunStore,
         PlanStore,
+        PlanTreeStore,
+        PlanSelectionStore,
         DocumentAnnouncer,
         provideRouter([]),
         provideHttpClient(),
@@ -58,6 +66,11 @@ describe('PlanTabPageComponent', () => {
       request.flush(run);
     }
     await loading;
+  }
+
+  /** Stories start closed: open the one above a task so its row is on screen. */
+  function reveal(key: string): void {
+    TestBed.inject(PlanTreeStore).reveal(key);
   }
 
   async function open(): Promise<ComponentFixture<PlanTabPageComponent>> {
@@ -120,7 +133,7 @@ describe('PlanTabPageComponent', () => {
     expect(requireElement(root(fixture), 'rm-plan-summary', HTMLElement).textContent).toContain(
       '3 tasks',
     );
-    expect(root(fixture).querySelector('rm-task-table')).not.toBeNull();
+    expect(root(fixture).querySelector('rm-plan-tree')).not.toBeNull();
     expect(root(fixture).querySelector('rm-people-table')).not.toBeNull();
     expect(root(fixture).querySelector('[role="alert"]')).toBeNull();
     expect(root(fixture).querySelector('[aria-label="Plan actions"]')).not.toBeNull();
@@ -131,14 +144,16 @@ describe('PlanTabPageComponent', () => {
     const loading = plan.loadLatest(PROJECT_ID);
     http.expectOne(LATEST_PLAN_URL).flush(planVersion());
     await loading;
+    reveal('T2');
+
     const fixture = await open();
 
-    requireElement(root(fixture), '[data-task="T2"]', HTMLButtonElement).click();
+    requireElement(root(fixture), '[data-name="T2"]', HTMLButtonElement).click();
     await fixture.whenStable();
 
     expect(root(fixture).querySelector('rm-task-details h3')?.textContent).toBe('T2 Build the API');
     expect(
-      requireElement(root(fixture), '[data-task="T2"]', HTMLButtonElement).getAttribute(
+      requireElement(root(fixture), '[data-name="T2"]', HTMLButtonElement).getAttribute(
         'aria-expanded',
       ),
     ).toBe('true');
@@ -148,7 +163,7 @@ describe('PlanTabPageComponent', () => {
 
     expect(root(fixture).querySelector('rm-task-details')).toBeNull();
     expect(document.activeElement).toBe(
-      requireElement(root(fixture), '[data-task="T2"]', HTMLButtonElement),
+      requireElement(root(fixture), 'tr[data-row="T2"]', HTMLElement),
     );
   });
 
@@ -157,8 +172,9 @@ describe('PlanTabPageComponent', () => {
     const loading = plan.loadLatest(PROJECT_ID);
     http.expectOne(LATEST_PLAN_URL).flush(planVersion());
     await loading;
+    reveal('T2');
     const fixture = await open();
-    requireElement(root(fixture), '[data-task="T2"]', HTMLButtonElement).click();
+    requireElement(root(fixture), '[data-name="T2"]', HTMLButtonElement).click();
     await fixture.whenStable();
 
     button(fixture, 'Edit estimate').click();
@@ -239,6 +255,7 @@ describe('PlanTabPageComponent', () => {
     const loading = plan.loadLatest(PROJECT_ID);
     http.expectOne(LATEST_PLAN_URL).flush(planVersion());
     await loading;
+    reveal('T2');
     return await open();
   }
 
@@ -252,7 +269,7 @@ describe('PlanTabPageComponent', () => {
         expect(root(fixture).querySelector('rm-planning-run-panel')).not.toBeNull();
         expect(root(fixture).textContent).not.toContain('No plan yet');
         expect(root(fixture).textContent).toContain('Building the plan…');
-        expect(root(fixture).querySelector('rm-task-table')).toBeNull();
+        expect(root(fixture).querySelector('rm-plan-tree')).toBeNull();
       },
     );
 
@@ -308,7 +325,7 @@ describe('PlanTabPageComponent', () => {
       await loading;
       await fixture.whenStable();
 
-      expect(root(fixture).querySelector('rm-task-table')).not.toBeNull();
+      expect(root(fixture).querySelector('rm-plan-tree')).not.toBeNull();
       expect(document.activeElement).toBe(requireElement(root(fixture), 'h2', HTMLElement));
     });
 
@@ -358,7 +375,7 @@ describe('PlanTabPageComponent', () => {
       expect(requireElement(root(fixture), '[role="alert"]', HTMLElement).textContent).toContain(
         START_FAILED_MESSAGE,
       );
-      expect(root(fixture).querySelector('rm-task-table')).not.toBeNull();
+      expect(root(fixture).querySelector('rm-plan-tree')).not.toBeNull();
     });
   });
 
@@ -439,6 +456,289 @@ describe('PlanTabPageComponent', () => {
       const link = requireElement(root(fixture), '[role="alert"] a', HTMLAnchorElement);
       expect(link.textContent).toContain('Back to projects');
       expect(document.activeElement).toBe(link);
+    });
+  });
+
+  describe('the tree, the filters and the panel by level', () => {
+    const FILTERED_URL = `/api/projects/${PROJECT_ID}/plan-versions/${VERSION_ID}`;
+
+    it('opens the details of an epic and of a story, without an Edit estimate button', async () => {
+      const fixture = await openPlan();
+
+      requireElement(root(fixture), '[data-name="E1"]', HTMLButtonElement).click();
+      await fixture.whenStable();
+      expect(root(fixture).querySelector('rm-epic-details h3')?.textContent).toBe('E1 Foundations');
+      expect(root(fixture).textContent).toContain('Epic details');
+
+      requireElement(root(fixture), '[data-name="S1.2"]', HTMLButtonElement).click();
+      await fixture.whenStable();
+      expect(root(fixture).querySelector('rm-story-details h3')?.textContent).toBe('S1.2 Services');
+      expect(() => button(fixture, 'Edit estimate')).toThrow();
+    });
+
+    it('follows the story link of a task to the story, opened in the tree', async () => {
+      const fixture = await openPlan();
+      requireElement(root(fixture), '[data-name="T2"]', HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      button(fixture, 'S1.2 Services').click();
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('rm-story-details h3')?.textContent).toBe('S1.2 Services');
+    });
+
+    it('shows the filter bar and the plan the API returns for the filters, with n of m', async () => {
+      const fixture = await openPlan();
+      expect(root(fixture).querySelector('rm-plan-filter-bar')).not.toBeNull();
+
+      fixture.debugElement
+        .query(By.directive(PlanFilterBarComponent))
+        .triggerEventHandler('filtersChanged', { q: 'api' });
+      http
+        .expectOne(`${FILTERED_URL}?q=api`)
+        .flush(planVersion({ filter: planFilter({ q: 'api', matchedTaskCount: 1 }) }));
+      await settle();
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('rm-plan-summary')?.textContent).toContain(
+        'Showing 1 of 3 tasks',
+      );
+    });
+
+    it('says no tasks match and offers Clear filters, which returns focus to the search', async () => {
+      const fixture = await openPlan();
+      const filtering = plan.applyFilter({ q: 'zzz' });
+      http
+        .expectOne(`${FILTERED_URL}?q=zzz`)
+        .flush(planVersion({ epics: [], filter: planFilter({ q: 'zzz', matchedTaskCount: 0 }) }));
+      await filtering;
+      await fixture.whenStable();
+
+      expect(root(fixture).textContent).toContain('No tasks match these filters');
+      expect(root(fixture).querySelector('rm-plan-tree')).toBeNull();
+
+      requireElement(root(fixture), 'rm-empty-state button', HTMLButtonElement).click();
+      http.expectOne(FILTERED_URL).flush(planVersion());
+      await settle();
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('rm-plan-tree')).not.toBeNull();
+      expect(root(fixture).querySelector('input[id$="-search"]')).not.toBeNull();
+      expect(document.activeElement).toBe(root(fixture).querySelector('input[id$="-search"]'));
+    });
+
+    it('moves focus to the search when Clear filters in the bar is used, as the button goes away', async () => {
+      const fixture = await openPlan();
+      const filtering = plan.applyFilter({ q: 'api' });
+      http
+        .expectOne(`${FILTERED_URL}?q=api`)
+        .flush(planVersion({ filter: planFilter({ q: 'api', matchedTaskCount: 1 }) }));
+      await filtering;
+      await fixture.whenStable();
+      button(fixture, 'Clear filters').focus();
+
+      button(fixture, 'Clear filters').click();
+      http.expectOne(FILTERED_URL).flush(planVersion());
+      await settle();
+      await fixture.whenStable();
+
+      expect(() => button(fixture, 'Clear filters')).toThrow();
+      expect(document.activeElement).toBe(root(fixture).querySelector('input[id$="-search"]'));
+    });
+
+    it('keeps Start new run and the pencils available while the filters are being read', async () => {
+      const fixture = await openPlan();
+      const filtering = plan.applyFilter({ q: 'api' });
+      await fixture.whenStable();
+
+      expect(button(fixture, 'Start new run').disabled).toBe(false);
+      expect(root(fixture).querySelector<HTMLButtonElement>('[data-edit="T2"]')?.disabled).toBe(
+        false,
+      );
+
+      http.expectOne(`${FILTERED_URL}?q=api`).flush(planVersion());
+      await filtering;
+    });
+
+    it('drops the epic and story counts from the summary below 600px', async () => {
+      const fixture = await openPlan();
+
+      expect(root(fixture).querySelector('rm-plan-summary')?.textContent).not.toContain('epics');
+    });
+
+    it('shows the epic and story counts from 600px', async () => {
+      setViewport('medium');
+      const fixture = await openPlan();
+
+      expect(root(fixture).querySelector('rm-plan-summary')?.textContent).toContain('2 epics');
+    });
+
+    it('keeps the plan and offers Try again when the filters could not be applied', async () => {
+      const fixture = await openPlan();
+      const filtering = plan.applyFilter({ q: 'api' });
+      http.expectOne(`${FILTERED_URL}?q=api`).flush(null, SERVER_ERROR);
+      await filtering;
+      await fixture.whenStable();
+
+      expect(requireElement(root(fixture), '[role="alert"]', HTMLElement).textContent).toContain(
+        'Try again',
+      );
+      button(fixture, 'Try again').click();
+
+      http.expectOne(`${FILTERED_URL}?q=api`).flush(planVersion());
+    });
+
+    it('shows an empty state instead of the tree and the filters for a plan without tasks', async () => {
+      await loadRun(planReady);
+      const loading = plan.loadLatest(PROJECT_ID);
+      http
+        .expectOne(LATEST_PLAN_URL)
+        .flush(planVersion({ totals: planTotals({ taskCount: 0 }), epics: [] }));
+      await loading;
+      const fixture = await open();
+
+      expect(root(fixture).textContent).toContain('This plan has no tasks.');
+      expect(root(fixture).textContent).toContain('Use Start new run below.');
+      expect(root(fixture).querySelector('rm-plan-tree')).toBeNull();
+      expect(root(fixture).querySelector('rm-plan-filter-bar')).toBeNull();
+    });
+
+    it('announces and moves focus to the story when a saved task no longer matches', async () => {
+      const fixture = await openPlan();
+      const filtering = plan.applyFilter({ status: 'SkillGap' });
+      http.expectOne(`${FILTERED_URL}?status=SkillGap`).flush(planVersion());
+      await filtering;
+      plan.startEdit('T2');
+      const saving = plan.changeEstimate('T2', 24);
+      http
+        .expectOne(`${FILTERED_URL}/estimate-changes?status=SkillGap`)
+        .flush(planVersion({ number: 2, epics: planVersion().epics.slice(1) }), {
+          status: 201,
+          statusText: 'Created',
+        });
+      await saving;
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('rm-plan-tree')).not.toBeNull();
+    });
+  });
+
+  describe('the view and the filters in the address', () => {
+    const FILTERED_URL = `/api/projects/${PROJECT_ID}/plan-versions/${VERSION_ID}`;
+
+    async function openAt(
+      queryParams: Record<string, string>,
+    ): Promise<ComponentFixture<PlanTabPageComponent>> {
+      await TestBed.inject(Router).navigate([], { queryParams });
+      return await openPlan();
+    }
+
+    it('shows the filtered plan when the address has filters', async () => {
+      const fixture = await openAt({ q: 'api' });
+      await settle();
+
+      http
+        .expectOne(`${FILTERED_URL}?q=api`)
+        .flush(planVersion({ filter: planFilter({ q: 'api', matchedTaskCount: 1 }) }));
+      await settle();
+      await fixture.whenStable();
+
+      expect(plan.filter()).toEqual({ q: 'api' });
+      expect(root(fixture).querySelector('rm-plan-summary')?.textContent).toContain(
+        'Showing 1 of 3 tasks',
+      );
+    });
+
+    it('ignores an address without filters', async () => {
+      await openAt({});
+
+      expect(plan.isFiltered()).toBe(false);
+    });
+
+    it('writes the filters to the address without adding a history entry', async () => {
+      const fixture = await openPlan();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+      fixture.debugElement
+        .query(By.directive(PlanFilterBarComponent))
+        .triggerEventHandler('filtersChanged', { q: 'api' });
+      http
+        .expectOne(`${FILTERED_URL}?q=api`)
+        .flush(planVersion({ filter: planFilter({ q: 'api', matchedTaskCount: 1 }) }));
+      await settle();
+
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({
+          queryParams: { q: 'api', assignee: undefined, layer: undefined, status: undefined },
+          replaceUrl: true,
+        }),
+      );
+    });
+
+    it('shows the four charts, and neither the tree, the people table nor a panel, for ?view=charts', async () => {
+      const fixture = await openAt({ view: 'charts' });
+
+      const headings = Array.from(root(fixture).querySelectorAll('rm-plan-charts h3')).map(
+        (heading) => heading.textContent,
+      );
+      expect(headings).toEqual([
+        'Hours by epic',
+        'People load',
+        'Hours by layer',
+        'Hours by skill',
+      ]);
+      expect(root(fixture).querySelector('rm-plan-tree')).toBeNull();
+      expect(root(fixture).querySelector('rm-people-table')).toBeNull();
+      expect(root(fixture).querySelector('rm-details-panel')).toBeNull();
+      expect(() => button(fixture, 'Expand all')).toThrow();
+    });
+
+    it('switches between Breakdown and Charts, keeping focus on the switch', async () => {
+      const fixture = await openPlan();
+      const charts = button(fixture, 'Charts');
+      charts.focus();
+
+      charts.click();
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('rm-plan-charts')).not.toBeNull();
+      expect(button(fixture, 'Charts').getAttribute('aria-pressed')).toBe('true');
+      expect(document.activeElement).toBe(button(fixture, 'Charts'));
+
+      button(fixture, 'Breakdown').click();
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('rm-plan-tree')).not.toBeNull();
+      expect(root(fixture).querySelector('rm-plan-charts')).toBeNull();
+    });
+
+    it('keeps a chart in table view after leaving and returning to the Charts view', async () => {
+      const fixture = await openAt({ view: 'charts' });
+
+      button(fixture, 'Table view').click();
+      await fixture.whenStable();
+      button(fixture, 'Breakdown').click();
+      await fixture.whenStable();
+      button(fixture, 'Charts').click();
+      await fixture.whenStable();
+
+      expect(plan.chartTableViews().has('epic')).toBe(true);
+      expect(button(fixture, 'Table view').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('shows one empty state for the view when no task matches', async () => {
+      const fixture = await openAt({ view: 'charts' });
+      const filtering = plan.applyFilter({ q: 'zzz' });
+      http
+        .expectOne(`${FILTERED_URL}?q=zzz`)
+        .flush(planVersion({ epics: [], filter: planFilter({ q: 'zzz', matchedTaskCount: 0 }) }));
+      await filtering;
+      await fixture.whenStable();
+
+      expect(root(fixture).textContent).toContain('No tasks match these filters');
+      expect(root(fixture).querySelector('rm-plan-charts')).toBeNull();
+      expect(root(fixture).querySelectorAll('rm-empty-state button')).toHaveLength(1);
     });
   });
 

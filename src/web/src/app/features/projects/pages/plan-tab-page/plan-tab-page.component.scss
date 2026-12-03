@@ -4,6 +4,19 @@
   min-height: 0;
 }
 
+.summary {
+  display: flex;
+  // At 390px the view switch wraps onto its own line below the summary.
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.summary-text {
+  min-width: 0;
+}
+
 .title {
   margin: 0;
 }

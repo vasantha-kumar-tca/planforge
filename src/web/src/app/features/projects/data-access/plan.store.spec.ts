@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { planFilter } from '../testing/plan-hierarchy.testing';
 import { planVersion, VERSION_ID } from '../testing/planning.testing';
 import { PROJECT_ID } from '../testing/projects.testing';
 import { DocumentAnnouncer } from './document-announcer.store';
@@ -100,6 +101,344 @@ describe('PlanStore', () => {
       expect(store.plan()).toBeNull();
       expect(store.editingTaskId()).toBeNull();
       expect(store.loadStatus()).toBe('idle');
+    });
+  });
+
+  describe('the tree and its selectors', () => {
+    it('exposes the parts of the version the API sent', async () => {
+      await loaded();
+
+      expect(store.epics().map((epic) => epic.epicId)).toEqual(['E1', 'E2']);
+      expect(store.totals()?.taskCount).toBe(3);
+      expect(store.filterOptions()?.layers).toEqual(['Database', 'Backend', 'Frontend']);
+      expect(store.charts()?.hoursByEpic).toHaveLength(2);
+      expect(store.showing()).toEqual({ matched: 3, total: 3 });
+      expect(store.tasksById().get('T2')?.title).toBe('Build the API');
+      expect(store.isFiltered()).toBe(false);
+    });
+
+    it('has nothing before a plan is loaded', () => {
+      expect(store.epics()).toEqual([]);
+      expect(store.totals()).toBeNull();
+      expect(store.charts()).toBeNull();
+      expect(store.showing()).toBeNull();
+    });
+  });
+
+  describe('chart table views', () => {
+    it('remembers which charts show their table, also after a reset', () => {
+      store.showChartAsTable('people', true);
+      store.showChartAsTable('epic', true);
+      store.showChartAsTable('people', false);
+      store.reset();
+
+      expect([...store.chartTableViews()]).toEqual(['epic']);
+    });
+  });
+
+  describe('filtering', () => {
+    const FILTERED_URL = `${VERSIONS_URL}/${VERSION_ID}`;
+
+    it('asks the API for the same version with the filters and shows "n of m"', async () => {
+      await loaded();
+
+      const filtering = store.applyFilter({ q: 'api', status: 'Assigned' });
+      expect(store.reloading()).toBe(true);
+      http.expectOne(`${FILTERED_URL}?q=api&status=Assigned`).flush(
+        planVersion({
+          filter: planFilter({ q: 'api', status: 'Assigned', matchedTaskCount: 1 }),
+        }),
+      );
+      await filtering;
+
+      expect(store.filter()).toEqual({ q: 'api', status: 'Assigned' });
+      expect(store.isFiltered()).toBe(true);
+      expect(store.showing()).toEqual({ matched: 1, total: 3 });
+      expect(store.loadStatus()).toBe('loaded');
+    });
+
+    it('shows the whole plan again on clear', async () => {
+      await loaded();
+      const filtering = store.applyFilter({ layer: 'Backend' });
+      http.expectOne(`${FILTERED_URL}?layer=Backend`).flush(planVersion());
+      await filtering;
+
+      const clearing = store.clearFilters();
+      http.expectOne(FILTERED_URL).flush(planVersion());
+      await clearing;
+
+      expect(store.filter()).toEqual({});
+      expect(store.isFiltered()).toBe(false);
+    });
+
+    it('uses only the answer to the latest request, even when an earlier one arrives last', async () => {
+      await loaded();
+
+      const first = store.applyFilter({ q: 'a' });
+      const second = store.applyFilter({ q: 'ab' });
+      const firstRequest = http.expectOne(`${FILTERED_URL}?q=a`);
+      const secondRequest = http.expectOne(`${FILTERED_URL}?q=ab`);
+      secondRequest.flush(planVersion({ filter: planFilter({ q: 'ab', matchedTaskCount: 1 }) }));
+      await second;
+      firstRequest.flush(planVersion({ filter: planFilter({ q: 'a', matchedTaskCount: 2 }) }));
+      await first;
+
+      expect(store.filter()).toEqual({ q: 'ab' });
+      expect(store.showing()?.matched).toBe(1);
+      expect(store.loadStatus()).toBe('loaded');
+    });
+
+    it('keeps the plan and offers a retry when the filters cannot be applied', async () => {
+      await loaded();
+
+      const filtering = store.applyFilter({ q: 'api' });
+      http
+        .expectOne(`${FILTERED_URL}?q=api`)
+        .flush(null, { status: 500, statusText: 'Server Error' });
+      await filtering;
+
+      expect(store.plan()).toEqual(planVersion());
+      expect(store.filter()).toEqual({});
+      expect(store.alert()?.message).toBe('Could not apply the filters.');
+      expect(store.canRetryFilter()).toBe(true);
+
+      const retrying = store.retryFilter();
+      http.expectOne(`${FILTERED_URL}?q=api`).flush(planVersion());
+      await retrying;
+
+      expect(store.filter()).toEqual({ q: 'api' });
+      expect(store.alert()).toBeNull();
+      expect(store.canRetryFilter()).toBe(false);
+    });
+
+    it('clears the filters and loads the whole plan on a 400', async () => {
+      await loaded();
+
+      const filtering = store.applyFilter({ assignee: 'gone' });
+      http
+        .expectOne(`${FILTERED_URL}?assignee=gone`)
+        .flush(
+          { title: 'Validation failed', status: 400 },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      await settle();
+      http.expectOne(FILTERED_URL).flush(planVersion());
+      await filtering;
+
+      expect(store.filter()).toEqual({});
+      expect(store.alert()?.message).toBe(
+        'These filters are no longer valid, so they were cleared.',
+      );
+      expect(store.canRetryFilter()).toBe(false);
+    });
+
+    it('does nothing without a plan', async () => {
+      await store.applyFilter({ q: 'api' });
+
+      http.expectNone(() => true);
+      expect(store.filter()).toEqual({});
+    });
+
+    it('is ignored while an estimate is saving', async () => {
+      await loaded();
+      store.startEdit('T2');
+      const changing = store.changeEstimate('T2', 24);
+
+      await store.applyFilter({ q: 'api' });
+
+      http.expectOne(CHANGE_URL).flush(planVersion({ number: 2 }));
+      await changing;
+      expect(store.filter()).toEqual({});
+    });
+
+    it('sends the current filters with an estimate change and shows the 201 as it is', async () => {
+      await loaded();
+      const filtering = store.applyFilter({ layer: 'Backend' });
+      http.expectOne(`${FILTERED_URL}?layer=Backend`).flush(planVersion());
+      await filtering;
+      store.startEdit('T2');
+
+      const changing = store.changeEstimate('T2', 24);
+      const filteredView = planVersion({
+        number: 2,
+        filter: planFilter({ layer: 'Backend', matchedTaskCount: 1 }),
+      });
+      http.expectOne(`${CHANGE_URL}?layer=Backend`).flush(filteredView, {
+        status: 201,
+        statusText: 'Created',
+      });
+      await changing;
+
+      expect(store.plan()).toEqual(filteredView);
+      expect(store.filter()).toEqual({ layer: 'Backend' });
+    });
+
+    it('drops a filter answer that an estimate change has overtaken', async () => {
+      await loaded();
+      const filtering = store.applyFilter({ q: 'old' });
+      const staleRequest = http.expectOne(`${FILTERED_URL}?q=old`);
+      // The edit is started from the version on screen, after the filter read began.
+      const changing = store.changeEstimate('T2', 24);
+      http
+        .expectOne(CHANGE_URL)
+        .flush(planVersion({ number: 2 }), { status: 201, statusText: 'Created' });
+      await changing;
+      staleRequest.flush(planVersion({ number: 1 }));
+      await filtering;
+
+      expect(store.plan()?.number).toBe(2);
+    });
+
+    it('keeps the filters the save was sent with when a read answers before the save', async () => {
+      await loaded();
+      const filtering = store.applyFilter({ q: 'new' });
+      const readRequest = http.expectOne(`${FILTERED_URL}?q=new`);
+      store.startEdit('T2');
+      const changing = store.changeEstimate('T2', 24);
+      const saveRequest = http.expectOne(CHANGE_URL);
+
+      readRequest.flush(planVersion({ filter: planFilter({ q: 'new', matchedTaskCount: 1 }) }));
+      await filtering;
+      expect(store.filter()).toEqual({});
+      expect(store.editingTaskId()).toBe('T2');
+
+      saveRequest.flush(planVersion({ number: 2 }), { status: 201, statusText: 'Created' });
+      await changing;
+
+      expect(store.plan()?.number).toBe(2);
+      expect(store.filter()).toEqual({});
+      expect(store.editingTaskId()).toBeNull();
+      expect(store.loadStatus()).toBe('loaded');
+    });
+
+    it('is not left reading when a save overtook a read and then failed', async () => {
+      await loaded();
+      const filtering = store.applyFilter({ q: 'new' });
+      const readRequest = http.expectOne(`${FILTERED_URL}?q=new`);
+      const changing = store.changeEstimate('T2', 24);
+
+      http.expectOne(CHANGE_URL).flush(null, { status: 500, statusText: 'Server Error' });
+      await changing;
+      readRequest.flush(planVersion());
+      await filtering;
+
+      expect(store.reloading()).toBe(false);
+      expect(store.filter()).toEqual({});
+    });
+
+    it('gives the filter a new reference when a pick was ignored during a save, so controls reset', async () => {
+      await loaded();
+      const before = store.filter();
+      store.startEdit('T2');
+      const changing = store.changeEstimate('T2', 24);
+
+      await store.applyFilter({ q: 'api' });
+
+      expect(store.filter()).toEqual(before);
+      expect(store.filter()).not.toBe(before);
+      http.expectOne(CHANGE_URL).flush(planVersion({ number: 2 }));
+      await changing;
+    });
+
+    it('gives the filter a new reference when the filters cannot be applied, so controls reset', async () => {
+      await loaded();
+      const before = store.filter();
+
+      const filtering = store.applyFilter({ q: 'api' });
+      http
+        .expectOne(`${FILTERED_URL}?q=api`)
+        .flush(null, { status: 500, statusText: 'Server Error' });
+      await filtering;
+
+      expect(store.filter()).toEqual(before);
+      expect(store.filter()).not.toBe(before);
+    });
+
+    describe('the announcement of a filter result', () => {
+      async function filterWith(matched: number): Promise<void> {
+        const filtering = store.applyFilter({ q: 'api' });
+        http
+          .expectOne(`${FILTERED_URL}?q=api`)
+          .flush(planVersion({ filter: planFilter({ q: 'api', matchedTaskCount: matched }) }));
+        await filtering;
+      }
+
+      it('says how many tasks match', async () => {
+        await loaded();
+        await filterWith(2);
+
+        expect(announcer.message()).toBe('2 tasks match.');
+      });
+
+      it('uses the singular for one task', async () => {
+        await loaded();
+        await filterWith(1);
+
+        expect(announcer.message()).toBe('1 task matches.');
+      });
+
+      it('says when nothing matches', async () => {
+        await loaded();
+        await filterWith(0);
+
+        expect(announcer.message()).toBe('No tasks match these filters.');
+      });
+
+      it('says nothing when the filters are cleared', async () => {
+        await loaded();
+        const clearing = store.clearFilters();
+        http.expectOne(FILTERED_URL).flush(planVersion());
+        await clearing;
+
+        expect(announcer.message()).toBe('');
+      });
+
+      it('says nothing for an answer that was overtaken', async () => {
+        await loaded();
+        const first = store.applyFilter({ q: 'a' });
+        const second = store.applyFilter({ q: 'ab' });
+        const firstRequest = http.expectOne(`${FILTERED_URL}?q=a`);
+        http
+          .expectOne(`${FILTERED_URL}?q=ab`)
+          .flush(planVersion({ filter: planFilter({ q: 'ab', matchedTaskCount: 1 }) }));
+        await second;
+        firstRequest.flush(planVersion({ filter: planFilter({ q: 'a', matchedTaskCount: 2 }) }));
+        await first;
+
+        expect(announcer.message()).toBe('1 task matches.');
+      });
+    });
+
+    it('reads the latest version with the current filters after a conflict', async () => {
+      await loaded();
+      const filtering = store.applyFilter({ q: 'api' });
+      http.expectOne(`${FILTERED_URL}?q=api`).flush(planVersion());
+      await filtering;
+      store.startEdit('T2');
+      const changing = store.changeEstimate('T2', 24);
+      http
+        .expectOne(`${CHANGE_URL}?q=api`)
+        .flush(
+          { title: 'Stale', status: 409, code: 'Plans.VersionStale' },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await settle();
+
+      http.expectOne(`${LATEST_URL}?q=api`).flush(planVersion({ number: 3 }));
+      await changing;
+
+      expect(store.plan()?.number).toBe(3);
+    });
+
+    it('forgets the filters on reset', async () => {
+      await loaded();
+      const filtering = store.applyFilter({ q: 'api' });
+      http.expectOne(`${FILTERED_URL}?q=api`).flush(planVersion());
+      await filtering;
+
+      store.reset();
+
+      expect(store.filter()).toEqual({});
     });
   });
 

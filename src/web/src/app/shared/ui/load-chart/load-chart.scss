@@ -1,0 +1,40 @@
+@use '../chart-shared';
+
+@include chart-shared.chart-frame;
+
+.load {
+  display: block;
+  height: 100%;
+  background: var(--color-chart-assigned);
+}
+
+.marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--size-chart-marker);
+  // The marker sits just inside the position, so at 100% it is not clipped by the track.
+  transform: translateX(-100%);
+  background: var(--color-chart-capacity);
+}
+
+.swatch--assigned {
+  background: var(--color-chart-assigned);
+}
+
+.swatch--available {
+  width: var(--size-chart-marker);
+  background: var(--color-chart-capacity);
+}
+
+@media (forced-colors: active) {
+  .load,
+  .swatch--assigned {
+    background: Highlight;
+  }
+
+  .marker,
+  .swatch--available {
+    background: CanvasText;
+  }
+}

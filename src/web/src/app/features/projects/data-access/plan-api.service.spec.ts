@@ -40,6 +40,28 @@ describe('PlanApiService', () => {
     expect(http.expectOne(`${BASE}/v1`).request.method).toBe('GET');
   });
 
+  it('sends only the filters that are set, on the latest read', () => {
+    api.getLatest('p1', { q: 'api', status: 'SkillGap', layer: '' }).subscribe();
+
+    const request = http.expectOne((candidate) => candidate.url === `${BASE}/latest`);
+    expect(request.request.params.keys().sort()).toEqual(['q', 'status']);
+    expect(request.request.params.get('q')).toBe('api');
+    expect(request.request.params.get('status')).toBe('SkillGap');
+  });
+
+  it('sends the filters on the read of one version', () => {
+    api.get('p1', 'v1', { assignee: 'm1', layer: 'Backend' }).subscribe();
+
+    expect(http.expectOne(`${BASE}/v1?assignee=m1&layer=Backend`).request.method).toBe('GET');
+  });
+
+  it('sends the filters on the estimate change, not in the body', () => {
+    api.changeEstimate('p1', 'v1', { taskId: 'T2', estimatedHours: 24 }, { q: 'api' }).subscribe();
+
+    const request = http.expectOne(`${BASE}/v1/estimate-changes?q=api`);
+    expect(request.request.body).toEqual({ taskId: 'T2', estimatedHours: 24 });
+  });
+
   it('posts the estimate change to the version it is based on', () => {
     api.changeEstimate('p1', 'v1', { taskId: 'T2', estimatedHours: 24 }).subscribe();
 
