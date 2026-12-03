@@ -295,33 +295,65 @@ tab).
   - Each tab may carry a quiet note: Documents shows the count; Blueprint shows ⚠ "Needs review"
     when the run status is `AwaitingBlueprintReview`. At < 600 px only the icon shows, with
     visually hidden text "(needs review)".
-  - On a tab switch, focus moves to that tab's h2 and the scroll root resets to the top.
+  - On arrival at a project (the first tab shown after the project loads), focus goes to the
+    project's h1. On a later tab switch, focus moves to that tab's h2 and the scroll root resets
+    to the top.
+- The frame loads the project. A tab page has no loading or failed state for the project itself.
 - Summary row: the tab's h2 (visually hidden at < 600 px) and the summary line.
 - Action bar: `footer` with an `aria-label` per tab. It holds the progress text and the tab's
   one primary action.
 
 ### 6.3 Documents tab
 
-- Left: the document table. Columns:
-  - Name (row header);
+Synced with the build on 2026-12-02 (`pages/documents-tab-page/`). Product-owner decisions are
+marked **(PO)**.
+
+- **Page**: `DocumentsTabPageComponent` (smart). Presentational parts: `DocumentsSummaryComponent`,
+  `DocumentListComponent` with `DocumentRowComponent`, `PasteTextFormComponent`, shared
+  `FileDropZone`, `EmptyState`, `ActionBar`, `ConfirmDialog`.
+- **Summary row**: h2 "Documents" and the summary "{n} documents · ✓ {n} ready". "{n} processing"
+  and "⚠ {n} failed" are added only when the count is above 0 **(PO: ✓ for ready, ⚠ for
+  failed)**. The counts are counts of rows by the stage the API reports.
+- **Left: the document table.** Columns:
+  - Name (row header; long file names break only at `_`, `.` or `-`);
   - Size (number, right);
-  - Stage (processing status with icon and text);
-  - a trash icon button "Delete {file name}" on hover, focus or selection.
-- Right (from 1024 px; below it, under the table): **Add requirements**, grouped by whitespace and
-  its h3, with no border. It contains:
-  - the drop zone with "Choose files";
-  - the accepted types;
-  - the always-visible "Paste requirements text" field with an "Add text" button.
-- Summary: "{n} documents · ✓ {n} ready", plus "{n} processing" or "⚠ {n} failed" when the API
-  reports them.
-- Action bar:
-  - "{n} documents ready" plus **Start planning** (primary) when no run exists;
-  - otherwise the link "Review the blueprint" →.
-- States:
-  - Empty: "Add a requirements document to start." The Add requirements column moves to the left.
-  - Loading: skeleton rows.
-  - Error: an inline alert.
-  - A failed document shows ⚠ "Failed" with the API reason in its details.
+  - Stage (processing status with icon and text, plus a live note while the API processes it);
+  - actions: a trash icon button "Delete {file name}" on hover, focus or selection. While a file
+    uploads or after it failed, the row shows quiet text buttons instead: Cancel, Retry, Remove or
+    Refresh status, each with an accessible name that includes the file name.
+- **Right: Add requirements (PO: always visible).** From 1024 px it is a side column
+  (`--size-panel-wide`); below 1024 px it sits under the table. With no documents it moves to the
+  left. It is grouped by whitespace and its h3 "Add requirements", with no border, and holds two
+  blocks, each with an h4:
+  - "Upload files": the drop zone with "Choose files" and the hint "Accepted: {extensions}. Up to
+    {size} per file." (both from the API's upload rules);
+  - "Paste text": a text area labelled **"Requirements text"** with the hint "Paste plain text or
+    Markdown.", and the primary button "Add text" (busy label "Adding…").
+  - This column is not in a details panel. §6.3 wins over the plan's DetailsPanel line **(PO)**.
+- **Error slot** (above the action bar, `role="alert"`):
+  - the run could not be read: "The ReqMapper API did not respond. Check that it is running, then
+    try again." with the button **"Try again"** **(PO)**;
+  - Start planning failed: the API's message, with no Try again (the user presses Start planning
+    again).
+- **Action bar** ("Documents actions"). It appears only once the planning run has been read
+  **(PO)**; while the run is read, or after the read failed, there is no action bar.
+  - No run: a note and **Start planning** (primary, busy label "Starting…"). The note reads
+    "{n} documents ready", or **"Planning needs at least one ready document."** when none is
+    ready **(PO)**. With no ready document the note is the button's `aria-describedby`. After
+    the API accepts the start, the app goes to the Blueprint tab.
+  - A run exists: the standalone link "Review the blueprint" →.
+- **States**:
+  - Empty: h3 "No documents yet" and "Add a requirements document to start." Add requirements
+    moves to the left.
+  - Loading: none of its own; the frame loads the project and its documents.
+  - Error: the error slot above.
+  - A failed document shows ⚠ "Failed" with the API reason as the Stage detail.
+- **Delete**: the confirm dialog "Delete {file name}?" with "The document and its uploaded file
+  will be removed from {project}. This cannot be undone." (plus "Processing stops." while it
+  processes); buttons Delete (busy "Deleting…") and Cancel. Cancel returns focus to the row's
+  trash button; after a delete focus goes to the first action of the next row (or the previous
+  row when it was the last), or to the drop zone when none is left.
+- **Focus**: arrival on the project focuses the h1 (§6.2); a switch to this tab focuses the h2.
 
 ### 6.4 Blueprint tab (checkpoint 1)
 
@@ -458,25 +490,74 @@ States:
 
 ### 6.5 Plan tab
 
-- Summary: "{taskCount} tasks · ⚠ {unassignedCount} unassigned · {estimatedHours} h
-  estimated". Every value is an API field. No plan version (B10 is out, §14.4); room is kept for
-  a leading "Plan version {n} ·" segment later.
-- A task table with these columns:
-  - Task (row header);
-  - Layer;
-  - Assignee;
-  - Hours (right);
-  - Status (exceptions only: "⚠ Skill gap", "Unassigned");
-  - actions.
-  Actions are a pencil "Edit estimate for {task}" and More (Open details, Reassign, Edit
-  estimate).
-- A people view: in the same tab, a second table below the tasks with its own h3 "People". It
-  shows the person, Hours (right) and `utilisationPercent` (right, with "⚠ Over capacity" text
-  when the API flags it). It is not a second scroll area.
-- Task details panel: description, required skills, the assignee and why, and skill-gap advice
-  from the API.
-- Action bar: "Export deck" (secondary) and "Re-plan" (when allowed by the API).
-- Empty: "The plan appears after you approve the blueprint." plus "Go to the blueprint" →.
+Synced with the build on 2026-12-02 (`pages/plan-tab-page/`). Product-owner decisions are marked
+**(PO)**. **Next:** the flat task table is replaced by the epic → story → task tree in
+[plan-hierarchy.md](plan-hierarchy.md); the run states, copy and action bar below stay.
+
+- **Page**: `PlanTabPageComponent` (smart). Presentational parts: `PlanSummaryComponent`,
+  `TaskTableComponent`, `PeopleTableComponent`, `TaskDetailsComponent`,
+  `PlanningRunPanelComponent`, shared `DetailsPanel`, `EmptyState`, `ErrorState`, `SkeletonRows`,
+  `ActionBar`.
+- **What the tab shows, by the latest run** (the first match wins):
+
+| Run (from `PlanningRun`) | Summary line | Body |
+|---|---|---|
+| The run could not be read | none | Error state h3 "Could not load the plan", "The ReqMapper API did not respond. Check that it is running, then try again.", **Try again** |
+| Being read | none | 6 skeleton rows, label "Loading the plan…" |
+| No run, or a run before approval (analysing, designing, awaiting review, or failed before approval) | "No plan yet" | Empty state h3 **"No plan yet"**, "The plan appears after you approve the blueprint.", link "Go to the blueprint" → **(PO: only before approval)** |
+| Approved and running: stage `ApplyingDecision`, `DecomposingTasks` or `AllocatingCapacity` | "Building the plan…" | The planning-run panel with live progress **(PO)**: "Applying your decision…", then "Planning is running" with ✓ Blueprint approved, Breaking the work into tasks, Assigning people within capacity; "Refresh status" when the live stream is lost |
+| Failed after approval (status `Failed` in one of those stages) | **"Planning failed"** (to build, B23) | The planning-run panel: h3 "Planning failed", the API's failure message, **Retry** (primary); when the run cannot be resumed, "This run cannot be resumed. Start a new run." and **Start new run** **(PO)** |
+| Legacy `BlueprintApproved` run (approved before task planning existed; it has no plan) | **"No plan"** (to build, B22) | Empty state h3 **"This run has no plan"**, message **"Start a new run from the Blueprint tab."**, link "Go to the blueprint" → (to build, B22; today it wrongly shows "No plan yet") |
+| `PlanReady`, plan read failed | none | Error state "Could not load the plan" + Try again (as above) |
+| `PlanReady`, the API says no plan (`404 Plans.NoPlanYet`) | none | Error state h3 "The plan could not be found.", "Refresh status to check the run.", **Refresh status** |
+| `PlanReady`, plan read | see below | Task table, then People |
+
+- **Summary (plan read)**: "{n} tasks · ⚠ {unassignedTaskCount} unassigned · {estimatedHours} h
+  estimated". The task count is the length of `tasks`; the others are `totals` fields. The
+  unassigned segment shows only when it is above 0. While the plan is read again after a save it
+  adds "Updating the plan…". No plan version (B10 is out, §14.4); room is kept for a leading
+  "Plan version {n} ·" segment later.
+- **Task table** columns:
+  - Task (row header): a button "{taskId} {title}" that opens the details panel
+    (`aria-expanded`, `aria-controls` the panel);
+  - Layer: from 1440 px only **(PO)**; it is also in the details panel;
+  - Assignee: a table column from 600 px **(PO)**: "{name} {hours} h" per assignment, joined
+    with commas, "Former member" for a deleted member, or the unassigned reason text;
+  - Hours (right), "{estimatedHours} h";
+  - Status, exceptions only: "⚠ Skill gap" (`unassignedReason` `NoQualifiedMember`),
+    "⚠ Unassigned" (`InsufficientCapacity`), "Split" (neutral, more than one assignment);
+  - actions: a pencil "Edit estimate for {task}" and More "More actions for {task}" (Open
+    details, Edit estimate). Reassign is not built.
+  - **Below 600 px** each row is a two-line list row: task and hours, then assignee and status.
+    Layer and the actions are hidden; **Edit is reached from the details panel footer** **(PO)**.
+  - A plan with no tasks: h3 "This plan has no tasks." and "Use Start new run below."
+- **Inline estimate editor** (in the Hours cell): label "Hours", a hint with the limit from
+  `policy.maxTaskHours`, Save (busy "Saving…") and Cancel; Enter saves, Escape cancels. After a
+  save focus returns to the row's pencil and a polite announcement says "Estimate saved. Now plan
+  version {n}. Assignments were recalculated." A 400 keeps focus in the field with the API's
+  message. A 409 or 404 reloads the latest version with "The plan changed while you were
+  editing. Your change was not saved. The latest version is shown." or "This task is no longer in
+  the plan. The latest plan is shown."; focus goes to the h2 (or to the error state if the reload
+  failed). A missing project shows "This project no longer exists. Your change was not saved."
+  with the link "Back to projects", which takes focus.
+- **People** (below the tasks, h3 "People", not a second scroll area): Person, Hours
+  "{assignedHours} of {availableHours} h" (right), Utilisation "{utilisationPercent}%" (right), or
+  "No available hours" when `utilisationPercent` is null. With no members: "No people in the
+  resource pool. Add people, then use Start new run."
+- **Task details panel**: the panel title is an **h2 "Task details"** (shared `DetailsPanel`
+  head); the task name is an **h3** "{taskId} {title}" at the top of the panel body and takes
+  focus when the panel opens. Facts: Layer; Skill "{skillName}, Level {minimumProficiency}+";
+  Hours; Assignees (list, or "None"); **"Unassigned because"** from `unassignedReason` ("No
+  qualified person in the pool" or "Not enough available hours") **(PO)**; Depends on ("{id}
+  {title}" list, or "None"). Footer: **Edit estimate** (secondary): it closes the panel and opens
+  the editor in the row. Close or Escape returns focus to the task button.
+- **Action bar** ("Plan actions", plan read only): **Start new run** (secondary, busy
+  "Starting…"); the new run is followed on the Blueprint tab.
+- **Deferred until the API supplies them (PO):** Export deck, Re-plan, the "⚠ Over capacity"
+  flag on People, and skill-gap advice in the task details panel.
+- **Focus**: arrival on the project focuses the h1 (§6.2); a switch to this tab focuses the h2
+  "Plan". When the plan arrives while the user watched the run, focus moves to the h2 unless the
+  user has moved focus outside the tab. After Retry, focus goes to the run panel's heading.
 
 ### 6.6 Dialogs
 
@@ -699,6 +780,14 @@ New in this pass:
   short with "Pool holders" as accessible name; Why is capped from 1920 px (§6.4, L5).
 - **B21** At < 600 px the summary is a 2 × 2 grid and the status chip is centred on the row's
   right edge (§6.4 Narrow).
+
+Added when §6.3 and §6.5 were synced with the build (2026-12-02):
+
+- **B22** Plan tab, legacy `BlueprintApproved` run: summary "No plan"; empty state h3 "This run
+  has no plan", "Start a new run from the Blueprint tab.", link "Go to the blueprint" →. Today the
+  tab shows "No plan yet", which is for runs before approval only (§6.5).
+- **B23** Plan tab, run failed after approval: the summary line reads "Planning failed". Today
+  the summary row is empty in that state (§6.5).
 
 Dropped:
 

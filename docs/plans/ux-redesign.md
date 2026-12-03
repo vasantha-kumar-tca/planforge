@@ -48,8 +48,7 @@ Only `src/web` changes. Domain, Application, Infrastructure, Api and Agents: no 
   600 px rows become grids, so cells carry explicit `role="row"`/`role="cell"` to keep table
   semantics. Clickable rows use the *stretched link* pattern: the name is the one real link or
   button, its `::after` covers the row; icon buttons sit above it.
-- Font: Inter only (already shipped). The preview's Source Sans 3 is not added; Source Serif 4 is
-  removed in step 20.
+- Font: Source Sans 3 only (product owner decision, §7). Source Serif 4 is removed in step 20.
 
 ### 2.2 Shared UI (`shared/ui`, presentational only)
 
@@ -235,7 +234,8 @@ Risks:
 Decisions (user, Gate 1, 2026-12-01):
 
 - `main` is merged into `feat/ux-redesign` (step 0 done, `de7832c`).
-- Font: Inter only; no new font package.
+- Font: Source Sans 3 is the only font family (product owner decision; `@fontsource/source-sans-3`
+  is already in `package.json`). No other font package.
 - B10 (plan version) is out; later backlog item, needs a version field on the planning run
   (the code has only `PlanningRun.TopologyVersion`, an internal workflow version). The Plan
   summary leaves room for it.

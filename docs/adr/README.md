@@ -43,3 +43,5 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0036 | [Built screens are checked by a layout audit in a real browser](0036-layout-audit-of-built-screens-in-a-real-browser.md) (extends 0004, 0034) | Accepted |
 | 0037 | [Decorated Angular classes may have an empty body](0037-decorated-angular-classes-may-be-empty.md) (extends 0006) | Accepted |
 | 0038 | [An Application.Contracts project, and Application grouped by category, then feature](0038-application-contracts-project-and-category-feature-layout.md) (supersedes 0001 and 0005 in part) | Accepted |
+| 0039 | [The Resource Matcher reviews each plan version on demand, outside the planning workflow](0039-resource-matcher-reviews-each-plan-version-on-demand.md) (extends 0014, 0023) | Accepted |
+| 0040 | [The plan hierarchy is checked in C#, with story owners and roll-ups derived from the allocation](0040-plan-hierarchy-checked-in-csharp-with-derived-owners-and-rollups.md) (extends 0014) | Accepted |

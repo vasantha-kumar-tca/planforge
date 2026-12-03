@@ -346,24 +346,24 @@ sequenceDiagram
     Api-)Planner: Resume job (queued)
     Api-->>Web: 202 Accepted
     Planner->>Wf: Resume from checkpoint with the decision
-    Wf->>LLM: Task Decomposer (tools)
-    Note over Wf: C# allocator assigns every hour
-    Wf->>LLM: Resource Matcher explains, suggests pins
-    Note over Wf: C# re-checks each suggestion, finds risks
-    Wf->>LLM: Gap & Risk Reviewer (optional MCP)
+    Wf->>LLM: Task Decomposer: epics, stories, tasks (tools)
+    Note over Wf: C# checks the tree, then the allocator assigns every hour<br/>and derives each story owner
     Wf-->>Planner: PlanProposal (workflow ends)
     Note over Planner: Saved as plan version 1 = checkpoint 2 (app state)
-    User->>Web: What-If chat, apply suggestions, finalise
-    Web->>Api: Export deck (optional)
+    User->>Web: Filter the plan tree and charts, edit an estimate
+    Note over User,Web: Planned, not built: on-demand Resource Matcher review per version (Day 5b),<br/>Gap & Risk Reviewer, What-If chat, deck export
 ```
 
 - **Code-driven workflow.** The run is a fixed Microsoft Agent Framework graph. A C# verifier
   follows every agent; the Requirements Analyst maps over chunks with fan-out and fan-in.
-  Checkpoint 1 pauses the workflow; checkpoint 2 is a saved plan version, and What-If changes
-  run a short replan workflow (numbers first, then explanations and review stream in).
+  Checkpoint 1 pauses the workflow; checkpoint 2 is a saved plan version. The topology is at
+  version 4 (`PlanningTopology.Version`): the Task Decomposer's answer and the breakdown message
+  now carry epics, stories and tasks. A run paused under an older topology must be started again.
 - **C# assigns, the LLM explains.** A deterministic allocator assigns each task in full or
-  leaves it unassigned, specialists first. The Resource Matcher only explains and suggests; an
-  accepted suggestion changes the plan only when the user applies it.
+  leaves it unassigned, specialists first. An estimate edit recomputes the allocation in
+  Application through the pure `IPlanAllocator`, with no model call, and saves a new plan version.
+  An accepted Resource Matcher suggestion will change the plan only when the user applies it
+  (planned, see below).
 - **External tools through a port.** The host connects to MCP servers (v1: Microsoft Learn,
   HTTP only) and passes `AIFunction`s through `IExternalToolSource`. Only the Solution Architect
   and the Gap & Risk Reviewer get them; results are untrusted and never set a number. A failing
@@ -387,6 +387,58 @@ agents as tools. See `.claude/rules/agent-framework.md`. Details: the
 [ADR 0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) and
 [ADR 0015](adr/0015-external-mcp-tools-through-a-host-port.md). A knowledge base of reference
 projects is planned for the next release ([ADR 0016](adr/0016-knowledge-base-of-reference-projects.md), Proposed).
+
+### Plan hierarchy
+
+A plan is a tree: **epic → story → task**
+([ADR 0040](adr/0040-plan-hierarchy-checked-in-csharp-with-derived-owners-and-rollups.md),
+[plan](plans/plan-hierarchy.md)). It is stored as flat lists (`Epics`, `Stories`, and tasks with a
+`StoryId`) in the plan version's JSON `content` column, so there is no migration. There are
+exactly three levels, and a parent is a typed id one level up, so the tree cannot contain a cycle.
+
+- **The LLM proposes, C# checks.** The Task Decomposer answers with a nested tree.
+  [PlanHierarchyValidator](../src/Agents/ReqMapper.Agents/Tasks/PlanHierarchyValidator.cs) rejects
+  duplicate keys, a task in two stories, orphans, empty stories and epics, and over-limit plans.
+  [PlanHierarchyVerifier](../src/Agents/ReqMapper.Agents/Tasks/PlanHierarchyVerifier.cs) runs it
+  after the agent, with the existing one-round repair and the `TasksInvalid` failure path
+  (Retry). The agent can run the same check as the tool
+  [ValidatePlanHierarchyTool](../src/Agents/ReqMapper.Agents/Tools/ValidatePlanHierarchyTool.cs).
+  C# numbers the ids (`E1`, `S1.1`, `T1`).
+- **Story owners are derived after allocation.**
+  [StoryOwnerSelector](../src/Agents/ReqMapper.Agents/Allocation/StoryOwnerSelector.cs), called by
+  [PlanAllocator](../src/Agents/ReqMapper.Agents/Allocation/PlanAllocator.cs), picks the person
+  with the most hours in the story, then the most tasks, then the lowest member id. Owning costs no
+  hours. The owners are part of `AllocationResult`, so every reallocation recomputes them.
+- **Roll-ups are computed on read, never stored.**
+  [PlanRollupCalculator](../src/App/ReqMapper.Application/Helpers/Plans/PlanRollupCalculator.cs)
+  derives hours, task, unassigned and skill-gap counts and people for each story and epic. A task is
+  `Assigned`, `Unassigned` or `SkillGap`.
+
+### Plan views: filters and charts
+
+The two plan-version reads and `POST estimate-changes` accept the optional query parameters `q`,
+`assignee`, `layer` and `status`
+([PlanFilterRequest](../src/App/ReqMapper.Application/Models/Plans/PlanFilterRequest.cs)). One call
+returns the tree (matches keep their ancestors as context rows), the roll-ups and the chart series
+for the matching tasks. Application computes everything: the filter dropdown values in
+[PlanFilterOptionsBuilder](../src/App/ReqMapper.Application/Helpers/Plans/PlanFilterOptionsBuilder.cs)
+and the four chart series in
+[PlanChartsBuilder](../src/App/ReqMapper.Application/Helpers/Plans/PlanChartsBuilder.cs). Summary
+totals always cover the whole plan. The browser only expands and collapses nodes and draws the
+charts (SVG, no chart package); it sums nothing.
+
+### Planned, not yet built: Resource Matcher review (Day 5b)
+
+Status: **planned**; [ADR 0039](adr/0039-resource-matcher-reviews-each-plan-version-on-demand.md)
+is Accepted, the code does not exist yet. Plan:
+[day5b-matcher-suggestions.md](plans/day5b-matcher-suggestions.md). The Resource Matcher will run
+**on demand for each plan version, outside the planning workflow**, behind an
+`IAllocationReviewer` facade in Abstractions that Application calls inside the request
+([ADR 0023](adr/0023-application-calls-on-demand-library-facades.md)). It explains the allocation
+and suggests pins, and C# verifies every explanation and suggestion. A failure shows an
+"unavailable" state and never blocks the plan. It adds no workflow step, so the topology stays at 4.
+This replaces the earlier placement after the allocator in the
+[agentic architecture plan](plans/agentic-architecture.md) (§4.1, §4.4).
 
 ### Run status
 
@@ -415,7 +467,9 @@ stateDiagram-v2
 | Database | PostgreSQL on localhost via Docker Compose; EF Core migrations at startup; one database per test class on the same local server, no Testcontainers | [0019](adr/0019-postgresql-on-localhost-for-the-app-database.md) |
 | Ownership | Single user in v1; owner on every record, global owner query filter | [0012](adr/0012-single-user-v1-with-ownership-seam.md) |
 | Skill matching | Free-text skills, deterministic matching through user-confirmed alias groups | [0013](adr/0013-confirmed-skill-aliases-for-matching.md) |
-| Planning workflow | Fixed MAF workflow; C# allocator assigns, Resource Matcher explains; checkpoint 2 is app state | [0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
+| Planning workflow | Fixed MAF workflow (topology 4); C# allocator assigns; checkpoint 2 is app state | [0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
+| Plan hierarchy | Epic → story → task in the plan JSON; the LLM proposes, C# validates, derives story owners and computes roll-ups, filters and chart series | [0040](adr/0040-plan-hierarchy-checked-in-csharp-with-derived-owners-and-rollups.md) |
+| Resource Matcher (planned) | On-demand review per plan version behind `IAllocationReviewer`, outside the workflow; not built yet | [0039](adr/0039-resource-matcher-reviews-each-plan-version-on-demand.md) |
 | External tools | MCP owned by the host, supplied through `IExternalToolSource`; Microsoft Learn, HTTP only, two agents | [0015](adr/0015-external-mcp-tools-through-a-host-port.md) |
 | Application boundary | Ports and boundary records in `ReqMapper.Application.Contracts`; Infrastructure never references Application; hosted services call six inbound `Handlers/` ports; both projects laid out by category, then feature | [0038](adr/0038-application-contracts-project-and-category-feature-layout.md) |
 | HTTP API | Minimal APIs, one explicit endpoint group per feature; no mediator library | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md) |

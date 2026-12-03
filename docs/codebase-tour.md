@@ -63,9 +63,10 @@ Read in this order. Each entry is one place worth opening, with why.
 - [Tools](../src/Agents/ReqMapper.Agents/Tools/): the in-process functions the agents may call, such as listing pool skills and counting skill holders.
 - [TaskDecomposerStep.cs](../src/Agents/ReqMapper.Agents/Agents/TaskDecomposer/TaskDecomposerStep.cs): the Task Decomposer agent step that breaks the approved blueprint into technical tasks.
 - [TaskDecomposer prompt](../src/Agents/ReqMapper.Agents/Prompts/TaskDecomposer.md): the instructions the decomposer follows when it proposes tasks.
-- [TaskBreakdownVerifier.cs](../src/Agents/ReqMapper.Agents/Tasks/TaskBreakdownVerifier.cs): checks each proposed task in C#, then numbers the tasks `T1..Tn`.
-- [ValidateTaskGraphTool.cs](../src/Agents/ReqMapper.Agents/Tools/ValidateTaskGraphTool.cs) and [ListSkillVocabularyTool.cs](../src/Agents/ReqMapper.Agents/Tools/ListSkillVocabularyTool.cs): the tools the decomposer calls to check its task graph and to see the allowed skills.
+- [PlanHierarchyVerifier.cs](../src/Agents/ReqMapper.Agents/Tasks/PlanHierarchyVerifier.cs): checks the proposed epic, story and task hierarchy in C# (ADR 0040).
+- [ValidatePlanHierarchyTool.cs](../src/Agents/ReqMapper.Agents/Tools/ValidatePlanHierarchyTool.cs) and [ListSkillVocabularyTool.cs](../src/Agents/ReqMapper.Agents/Tools/ListSkillVocabularyTool.cs): the tools the decomposer calls to check its plan hierarchy and to see the allowed skills.
 - [PlanAllocator.cs](../src/Agents/ReqMapper.Agents/Allocation/PlanAllocator.cs): the deterministic allocator behind `IPlanAllocator`; C# makes every assignment and no model is called.
+- [StoryOwnerSelector.cs](../src/Agents/ReqMapper.Agents/Allocation/StoryOwnerSelector.cs): picks each story's owner in C# after the tasks are allocated (ADR 0040).
 - [CapacityAllocator.cs](../src/Agents/ReqMapper.Agents/Allocation/CapacityAllocator.cs): the allocation rule that assigns each task within the members' available hours.
 - [IPlanAllocator.cs](../src/Agents/ReqMapper.Agents.Abstractions/Allocation/IPlanAllocator.cs): the allocator contract the host calls on demand.
 - [AllocationPolicy.cs](../src/Agents/ReqMapper.Agents.Abstractions/Planning/AllocationPolicy.cs): the capacity ceiling, minimum split and maximum task hours that the host configures.
@@ -100,7 +101,7 @@ is also its ingestion job (ADR 0026). Read the domain first, then the use cases,
 - [ProjectEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Projects/ProjectEndpoints.cs): the project routes.
 - [projects.routes.ts](../src/web/src/app/features/projects/projects.routes.ts): the Angular routes for the projects pages.
 - [ProjectsPage](../src/web/src/app/features/projects/pages/projects-page/projects-page.component.ts): the list of projects.
-- [ProjectDetailPage](../src/web/src/app/features/projects/pages/project-detail-page/project-detail-page.component.ts): one project, with its documents and their live progress.
+- [ProjectFramePage](../src/web/src/app/features/projects/pages/project-frame-page/project-frame-page.component.ts): one project's frame, whose sections are child routes (ADR 0035).
 - [DocumentLiveProgressStore](../src/web/src/app/features/projects/data-access/document-live-progress.store.ts): the signal store that applies progress events to the document list.
 - Decisions and plans: [ADR 0011](adr/0011-large-document-ingestion-pipeline.md), [ADR 0012](adr/0012-single-user-v1-with-ownership-seam.md), [ADR 0026](adr/0026-ingestion-job-state-on-the-document-row.md) and the [projects ingestion plan](plans/projects-ingestion.md) with its [UX spec](ux/projects.md).
 
@@ -131,22 +132,29 @@ evidence. Read the domain first, then the use cases, then the worker and the end
 - [PlanningRecoveryService.cs](../src/App/ReqMapper.Infrastructure/Planning/PlanningRecoveryService.cs): at startup, re-queues the planning runs that were interrupted.
 - [PlanningRecoveryQueries.cs](../src/App/ReqMapper.Infrastructure/Planning/PlanningRecoveryQueries.cs): the one query that finds interrupted runs across owners, used only by recovery.
 - [PlanningRunEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Planning/PlanningRunEndpoints.cs): the routes that start a run, read a run, its evidence and its blueprint, decide the blueprint, retry a run and watch it live.
-- [PlanningSectionComponent](../src/web/src/app/features/projects/pages/planning-section/planning-section.component.ts): the project's planning page, which switches between starting a run, watching it and reviewing the blueprint.
 - [PlanningRunPanel](../src/web/src/app/features/projects/components/planning-run-panel/planning-run-panel.component.ts): shows a run's status and live progress.
-- [BlueprintReview](../src/web/src/app/features/projects/components/blueprint-review/blueprint-review.component.ts): where the user approves or overrides the proposed technology blueprint.
+- [BlueprintTabPage](../src/web/src/app/features/projects/pages/blueprint-tab-page/blueprint-tab-page.component.ts): where the user approves or overrides the proposed technology blueprint.
 - [PlanVersion.cs](../src/App/ReqMapper.Domain/Planning/PlanVersion.cs): one numbered plan version; each estimate edit creates the next one.
 - [EstimateChange.cs](../src/App/ReqMapper.Domain/Planning/EstimateChange.cs): the change from one task estimate to another that a version records.
 - [ChangeTaskEstimateHandler.cs](../src/App/ReqMapper.Application/Services/Plans/ChangeTaskEstimateHandler.cs): validates an estimate edit, recomputes the allocation with `IPlanAllocator` and saves the next version.
+- [PlanFilterRequestValidator.cs](../src/App/ReqMapper.Application/Services/Plans/PlanFilterRequestValidator.cs): checks the plan filter values from the request before any view is built.
+- [PlanBreakdownBuilder.cs](../src/App/ReqMapper.Application/Helpers/Plans/PlanBreakdownBuilder.cs): builds the epic, story and task breakdown with its roll-up totals (ADR 0040).
+- [PlanChartsBuilder.cs](../src/App/ReqMapper.Application/Helpers/Plans/PlanChartsBuilder.cs): computes the chart series the plan charts show.
 - [PlanVersionPresenter.cs](../src/App/ReqMapper.Application/Helpers/Plans/PlanVersionPresenter.cs): builds the plan response, with member names and utilisation computed here.
 - [IPlanVersionRepository.cs](../src/App/ReqMapper.Application.Contracts/Repositories/Plans/IPlanVersionRepository.cs): the persistence port for plan versions.
 - [PlanVersionRepository.cs](../src/App/ReqMapper.Infrastructure/Persistence/Repositories/PlanVersionRepository.cs): saves versions to PostgreSQL; a duplicate number is reported as a conflict, not an error.
 - [PlanVersionEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Plans/PlanVersionEndpoints.cs): the routes that read the latest or a given plan version and post an estimate change.
-- [task-breakdown component](../src/web/src/app/features/projects/components/task-breakdown/task-breakdown.component.ts): the task table with assignments and the inline estimate editor.
-- [plan-summary component](../src/web/src/app/features/projects/components/plan-summary/plan-summary.component.ts): the plan's header and totals, shown once the run is ready.
-- [utilisation-summary component](../src/web/src/app/features/projects/components/utilisation-summary/utilisation-summary.component.ts): each member's assigned hours against available hours.
+- [plan-tree component](../src/web/src/app/features/projects/components/plan-tree/plan-tree.component.ts): the epic, story and task tree, with filters applied and the inline estimate editor.
+- [plan-filter-bar component](../src/web/src/app/features/projects/components/plan-filter-bar/plan-filter-bar.component.ts): the filters above the plan tree and charts.
+- [plan-charts component](../src/web/src/app/features/projects/components/plan-charts/plan-charts.component.ts): the charts of the plan's hierarchy, drawn from the series the API returns.
+- [stacked-bar-chart component](../src/web/src/app/shared/ui/stacked-bar-chart/stacked-bar-chart.ts) and [load-chart component](../src/web/src/app/shared/ui/load-chart/load-chart.ts): the shared chart components the plan charts reuse.
+- [segmented-control component](../src/web/src/app/shared/ui/segmented-control/segmented-control.ts): the shared two-or-more option switch the plan filters use.
+- [task-details component](../src/web/src/app/features/projects/components/task-details/task-details.component.ts) fills the details panel for the selected task.
+- [plan-summary component](../src/web/src/app/features/projects/components/plan-summary/plan-summary.component.ts): the one-line summary of the plan (tasks, unassigned, hours).
+- [people-table component](../src/web/src/app/features/projects/components/people-table/people-table.component.ts): each member's assigned hours against available hours.
 - [PlanStore](../src/web/src/app/features/projects/data-access/plan.store.ts): the signal store that loads the latest plan and applies estimate changes.
 - [Demo requirements](../samples/requirements/README.md): a synthetic PDF with an implicit Azure mandate on page 2, to try the analyst on.
-- Decisions and plans: [ADR 0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md), [ADR 0032](adr/0032-evidence-cites-the-section-where-the-quote-starts.md), the [day 4 workflow analyst plan](plans/day4-workflow-analyst.md), the [day 4 architect checkpoint plan](plans/day4-architect-checkpoint.md) and its [planning run UX spec](ux/planning-run.md).
+- Decisions and plans: [ADR 0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md), [ADR 0032](adr/0032-evidence-cites-the-section-where-the-quote-starts.md), [ADR 0040](adr/0040-plan-hierarchy-checked-in-csharp-with-derived-owners-and-rollups.md), the [plan hierarchy plan](plans/plan-hierarchy.md), the [day 4 workflow analyst plan](plans/day4-workflow-analyst.md), the [day 4 architect checkpoint plan](plans/day4-architect-checkpoint.md) and its [planning run UX spec](ux/planning-run.md).
 
 ## 6. Skill aliases
 

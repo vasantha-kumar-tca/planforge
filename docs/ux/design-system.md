@@ -202,44 +202,45 @@ from 600 px up only (see *Data table*).
 
 ### Typography
 
-Two families, self-hosted from `@fontsource` packages ([ADR 0028](../adr/0028-self-hosted-web-fonts-from-fontsource-packages.md),
+One family, **Source Sans 3** (product owner decision, 2026-12-02), self-hosted from an
+`@fontsource` package ([ADR 0028](../adr/0028-self-hosted-web-fonts-from-fontsource-packages.md),
 [docs/dependencies/fonts.md](../dependencies/fonts.md)), latin subset, `font-display: swap`:
 
 | Family | Weights loaded | Files |
 |---|---|---|
-| Inter (`@fontsource/inter`) | 400, 500, 600 | `latin-400.css`, `latin-500.css`, `latin-600.css` |
-| Source Serif 4 (`@fontsource/source-serif-4`) | **600 only** | `latin-600.css` |
+| Source Sans 3 (`@fontsource/source-sans-3`) | 400, 600 | `latin-400.css`, `latin-600.css` |
 
-**Source Serif 4 700 is not needed.** Headings use 600 (`--font-weight-semibold`); the design
-uses no weight that is not loaded, so the browser never fakes a bold.
+No other font family is loaded: Inter and Source Serif 4 are retired. Headings use 600
+(`--font-weight-semibold`); the design uses no weight that is not loaded, so the browser never
+fakes a bold. Frontend-dev swaps the packages and updates the dependency note and ADR 0028.
 
 | Token | Value | Use |
 |---|---|---|
-| `--font-family-base` | `"Inter", "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif` | all text and all numbers |
-| `--font-family-display` | `"Source Serif 4", "Source Serif 4 Variable", "Source Serif Pro", Georgia, Cambria, "Times New Roman", serif`, with `font-optical-sizing: auto` | `h1`, `h2`, dialog titles, the wordmark |
-| `--font-family-mono` | `ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace` | file sizes or IDs where a monospace look is wanted (rarely; numbers stay in Inter) |
+| `--font-family-base` | `"Source Sans 3", "Source Sans 3 Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif` | all text, all headings and all numbers |
+| `--font-family-display` | removed; headings use `--font-family-base` | none |
+| `--font-family-mono` | `ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace` | file sizes or IDs where a monospace look is wanted (rarely; numbers stay in Source Sans 3) |
 | `--font-size-xs` | `0.75rem` (12 px) | column headers, hints, errors, chips, legend; **the smallest text allowed** |
 | `--font-size-sm` | `0.8125rem` (13 px) | labels, intro text, stage detail, breadcrumb, buttons |
 | `--font-size-md` | `0.875rem` (14 px) | body text, table cells, `h3` |
-| `--font-size-lg` | `1.125rem` (18 px) | `h2` and dialog titles (Source Serif 4) |
-| `--font-size-xl` | `1.75rem` (28 px) | `h1` page title (Source Serif 4) |
+| `--font-size-lg` | `1.125rem` (18 px) | `h2` and dialog titles |
+| `--font-size-xl` | `1.75rem` (28 px) | `h1` page title |
 | `--font-size-input` | `1rem` (16 px) below 600 px; `--font-size-md` (14 px) from 600 px | text inside inputs. Redefined in a media query on `:root` (the query itself cannot use a custom property). 16 px stops iOS zooming on focus |
 | `--line-height-tight` | `1.25` | headings, chips |
 | `--line-height-base` | `1.57` (22 px on 14 px) | body text, hints, messages |
 | `--font-weight-regular` | `400` | body text |
-| `--font-weight-medium` | `500` | row names, nav links, buttons, labels, column headers |
+| `--font-weight-medium` | alias of `600` (`--font-weight-semibold`); no 500 is loaded | row names, nav links, buttons, labels, column headers |
 | `--font-weight-semibold` | `600` | `h1`, `h2`, `h3`, current nav link, proficiency badge |
 | `--font-numeric` | `tabular-nums` | the value of `font-variant-numeric` for every number in a table, count or progress label; numbers are right-aligned in their column |
 
-Where each face goes: Source Serif 4 semibold for `h1` (`--font-size-xl`), `h2` (`--font-size-lg`),
-dialog titles and the wordmark. Inter for everything else, including `h3`
-(`--font-size-md`, semibold), table headers (`--font-size-xs`, medium, sentence case) and all
-numbers. The fallback stacks keep tabular digits (Segoe UI, San Francisco) and a serif heading
-(Georgia), so layout holds before the fonts load.
+Where the face goes: Source Sans 3 semibold for `h1` (`--font-size-xl`), `h2`
+(`--font-size-lg`), dialog titles, the wordmark and `h3` (`--font-size-md`); `--font-weight-medium`
+(which is 600) for table headers (`--font-size-xs`, sentence case); regular for the rest, including all numbers. The
+fallback stack keeps tabular digits (Segoe UI, San Francisco), so layout holds before the font
+loads.
 
 **Condition for frontend-dev** (from the font evaluation): check in the first build that
-`font-variant-numeric: tabular-nums` makes "111" and "888" the same width in Inter. If not, stop
-and report to solution-architect.
+`font-variant-numeric: tabular-nums` makes "111" and "888" the same width in Source Sans 3. If
+not, stop and report to solution-architect.
 
 Body text is 14 px with a 22 px line. Text must stay readable with user text spacing overrides
 (WCAG 1.4.12): no fixed heights on text containers.
@@ -778,6 +779,7 @@ Named now so the visual direction can show it. Band names, colours and field nam
 | 2026-11-28 | Proposed for Gate 1: value for `--color-status-running`; new tokens `--size-progress-height`, `--size-border-drop-zone`; patterns Progress bar, Processing status, File drop zone; form field Text area kind and number field `inputMode`; app shell nav link "Projects". | [Projects](projects.md) (Day 3a) |
 | 2026-11-30 | **Visual refresh, Direction C "Drafting Table"** (approved by the user). New colour values for light, and a dark variant that follows `prefers-color-scheme`; values for the reserved status colours (`available`, `at-capacity`, `overloaded`, `warning`) and a proposal for `--color-heat-*`; new tokens `--color-text-subtle`, `--color-row-hover`, `--color-danger-hover` dark value, `--space-half`, `--space-8`, `--size-header-height`, `--size-row-height`, `--size-row-height-compact`, `--size-heat-cell`, `--size-focus-offset-inset`, `--radius-xs`, `--font-family-display`, `--font-family-mono`, `--font-size-xs`, `--font-size-input`, `--font-weight-medium`, `--font-numeric`; changed values for `--font-size-*` (12/13/14/18/28 px), `--line-height-base` (1.57), `--radius-sm/md` (8/12 px), `--shadow-*`, `--motion-duration-fast` (140 ms), `--size-content-max` (80 rem), `--size-control-height*` unchanged (40/32 px), `--size-progress-height` (6 px), `--size-border-drop-zone` (1 px). Fonts: Inter 400/500/600 and Source Serif 4 600 (no 700), self-hosted. New patterns: Data table, Page header and panel, Utilisation heatmap (proposal). Changed patterns: app shell, button (quiet variant for table row actions), form field, error summary, record list (narrow form), skill chip (8 px rectangle), dialog, status message (one line), progress bar, processing status (two lines), file drop zone, empty/loading/error states (left-aligned in a panel). Behaviour, copy and ARIA are unchanged except as listed in the Data table pattern. | [Visual direction](visual-direction.md); [Resource pool](resource-pool.md) §5.1, [Projects](projects.md) §5.2 |
 | 2026-11-30 | From the UX review: dark `--color-row-hover` changes from `#2D2A25` to `#28251F` (contrast of muted text and quiet-button text stated); new global Forced colours list under Global rules. | [Visual direction](visual-direction.md) |
+| 2026-12-02 | Typography: Source Sans 3 (400, 600) is the only font family (product owner decision). Inter and Source Serif 4 retire; `--font-family-display` is removed and headings use `--font-family-base`. | [Plan hierarchy](plan-hierarchy.md) |
 | 2026-12-01 | Draft (Gate 1): reserved tokens `--color-tag-*` and `--color-status-gap` get alias values (primary, success, text-muted, status-warning; no new hex); Origin tag chip and Potential gap badge detailed in the planning spec. | [Planning run](planning-run.md) §5.5 |
 | 2026-12-01 | **Proposed, not approved (redesign, pending the direction choice):** sidebar workspace shell; patterns Route tabs, Summary line, Review table (row actions on hover, focus or selection plus an overflow menu), Details panel (side column from 1200 px, sheet below), Action bar, Icon button with tooltip; one scroll root per view; Fit-to-screen panel retired. Token names and per-direction values in [redesign §10](redesign.md#10-design-system-changes). Values here stay unchanged until the user picks A, B or C. | [Redesign](redesign.md) |
 | 2026-12-01 | **Direction chosen: D, Meridian Violet** (Meridian's styles with a lighter violet from Signal). Final colour values proposed in "Proposed for redesign (approved direction D)" under Colour; new tokens `--color-row-selected`, `--color-tab-selected`, `--color-divider`, `--color-link`, `--color-status-gap-surface`, `--color-tooltip`, `--color-on-tooltip`, `--color-sidebar*`; changed values for background, surfaces, text, borders, primary, focus and success. Existing values stay until the redesign is built. | [Redesign §9.1](redesign.md#91-chosen-d--meridian-violet) |
