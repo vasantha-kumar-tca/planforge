@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { ToastService } from '../../../core/toast/toast.service';
 import { type ProjectDetail, type ProjectSummary } from '../models/project.model';
 import { isNotFound } from './project-errors';
 import { ProjectsApiService } from './projects-api.service';
@@ -34,6 +35,7 @@ const INITIAL_STATE: ProjectsState = {
 @Injectable()
 export class ProjectsStore {
   private readonly api = inject(ProjectsApiService);
+  private readonly toast = inject(ToastService);
   private readonly state = signal<ProjectsState>(INITIAL_STATE);
 
   readonly projects = computed(() => this.state().projects);
@@ -66,8 +68,8 @@ export class ProjectsStore {
             }
           : project,
       ),
-      statusMessage: projectSavedMessage(saved.name),
     });
+    this.showOutcome(projectSavedMessage(saved.name));
   }
 
   /** When the API says the project is already gone (404) the list is reloaded to show the truth. */
@@ -82,14 +84,14 @@ export class ProjectsStore {
       this.patch({
         projects: this.projects().filter((candidate) => candidate.id !== id),
         isDeleting: false,
-        statusMessage: projectDeletedMessage(project.name),
       });
+      this.showOutcome(projectDeletedMessage(project.name));
       return 'deleted';
     } catch (error: unknown) {
       if (isNotFound(error)) {
         this.patch({ isDeleting: false });
         await this.loadProjects();
-        this.patch({ statusMessage: projectAlreadyDeletedMessage(project.name) });
+        this.showOutcome(projectAlreadyDeletedMessage(project.name));
         return 'alreadyGone';
       }
       this.patch({ isDeleting: false, deleteError: projectDeleteFailedMessage(project.name) });
@@ -103,6 +105,12 @@ export class ProjectsStore {
 
   clearStatusMessage(): void {
     this.patch({ statusMessage: null });
+  }
+
+  /** Keeps the outcome for the page's status region and floats it as a toast. */
+  private showOutcome(text: string): void {
+    this.patch({ statusMessage: text });
+    this.toast.show(text);
   }
 
   private patch(change: Partial<ProjectsState>): void {

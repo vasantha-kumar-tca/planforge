@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { ToastService } from '../../../core/toast/toast.service';
 import { planFilter } from '../testing/plan-hierarchy.testing';
 import { planVersion, VERSION_ID } from '../testing/planning.testing';
 import { PROJECT_ID } from '../testing/projects.testing';
@@ -474,6 +475,18 @@ describe('PlanStore', () => {
       expect(announcer.message()).toBe(
         'Estimate saved. Now plan version 2. Assignments were recalculated.',
       );
+    });
+
+    it('only speaks the saved line, because the editor is in a dialog and a toast would sit under its backdrop', async () => {
+      await loaded();
+      const changing = store.changeEstimate('T2', 24);
+      http
+        .expectOne(CHANGE_URL)
+        .flush(planVersion({ number: 2 }), { status: 201, statusText: 'Created' });
+      await changing;
+
+      expect(announcer.message()).toContain('Estimate saved.');
+      expect(TestBed.inject(ToastService).toast()).toBeNull();
     });
 
     it('ignores cancel while a save is in flight', async () => {

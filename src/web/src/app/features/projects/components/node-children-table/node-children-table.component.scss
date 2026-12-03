@@ -1,0 +1,96 @@
+@use 'breakpoints' as bp;
+@use 'data-table';
+
+:host {
+  display: block;
+  margin-top: var(--space-4);
+}
+
+.heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-md);
+  text-align: left;
+}
+
+th,
+td {
+  padding: var(--space-2);
+  border-bottom: var(--size-border) solid var(--color-border);
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+thead th {
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-sm);
+}
+
+tbody th {
+  font-weight: var(--font-weight-regular);
+}
+
+.row {
+  @include data-table.row-clickable;
+  @include data-table.row-states;
+}
+
+.numeric {
+  font-variant-numeric: var(--font-numeric);
+  text-align: right;
+}
+
+.line {
+  display: block;
+}
+
+// The name is the row's one button; its ::after covers the row. No underline, on hover too: the
+// focus ring and the pointer mark it.
+.link {
+  @include data-table.row-link-button($underline: false, $ellipsis: false);
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+// Below 600px each row becomes a grid: the name on top, then each cell with its label. The template
+// restores the table roles that `display: grid` removes.
+.table {
+  @include data-table.grid-rows(minmax(0, 1fr));
+}
+
+@media (max-width: bp.$breakpoint-medium - 1px) {
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  tr {
+    padding-block: var(--space-2);
+  }
+
+  th,
+  td {
+    padding: var(--space-1) 0;
+  }
+
+  td::before {
+    content: attr(data-label) ': ';
+    color: var(--color-text-muted);
+  }
+
+  .numeric {
+    text-align: left;
+  }
+}

@@ -7,9 +7,12 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { Icon } from '../icon/icon';
+import { IconButton } from '../icon-button/icon-button';
 import { nextUniqueId } from '../unique-id';
 
-export type DialogSize = 'md' | 'sm';
+/** `sm` confirms, `md` forms, `lg` details (facts, a small table and actions). */
+export type DialogSize = 'md' | 'sm' | 'lg';
 
 /**
  * A modal dialog on the native `<dialog>` element, opened with `showModal()` (focus trap, inert
@@ -20,11 +23,16 @@ export type DialogSize = 'md' | 'sm';
  * had focus when the dialog opened, if that element still exists; the owner may move focus
  * elsewhere afterwards.
  *
+ * Size `lg` can show a header close button (set `closeLabel`; it emits `cancelRequested` like
+ * Escape) and a line above the title (project `[rmDialogAbove]`, for example a breadcrumb). A
+ * dialog can be opened from a dialog: the child sits on top and handles Escape first.
+ *
  * Escape does not close the dialog by itself: it emits `cancelRequested` (ignored while `busy`)
  * and the owner decides by setting `open` to false.
  */
 @Component({
   selector: 'rm-dialog',
+  imports: [Icon, IconButton],
   templateUrl: './dialog.html',
   styleUrl: './dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,6 +42,10 @@ export class Dialog {
   readonly heading = input.required<string>();
   readonly size = input<DialogSize>('md');
   readonly busy = input(false);
+  /** The accessible name of the header close button; the button is shown only when this is set. */
+  readonly closeLabel = input<string | null>(null);
+  /** Moves focus to the title on open, for a dialog that is read first (details). */
+  readonly focusTitleOnOpen = input(false);
   /** Id of projected intro text that describes the dialog, for `aria-describedby`. */
   readonly descriptionId = input<string | null>(null);
   readonly cancelRequested = output();
@@ -41,6 +53,7 @@ export class Dialog {
   protected readonly titleId = nextUniqueId('rm-dialog-title');
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
   private opener: HTMLElement | null = null;
 
   constructor() {
@@ -60,6 +73,22 @@ export class Dialog {
     }
   }
 
+  /** Moves focus to the title, for example after the owner swapped the content. */
+  focusTitle(): void {
+    this.title().nativeElement.focus();
+  }
+
+  /** Moves focus to the first element of the dialog that matches `selector`, for example a footer button. */
+  focusIn(selector: string): void {
+    this.dialog().nativeElement.querySelector<HTMLElement>(selector)?.focus();
+  }
+
+  protected onCancelClick(): void {
+    if (!this.busy()) {
+      this.cancelRequested.emit();
+    }
+  }
+
   private show(dialog: HTMLDialogElement): void {
     if (dialog.open) {
       return;
@@ -67,7 +96,11 @@ export class Dialog {
     const active = dialog.ownerDocument.activeElement;
     this.opener = active instanceof HTMLElement ? active : null;
     dialog.showModal();
-    dialog.querySelector<HTMLElement>('[data-initial-focus]')?.focus();
+    if (this.focusTitleOnOpen()) {
+      this.focusTitle();
+    } else {
+      dialog.querySelector<HTMLElement>('[data-initial-focus]')?.focus();
+    }
   }
 
   private hide(dialog: HTMLDialogElement): void {

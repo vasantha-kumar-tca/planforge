@@ -83,6 +83,29 @@ describe('DetailsPanel', () => {
       expect(fixture.componentInstance.closeCount()).toBe(1);
     });
 
+    it('marks the Escape it used as handled, so the toast host does not close a toast with it', async () => {
+      await render();
+      const escape = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+
+      requireElement(element, '.detail', HTMLElement).dispatchEvent(escape);
+
+      expect(escape.defaultPrevented).toBe(true);
+    });
+
+    it('ignores Escape while closed', async () => {
+      await render(false);
+
+      requireElement(element, 'rm-details-panel', HTMLElement).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+
+      expect(fixture.componentInstance.closeCount()).toBe(0);
+    });
+
     it('puts the id it was given on the panel', async () => {
       await render();
 

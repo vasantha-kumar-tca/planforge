@@ -1,0 +1,12 @@
+<div class="toast">
+  <rm-icon class="check" name="check" />
+  <p class="message">{{ message() }}</p>
+  @if (actionLabel(); as label) {
+    <button rmButton type="button" variant="quiet" size="compact" (click)="actionClicked.emit()">
+      {{ label }}
+    </button>
+  }
+  <button rmIconButton type="button" label="Close message" (click)="closed.emit()">
+    <rm-icon name="close" />
+  </button>
+</div>

@@ -57,11 +57,7 @@ export function commentaryReadyAnnouncement(suggestionCount: number): string {
     : `Explanations ready. ${formatCount(suggestionCount, 'suggestion', 'suggestions')}.`;
 }
 
-export function suggestionAppliedAnnouncement(suggestionId: string, versionNumber: number): string {
-  return `Suggestion ${suggestionId} applied. Now plan version ${String(versionNumber)}. Assignments were recalculated.`;
-}
-
-/** The line in the commentary region after an apply; the tasks it pinned are the ones to unpin to undo it. */
+/** The toast and the spoken message after an apply; the tasks it pinned are the ones to unpin to undo it. */
 export function suggestionAppliedConfirmation(
   suggestionId: string,
   versionNumber: number,

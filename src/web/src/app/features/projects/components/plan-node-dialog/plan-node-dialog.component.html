@@ -1,0 +1,100 @@
+<rm-dialog
+  size="lg"
+  closeLabel="Close details"
+  [open]="open()"
+  [heading]="heading()"
+  [focusTitleOnOpen]="!editing()"
+  (cancelRequested)="closed.emit()"
+>
+  <nav rmDialogAbove class="crumbs" aria-label="Where this is in the plan">
+    @if (selection(); as selected) {
+      @if (selected.kind === 'task') {
+        @if (selected.epic; as epic) {
+          <button type="button" class="link" (click)="navigated.emit(epic.id)">
+            {{ epic.label }}
+          </button>
+          <span aria-hidden="true">›</span>
+        }
+        @if (selected.story; as story) {
+          <button type="button" class="link" (click)="navigated.emit(story.id)">
+            {{ story.label }}
+          </button>
+        }
+      } @else if (selected.kind === 'story') {
+        @if (selected.story.epic; as epic) {
+          <button type="button" class="link" (click)="navigated.emit(epic.id)">
+            {{ epic.label }}
+          </button>
+        }
+      }
+    }
+  </nav>
+
+  <div class="visually-hidden" role="status">{{ statusText() }}</div>
+
+  @if (open()) {
+    <div class="content" [attr.aria-busy]="busy()">
+      @if (selection(); as selected) {
+        @if (hiddenByFilters()) {
+          <p class="note">{{ hiddenText() }}</p>
+        }
+        @switch (selected.kind) {
+          @case ('task') {
+            <rm-task-details
+              [task]="selected.task"
+              [commentary]="commentary()"
+              [editing]="editing()"
+              [saving]="saving()"
+              [fieldError]="fieldError()"
+              [maxTaskHours]="maxTaskHours()"
+              (estimateSaved)="saveEstimate($event)"
+              (editCancelled)="cancelEdit()"
+            />
+          }
+          @case ('story') {
+            <rm-story-details [story]="selected.story" (taskRequested)="navigated.emit($event)" />
+          }
+          @case ('epic') {
+            <rm-epic-details [epic]="selected.epic" (storyRequested)="navigated.emit($event)" />
+          }
+        }
+      } @else {
+        <p>{{ goneText() }}</p>
+      }
+    </div>
+  }
+
+  @if (openTask(); as task) {
+    <button
+      rmDialogFooter
+      rmButton
+      type="button"
+      variant="secondary"
+      data-edit-estimate
+      [unavailable]="unavailable() || editing()"
+      (click)="editStarted.emit(task.key)"
+    >
+      Edit estimate
+    </button>
+  }
+  @if (openTask(); as task) {
+    <rm-pin-control
+      rmDialogFooter
+      [pinned]="task.task.pinned"
+      [unpinning]="unpinning()"
+      [unavailable]="unavailable()"
+      (pinRequested)="pinRequested.emit(task.key)"
+      (unpinRequested)="unpinRequested.emit(task.key)"
+    />
+  }
+  <button
+    rmDialogFooter
+    rmButton
+    type="button"
+    variant="secondary"
+    [unavailable]="busy()"
+    (click)="closed.emit()"
+  >
+    Close
+  </button>
+</rm-dialog>

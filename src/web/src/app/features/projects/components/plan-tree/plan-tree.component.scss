@@ -1,20 +1,20 @@
 @use 'breakpoints' as bp;
 @use 'data-table';
 
+// Columns by width (docs/ux/plan-hierarchy.md): Layer and Tasks from 1440px, two-line rows below
+// 1024px. The Name column takes what is left; every cell wraps, nothing is cut with an ellipsis.
 :host {
   display: block;
+  --w-assigned: 10rem;
+  --w-status: 10rem;
+  --w-layer: 8rem;
+  --w-tasks: 4.5rem;
 }
 
 .grid {
   @include data-table.table;
   table-layout: fixed;
-}
-
-th,
-td {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 thead th {
@@ -24,66 +24,66 @@ thead th {
 tbody th,
 tbody td {
   @include data-table.body-cell;
+  padding: var(--space-2);
 }
 
-// Columns (docs/ux/plan-hierarchy.md, section 5.1): Layer and Tasks from 1440px, People from 600px.
+.row[data-level='3'] > * {
+  height: var(--size-row-height-compact);
+}
+
 .layer-head,
 .layer,
 .tasks-head,
-.tasks,
-.people-head,
-.people {
+.tasks {
   display: none;
+}
+
+.layer,
+.tasks,
+.people {
   color: var(--color-text-muted);
 }
 
-.layer-head,
-.layer {
-  width: 9rem;
+th.people-head {
+  width: var(--w-assigned);
 }
 
-.tasks-head,
-.tasks {
+th.layer-head {
+  width: var(--w-layer);
+}
+
+th.tasks-head {
+  width: var(--w-tasks);
+}
+
+th.hours-head {
+  width: 5.5rem;
+}
+
+th.status-head {
+  width: var(--w-status);
+}
+
+th.actions-head {
   width: 5rem;
 }
 
-.people-head,
-.people {
-  width: 11rem;
-  color: var(--color-text-muted);
-}
-
-.hours-head,
-.hours-cell {
-  width: 6rem;
-}
-
-.status-head,
-.status {
-  width: 12rem;
-}
-
-.actions-head,
 .actions-cell {
-  width: 5.75rem;
   overflow: visible;
 }
 
-@media (min-width: bp.$breakpoint-medium) {
-  .people-head,
-  .people {
-    display: table-cell;
-  }
-}
-
-@media (min-width: bp.$breakpoint-wide) {
-  .people-head,
-  .people {
-    width: 16rem;
+@media (min-width: bp.$breakpoint-wide-panel) {
+  :host {
+    --w-assigned: 12rem;
+    --w-status: 12rem;
   }
 }
 
 @media (min-width: bp.$breakpoint-source) {
+  :host {
+    --w-assigned: 13rem;
+  }
+
   .layer-head,
   .layer,
   .tasks-head,
@@ -92,9 +92,22 @@ tbody td {
   }
 }
 
+@media (min-width: bp.$breakpoint-ultrawide) {
+  :host {
+    --w-assigned: 16rem;
+    --w-status: 13rem;
+    --w-layer: 9rem;
+    --w-tasks: 5rem;
+  }
+}
+
 .row {
   @include data-table.row-clickable;
-  @include data-table.row-states;
+
+  // A row is never selected here: the dialog shows the node, so only the hover state applies.
+  &:hover > * {
+    background: var(--color-row-hover);
+  }
 
   &:focus-visible {
     outline-offset: var(--size-focus-offset-inset);
@@ -102,37 +115,37 @@ tbody td {
 }
 
 // Levels differ by indentation, id and weight, never by colour alone.
+.row[data-level='2'] {
+  --row-indent: var(--size-tree-indent);
+}
+
+.row[data-level='3'] {
+  --row-indent: calc(var(--size-tree-indent) * 2);
+}
+
 .name-line {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
+  padding-inline-start: var(--row-indent, 0);
 }
 
-.row[data-level='2'] .name-line {
-  padding-inline-start: var(--size-tree-indent);
-}
-
-.row[data-level='3'] .name-line {
-  padding-inline-start: calc(var(--size-tree-indent) * 2);
-}
-
-.chevron {
-  position: relative;
-  z-index: 1;
-  flex: none;
-}
-
+.chevron,
 .chevron-gap {
   flex: none;
   width: var(--size-icon-button);
 }
 
-// The button is the row's one click target.
+.chevron {
+  position: relative;
+  z-index: 1;
+}
+
+// The button is the row's one click target. It is not underlined: the focus ring marks it.
 .link {
-  @include data-table.row-link-button;
+  @include data-table.row-link-button($underline: false, $ellipsis: false);
   min-width: 0;
-  max-width: 100%;
 }
 
 .row[data-level='1'] .title {
@@ -140,11 +153,20 @@ tbody td {
 }
 
 .id {
+  display: inline-block;
+  min-width: 4.5ch;
   color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .is-context .link {
   color: var(--color-text-muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
 .actions {
@@ -152,17 +174,14 @@ tbody td {
   @include data-table.row-actions-on-hover;
 }
 
-// The open editor needs room and sits above the stretched link of its row.
-.row.is-editing .hours-cell {
-  position: relative;
-  z-index: 1;
-  overflow: visible;
-  white-space: normal;
+.pin {
+  margin-inline-end: var(--space-1);
+  color: var(--color-text-muted);
 }
 
-// Below 600px every row is a two-line grid: the name and the hours on the first line, the people and
-// the status on the second. Layer, tasks and actions are in the details; the tree indents less.
-@media (max-width: bp.$breakpoint-medium - 1px) {
+// Below 1024px each row has two lines: the name and the hours, then who it is assigned to and the
+// status, indented under the name. Layer, tasks and actions are in the dialog.
+@media (max-width: bp.$breakpoint-wide - 1px) {
   :host {
     --size-tree-indent: 1rem;
   }
@@ -186,7 +205,7 @@ tbody td {
     column-gap: var(--space-3);
     align-items: center;
     min-height: var(--size-row-height-two-line);
-    padding: var(--space-2) var(--space-2);
+    padding: var(--space-2);
     border-bottom: var(--size-border) solid var(--color-border);
   }
 
@@ -210,26 +229,15 @@ tbody td {
   }
 
   .people {
-    display: block;
     grid-area: 2 / 1;
-    width: auto;
-    padding-inline-start: var(--size-icon-button);
+    padding-inline-start: calc(var(--size-icon-button) + var(--space-1) + var(--row-indent, 0));
   }
 
   .status {
     grid-area: 2 / 2;
   }
 
-  .layer,
-  .tasks,
   .actions-cell {
     display: none;
   }
-}
-
-.pin {
-  display: inline-flex;
-  vertical-align: middle;
-  margin-right: var(--space-1);
-  color: var(--color-text-muted);
 }

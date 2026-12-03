@@ -25,7 +25,6 @@ import {
   type RouteTab,
   type RouteTabNote,
 } from '../../../../shared/ui/route-tabs/route-tabs';
-import { StatusMessage } from '../../../../shared/ui/status-message/status-message';
 import { ProjectFormComponent } from '../../components/project-form/project-form.component';
 import { ProjectHeaderComponent } from '../../components/project-header/project-header.component';
 import { BlueprintReviewStore } from '../../data-access/blueprint-review.store';
@@ -79,7 +78,6 @@ function blueprintNote(run: PlanningRun | null): RouteTabNote | undefined {
     RouterLink,
     RouterOutlet,
     RouteTabs,
-    StatusMessage,
   ],
   providers: [
     DocumentRowsStore,

@@ -13,19 +13,24 @@ export interface PlanFocusTargets {
   readonly errorState: () => { focusHeading(): void } | undefined;
   readonly commentary: () => { focusDisclosure(): void } | undefined;
   readonly alertLink: () => HTMLElement | undefined;
-  readonly pinControl: () => { focusPinButton(): void } | undefined;
+  readonly nodeDialog: () => NodeDialogFocus | undefined;
   readonly heading: () => HTMLElement | undefined;
   readonly host: () => HTMLElement;
 }
 
+interface NodeDialogFocus {
+  focusPinButton(): void;
+  focusEditButton(): void;
+  focusHoursField(): void;
+}
+
 interface TreeFocus {
   focusRow(key: string): void;
-  focusEditButton(taskId: string): void;
   focusMoreButton(taskId: string): void;
 }
 
-/** The control a pin was started from: the details panel's button, or the row's More menu. */
-export type PinOrigin = 'row' | 'panel';
+/** The control a pin was started from: the node dialog's button, or the row's More menu. */
+export type PinOrigin = 'row' | 'dialog';
 
 /**
  * Where keyboard focus goes after a write on the Plan tab. A control that was pressed is often
@@ -101,35 +106,47 @@ export class PlanPageFocus {
     }
   }
 
-  /** The Edit button; when the filters no longer show the task, its story, its epic or the first row. */
-  afterEstimateSaved(taskId: string): void {
-    if (this.stillShown(taskId)) {
-      this.targets?.tree()?.focusEditButton(taskId);
-    } else {
-      this.focusFallback(taskId);
-    }
+  /** The estimate editor closed: back to Edit estimate in the dialog, which stays open even if the filters now hide the task. */
+  afterEstimateSaved(): void {
+    this.targets?.nodeDialog()?.focusEditButton();
   }
 
-  /** The control the pin was started from; when the filters no longer show the task (and so the panel closes), as after an estimate. */
+  /** The hours field again, where its message is read. */
+  toHoursField(): void {
+    this.targets?.nodeDialog()?.focusHoursField();
+  }
+
+  /** The control the pin was started from; a task the filters now hide is announced when the pin came from its row. */
   afterPin(taskId: string, origin: PinOrigin): void {
-    if (!this.stillShown(taskId)) {
-      this.focusFallback(taskId);
-    } else if (origin === 'panel') {
+    if (origin === 'dialog') {
       this.whenRendered(() => {
-        this.targets?.pinControl()?.focusPinButton();
+        this.targets?.nodeDialog()?.focusPinButton();
       });
-    } else {
+    } else if (this.stillShown(taskId)) {
       this.targets?.tree()?.focusMoreButton(taskId);
+    } else {
+      this.focusFallback(taskId);
     }
   }
 
   /** The pin dialog closed without saving: back to the control that opened it. */
   afterPinCancelled(taskId: string, origin: PinOrigin): void {
     this.whenRendered(() => {
-      if (origin === 'panel') {
-        this.targets?.pinControl()?.focusPinButton();
+      if (origin === 'dialog') {
+        this.targets?.nodeDialog()?.focusPinButton();
       } else {
         this.targets?.tree()?.focusMoreButton(taskId);
+      }
+    });
+  }
+
+  /** The node dialog closed: back to the row it showed; when the tree no longer has it, the fallback row. */
+  afterNodeDialogClosed(key: string): void {
+    this.whenRendered(() => {
+      if (this.tree.shownKeys().has(key)) {
+        this.targets?.tree()?.focusRow(key);
+      } else {
+        this.focusFallback(key);
       }
     });
   }
@@ -146,14 +163,24 @@ export class PlanPageFocus {
     });
   }
 
+  private parentsOf(key: string): { storyId: string; epicId: string } | undefined {
+    const task = this.selected.taskRow(key);
+    if (task !== undefined) {
+      return task;
+    }
+    const story = this.tree.storiesById().get(key);
+    return story === undefined ? undefined : { storyId: key, epicId: story.epic.epicId };
+  }
+
   private stillShown(taskId: string): boolean {
     return this.tree.rows().some((row) => row.key === taskId);
   }
 
-  private focusFallback(taskId: string): void {
-    this.announcer.announce(`${taskId} no longer matches the filters.`);
+  /** A row that is gone (filtered out, or not in a newer version): its story, its epic or the first row. */
+  private focusFallback(key: string): void {
+    this.announcer.announce(`${key} no longer matches the filters.`);
     const keys = this.tree.rows().map((row) => row.key);
-    const fallback = focusKeyAfterLosingTask(this.selected.taskRow(taskId), keys);
+    const fallback = focusKeyAfterLosingTask(this.parentsOf(key), keys);
     if (fallback !== null) {
       this.targets?.tree()?.focusRow(fallback);
     }

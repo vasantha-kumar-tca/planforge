@@ -98,6 +98,8 @@ export interface TaskRowView {
   readonly unassignedText: string | null;
   /** Who does the task, or why nobody does, as one line for the table. */
   readonly assigneeText: string;
+  /** The same, one entry per person, for a cell that lists them one under the other. */
+  readonly assigneeLines: readonly string[];
   readonly chip: TaskChipView | null;
   /** Pinned to a person: the People cell and the panel show the pin. */
   readonly pinned: boolean;
@@ -122,11 +124,13 @@ function dependencyLabels(task: PlanTask, titlesById: ReadonlyMap<string, string
   });
 }
 
-function assigneeTextOf(
+function assigneeLinesOf(
   assignments: readonly AssignmentView[],
   unassignedText: string | null,
-): string {
-  return unassignedText ?? assignments.map((assignment) => assignment.text).join(', ');
+): readonly string[] {
+  return unassignedText === null
+    ? assignments.map((assignment) => assignment.text)
+    : [unassignedText];
 }
 
 function toRow(task: PlanTask, titlesById: ReadonlyMap<string, string>): TaskRowView {
@@ -137,6 +141,10 @@ function toRow(task: PlanTask, titlesById: ReadonlyMap<string, string>): TaskRow
   }));
   const reason = task.unassignedReason;
   const unassignedText = reason === null ? null : unassignedReasonText(task, reason);
+  const assigneeLines = assigneeLinesOf(
+    assignments,
+    reason === null ? null : unassignedShortText(task, reason),
+  );
   const pinned = task.pinnedMemberId !== null;
   return {
     taskId: task.taskId,
@@ -152,10 +160,8 @@ function toRow(task: PlanTask, titlesById: ReadonlyMap<string, string>): TaskRow
     assignments,
     isSplit: task.assignments.length > 1,
     unassignedText,
-    assigneeText: assigneeTextOf(
-      assignments,
-      reason === null ? null : unassignedShortText(task, reason),
-    ),
+    assigneeText: assigneeLines.join(', '),
+    assigneeLines,
     chip: chipOf(task),
     pinned,
     pinnedTo: pinned ? pinnedName(task) : null,

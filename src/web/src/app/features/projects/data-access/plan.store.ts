@@ -6,7 +6,7 @@ import {
   type PlanTask,
   type PlanVersion,
 } from '../models/plan.model';
-import { DocumentAnnouncer } from './document-announcer.store';
+import { DocumentAnnouncer, type AnnouncementKind } from './document-announcer.store';
 import { PlanApiService } from './plan-api.service';
 import {
   classifyEstimateError,
@@ -21,7 +21,6 @@ import {
   filterResultAnnouncement,
   pinSavedAnnouncement,
   planLoadedAnnouncement,
-  suggestionAppliedAnnouncement,
   suggestionAppliedConfirmation,
 } from './plan-messages';
 import {
@@ -103,7 +102,6 @@ export class PlanStore {
   readonly pinningTaskId = computed(() => this.state().pinningTaskId);
   readonly pinError = computed(() => this.state().pinError);
   readonly applyError = computed(() => this.state().applyError);
-  readonly confirmation = computed(() => this.state().confirmation);
 
   /** Reads the latest version; 404 `Plans.NoPlanYet` is "no plan yet", other failures are retryable. */
   async loadLatest(projectId: string): Promise<void> {
@@ -165,8 +163,15 @@ export class PlanStore {
     this.patch({ pinError: null });
   }
 
-  /** Pins a task to a person (a repin too), or unpins it when `memberId` is null. */
-  async changePin(taskId: string, memberId: string | null): Promise<EstimateOutcome> {
+  /**
+   * Pins a task to a person (a repin too), or unpins it when `memberId` is null. `announceAs` is
+   * `notice` when a dialog is open, so the saved line is only spoken and no toast hides under its backdrop.
+   */
+  async changePin(
+    taskId: string,
+    memberId: string | null,
+    announceAs: AnnouncementKind = 'success',
+  ): Promise<EstimateOutcome> {
     const current = this.state().plan;
     if (current === null) {
       return 'failed';
@@ -178,7 +183,7 @@ export class PlanStore {
         this.api.changePin(this.projectId, current.versionId, { taskId, memberId }, sentFilter),
       );
       this.finishWrite(next, sentFilter, { pinningTaskId: null });
-      this.announcer.announce(pinSavedAnnouncement(next, taskId, memberId), 'success');
+      this.announcer.announce(pinSavedAnnouncement(next, taskId, memberId), announceAs);
       return 'saved';
     } catch (error: unknown) {
       const failure = classifyPlanWriteError(error, kind);
@@ -202,11 +207,11 @@ export class PlanStore {
       const next = await firstValueFrom(
         this.api.applySuggestion(this.projectId, current.versionId, suggestionId, sentFilter),
       );
-      this.finishWrite(next, sentFilter, {
-        applyingId: null,
-        confirmation: suggestionAppliedConfirmation(suggestionId, next.number, pinnedTaskIds),
-      });
-      this.announcer.announce(suggestionAppliedAnnouncement(suggestionId, next.number), 'success');
+      this.finishWrite(next, sentFilter, { applyingId: null });
+      this.announcer.announce(
+        suggestionAppliedConfirmation(suggestionId, next.number, pinnedTaskIds),
+        'success',
+      );
       return 'saved';
     } catch (error: unknown) {
       return await this.failWrite(classifyPlanWriteError(error, 'apply'), (message) => ({
@@ -226,7 +231,7 @@ export class PlanStore {
     }
   }
 
-  /** Sends the new estimate; the answer is a new version, or a message for the user. */
+  /** Sends the new estimate; the answer is a new version, or a message for the user. It is edited in the node dialog, so the saved line is only spoken, never a toast. */
   async changeEstimate(taskId: string, estimatedHours: number): Promise<EstimateOutcome> {
     const current = this.state().plan;
     if (current === null) {
@@ -244,7 +249,7 @@ export class PlanStore {
         ),
       );
       this.finishWrite(next, sentFilter, {});
-      this.announcer.announce(estimateSavedAnnouncement(next.number), 'success');
+      this.announcer.announce(estimateSavedAnnouncement(next.number), 'notice');
       return 'saved';
     } catch (error: unknown) {
       const failure = classifyEstimateError(error);

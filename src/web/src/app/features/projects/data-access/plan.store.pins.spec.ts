@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { ToastService } from '../../../core/toast/toast.service';
 import { MEMBER_BEN, planTask, planVersion, VERSION_ID } from '../testing/planning.testing';
 import { planFilter } from '../testing/plan-hierarchy.testing';
 import { PROJECT_ID } from '../testing/projects.testing';
@@ -51,6 +52,22 @@ describe('PlanStore pins and suggestions', () => {
   }
 
   describe('pinning a task', () => {
+    it('shows a toast for a pin from a row, and none when the node dialog asks for a spoken line only', async () => {
+      await loaded();
+      const toasts = TestBed.inject(ToastService);
+
+      const fromDialog = store.changePin('T1', MEMBER_BEN, 'notice');
+      http.expectOne(PIN_URL).flush(planVersion({ number: 2 }), CREATED);
+      await fromDialog;
+      expect(announcer.message()).toContain('T1 pinned to');
+      expect(toasts.toast()).toBeNull();
+
+      const fromRow = store.changePin('T1', null);
+      http.expectOne(PIN_URL).flush(planVersion({ number: 3 }), CREATED);
+      await fromRow;
+      expect(toasts.toast()).not.toBeNull();
+    });
+
     it('sends the task and the person, then shows the new version and says so', async () => {
       await loaded();
 
@@ -241,24 +258,9 @@ describe('PlanStore pins and suggestions', () => {
       expect(request.request.body).toBeNull();
       expect(store.plan()?.number).toBe(2);
       expect(store.applyingId()).toBeNull();
-      expect(store.confirmation()).toBe(
+      expect(announcer.message()).toBe(
         'Applied suggestion SG1. Now plan version 2. To undo, unpin T1, T2.',
       );
-      expect(announcer.message()).toBe(
-        'Suggestion SG1 applied. Now plan version 2. Assignments were recalculated.',
-      );
-    });
-
-    it('forgets the confirmation when the next write starts', async () => {
-      await loaded();
-      const applying = store.applySuggestion('SG1', ['T1']);
-      http.expectOne(APPLY_URL).flush(planVersion({ number: 2 }), CREATED);
-      await applying;
-
-      void store.changePin('T1', null);
-
-      expect(store.confirmation()).toBeNull();
-      http.expectOne((request) => request.url.endsWith('/pin-changes'));
     });
 
     it('shows a failure under the suggestion it belongs to', async () => {

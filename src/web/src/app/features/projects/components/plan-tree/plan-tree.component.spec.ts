@@ -1,17 +1,13 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
 import { toTreeRows } from '../../data-access/plan-tree-rows';
-import { type EstimateChangeRequest } from '../../models/plan.model';
 import { planVersion } from '../../testing/planning.testing';
 import { PlanTreeComponent } from './plan-tree.component';
 
 interface Inputs {
   open?: readonly string[];
   contextKeys?: readonly string[];
-  editingTaskId?: string | null;
   saving?: boolean;
-  fieldError?: string | null;
-  selectedKey?: string | null;
 }
 
 describe('PlanTreeComponent', () => {
@@ -20,8 +16,6 @@ describe('PlanTreeComponent', () => {
   let toggled: string[];
   let opened: string[];
   let edits: string[];
-  let saved: EstimateChangeRequest[];
-  let cancels: number;
 
   async function render(inputs: Inputs = {}): Promise<void> {
     const plan = planVersion();
@@ -35,7 +29,6 @@ describe('PlanTreeComponent', () => {
         isContext: contextKeys.includes(row.key),
       })),
     );
-    fixture.componentRef.setInput('maxTaskHours', 80);
     for (const [name, value] of Object.entries({
       ...inputs,
       open: undefined,
@@ -48,13 +41,9 @@ describe('PlanTreeComponent', () => {
     toggled = [];
     opened = [];
     edits = [];
-    saved = [];
-    cancels = 0;
     fixture.componentInstance.toggled.subscribe((key) => toggled.push(key));
     fixture.componentInstance.detailsRequested.subscribe((key) => opened.push(key));
     fixture.componentInstance.editStarted.subscribe((key) => edits.push(key));
-    fixture.componentInstance.editCancelled.subscribe(() => cancels++);
-    fixture.componentInstance.estimateSaved.subscribe((change) => saved.push(change));
     root = fixture.nativeElement as HTMLElement;
     document.body.append(root);
     await fixture.whenStable();
@@ -163,18 +152,12 @@ describe('PlanTreeComponent', () => {
       expect(opened).toEqual(['T2']);
     });
 
-    it('names the open panel on the selected row only', async () => {
-      await render({ selectedKey: 'T2' });
-      fixture.componentRef.setInput('panelId', 'panel');
-      await fixture.whenStable();
+    it('says on the name that it opens a dialog, and underlines nothing', async () => {
+      await render();
 
-      const selected = inRow('T2', '[data-name="T2"]', HTMLButtonElement);
-      expect(selected.getAttribute('aria-expanded')).toBe('true');
-      expect(selected.getAttribute('aria-controls')).toBe('panel');
-      expect(row('T2').classList).toContain('is-selected');
-      expect(inRow('T1', '[data-name="T1"]', HTMLButtonElement).hasAttribute('aria-controls')).toBe(
-        false,
-      );
+      const name = inRow('T2', '[data-name="T2"]', HTMLButtonElement);
+      expect(name.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(name.hasAttribute('aria-expanded')).toBe(false);
     });
   });
 
@@ -263,71 +246,6 @@ describe('PlanTreeComponent', () => {
       await render({ saving: true });
 
       expect(inRow('T1', '[data-edit="T1"]', HTMLButtonElement).disabled).toBe(true);
-    });
-  });
-
-  describe('the hours editor', () => {
-    function field(): HTMLInputElement {
-      return requireElement(root, '#hours-field', HTMLInputElement);
-    }
-
-    function type(value: string): void {
-      field().value = value;
-      field().dispatchEvent(new Event('input'));
-    }
-
-    it('replaces the hours of the task being edited with a field holding its estimate', async () => {
-      await render({ editingTaskId: 'T2' });
-
-      expect(field().value).toBe('20');
-      expect(inRow('T2', '#hours-field', HTMLInputElement)).toBe(field());
-      expect(root.querySelectorAll('#hours-field')).toHaveLength(1);
-    });
-
-    it('emits the new hours on Save', async () => {
-      await render({ editingTaskId: 'T2' });
-
-      type('24');
-      requireElement(root, '[aria-label="Save estimate for T2"]', HTMLButtonElement).click();
-
-      expect(saved).toEqual([{ taskId: 'T2', estimatedHours: 24 }]);
-    });
-
-    it('cancels with the Cancel button and puts focus back on the Edit button', async () => {
-      await render({ editingTaskId: 'T2' });
-
-      requireElement(root, '[aria-label="Cancel editing T2"]', HTMLButtonElement).click();
-      await fixture.whenStable();
-
-      expect(cancels).toBe(1);
-      expect(document.activeElement).toBe(inRow('T2', '[data-edit="T2"]', HTMLButtonElement));
-    });
-
-    it('shows the API message under the field', async () => {
-      await render({ editingTaskId: 'T2', fieldError: 'Hours must be above 0 and at most 80.' });
-
-      expect(requireElement(root, '#hours-error', HTMLElement).textContent).toContain(
-        'Hours must be above 0 and at most 80.',
-      );
-    });
-
-    it('moves focus to the hours field on request', async () => {
-      await render({ editingTaskId: 'T2' });
-      active().blur();
-
-      fixture.componentInstance.focusHoursField();
-      await fixture.whenStable();
-
-      expect(document.activeElement).toBe(field());
-    });
-
-    it('leaves the keys typed in the field to the field', async () => {
-      await render({ editingTaskId: 'T2' });
-
-      press(field(), 'ArrowDown');
-      press(field(), 'F2');
-
-      expect(edits).toEqual([]);
     });
   });
 });

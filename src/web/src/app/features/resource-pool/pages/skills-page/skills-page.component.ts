@@ -14,7 +14,6 @@ import { Button } from '../../../../shared/ui/button/button';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { LoadingState } from '../../../../shared/ui/loading-state/loading-state';
-import { StatusMessage } from '../../../../shared/ui/status-message/status-message';
 import { AliasGroupFormComponent } from '../../components/alias-group-form/alias-group-form.component';
 import { AliasSuggestionsComponent } from '../../components/alias-suggestions/alias-suggestions.component';
 import { SkillsPanelComponent } from '../../components/skills-panel/skills-panel.component';
@@ -51,7 +50,6 @@ interface AliasFormTarget {
     ErrorState,
     LoadingState,
     SkillsPanelComponent,
-    StatusMessage,
   ],
   templateUrl: './skills-page.component.html',
   styleUrl: './skills-page.component.scss',
@@ -68,12 +66,12 @@ export class SkillsPageComponent implements OnInit {
   protected readonly isLoading = computed(
     () => this.store.loadStatus() === 'idle' || this.store.loadStatus() === 'loading',
   );
-  /** What the live region announces; empty when nothing is in flight. */
-  protected readonly progressAnnouncement = computed(() => {
+  /** What the live region announces: progress while in flight, then the outcome of the last action. */
+  protected readonly announcement = computed(() => {
     if (this.isLoading()) {
       return LOADING_LABEL;
     }
-    return this.store.isSuggesting() ? SUGGESTING_LABEL : '';
+    return this.store.isSuggesting() ? SUGGESTING_LABEL : (this.status.message() ?? '');
   });
   protected readonly suggestAlert = computed<SuggestAlertCopy | null>(() => {
     const failure = this.store.suggestFailure();

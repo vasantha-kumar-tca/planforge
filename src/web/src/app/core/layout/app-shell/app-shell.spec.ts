@@ -3,6 +3,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { requireElement } from '../../../shared/ui/testing/dom.testing';
 import { setViewport } from '../../../shared/ui/testing/viewport.testing';
+import { ToastService } from '../../toast/toast.service';
 import { AppShell } from './app-shell';
 
 @Component({ template: '<h1>{{ title }}</h1>' })
@@ -61,6 +62,28 @@ describe('AppShell', () => {
 
     expect(root.querySelector('main h1')?.textContent).toBe('Projects');
     expect(root.querySelectorAll('h1')).toHaveLength(1);
+  });
+
+  describe('the toast host', () => {
+    it('sits after main, so Tab from the end of a page reaches the toast', async () => {
+      await render('desktop');
+
+      const main = requireElement(root, 'main', HTMLElement);
+      const host = requireElement(root, 'rm-toast-host', HTMLElement);
+
+      expect(main.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('shows the toast the service is given, outside main', async () => {
+      await render('desktop');
+
+      TestBed.inject(ToastService).show('Project saved.');
+      await fixture.whenStable();
+
+      const host = requireElement(root, 'rm-toast-host', HTMLElement);
+      expect(host.textContent).toContain('Project saved.');
+      expect(requireElement(root, 'main', HTMLElement).contains(host)).toBe(false);
+    });
   });
 
   describe('from 1024px', () => {

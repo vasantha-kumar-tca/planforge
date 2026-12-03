@@ -1,0 +1,17 @@
+@if (toast(); as current) {
+  <div
+    #panel
+    class="panel"
+    (mouseenter)="pointerChanged(true)"
+    (mouseleave)="pointerChanged(false)"
+    (focusin)="focusChanged(true)"
+    (focusout)="focusChanged(false)"
+  >
+    <rm-toast
+      [message]="current.text"
+      [actionLabel]="actionLabel()"
+      (closed)="close()"
+      (actionClicked)="runAction()"
+    />
+  </div>
+}

@@ -28,12 +28,9 @@ describe('TaskDetailsComponent', () => {
     return new Map(terms.map((term, index) => [term, details[index]]));
   }
 
-  it('names the task in a heading and lists its facts', async () => {
+  it('lists its facts, with no story or epic fact', async () => {
     const fixture = await render(1);
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('h3')?.textContent).toBe(
-      'T2 Build the API',
-    );
     const listed = facts(fixture);
     listed.delete('Pinned to');
     expect(listed).toEqual(
@@ -41,7 +38,7 @@ describe('TaskDetailsComponent', () => {
         ['Layer', 'Backend'],
         ['Skill', 'C#, Level 3+'],
         ['Hours', '20 h'],
-        ['Assignees', 'Anna Berg 12 h Ben Cole 8 h'],
+        ['Assigned to', 'Anna Berg 12 h Ben Cole 8 h'],
         ['Depends on', 'T1 Set up the database'],
       ]),
     );
@@ -58,15 +55,22 @@ describe('TaskDetailsComponent', () => {
   it('says why a task has nobody', async () => {
     const fixture = await render(2);
 
-    expect(facts(fixture).get('Assignees')).toBe('None');
+    expect(facts(fixture).get('Assigned to')).toBe('None');
     expect(facts(fixture).get('Unassigned because')).toBe('No qualified person in the pool');
   });
 
-  it('moves focus to the heading', async () => {
-    const fixture = await render(0);
+  it('shows the estimate editor in the Hours fact while editing, and not the hours', async () => {
+    const fixture = TestBed.createComponent(TaskDetailsComponent);
+    fixture.componentRef.setInput('task', toTaskRows(planVersion().tasks)[1]);
+    fixture.componentRef.setInput('editing', true);
+    fixture.componentRef.setInput('maxTaskHours', 80);
+    const saved: number[] = [];
+    fixture.componentInstance.estimateSaved.subscribe((hours) => saved.push(hours));
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.append(root);
+    await fixture.whenStable();
 
-    fixture.componentInstance.focusHeading();
-
-    expect(document.activeElement?.tagName).toBe('H3');
+    expect(root.querySelector('rm-estimate-editor')).not.toBeNull();
+    expect(facts(fixture).get('Hours')).not.toBe('20 h');
   });
 });

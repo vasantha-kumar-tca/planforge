@@ -64,6 +64,19 @@ export class PlanTreeStore {
       ),
   );
 
+  /** The ids of every epic, story and task the filters leave, whether its row is open or not. */
+  readonly shownKeys = computed<ReadonlySet<string>>(
+    () =>
+      new Set(
+        this.plan
+          .epics()
+          .flatMap((epic) => [
+            epic.epicId,
+            ...epic.stories.flatMap((story) => [story.storyId, ...story.taskIds]),
+          ]),
+      ),
+  );
+
   /** Opens a closed epic or story and closes an open one. */
   toggle(key: string): void {
     const row = this.rows().find((candidate) => candidate.key === key);

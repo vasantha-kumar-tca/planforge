@@ -46,7 +46,6 @@ export class AllocationCommentaryComponent {
   /** Any plan write is in flight: every Apply is unavailable. */
   readonly writeInFlight = input(false);
   readonly applyError = input<ApplyError | null>(null);
-  readonly confirmation = input<string | null>(null);
   readonly filtersOn = input(false);
   readonly expanded = input(true);
   readonly rejectedExpanded = input(false);

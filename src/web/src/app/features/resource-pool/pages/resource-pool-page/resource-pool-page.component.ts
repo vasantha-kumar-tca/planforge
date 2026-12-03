@@ -16,7 +16,6 @@ import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { FitPanel } from '../../../../shared/ui/fit-panel/fit-panel';
 import { LoadingState } from '../../../../shared/ui/loading-state/loading-state';
-import { StatusMessage } from '../../../../shared/ui/status-message/status-message';
 import { TeamMemberFormComponent } from '../../components/team-member-form/team-member-form.component';
 import { TeamMemberListComponent } from '../../components/team-member-list/team-member-list.component';
 import {
@@ -44,7 +43,6 @@ interface FormTarget {
     ErrorState,
     FitPanel,
     LoadingState,
-    StatusMessage,
     TeamMemberFormComponent,
     TeamMemberListComponent,
   ],
@@ -62,8 +60,9 @@ export class ResourcePoolPageComponent implements OnInit {
     () => this.store.loadStatus() === 'idle' || this.store.loadStatus() === 'loading',
   );
   protected readonly loadingLabel = 'Loading the resource pool…';
-  protected readonly loadingAnnouncement = computed(() =>
-    this.isLoading() ? this.loadingLabel : '',
+  /** What the live region says: the loading label, then the outcome of the last action. */
+  protected readonly announcement = computed(() =>
+    this.isLoading() ? this.loadingLabel : (this.store.statusMessage() ?? ''),
   );
   protected readonly isPopulated = computed(
     () => this.store.loadStatus() === 'loaded' && this.store.memberCount() > 0,

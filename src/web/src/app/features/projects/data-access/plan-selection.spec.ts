@@ -1,4 +1,10 @@
-import { focusKeyAfterLosingTask } from './plan-selection';
+import { focusKeyAfterLosingTask, selectionOf } from './plan-selection';
+
+describe('selectionOf', () => {
+  it.each([null, '', '  '])('has no selection for the key %j', (key) => {
+    expect(selectionOf(key, new Map(), new Map(), new Map())).toBeNull();
+  });
+});
 
 describe('focusKeyAfterLosingTask', () => {
   const task = { storyId: 'S1', epicId: 'E1' };

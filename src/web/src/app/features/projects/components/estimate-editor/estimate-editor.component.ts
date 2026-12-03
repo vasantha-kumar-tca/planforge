@@ -15,7 +15,7 @@ import { type TaskRowView } from '../../data-access/task-row-view';
 import { parseEstimateInput } from './estimate-input';
 
 /**
- * The hours editor that opens in a task row's Hours cell: a labelled field, Save and Cancel.
+ * The hours editor in the Hours fact of a task's dialog: a labelled field, Save and Cancel.
  * Text that is not a number is refused here; the API decides everything else and its message
  * arrives as `fieldError`. Enter saves, Escape cancels; both are ignored while `saving`.
  */
@@ -79,6 +79,12 @@ export class EstimateEditorComponent {
       this.draftError.set(input.error);
       this.focusField();
     }
+  }
+
+  /** Escape cancels the editor only; preventing the key keeps an enclosing dialog open. */
+  protected cancelOnEscape(event: Event): void {
+    event.preventDefault();
+    this.cancel();
   }
 
   protected cancel(): void {

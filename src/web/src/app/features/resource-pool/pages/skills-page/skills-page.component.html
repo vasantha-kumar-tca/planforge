@@ -34,8 +34,7 @@
       }
     </header>
 
-    <div class="visually-hidden" role="status">{{ progressAnnouncement() }}</div>
-    <rm-status-message [message]="status.message()" />
+    <div class="visually-hidden" role="status">{{ announcement() }}</div>
     @if (store.isSuggesting()) {
       <rm-loading-state [label]="suggestingLabel" />
     }

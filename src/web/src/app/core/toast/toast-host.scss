@@ -1,0 +1,22 @@
+@use 'breakpoints' as bp;
+
+// The shell places the host over the workspace; only the toast itself takes the pointer, so the
+// page underneath stays usable.
+:host {
+  display: block;
+  pointer-events: none;
+}
+
+.panel {
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: min(20rem, 100%);
+  max-width: min(var(--size-toast-max), 100%);
+  margin-inline: auto;
+  pointer-events: auto;
+
+  @media (max-width: bp.$breakpoint-medium - 1px) {
+    width: 100%;
+    max-width: none;
+  }
+}

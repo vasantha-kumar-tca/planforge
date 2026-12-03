@@ -24,6 +24,11 @@ interface StoryWithEpic {
   readonly epic: PlanEpicNode;
 }
 
+/** True for an empty or whitespace-only id, which never names a plan node. */
+export function isBlankKey(key: string): boolean {
+  return key.trim() === '';
+}
+
 /** What is open for an API id, or null when the plan no longer has that node. */
 export function selectionOf(
   key: string | null,
@@ -31,7 +36,7 @@ export function selectionOf(
   stories: ReadonlyMap<string, StoryWithEpic>,
   epics: ReadonlyMap<string, PlanEpicNode>,
 ): PlanSelection | null {
-  if (key === null) {
+  if (key === null || isBlankKey(key)) {
     return null;
   }
   const task = tasks.get(key);
@@ -53,17 +58,22 @@ export function selectionOf(
   }
   const story = stories.get(key);
   if (story !== undefined) {
-    return { kind: 'story', key, story: toStoryDetails(story.story, story.epic) };
+    return { kind: 'story', key, story: toStoryDetails(story.story, story.epic, tasks) };
   }
   const epic = epics.get(key);
   return epic === undefined ? null : { kind: 'epic', key, epic: toEpicDetails(epic) };
 }
 
-export function panelHeadingOf(selection: PlanSelection | null): string {
-  if (selection?.kind === 'epic') {
-    return 'Epic details';
+/** The dialog's title: the kind of node, its id and its name ("Task T6 Build the API"). */
+export function dialogTitleOf(selection: PlanSelection): string {
+  switch (selection.kind) {
+    case 'task':
+      return `Task ${selection.task.name}`;
+    case 'story':
+      return `Story ${selection.story.name}`;
+    case 'epic':
+      return `Epic ${selection.epic.name}`;
   }
-  return selection?.kind === 'story' ? 'Story details' : 'Task details';
 }
 
 /**

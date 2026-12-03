@@ -1,22 +1,12 @@
-// The body of a details panel: the focusable h3 name and a definition list of facts. Shared by the
-// task, story and epic details so the three panels look alike.
+// The body of a details dialog: a description and a definition list of facts. Shared by the
+// task, story and epic details so the three look alike.
 // Use: @use 'details-body'; then @include details-body.styles;
+
+@use 'breakpoints' as bp;
 
 @mixin styles {
   :host {
     display: block;
-  }
-
-  .name {
-    margin: 0 0 var(--space-3);
-    font-size: var(--font-size-lg);
-    font-weight: var(--font-weight-semibold);
-    overflow-wrap: anywhere;
-
-    &:focus-visible {
-      outline: var(--size-focus-ring) solid var(--color-focus-ring);
-      outline-offset: var(--size-focus-offset);
-    }
   }
 
   .description {
@@ -24,10 +14,11 @@
     overflow-wrap: anywhere;
   }
 
+  // Below 600px the label stacks over its value; from 600px the labels share one 9rem column.
   .facts {
     display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: var(--space-2) var(--space-4);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 var(--space-4);
     margin: 0;
 
     dt {
@@ -35,8 +26,17 @@
     }
 
     dd {
-      margin: 0;
+      margin: 0 0 var(--space-3);
       overflow-wrap: anywhere;
+    }
+
+    @media (min-width: bp.$breakpoint-medium) {
+      grid-template-columns: 9rem minmax(0, 1fr);
+      gap: var(--space-2) var(--space-4);
+
+      dd {
+        margin: 0;
+      }
     }
   }
 
@@ -55,22 +55,5 @@
   .gap {
     color: var(--color-status-gap);
     font-weight: var(--font-weight-semibold);
-  }
-
-  .link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-link);
-    font: inherit;
-    text-align: left;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    cursor: pointer;
-
-    &:focus-visible {
-      outline: var(--size-focus-ring) solid var(--color-focus-ring);
-      outline-offset: var(--size-focus-offset);
-    }
   }
 }

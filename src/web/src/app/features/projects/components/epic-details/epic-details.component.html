@@ -1,4 +1,3 @@
-<h3 #heading class="name" tabindex="-1">{{ epic().name }}</h3>
 @if (epic().description; as description) {
   <p class="description">{{ description }}</p>
 }
@@ -24,16 +23,14 @@
     }
     {{ epic().skillGaps.text }}
   </dd>
-  <dt>{{ epic().peopleLabel }}</dt>
-  <dd>
-    @if (epic().people.length === 0) {
-      None
-    } @else {
-      <ul class="list" role="list">
-        @for (person of epic().people; track $index) {
-          <li>{{ person }}</li>
-        }
-      </ul>
-    }
-  </dd>
 </dl>
+
+<rm-node-children-table
+  heading="Stories in this epic"
+  nameHeading="Story"
+  whoHeading="Owner"
+  emptyText="No stories match the filters in this epic."
+  [showsTaskCount]="true"
+  [rows]="epic().children"
+  (opened)="storyRequested.emit($event)"
+/>

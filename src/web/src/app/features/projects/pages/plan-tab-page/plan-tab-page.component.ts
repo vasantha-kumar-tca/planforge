@@ -22,20 +22,16 @@ import { SkeletonRows } from '../../../../shared/ui/skeleton-rows/skeleton-rows'
 import { SummaryLine } from '../../../../shared/ui/summary-line/summary-line';
 import { SegmentedControl } from '../../../../shared/ui/segmented-control/segmented-control';
 import { MEDIUM_AND_UP_QUERY, matchesMedia } from '../../../../shared/ui/media-query';
-import { nextUniqueId } from '../../../../shared/ui/unique-id';
 import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
 import { AllocationCommentaryComponent } from '../../components/allocation-commentary/allocation-commentary.component';
-import { PinControlComponent } from '../../components/pin-control/pin-control.component';
 import { PinMemberDialogComponent } from '../../components/pin-member-dialog/pin-member-dialog.component';
 import { PlanChartsComponent } from '../../components/plan-charts/plan-charts.component';
-import { EpicDetailsComponent } from '../../components/epic-details/epic-details.component';
 import { PlanFilterBarComponent } from '../../components/plan-filter-bar/plan-filter-bar.component';
 import { PlanTreeComponent } from '../../components/plan-tree/plan-tree.component';
-import { StoryDetailsComponent } from '../../components/story-details/story-details.component';
+import { PlanNodeDialogComponent } from '../../components/plan-node-dialog/plan-node-dialog.component';
 import { PlanningRunPanelComponent } from '../../components/planning-run-panel/planning-run-panel.component';
 import { PeopleTableComponent } from '../../components/people-table/people-table.component';
 import { PlanSummaryComponent } from '../../components/plan-summary/plan-summary.component';
-import { TaskDetailsComponent } from '../../components/task-details/task-details.component';
 import {
   CHARTS_LOADING_LABEL,
   PLAN_LOAD_FAILED_HEADING,
@@ -53,6 +49,8 @@ import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { type EstimateChangeRequest, type PlanFilterQuery } from '../../models/plan.model';
 import { PLAN_LAYOUT_OPTIONS, type PlanView, planViewOf, layoutOf } from '../../plan-page-view';
 import { type ProjectTabPage } from '../../project-tab-page';
+import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
+import { PlanNodeDialogFlow } from './plan-node-dialog-flow';
 import { PlanPageFocus } from './plan-page-focus';
 import { PlanPinFlow } from './plan-pin-flow';
 
@@ -60,7 +58,7 @@ const SKELETON_ROWS = 6;
 
 /**
  * The Plan tab. The frame loads the plan once the latest run is Plan ready; this page shows it
- * (summary, filters, the plan tree with its details panel, people) and handles estimate edits and a new run.
+ * (summary, filters, the plan tree with its node dialog, people) and handles estimate edits and a new run.
  * After the blueprint is approved and until the plan is ready it shows the live run instead.
  * The API decides every number; the page wires the stores to the components and moves focus.
  */
@@ -72,27 +70,24 @@ const SKELETON_ROWS = 6;
     Button,
     DetailsPanel,
     EmptyState,
-    EpicDetailsComponent,
     ErrorState,
     PeopleTableComponent,
-    PinControlComponent,
     PinMemberDialogComponent,
     PlanChartsComponent,
     PlanFilterBarComponent,
+    PlanNodeDialogComponent,
     PlanSummaryComponent,
     PlanTreeComponent,
     PlanningRunPanelComponent,
     RouterLink,
     SegmentedControl,
     SkeletonRows,
-    StoryDetailsComponent,
     SummaryLine,
-    TaskDetailsComponent,
     ViewLayout,
   ],
   templateUrl: './plan-tab-page.component.html',
   styleUrl: './plan-tab-page.component.scss',
-  providers: [PlanPageFocus, PlanPinFlow],
+  providers: [PlanPageFocus, PlanPinFlow, PlanNodeDialogFlow],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlanTabPageComponent implements ProjectTabPage {
@@ -105,6 +100,8 @@ export class PlanTabPageComponent implements ProjectTabPage {
   protected readonly plan = inject(PlanStore);
   protected readonly commentary = inject(PlanCommentaryStore);
   protected readonly pinFlow = inject(PlanPinFlow);
+  protected readonly nodeFlow = inject(PlanNodeDialogFlow);
+  protected readonly announcer = inject(DocumentAnnouncer);
   private readonly focus = inject(PlanPageFocus);
   protected readonly tree = inject(PlanTreeStore);
 
@@ -118,7 +115,6 @@ export class PlanTabPageComponent implements ProjectTabPage {
   protected readonly chartsLoadingLabel = CHARTS_LOADING_LABEL;
   /** Below 600px the summary drops the epic and story counts. */
   protected readonly isMediumOrWider = matchesMedia(MEDIUM_AND_UP_QUERY);
-  protected readonly detailsPanelId = nextUniqueId('rm-details-panel');
 
   private readonly queryParams = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
@@ -138,13 +134,17 @@ export class PlanTabPageComponent implements ProjectTabPage {
   private readonly selected = inject(PlanSelectionStore);
   /** The open node; null once the plan no longer has it. */
   protected readonly selection = this.selected.selection;
-  protected readonly panelHeading = this.selected.panelHeading;
+  protected readonly hiddenByFilters = this.selected.hiddenByFilters;
   protected readonly hasNoTasks = computed(() => (this.plan.plan()?.totals.taskCount ?? 0) === 0);
   protected readonly matchesNothing = computed(
     () => this.plan.isFiltered() && this.tree.rows().length === 0,
   );
   protected readonly showsAlert = computed(
-    () => this.view() === 'plan' && (this.plan.alert() !== null || this.planning.error() !== null),
+    () =>
+      this.view() === 'plan' &&
+      (this.plan.alert() !== null ||
+        this.planning.error() !== null ||
+        this.nodeFlow.notice() !== null),
   );
   protected readonly suggestionsExpanded = computed(() =>
     this.commentary.isSuggestionsExpanded(this.projectId()),
@@ -165,10 +165,7 @@ export class PlanTabPageComponent implements ProjectTabPage {
   private readonly errorState = viewChild(ErrorState);
   private readonly alerts = viewChild<ElementRef<HTMLElement>>('alerts');
   private readonly runPanel = viewChild(PlanningRunPanelComponent);
-  private readonly pinControl = viewChild(PinControlComponent);
-  private readonly taskDetails = viewChild(TaskDetailsComponent);
-  private readonly storyDetails = viewChild(StoryDetailsComponent);
-  private readonly epicDetails = viewChild(EpicDetailsComponent);
+  private readonly nodeDialog = viewChild(PlanNodeDialogComponent);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private restoredFilters = false;
 
@@ -178,7 +175,7 @@ export class PlanTabPageComponent implements ProjectTabPage {
       errorState: this.errorState,
       commentary: () => this.commentaryRegions().at(-1),
       alertLink: () => this.alerts()?.nativeElement.querySelector<HTMLElement>('a') ?? undefined,
-      pinControl: this.pinControl,
+      nodeDialog: this.nodeDialog,
       heading: () => this.heading()?.nativeElement,
       host: () => this.host.nativeElement,
     });
@@ -189,6 +186,7 @@ export class PlanTabPageComponent implements ProjectTabPage {
         this.focus.planViewChanged(view);
       });
     });
+    this.nodeFlow.watchAddress();
     // Once per version: the store ignores a version it has already asked for.
     effect(() => {
       if (this.showsCommentary() && this.plan.plan() !== null) {
@@ -233,20 +231,11 @@ export class PlanTabPageComponent implements ProjectTabPage {
     }
   }
 
-  protected select(key: string): void {
-    this.suggestionsSheetOpen.set(false);
-    this.selected.open(key);
-    this.focus.whenRendered(() => {
-      (this.taskDetails() ?? this.storyDetails() ?? this.epicDetails())?.focusHeading();
-    });
-  }
-
-  /** The view switch keeps focus; the new view starts at the top and has no panel open. */
+  /** The view switch keeps focus; the new view starts at the top and has no dialog open. */
   protected switchLayout(value: string): void {
-    this.selected.close();
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { view: value === 'charts' ? 'charts' : null },
+      queryParams: { view: value === 'charts' ? 'charts' : null, item: null },
       queryParamsHandling: 'merge',
     });
     this.focus.whenRendered(() => {
@@ -255,37 +244,6 @@ export class PlanTabPageComponent implements ProjectTabPage {
         .querySelector<HTMLElement>('[data-scroll-root]')
         ?.scrollTo({ top: 0 });
     });
-  }
-
-  /** A link inside the panel: the target row opens in the tree and its details replace these. */
-  protected followLink(key: string): void {
-    this.tree.reveal(key);
-    this.select(key);
-  }
-
-  protected closePanel(): void {
-    const key = this.selected.selectedKey();
-    this.selected.close();
-    if (key !== null) {
-      this.focus.whenRendered(() => {
-        this.treeGrid()?.focusRow(key);
-      });
-    }
-  }
-
-  /** The editor opens in the tree, so the panel closes first. */
-  protected editSelected(taskId: string): void {
-    this.selected.close();
-    this.plan.startEdit(taskId);
-  }
-
-  protected openSuggestionsSheet(): void {
-    this.selected.close();
-    this.suggestionsSheetOpen.set(true);
-  }
-
-  protected closeSuggestionsSheet(): void {
-    this.suggestionsSheetOpen.set(false);
   }
 
   protected async applySuggestion(suggestionId: string): Promise<void> {
@@ -318,18 +276,14 @@ export class PlanTabPageComponent implements ProjectTabPage {
     });
   }
 
-  protected retryFilter(): void {
-    void this.plan.retryFilter();
-  }
-
   protected async saveEstimate(change: EstimateChangeRequest): Promise<void> {
     this.planning.dismissError();
     const outcome = await this.plan.changeEstimate(change.taskId, change.estimatedHours);
     if (outcome === 'invalid') {
-      this.treeGrid()?.focusHoursField();
+      this.focus.toHoursField();
     } else {
       this.focus.afterWrite(outcome, () => {
-        this.focus.afterEstimateSaved(change.taskId);
+        this.focus.afterEstimateSaved();
       });
     }
   }

@@ -66,11 +66,11 @@ describe('toTreeRows', () => {
     expect([story.taskCount, story.hours]).toEqual(['1', '16 h']);
   });
 
-  it('names the people of an epic and the owner of a story', () => {
+  it('shows no people on an epic and the owner on a story', () => {
     const rows = rowsFor(EPICS_OPEN);
 
-    expect(rows[0].people).toBe('Anna Berg, Ben Cole');
-    expect(rows[1].people).toBe('Owner · Anna Berg');
+    expect(rows[0].people).toBe('');
+    expect(rows[1].people).toBe('Owner: Anna Berg');
     expect(rows.find((row) => row.key === 'S2.1')?.people).toBe('No owner');
   });
 
@@ -84,21 +84,19 @@ describe('toTreeRows', () => {
 
     const rows = toTreeRows(epics, plan.tasks, EPICS_OPEN);
 
-    expect(rows[0].people).toBe('Former member');
-    expect(rows[1].people).toBe('Owner · Former member');
+    expect(rows[1].people).toBe('Owner: Former member');
   });
 
   it('shows how many tasks of a node nobody could take', () => {
     const rows = rowsFor(EPICS_OPEN);
 
-    expect(rows.find((row) => row.key === 'E1')?.chip).toBeNull();
-    expect(rows.find((row) => row.key === 'E2')?.chip).toEqual({
-      label: '1 skill gap',
-      tone: 'gap',
-    });
+    expect(rows.find((row) => row.key === 'E1')?.chips).toEqual([]);
+    expect(rows.find((row) => row.key === 'E2')?.chips).toEqual([
+      { label: '1 skill gap', tone: 'gap' },
+    ]);
   });
 
-  it('puts both kinds of gap in one chip', () => {
+  it('puts each kind of gap in its own chip', () => {
     const epics = [
       planEpicNode({
         rollup: planRollup({ skillGapTaskCount: 2, unassignedTaskCount: 1 }),
@@ -106,7 +104,10 @@ describe('toTreeRows', () => {
       }),
     ];
 
-    expect(toTreeRows(epics, [], ALL_OPEN)[0].chip?.label).toBe('2 skill gaps, 1 unassigned');
+    expect(toTreeRows(epics, [], ALL_OPEN)[0].chips.map((chip) => chip.label)).toEqual([
+      '2 skill gaps',
+      '1 unassigned',
+    ]);
   });
 
   it('carries the context flag of a node shown only for its matching tasks', () => {

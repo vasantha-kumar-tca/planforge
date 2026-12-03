@@ -37,14 +37,13 @@ describe('PlanSelectionStore', () => {
     expect(store.selectedKey()).toBeNull();
   });
 
-  it('opens an epic, a story or a task by its id and names the panel after it', () => {
+  it('opens an epic, a story or a task by its id', () => {
     store.open('E1');
     expect(store.selection()?.kind).toBe('epic');
     store.open('S1.2');
     expect(store.selection()?.kind).toBe('story');
     store.open('T2');
     expect(store.selection()?.kind).toBe('task');
-    expect(store.panelHeading()).toBe('Task details');
   });
 
   it('reads as nothing open once the plan no longer has the node, and closes', () => {

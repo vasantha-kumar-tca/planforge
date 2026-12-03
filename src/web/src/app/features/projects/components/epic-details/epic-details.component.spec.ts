@@ -25,30 +25,32 @@ describe('EpicDetailsComponent', () => {
     return new Map(terms.map((term, index) => [term, details[index]]));
   }
 
-  it('names the epic in a heading and lists its roll-up and its people', async () => {
+  it('lists the roll-up and has no people list', async () => {
     const root = await render(0);
 
-    expect(root.querySelector('h3')?.textContent).toBe('E1 Foundations');
     expect(facts(root).get('Stories')).toBe('2');
     expect(facts(root).get('Tasks')).toBe('2');
-    expect(facts(root).get('People')).toContain('Anna Berg');
-    expect(facts(root).get('People')).toContain('Ben Cole');
+    expect(facts(root).has('People')).toBe(false);
+  });
+
+  it('lists its stories in a table and asks for one on click', async () => {
+    const fixture = TestBed.createComponent(EpicDetailsComponent);
+    fixture.componentRef.setInput('epic', toEpicDetails(planVersion().epics[0]));
+    const requested: string[] = [];
+    fixture.componentInstance.storyRequested.subscribe((id) => requested.push(id));
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.append(root);
+    await fixture.whenStable();
+
+    root.querySelector<HTMLButtonElement>('tbody button')?.click();
+
+    expect(root.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(requested).toEqual(['S1.1']);
   });
 
   it('marks a count with a gap with a warning icon', async () => {
     const root = await render(1);
 
     expect(root.querySelectorAll('dd.gap rm-icon').length).toBeGreaterThan(0);
-  });
-
-  it('moves focus to the heading', async () => {
-    const fixture = TestBed.createComponent(EpicDetailsComponent);
-    fixture.componentRef.setInput('epic', toEpicDetails(planVersion().epics[0]));
-    document.body.append(fixture.nativeElement as HTMLElement);
-    await fixture.whenStable();
-
-    fixture.componentInstance.focusHeading();
-
-    expect(document.activeElement?.tagName).toBe('H3');
   });
 });

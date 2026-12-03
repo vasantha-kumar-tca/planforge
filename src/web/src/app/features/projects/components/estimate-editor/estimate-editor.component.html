@@ -16,7 +16,7 @@
       [value]="draft()"
       (input)="typed(field.value)"
       (keydown.enter)="save()"
-      (keydown.escape)="cancel()"
+      (keydown.escape)="cancelOnEscape($event)"
     />
     <span aria-hidden="true">h</span>
   </div>

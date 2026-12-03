@@ -24,9 +24,3 @@
 .create {
   flex: none;
 }
-
-// The success message sits above the table, in the scroll root, so it never hides a row. The
-// scroll root supplies the side gutters.
-.notice.has-message {
-  padding-top: var(--space-3);
-}

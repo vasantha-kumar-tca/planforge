@@ -38,8 +38,6 @@ export interface PlanState {
   /** The message in the pin dialog. */
   readonly pinError: string | null;
   readonly applyError: ApplyError | null;
-  /** "Applied suggestion SG1. ..." until the next write or reset. */
-  readonly confirmation: string | null;
 }
 
 export const INITIAL_PLAN_STATE: PlanState = {
@@ -55,7 +53,6 @@ export const INITIAL_PLAN_STATE: PlanState = {
   pinningTaskId: null,
   pinError: null,
   applyError: null,
-  confirmation: null,
 };
 
 /** The state of a write that is not running: nothing saving, applying or pinned in flight. */
@@ -73,7 +70,6 @@ export function writeStarted(busy: Partial<PlanState>): Partial<PlanState> {
     fieldError: null,
     pinError: null,
     applyError: null,
-    confirmation: null,
     alert: null,
     loadStatus: 'loaded',
   };

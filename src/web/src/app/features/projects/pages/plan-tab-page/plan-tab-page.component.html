@@ -53,8 +53,16 @@
       @if (planning.error(); as startError) {
         <p class="error-text"><span class="visually-hidden">Error: </span>{{ startError }}</p>
       }
+      @if (nodeFlow.notice(); as itemId) {
+        <p class="error-text">{{ itemId }} is not in this plan version, or the filters hide it.</p>
+        @if (plan.isFiltered()) {
+          <button rmButton type="button" variant="secondary" (click)="clearFilters()">
+            Clear filters
+          </button>
+        }
+      }
       @if (plan.canRetryFilter()) {
-        <button rmButton type="button" variant="secondary" (click)="retryFilter()">
+        <button rmButton type="button" variant="secondary" (click)="plan.retryFilter()">
           Try again
         </button>
       }
@@ -74,7 +82,6 @@
       [applyingId]="plan.applyingId()"
       [writeInFlight]="plan.saving()"
       [applyError]="plan.applyError()"
-      [confirmation]="plan.confirmation()"
       [filtersOn]="plan.isFiltered()"
       [expanded]="suggestionsExpanded()"
       [rejectedExpanded]="commentary.rejectedExpanded()"
@@ -82,7 +89,7 @@
       (retryRequested)="retryCommentary()"
       (expandedChange)="commentary.setSuggestionsExpanded(projectId(), $event)"
       (rejectedExpandedChange)="commentary.setRejectedExpanded($event)"
-      (openRequested)="openSuggestionsSheet()"
+      (openRequested)="suggestionsSheetOpen.set(true)"
     />
   }
 
@@ -171,17 +178,10 @@
             <rm-plan-tree
               [rows]="tree.rows()"
               describedBy="plan-summary"
-              [maxTaskHours]="version.policy.maxTaskHours"
-              [editingTaskId]="plan.editingTaskId()"
               [saving]="plan.saving()"
-              [fieldError]="plan.fieldError()"
-              [selectedKey]="selection()?.key ?? null"
-              [panelId]="detailsPanelId"
               (toggled)="tree.toggle($event)"
-              (detailsRequested)="select($event)"
-              (editStarted)="plan.startEdit($event)"
-              (editCancelled)="plan.cancelEdit()"
-              (estimateSaved)="saveEstimate($event)"
+              (detailsRequested)="nodeFlow.open($event)"
+              (editStarted)="nodeFlow.openForEdit($event)"
               (pinRequested)="pinFlow.open($event, 'row')"
               (unpinRequested)="pinFlow.unpin($event, 'row')"
             />
@@ -195,61 +195,30 @@
   </div>
 
   @if (view() === 'plan' && layout() === 'breakdown') {
-    <rm-details-panel
-      rmViewPanel
-      [heading]="panelHeading()"
-      [panelId]="detailsPanelId"
-      [open]="selection() !== null"
-      (closed)="closePanel()"
-    >
-      @if (selection(); as selected) {
-        @switch (selected.kind) {
-          @case ('task') {
-            <rm-task-details
-              [task]="selected.task"
-              [story]="selected.story"
-              [epic]="selected.epic"
-              [commentary]="taskCommentary()"
-              (storyRequested)="followLink($event)"
-              (epicRequested)="followLink($event)"
-            />
-          }
-          @case ('story') {
-            <rm-story-details [story]="selected.story" (epicRequested)="followLink($event)" />
-          }
-          @case ('epic') {
-            <rm-epic-details [epic]="selected.epic" />
-          }
-        }
-      }
-      <!-- A separate block: the footer button is projected into its own slot, which needs it at the top level. -->
-      @if (selection(); as selected) {
-        @if (selected.kind === 'task') {
-          <button
-            rmPanelFooter
-            rmButton
-            type="button"
-            variant="secondary"
-            [unavailable]="plan.saving()"
-            (click)="editSelected(selected.key)"
-          >
-            Edit estimate
-          </button>
-        }
-      }
-      @if (selection(); as selected) {
-        @if (selected.kind === 'task') {
-          <rm-pin-control
-            rmPanelFooter
-            [pinned]="selected.task.pinned"
-            [unpinning]="pinFlow.unpinningTaskId() === selected.key"
-            [unavailable]="plan.saving()"
-            (pinRequested)="pinFlow.open(selected.key, 'panel')"
-            (unpinRequested)="pinFlow.unpin(selected.key, 'panel')"
-          />
-        }
-      }
-    </rm-details-panel>
+    @if (plan.plan(); as version) {
+      <rm-plan-node-dialog
+        [open]="nodeFlow.isOpen()"
+        [selection]="selection()"
+        [itemId]="nodeFlow.item() ?? ''"
+        [versionNumber]="version.number"
+        [hiddenByFilters]="hiddenByFilters()"
+        [commentary]="taskCommentary()"
+        [editing]="nodeFlow.editing()"
+        [saving]="plan.saving()"
+        [fieldError]="plan.fieldError()"
+        [maxTaskHours]="version.policy.maxTaskHours"
+        [unpinning]="pinFlow.unpinningTaskId() !== null"
+        [busy]="plan.reloading()"
+        [statusText]="announcer.message()"
+        (navigated)="nodeFlow.moveTo($event)"
+        (closed)="nodeFlow.close()"
+        (editStarted)="plan.startEdit($event)"
+        (editCancelled)="plan.cancelEdit()"
+        (estimateSaved)="saveEstimate($event)"
+        (pinRequested)="pinFlow.open($event, 'dialog')"
+        (unpinRequested)="pinFlow.unpin($event, 'dialog')"
+      />
+    }
   }
 
   @if (showsCommentary() && !isMediumOrWider()) {
@@ -257,7 +226,7 @@
       rmViewPanel
       heading="Suggestions"
       [open]="suggestionsSheetOpen()"
-      (closed)="closeSuggestionsSheet()"
+      (closed)="suggestionsSheetOpen.set(false)"
     >
       <rm-allocation-commentary
         layout="sheet"
@@ -268,7 +237,6 @@
         [applyingId]="plan.applyingId()"
         [writeInFlight]="plan.saving()"
         [applyError]="plan.applyError()"
-        [confirmation]="plan.confirmation()"
         [filtersOn]="plan.isFiltered()"
         [expanded]="suggestionsExpanded()"
         [rejectedExpanded]="commentary.rejectedExpanded()"
@@ -276,7 +244,7 @@
         (retryRequested)="retryCommentary()"
         (expandedChange)="commentary.setSuggestionsExpanded(projectId(), $event)"
         (rejectedExpandedChange)="commentary.setRejectedExpanded($event)"
-        (openRequested)="openSuggestionsSheet()"
+        (openRequested)="suggestionsSheetOpen.set(true)"
       />
     </rm-details-panel>
   }

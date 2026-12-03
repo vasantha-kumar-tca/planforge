@@ -1,11 +1,12 @@
-import { formatCount } from '../../../shared/format/format-count';
 import {
-  type NodePerson,
   type PlanEpicNode,
   type PlanRollup,
   type PlanStoryNode,
+  type StoryOwner,
 } from '../models/plan.model';
 import { FORMER_MEMBER_NAME } from '../../../shared/format/former-member-name';
+import { gapChipsOf } from './plan-tree-rows';
+import { type TaskRowView } from './task-row-view';
 
 /** A button-link to another row: its id and the words on the button. */
 export interface NodeLink {
@@ -19,7 +20,21 @@ export interface GapFact {
   readonly isGap: boolean;
 }
 
-/** What the details panel of an epic or a story shows, as ready-made text. */
+/** One line of the stories table of an epic or the tasks table of a story. */
+export interface ChildRowView {
+  readonly key: string;
+  /** "{id} {title}", the link that opens the child. */
+  readonly name: string;
+  /** The owner of a story, or who does a task: one line each, so a split task lists every person. */
+  readonly who: readonly string[];
+  /** How many tasks a story has; empty on a task. */
+  readonly tasks: string;
+  readonly hours: string;
+  /** "2 skill gaps, 1 unassigned", or the status of a task; empty when there is none. */
+  readonly status: string;
+}
+
+/** What the dialog of an epic or a story shows, as ready-made text. */
 export interface NodeDetailsView {
   readonly id: string;
   readonly name: string;
@@ -34,11 +49,11 @@ export interface NodeDetailsView {
   readonly hours: string;
   readonly unassigned: GapFact;
   readonly skillGaps: GapFact;
-  readonly peopleLabel: string;
-  readonly people: readonly string[];
+  /** The stories of an epic or the tasks of a story, as the dialog's table. */
+  readonly children: readonly ChildRowView[];
 }
 
-const OWNER_HINT = 'Owner is the person with the most assigned hours in this story.';
+const OWNER_HINT = 'Owns the story: most assigned hours in it.';
 const NO_OWNER_HINT = 'No task in this story is assigned.';
 
 function hoursText(rollup: PlanRollup): string {
@@ -48,8 +63,14 @@ function hoursText(rollup: PlanRollup): string {
   );
 }
 
-function memberName(person: NodePerson): string {
-  return person.memberName ?? FORMER_MEMBER_NAME;
+function ownerName(owner: StoryOwner | null): string {
+  return owner === null ? 'No owner' : (owner.memberName ?? FORMER_MEMBER_NAME);
+}
+
+function gapStatus(rollup: PlanRollup): string {
+  return gapChipsOf(rollup)
+    .map((chip) => chip.label)
+    .join(', ');
 }
 
 function common(
@@ -82,30 +103,38 @@ export function toEpicDetails(epic: PlanEpicNode): NodeDetailsView {
     epic: null,
     owner: null,
     stories: String(epic.stories.length),
-    peopleLabel: 'People',
-    people: epic.people.map((person) => {
-      const owns =
-        person.ownedStoryCount > 0
-          ? `, owns ${formatCount(person.ownedStoryCount, 'story', 'stories')}`
-          : '';
-      return `${memberName(person)} · ${String(person.assignedHours)} h${owns}`;
-    }),
+    children: epic.stories.map((story) => ({
+      key: story.storyId,
+      name: `${story.storyId} ${story.title}`,
+      who: [ownerName(story.owner)],
+      tasks: String(story.rollup.taskCount),
+      hours: `${String(story.rollup.estimatedHours)} h`,
+      status: gapStatus(story.rollup),
+    })),
   };
 }
 
-export function toStoryDetails(story: PlanStoryNode, epic: PlanEpicNode): NodeDetailsView {
+export function toStoryDetails(
+  story: PlanStoryNode,
+  epic: PlanEpicNode,
+  tasks: ReadonlyMap<string, TaskRowView>,
+): NodeDetailsView {
   const owner = story.owner;
   return {
     ...common(story.storyId, story),
     epic: { id: epic.epicId, label: `${epic.epicId} ${epic.title}` },
-    owner:
-      owner === null
-        ? { text: 'No owner', hint: NO_OWNER_HINT }
-        : { text: owner.memberName ?? FORMER_MEMBER_NAME, hint: OWNER_HINT },
+    owner: { text: ownerName(owner), hint: owner === null ? NO_OWNER_HINT : OWNER_HINT },
     stories: null,
-    peopleLabel: 'Assignees',
-    people: story.people.map(
-      (person) => `${memberName(person)} · ${String(person.assignedHours)} h`,
-    ),
+    children: story.taskIds
+      .map((taskId) => tasks.get(taskId))
+      .filter((task): task is TaskRowView => task !== undefined)
+      .map((task) => ({
+        key: task.taskId,
+        name: task.name,
+        who: task.assigneeLines,
+        tasks: '',
+        hours: task.hours,
+        status: task.chip?.label ?? '',
+      })),
   };
 }

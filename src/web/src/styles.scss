@@ -80,6 +80,8 @@
   --size-content-max: 80rem;
   --size-control-height: 2.5rem;
   --size-control-height-compact: 2rem;
+  // The 44px touch target of a dialog footer button on a phone.
+  --size-control-height-touch: 2.75rem;
   --size-row-height: 3.5rem;
   // A two-line row (name over details) below 600px, and the height of one of its lines.
   --size-row-height-two-line: 4.25rem;
@@ -90,6 +92,8 @@
   --size-target-min: 1.5rem;
   --size-dialog-md: 40rem;
   --size-dialog-sm: 28rem;
+  --size-dialog-lg: 56rem;
+  --size-toast-max: 32rem;
   --size-focus-ring: 2px;
   --size-focus-offset: 2px;
   --size-focus-offset-inset: -2px;

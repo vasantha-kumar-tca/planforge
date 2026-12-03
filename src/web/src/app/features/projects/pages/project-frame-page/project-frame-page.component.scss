@@ -8,7 +8,6 @@
   grid-template:
     'header header' auto
     'tabs tabs' auto
-    'notice notice' auto
     'body panel' minmax(0, 1fr)
     / minmax(0, 1fr) auto;
   height: 100%;
@@ -18,8 +17,7 @@
 
 // Same insets as the fixed rows of `rm-view`, so the left edges line up (one inset below 600px).
 .header,
-.tabs,
-.notice {
+.tabs {
   padding-inline: var(--space-5);
 
   @include view-inset.narrow-inset;
@@ -36,14 +34,6 @@
 .tabs {
   grid-area: tabs;
   padding-block-end: var(--space-3);
-}
-
-.notice {
-  grid-area: notice;
-
-  &:has(.panel) {
-    padding-block-end: var(--space-3);
-  }
 }
 
 // Each tab is a view with its own scroll root, so the body only gives it the room that is left.

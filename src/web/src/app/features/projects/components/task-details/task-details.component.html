@@ -1,29 +1,24 @@
-<h3 #heading class="name" tabindex="-1">{{ task().name }}</h3>
-
 <dl class="facts">
-  @if (story(); as story) {
-    <dt>Story</dt>
-    <dd>
-      <button type="button" class="link" (click)="storyRequested.emit(story.id)">
-        {{ story.label }}
-      </button>
-    </dd>
-  }
-  @if (epic(); as epic) {
-    <dt>Epic</dt>
-    <dd>
-      <button type="button" class="link" (click)="epicRequested.emit(epic.id)">
-        {{ epic.label }}
-      </button>
-    </dd>
-  }
   <dt>Layer</dt>
   <dd>{{ task().layer }}</dd>
   <dt>Skill</dt>
   <dd>{{ task().skill }}, {{ task().skillLabel }}</dd>
   <dt>Hours</dt>
-  <dd>{{ task().hours }}</dd>
-  <dt>Assignees</dt>
+  <dd>
+    @if (editing()) {
+      <rm-estimate-editor
+        [task]="task()"
+        [maxTaskHours]="maxTaskHours()"
+        [saving]="saving()"
+        [fieldError]="fieldError()"
+        (saved)="estimateSaved.emit($event)"
+        (cancelled)="editCancelled.emit()"
+      />
+    } @else {
+      {{ task().hours }}
+    }
+  </dd>
+  <dt>Assigned to</dt>
   <dd>
     @if (task().assignments.length === 0) {
       None

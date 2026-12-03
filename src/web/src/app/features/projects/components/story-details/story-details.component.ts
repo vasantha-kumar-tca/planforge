@@ -1,34 +1,21 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  type ElementRef,
-  input,
-  output,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { Icon } from '../../../../shared/ui/icon/icon';
 import { type NodeDetailsView } from '../../data-access/plan-node-details';
+import { NodeChildrenTableComponent } from '../node-children-table/node-children-table.component';
 
 /**
- * The body of the Plan tab's details panel for one story: its epic (a link), owner, tasks, hours,
- * gaps and assignees. It shows the figures it is given and adds none.
+ * The body of the Plan tab's dialog for one story: its owner, tasks, hours and gaps, and a table
+ * of its tasks. It shows the figures it is given and adds none; the epic above it is the breadcrumb.
  */
 @Component({
   selector: 'rm-story-details',
-  imports: [Icon],
+  imports: [Icon, NodeChildrenTableComponent],
   templateUrl: './story-details.component.html',
   styleUrl: './story-details.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StoryDetailsComponent {
   readonly story = input.required<NodeDetailsView>();
-  /** The user chose the epic above the story: emits its id. */
-  readonly epicRequested = output<string>();
-
-  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
-
-  /** Moves keyboard focus to the heading, when the panel opens or shows another row. */
-  focusHeading(): void {
-    this.heading().nativeElement.focus();
-  }
+  /** The user chose a task of the table: emits its id. */
+  readonly taskRequested = output<string>();
 }

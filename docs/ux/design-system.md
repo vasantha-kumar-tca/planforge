@@ -160,6 +160,7 @@ element use `min-height`.
 | `--size-content-max` | `80rem` | maximum width of the main content column |
 | `--size-control-height` | `2.5rem` (40 px) | inputs, selects and standard buttons |
 | `--size-control-height-compact` | `2rem` (32 px) | row-action buttons (Edit, Delete, Remove) |
+| `--size-control-height-touch` | `2.75rem` (44 px) | the touch control height; below 600 px the *Dialog* footer sets `--size-control-height` to it, so footer buttons reach 44 px (defined in `styles.scss`) |
 | `--size-row-height` | `2.75rem` (44 px) | minimum height of a table row that holds buttons |
 | `--size-row-height-compact` | `2.5rem` (40 px) | minimum height of a table row without buttons |
 | `--size-heat-cell` | `3.5rem` | minimum width of a heatmap cell (proposal) |
@@ -611,7 +612,8 @@ and documents ([projects.md §5.2](projects.md#52-project-detail-projectsproject
 - **Anatomy**: a native `<dialog>` opened with `showModal()` (the page behind becomes inert and
   the backdrop is `--color-backdrop`). Three parts: **header** with the title (`h2`, Source
   Serif 4, `--font-size-lg`), **body** (the only part that scrolls), **footer** with the
-  buttons, right-aligned, secondary first and primary last in both DOM and visual order. Surface
+  buttons, right-aligned, secondary first and primary last in both DOM and visual order; below
+  600 px the footer sets `--size-control-height` to `--size-control-height-touch` (44 px). Surface
   `--color-surface`, 1 px `--color-border` edge, radius `--radius-md`, `--shadow-dialog`,
   padding `--space-6`, `--space-5` between title, body and footer. Width: `--size-dialog-md`
   (form) or `--size-dialog-sm` (confirm), at most `100vw - 2 × --space-4`; height at most
@@ -637,6 +639,12 @@ and documents ([projects.md §5.2](projects.md#52-project-detail-projectsproject
   600 px both are full screen). Escape closes only the topmost dialog (the child handles and
   `preventDefault`s it); on close, focus returns to the control in the parent that opened the
   child. A child never opens a third dialog; confirmations inside it are inline.
+- **Links in a node dialog and the plan tree** (user decision, 2026-12-03): links and
+  link-style buttons in the plan tree, the node dialog and its tables have no underline at rest
+  or on hover. Focus is shown by the global focus ring. The breadcrumb in muted text keeps its
+  underline. This overrides the general link rule where it differs.
+- **Writes inside a node dialog show no toast**: they announce only through the dialog's own
+  `role="status"` region (see *Toast*).
 - **Implementation**: `shared/ui/dialog/`. **Changed**: padding, title face, radius, shadow,
   edge; v2 adds `lg` and the header close.
 
@@ -756,6 +764,9 @@ that floats over the page instead of a line that pushes the content down.
     outputs `closed`, `actionClicked`. No service, no timer.
   - The toast never announces. Its caller also puts the text in the page's persistent
     `role="status"` region (most stores already do).
+
+- **Not inside a node dialog**: a write made inside the plan node dialog (save estimate, pin,
+  unpin) shows no toast, by design; it announces through the dialog's status region only.
 
 #### Toast or inline alert
 
@@ -901,4 +912,6 @@ Named now so the visual direction can show it. Band names, colours and field nam
 | 2026-12-01 | **Direction chosen: D, Meridian Violet** (Meridian's styles with a lighter violet from Signal). Final colour values proposed in "Proposed for redesign (approved direction D)" under Colour; new tokens `--color-row-selected`, `--color-tab-selected`, `--color-divider`, `--color-link`, `--color-status-gap-surface`, `--color-tooltip`, `--color-on-tooltip`, `--color-sidebar*`; changed values for background, surfaces, text, borders, primary, focus and success. Existing values stay until the redesign is built. | [Redesign §9.1](redesign.md#91-chosen-d--meridian-violet) |
 | 2026-12-03 | Draft (user request): pattern *Status message* retired and replaced by *Toast* (one at a time, top of the sheet, 6 s / 10 s, pauses on hover, focus and hidden tab, Close and Escape, optional single action that makes it persistent, announced through the page's existing `role="status"` region, never focused) and the rule *Toast or inline alert* (errors are never toasts). New size token `--size-toast-max` (32 rem); no new colour value: reuses `--color-success-surface`, `--color-success`, `--color-text`, `--color-primary`, `--shadow-dialog`, `--radius-sm`, the motion tokens. Forced-colours row updated. `shared/ui/status-message/` is removed once every caller uses the toast. | [Resource pool](resource-pool.md), [Skills](skills.md), [Projects](projects.md), [Redesign](redesign.md), [Plan hierarchy §5b](plan-hierarchy.md#day-5b-plan-commentary-and-pins) |
 | 2026-12-03 | Draft (Gate 1), **Redesign v2 of the Plan tab**: *Dialog* gains size `lg` (new token `--size-dialog-lg`, 56 rem), an optional header navigation row and header close, a wrapping footer, an inner `role="status"` region for details dialogs that write, and the rule for a dialog opened from a dialog (two levels at most, Escape closes the topmost). *Toast* correction (user decision): `persistent` is only for a toast with an action (none today); the Day 5b apply confirmation is `standard`, 6 s or 10 s, top centre. Shared layout fixes for clipping: summary row `min-height`, summary items wrap, details panel footer wraps. | [Plan hierarchy, Redesign v2](plan-hierarchy.md#redesign-v2-plan-tab-details-dialog-and-tree) |
+| 2026-12-03 | Spec corrections after review: *Dialog* gains the link rule for the plan tree and node dialog (no underline at rest or on hover, focus ring, muted breadcrumb keeps its underline; user decision); *Toast* and *Dialog* state that writes inside a node dialog show no toast. No new tokens. | [Plan hierarchy, Redesign v2](plan-hierarchy.md#redesign-v2-plan-tab-details-dialog-and-tree) |
+| 2026-12-03 | New size token `--size-control-height-touch` (2.75rem, 44 px), already in `styles.scss`; *Dialog* footer sets `--size-control-height` to it below 600 px. | [Design system](design-system.md) |
 | 2026-11-30 | Draft (Gate 1): new pattern *Fit-to-screen panel* (`shared/ui/fit-panel/`); fit-to-screen media query `(min-width: 1024px) and (min-height: 640px)` with `$breakpoint-fit-height`; new size tokens `--size-fit-content-min` and `--size-sticky-head-offset`; App shell gains the "Skills" link and a fit-mode grid; Data table gains a sticky header inside a fit panel. No new colours. | [Skills](skills.md), [Resource pool](resource-pool.md), [Projects](projects.md) |

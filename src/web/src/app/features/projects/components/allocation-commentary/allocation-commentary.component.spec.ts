@@ -65,16 +65,14 @@ describe('AllocationCommentaryComponent', () => {
     expect(applied).toEqual(['SG1']);
   });
 
-  it('shows the error of the suggestion it belongs to and the confirmation line', async () => {
+  it('shows the error of the suggestion it belongs to', async () => {
     const fixture = await render({
       applyError: { suggestionId: 'SG1', message: 'Could not apply the suggestion. Try again.' },
-      confirmation: 'Applied suggestion SG1.',
     });
 
     expect(requireElement(root(fixture), '[role="alert"]', HTMLElement).textContent).toBe(
       'Could not apply the suggestion. Try again.',
     );
-    expect(root(fixture).textContent).toContain('Applied suggestion SG1.');
   });
 
   it('keeps the rejected suggestions collapsed until asked', async () => {

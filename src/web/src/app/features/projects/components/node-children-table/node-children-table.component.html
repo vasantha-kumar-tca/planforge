@@ -1,0 +1,39 @@
+<h3 class="heading" [id]="headingId">{{ heading() }}</h3>
+@if (rows().length === 0) {
+  <p class="empty">{{ emptyText() }}</p>
+} @else {
+  <table class="table" role="table" [attr.aria-labelledby]="headingId">
+    <thead role="rowgroup">
+      <tr role="row">
+        <th scope="col" role="columnheader">{{ nameHeading() }}</th>
+        <th scope="col" role="columnheader">{{ whoHeading() }}</th>
+        @if (showsTaskCount()) {
+          <th scope="col" role="columnheader" class="numeric">Tasks</th>
+        }
+        <th scope="col" role="columnheader" class="numeric">Hours</th>
+        <th scope="col" role="columnheader">Status</th>
+      </tr>
+    </thead>
+    <tbody role="rowgroup">
+      @for (row of rows(); track row.key) {
+        <tr role="row" class="row">
+          <th scope="row" role="rowheader">
+            <button type="button" class="link" (click)="opened.emit(row.key)">
+              {{ row.name }}
+            </button>
+          </th>
+          <td role="cell" [attr.data-label]="whoHeading()">
+            @for (line of row.who; track $index) {
+              <span class="line">{{ line }}</span>
+            }
+          </td>
+          @if (showsTaskCount()) {
+            <td role="cell" class="numeric" data-label="Tasks">{{ row.tasks }}</td>
+          }
+          <td role="cell" class="numeric" data-label="Hours">{{ row.hours }}</td>
+          <td role="cell" data-label="Status">{{ row.status }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}

@@ -1,0 +1,54 @@
+:host {
+  display: block;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  min-height: var(--size-control-height);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: var(--size-border) solid var(--color-success);
+  border-radius: var(--radius-sm);
+  background: var(--color-success-surface);
+  box-shadow: var(--shadow-dialog);
+  color: var(--color-text);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: rm-toast-in var(--motion-duration-base) var(--motion-easing-standard);
+  }
+
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+}
+
+.check {
+  flex: none;
+  // Centres the 16px icon on the first line of text.
+  margin-top: var(--space-2);
+  color: var(--color-success);
+}
+
+.message {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding-top: var(--space-1);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-base);
+  overflow-wrap: anywhere;
+}
+
+button {
+  flex: none;
+}
+
+@keyframes rm-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}

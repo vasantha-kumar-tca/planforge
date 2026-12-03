@@ -2,12 +2,30 @@
   #dialog
   class="dialog"
   [class.small]="size() === 'sm'"
+  [class.large]="size() === 'lg'"
   [attr.aria-labelledby]="titleId"
   [attr.aria-describedby]="descriptionId()"
   (cancel)="onCancel($event)"
 >
   <header class="header">
-    <h2 class="title" [id]="titleId">{{ heading() }}</h2>
+    @if (closeLabel(); as label) {
+      <div class="top">
+        <div class="above">
+          <ng-content select="[rmDialogAbove]" />
+        </div>
+        <button
+          rmIconButton
+          class="close"
+          type="button"
+          [label]="label"
+          [attr.aria-disabled]="busy() ? 'true' : null"
+          (click)="onCancelClick()"
+        >
+          <rm-icon name="close" />
+        </button>
+      </div>
+    }
+    <h2 #title class="title" tabindex="-1" [id]="titleId">{{ heading() }}</h2>
   </header>
   <div class="body">
     <ng-content />

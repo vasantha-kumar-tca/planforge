@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { ToastHost } from '../../toast/toast-host';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { DESKTOP_QUERY, MEDIUM_AND_UP_QUERY, matchesMedia } from '../../../shared/ui/media-query';
 import { nextUniqueId } from '../../../shared/ui/unique-id';
@@ -23,7 +24,7 @@ import { SidebarNav, type SidebarVariant } from '../sidebar-nav/sidebar-nav';
  */
 @Component({
   selector: 'rm-app-shell',
-  imports: [Icon, RouterOutlet, SidebarNav],
+  imports: [Icon, RouterOutlet, SidebarNav, ToastHost],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

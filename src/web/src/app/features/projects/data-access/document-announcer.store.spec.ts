@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ToastService } from '../../../core/toast/toast.service';
 import { DocumentAnnouncer } from './document-announcer.store';
 
 describe('DocumentAnnouncer', () => {
@@ -51,18 +52,24 @@ describe('DocumentAnnouncer', () => {
     expect(announcer.message()).toBe('second');
   });
 
-  it('keeps notices out of the success message', () => {
+  it('shows only successes as a toast, never notices', () => {
+    const toast = TestBed.inject(ToastService);
+    const show = vi.spyOn(toast, 'show');
+
     announcer.announce('a.txt is ready: 3 chunks.', 'success');
     now += 100;
     announcer.announce('b.txt failed: Not UTF-8.');
 
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(show).toHaveBeenCalledWith('a.txt is ready: 3 chunks.');
     expect(announcer.message()).toBe('a.txt is ready: 3 chunks. b.txt failed: Not UTF-8.');
-    expect(announcer.successMessage()).toBe('a.txt is ready: 3 chunks.');
   });
 
-  it('has no success message after a notice on its own', () => {
+  it('shows no toast for a notice on its own', () => {
+    const show = vi.spyOn(TestBed.inject(ToastService), 'show');
+
     announcer.announce('Live progress lost for a.txt.');
 
-    expect(announcer.successMessage()).toBe('');
+    expect(show).not.toHaveBeenCalled();
   });
 });

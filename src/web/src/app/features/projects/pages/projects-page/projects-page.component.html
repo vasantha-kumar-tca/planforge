@@ -29,9 +29,7 @@
     />
   }
 
-  <div class="notice" [class.has-message]="store.statusMessage() !== null">
-    <rm-status-message [message]="store.statusMessage()" />
-  </div>
+  <div class="visually-hidden" role="status">{{ store.statusMessage() }}</div>
 
   @if (isLoading()) {
     <rm-skeleton-rows label="Loading your projects…" />

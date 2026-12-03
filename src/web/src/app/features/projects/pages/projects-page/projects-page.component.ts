@@ -17,7 +17,6 @@ import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dial
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { SkeletonRows } from '../../../../shared/ui/skeleton-rows/skeleton-rows';
-import { StatusMessage } from '../../../../shared/ui/status-message/status-message';
 import { SummaryLine } from '../../../../shared/ui/summary-line/summary-line';
 import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
 import { ProjectFormComponent } from '../../components/project-form/project-form.component';
@@ -58,7 +57,6 @@ function deleteMessageOf(project: ProjectSummary | null): string {
     ProjectFormComponent,
     ProjectTableComponent,
     SkeletonRows,
-    StatusMessage,
     SummaryLine,
     ViewLayout,
   ],

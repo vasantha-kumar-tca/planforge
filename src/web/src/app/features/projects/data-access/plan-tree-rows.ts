@@ -2,7 +2,6 @@ import { formatCount } from '../../../shared/format/format-count';
 import { FORMER_MEMBER_NAME } from '../../../shared/format/former-member-name';
 import { type OverflowMenuItem } from '../../../shared/ui/overflow-menu/overflow-menu';
 import {
-  type NodePerson,
   type PlanEpicNode,
   type PlanRollup,
   type PlanStoryNode,
@@ -34,7 +33,8 @@ export interface TreeRowView {
   readonly people: string;
   readonly taskCount: string;
   readonly hours: string;
-  readonly chip: TaskChipView | null;
+  /** One chip per kind of gap (an epic or story) or the task's status; wraps in the Status cell. */
+  readonly chips: readonly TaskChipView[];
   readonly chevronLabel: string;
   readonly moreLabel: string;
   readonly menu: readonly OverflowMenuItem[];
@@ -47,24 +47,24 @@ export type IsExpanded = (key: string, kind: TreeNodeKind) => boolean;
 
 const NODE_MENU: readonly OverflowMenuItem[] = [{ id: 'open', label: 'Open details' }];
 
-/** "1 skill gap, 2 unassigned": the counts come from the roll-up, this only picks the words. */
-function gapChipOf(rollup: PlanRollup): TaskChipView | null {
-  const parts: string[] = [];
+/** "2 skill gaps" and "1 unassigned", one chip each: the counts come from the roll-up, this only picks the words. */
+export function gapChipsOf(rollup: PlanRollup): TaskChipView[] {
+  const chips: TaskChipView[] = [];
   if (rollup.skillGapTaskCount > 0) {
-    parts.push(formatCount(rollup.skillGapTaskCount, 'skill gap', 'skill gaps'));
+    chips.push({
+      label: formatCount(rollup.skillGapTaskCount, 'skill gap', 'skill gaps'),
+      tone: 'gap',
+    });
   }
   if (rollup.unassignedTaskCount > 0) {
-    parts.push(`${String(rollup.unassignedTaskCount)} unassigned`);
+    chips.push({ label: `${String(rollup.unassignedTaskCount)} unassigned`, tone: 'gap' });
   }
-  return parts.length === 0 ? null : { label: parts.join(', '), tone: 'gap' };
+  return chips;
 }
 
-function peopleText(people: readonly NodePerson[]): string {
-  return people.map((person) => person.memberName ?? FORMER_MEMBER_NAME).join(', ');
-}
-
+/** An epic has no people list; a story shows its owner only. */
 function ownerText(owner: StoryOwner | null): string {
-  return owner === null ? 'No owner' : `Owner · ${owner.memberName ?? FORMER_MEMBER_NAME}`;
+  return owner === null ? 'No owner' : `Owner: ${owner.memberName ?? FORMER_MEMBER_NAME}`;
 }
 
 interface Place {
@@ -93,10 +93,10 @@ function nodeRow(
     expanded,
     isContext: node.isContext,
     layer: '',
-    people: 'owner' in node ? ownerText(node.owner) : peopleText(node.people),
+    people: 'owner' in node ? ownerText(node.owner) : '',
     taskCount: String(node.rollup.taskCount),
     hours: `${String(node.rollup.estimatedHours)} h`,
-    chip: gapChipOf(node.rollup),
+    chips: gapChipsOf(node.rollup),
     chevronLabel: `${expanded ? 'Collapse' : 'Expand'} ${name}`,
     moreLabel: `More actions for ${name}`,
     menu: NODE_MENU,
@@ -119,7 +119,7 @@ function taskRow(task: TaskRowView, place: Place): TreeRowView {
     people: task.assigneeText,
     taskCount: '',
     hours: task.hours,
-    chip: task.chip,
+    chips: task.chip === null ? [] : [task.chip],
     chevronLabel: '',
     moreLabel: task.moreLabel,
     menu: task.menu,

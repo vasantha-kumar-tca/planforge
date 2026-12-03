@@ -33,7 +33,7 @@ import { nextUniqueId } from '../unique-id';
   templateUrl: './details-panel.html',
   styleUrl: './details-panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.column]': 'isColumn()', '(keydown.escape)': 'closeColumnOnEscape()' },
+  host: { '[class.column]': 'isColumn()', '(keydown.escape)': 'closeColumnOnEscape($event)' },
 })
 export class DetailsPanel {
   readonly open = input(false);
@@ -82,8 +82,9 @@ export class DetailsPanel {
   }
 
   /** The sheet closes through the dialog's own cancel event; only the column needs the key. */
-  protected closeColumnOnEscape(): void {
+  protected closeColumnOnEscape(event: Event): void {
     if (this.isColumn() && this.open()) {
+      event.preventDefault();
       this.closed.emit();
     }
   }

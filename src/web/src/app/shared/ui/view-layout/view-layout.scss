@@ -54,7 +54,7 @@
 
 .summary {
   grid-area: summary;
-  height: var(--size-view-summary-height);
+  min-height: var(--size-view-summary-height);
 }
 
 .filters {

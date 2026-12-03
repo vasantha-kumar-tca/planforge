@@ -10,10 +10,13 @@ import { Dialog, type DialogSize } from './dialog';
       [open]="open()"
       [busy]="busy()"
       [size]="size()"
+      [closeLabel]="closeLabel()"
+      [focusTitleOnOpen]="focusTitle()"
       heading="Add team member"
       descriptionId="intro"
       (cancelRequested)="cancelRequests.set(cancelRequests() + 1)"
     >
+      <nav rmDialogAbove aria-label="Where you are">Epic E1</nav>
       <p id="intro">All fields are required.</p>
       <input id="first-field" aria-label="First field" />
       <input id="second-field" aria-label="Second field" data-initial-focus />
@@ -25,6 +28,8 @@ class Host {
   readonly open = signal(false);
   readonly busy = signal(false);
   readonly size = signal<DialogSize>('md');
+  readonly closeLabel = signal<string | null>(null);
+  readonly focusTitle = signal(false);
   readonly cancelRequests = signal(0);
 }
 
@@ -147,5 +152,62 @@ describe('Dialog', () => {
     await fixture.whenStable();
 
     expect(nativeDialog().classList.contains('small')).toBe(true);
+  });
+
+  it('uses the large layout for a details dialog', async () => {
+    fixture.componentInstance.size.set('lg');
+    await fixture.whenStable();
+
+    expect(nativeDialog().classList.contains('large')).toBe(true);
+  });
+
+  describe('header close button', () => {
+    function closeButton(): HTMLButtonElement | null {
+      return nativeDialog().querySelector<HTMLButtonElement>('header button');
+    }
+
+    it('is absent unless the owner names it', async () => {
+      await setOpen(true);
+
+      expect(closeButton()).toBeNull();
+    });
+
+    it('asks the owner to close, like Escape, and shows the line above the title', async () => {
+      fixture.componentInstance.closeLabel.set('Close details');
+      await setOpen(true);
+
+      closeButton()?.click();
+
+      expect(closeButton()?.getAttribute('aria-label')).toBe('Close details');
+      expect(nativeDialog().querySelector('header nav')?.textContent).toBe('Epic E1');
+      expect(fixture.componentInstance.cancelRequests()).toBe(1);
+    });
+
+    it('is ignored while the owner reports busy', async () => {
+      fixture.componentInstance.closeLabel.set('Close details');
+      await setOpen(true);
+      fixture.componentInstance.busy.set(true);
+      await fixture.whenStable();
+
+      closeButton()?.click();
+
+      expect(fixture.componentInstance.cancelRequests()).toBe(0);
+    });
+  });
+
+  it('can put focus on the title when it opens', async () => {
+    fixture.componentInstance.focusTitle.set(true);
+    await setOpen(true);
+
+    expect(document.activeElement).toBe(nativeDialog().querySelector('h2'));
+  });
+
+  it('moves focus to the first element inside it that matches a selector', async () => {
+    await setOpen(true);
+    const dialog = fixture.debugElement.children[0].componentInstance as Dialog;
+
+    dialog.focusIn('#first-field');
+
+    expect(document.activeElement?.id).toBe('first-field');
   });
 });

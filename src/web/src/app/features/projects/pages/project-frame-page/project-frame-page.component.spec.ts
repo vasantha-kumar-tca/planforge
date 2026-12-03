@@ -1,4 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
+import { ToastService } from '../../../../core/toast/toast.service';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, type ElementRef, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -297,7 +298,7 @@ describe('ProjectFramePageComponent', () => {
       return requireElement(root(), '.visually-hidden[role="status"]', HTMLElement);
     }
 
-    it('speaks every message but shows only successes in the visible panel', async () => {
+    it('speaks every message but floats only successes as a toast', async () => {
       await open();
       const announcer = TestBed.inject(DocumentAnnouncer);
 
@@ -307,19 +308,19 @@ describe('ProjectFramePageComponent', () => {
 
       expect(liveRegion().textContent).toContain('scope.md failed: Not UTF-8.');
       expect(liveRegion().textContent).toContain('Created Payments revamp.');
-      const panel = requireElement(root(), '.panel .text', HTMLElement);
-      expect(panel.textContent).toContain('Created Payments revamp.');
-      expect(panel.textContent).not.toContain('failed');
+      const shown = TestBed.inject(ToastService).toast()?.text ?? '';
+      expect(shown).toContain('Created Payments revamp.');
+      expect(shown).not.toContain('failed');
     });
 
-    it('does not show the green panel for a failure alone', async () => {
+    it('shows no toast for a failure alone', async () => {
       await open();
 
       TestBed.inject(DocumentAnnouncer).announce('Live progress lost for scope.md.');
       await settle();
 
       expect(liveRegion().textContent).toContain('Live progress lost for scope.md.');
-      expect(root().querySelector('.panel .text')).toBeNull();
+      expect(TestBed.inject(ToastService).toast()).toBeNull();
     });
   });
 

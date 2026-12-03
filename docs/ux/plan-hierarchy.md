@@ -1258,7 +1258,7 @@ People rule: **epics show no people at all**, only roll-ups. **Stories show one 
 
 | Type | Facts (`<dl>`, label column 9rem from 600 px, stacked below) | Table (h3) | Footer |
 |---|---|---|---|
-| Epic | Description (`description`, or omit); Stories `stories.length`; Tasks `rollup.taskCount`; Hours "{estimatedHours} h estimated · {assignedHours} h assigned", then "⚠ {unassignedHours} h unassigned" and "⚠ {skillGapHours} h skill gap" when above 0; Status: gap chips (V2.4) or "No gaps" | "Stories in this epic": Story (button, `storyId` `title`), Owner (`owner.memberName`, "No owner", or "Unnamed person" when `memberName` is null), Tasks, Hours (`rollup.estimatedHours`), Status chips | Close |
+| Epic | Description (`description`, or omit); Stories `stories.length`; Tasks `rollup.taskCount`; Hours "{estimatedHours} h estimated · {assignedHours} h assigned", then "⚠ {unassignedHours} h unassigned" and "⚠ {skillGapHours} h skill gap" when above 0; Status: gap chips (V2.4) or "No gaps" | "Stories in this epic": Story (button, `storyId` `title`), Owner (`owner.memberName`, "No owner", or "Former member" when `memberName` is null), Tasks, Hours (`rollup.estimatedHours`), Status chips | Close |
 | Story | Epic (breadcrumb only, no duplicate fact); Owner (`owner.memberName` or "No owner"; hint "Owns the story: most assigned hours in it." when there is an owner); Description; Tasks; Hours and Status as epic | "Tasks in this story": Task (button, `taskId` `title`, looked up from `taskIds` in `tasks[]`), Hours (`estimatedHours`), Assigned to ("{memberName} {hours} h", one per line, or "—"), Status (as the tree) | Close |
 | Task | As built in `task-details` (Layer, Skill, Hours, Assignees as a list, Pinned to, Unassigned because, Depends on, Why), minus the Story and Epic facts (they move to the breadcrumb). Hours holds the estimate editor (below) | none | Edit estimate; Pin to a person / Change pin; Unpin (when pinned); Close |
 
@@ -1272,8 +1272,9 @@ People rule: **epics show no people at all**, only roll-ups. **Stories show one 
 **Estimate editor in the dialog** (replaces the inline row editor, F3)
 
 - Edit estimate (footer) or pencil / F2 (tree) shows the editor in the Hours fact: field "Hours"
-  (5rem, `inputmode="numeric"`), hint "Whole hours, 1 to {policy.maxTaskHours}.", Save, Cancel,
-  in one wrapping row, aligned left. The Edit estimate button is hidden while the editor is open.
+  (5rem, `inputmode="decimal"`; the API takes decimal hours), hint "Enter hours above 0, up to
+  {policy.maxTaskHours}.", Save, Cancel, in one wrapping row, aligned left. The Edit estimate
+  button is shown unavailable (disabled, still visible), not hidden, while the editor is open.
 - Enter saves; Escape cancels (focus to Edit estimate); field errors as built under the field.
 - Save keeps the dialog open on the same task in the new version; focus goes to Edit estimate;
   the dialog's status region says "Estimate saved. Now plan version {n}. Assignments were
@@ -1319,6 +1320,10 @@ grows.
 - Row actions (pencil, More) stay visible on focus and on touch; on hover-capable pointers they
   show on row hover or focus-within (as built), never hover-only for keyboard.
 - Keyboard: as §5.1, with Enter = open the dialog, F2 = open the dialog with the editor open.
+- **Links (user decision)**: in the plan tree, the node dialog and its tables, links and
+  link-style buttons have no underline at rest or on hover. Focus is shown by the focus ring.
+  The breadcrumb in muted text keeps its underline. This replaces the earlier hover-underline
+  proposal.
 
 ### V2.5 Responsive and shared layout fixes
 
@@ -1358,8 +1363,8 @@ margins, at 768 it is `100% - 48 px`.
 - The apply confirmation is the standard timed toast (§5b.8). Apply runs only from the region,
   so no details dialog is open when the toast appears (a modal dialog is in the top layer and
   would cover it). The page's status region announces it; the region's own confirmation line is
-  gone. Writes made inside the dialog (save, pin, unpin) show no toast; the dialog's own status
-  region announces them.
+  gone. Writes made inside the node dialog (save, pin, unpin) show no toast, by design: they
+  announce through the dialog's status region only.
 
 ### V2.7 Deviations, superseded parts and checklist
 
@@ -1428,6 +1433,9 @@ Checklist (replaces the superseded §6 items):
 
 ### Change log
 
+- 2026-12-03 **Spec corrections after review (built behaviour was right)**: V2.3 estimate hint
+  and `inputmode="decimal"`; Edit estimate shown unavailable while editing; "Former member";
+  V2.4 link underline rule (user decision); V2.6 no toast for writes in the node dialog.
 - 2026-12-03 **Redesign v2 approved (gate 1)**: U1 Back closes the dialog (history push), U2 no
   Previous or Next, U3 Layer and Tasks columns dropped below 1440 px. Spec and preview updated.
 - 2026-12-03 **Redesign v2**: details move into a `lg` modal dialog with a `?item` deep link; epics lose people lists, stories show one owner; tree columns per width, no

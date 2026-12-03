@@ -6,6 +6,7 @@ import { PlanFilterBarComponent } from '../../components/plan-filter-bar/plan-fi
 import { Router, provideRouter } from '@angular/router';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
 import { setViewport } from '../../../../shared/ui/testing/viewport.testing';
+import { ToastService } from '../../../../core/toast/toast.service';
 import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { EVENT_SOURCE_FACTORY } from '../../data-access/document-events.service';
 import { PlanSelectionStore } from '../../data-access/plan-selection.store';
@@ -57,6 +58,8 @@ describe('PlanTabPageComponent', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    // The mock location only reaches the router (Back, Close) once the router listens to it.
+    TestBed.inject(Router).setUpLocationChangeListener();
     planning = TestBed.inject(PlanningRunStore);
     plan = TestBed.inject(PlanStore);
   });
@@ -151,7 +154,25 @@ describe('PlanTabPageComponent', () => {
     expect(root(fixture).querySelector('[aria-label="Plan actions"]')).not.toBeNull();
   });
 
-  it('opens the details of a task in the panel and closes them with focus back on the row', async () => {
+  function dialogOf(fixture: ComponentFixture<unknown>): HTMLDialogElement {
+    return requireElement(root(fixture), 'rm-plan-node-dialog dialog', HTMLDialogElement);
+  }
+
+  /** Close steps back in the history; the router answers on its own turn. */
+  async function closed(fixture: ComponentFixture<unknown>): Promise<void> {
+    // The browser history answers on a later task than the promises settle() flushes.
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve);
+    });
+    await settle();
+    await fixture.whenStable();
+  }
+
+  function dialogHeading(fixture: ComponentFixture<unknown>): string | undefined {
+    return dialogOf(fixture).querySelector('h2')?.textContent.trim();
+  }
+
+  it('opens the details of a task in a dialog and closes them with focus back on the row', async () => {
     await loadRun(planReady);
     const loading = plan.loadLatest(PROJECT_ID);
     http.expectOne(LATEST_PLAN_URL).flush(planVersion());
@@ -163,23 +184,37 @@ describe('PlanTabPageComponent', () => {
     requireElement(root(fixture), '[data-name="T2"]', HTMLButtonElement).click();
     await fixture.whenStable();
 
-    expect(root(fixture).querySelector('rm-task-details h3')?.textContent).toBe('T2 Build the API');
-    expect(
-      requireElement(root(fixture), '[data-name="T2"]', HTMLButtonElement).getAttribute(
-        'aria-expanded',
-      ),
-    ).toBe('true');
+    expect(dialogOf(fixture).open).toBe(true);
+    expect(dialogHeading(fixture)).toBe('Task T2 Build the API');
+    expect(TestBed.inject(Router).url).toContain('item=T2');
 
-    requireElement(root(fixture), '[aria-label="Close details"]', HTMLButtonElement).click();
-    await fixture.whenStable();
+    requireElement(dialogOf(fixture), '[aria-label="Close details"]', HTMLButtonElement).click();
+    await closed(fixture);
 
-    expect(root(fixture).querySelector('rm-task-details')).toBeNull();
+    expect(dialogOf(fixture).open).toBe(false);
+    expect(TestBed.inject(Router).url).not.toContain('item=');
     expect(document.activeElement).toBe(
       requireElement(root(fixture), 'tr[data-row="T2"]', HTMLElement),
     );
   });
 
-  it('opens the hours editor from the details panel', async () => {
+  it('opens a task from an address with ?item= and says so when the plan lacks the item', async () => {
+    await loadRun(planReady);
+    const loading = plan.loadLatest(PROJECT_ID);
+    http.expectOne(LATEST_PLAN_URL).flush(planVersion());
+    await loading;
+    await TestBed.inject(Router).navigateByUrl('/?item=T404');
+
+    const fixture = await open();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).not.toContain('item=');
+    expect(
+      requireElement(root(fixture), '[role="alert"], .error-text', HTMLElement).textContent,
+    ).toContain('T404 is not in this plan version, or the filters hide it.');
+  });
+
+  it('opens the hours editor from the details dialog', async () => {
     await loadRun(planReady);
     const loading = plan.loadLatest(PROJECT_ID);
     http.expectOne(LATEST_PLAN_URL).flush(planVersion());
@@ -192,8 +227,8 @@ describe('PlanTabPageComponent', () => {
     button(fixture, 'Edit estimate').click();
     await fixture.whenStable();
 
-    expect(root(fixture).querySelector('#hours-field')).not.toBeNull();
-    expect(root(fixture).querySelector('rm-task-details')).toBeNull();
+    expect(dialogOf(fixture).querySelector('#hours-field')).not.toBeNull();
+    expect(dialogOf(fixture).open).toBe(true);
   });
 
   it('shows no alert on a loaded plan and an alert when the estimate cannot be saved', async () => {
@@ -396,7 +431,7 @@ describe('PlanTabPageComponent', () => {
 
     async function saveEditedEstimate(): Promise<ComponentFixture<PlanTabPageComponent>> {
       const fixture = await openPlan();
-      plan.startEdit('T2');
+      requireElement(root(fixture), '[data-edit="T2"]', HTMLButtonElement).click();
       await fixture.whenStable();
       const field = requireElement(root(fixture), '#hours-field', HTMLInputElement);
       field.value = '24';
@@ -419,7 +454,7 @@ describe('PlanTabPageComponent', () => {
       await fixture.whenStable();
 
       expect(document.activeElement).toBe(
-        requireElement(root(fixture), '[data-edit="T2"]', HTMLButtonElement),
+        requireElement(dialogOf(fixture), '[data-edit-estimate]', HTMLButtonElement),
       );
     });
 
@@ -479,24 +514,27 @@ describe('PlanTabPageComponent', () => {
 
       requireElement(root(fixture), '[data-name="E1"]', HTMLButtonElement).click();
       await fixture.whenStable();
-      expect(root(fixture).querySelector('rm-epic-details h3')?.textContent).toBe('E1 Foundations');
-      expect(root(fixture).textContent).toContain('Epic details');
+      expect(dialogHeading(fixture)).toBe('Epic E1 Foundations');
+      expect(dialogOf(fixture).querySelector('rm-epic-details')).not.toBeNull();
 
+      requireElement(dialogOf(fixture), '[aria-label="Close details"]', HTMLButtonElement).click();
+      await closed(fixture);
       requireElement(root(fixture), '[data-name="S1.2"]', HTMLButtonElement).click();
       await fixture.whenStable();
-      expect(root(fixture).querySelector('rm-story-details h3')?.textContent).toBe('S1.2 Services');
+      expect(dialogHeading(fixture)).toBe('Story S1.2 Services');
       expect(() => button(fixture, 'Edit estimate')).toThrow();
     });
 
-    it('follows the story link of a task to the story, opened in the tree', async () => {
+    it('moves from a task to its story in the same dialog with the breadcrumb', async () => {
       const fixture = await openPlan();
       requireElement(root(fixture), '[data-name="T2"]', HTMLButtonElement).click();
       await fixture.whenStable();
 
-      button(fixture, 'S1.2 Services').click();
+      requireElement(dialogOf(fixture), '.crumbs button:last-of-type', HTMLButtonElement).click();
       await fixture.whenStable();
 
-      expect(root(fixture).querySelector('rm-story-details h3')?.textContent).toBe('S1.2 Services');
+      expect(dialogHeading(fixture)).toBe('Story S1.2 Services');
+      expect(TestBed.inject(Router).url).toContain('item=S1.2');
     });
 
     it('shows the filter bar and the plan the API returns for the filters, with n of m', async () => {
@@ -725,6 +763,24 @@ describe('PlanTabPageComponent', () => {
       expect(root(fixture).querySelector('rm-plan-charts')).toBeNull();
     });
 
+    it('drops the open item from the address when switching to Charts, and closes the dialog', async () => {
+      const fixture = await openPlan();
+      requireElement(root(fixture), '[data-name="T2"]', HTMLButtonElement).click();
+      await fixture.whenStable();
+      expect(TestBed.inject(Router).url).toContain('item=T2');
+
+      dialogOf(fixture).dispatchEvent(new Event('cancel', { cancelable: true }));
+      await closed(fixture);
+      requireElement(root(fixture), '[data-name="T2"]', HTMLButtonElement).click();
+      await fixture.whenStable();
+      button(fixture, 'Charts').click();
+      await fixture.whenStable();
+
+      expect(TestBed.inject(Router).url).toContain('view=charts');
+      expect(TestBed.inject(Router).url).not.toContain('item=');
+      expect(root(fixture).querySelector('rm-plan-node-dialog')).toBeNull();
+    });
+
     it('keeps a chart in table view after leaving and returning to the Charts view', async () => {
       const fixture = await openAt({ view: 'charts' });
 
@@ -805,7 +861,7 @@ describe('PlanTabPageComponent', () => {
       http.expectOne(COMMENTARY_URL).flush(readyCommentary());
     });
 
-    it('applies a suggestion and shows the line that says how to undo it', async () => {
+    it('applies a suggestion and floats the line that says how to undo it as a toast', async () => {
       const fixture = await openPlan();
       await settle();
       http.expectOne(COMMENTARY_URL).flush(readyCommentary());
@@ -819,8 +875,8 @@ describe('PlanTabPageComponent', () => {
       await settle();
       await fixture.whenStable();
 
-      expect(plan.confirmation()).toContain('Applied suggestion SG1.');
-      expect(plan.confirmation()).toContain('unpin T1');
+      expect(TestBed.inject(ToastService).toast()?.text).toContain('Applied suggestion SG1.');
+      expect(TestBed.inject(ToastService).toast()?.text).toContain('unpin T1');
     });
   });
 

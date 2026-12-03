@@ -1,17 +1,8 @@
-<h3 #heading class="name" tabindex="-1">{{ story().name }}</h3>
 @if (story().description; as description) {
   <p class="description">{{ description }}</p>
 }
 
 <dl class="facts">
-  @if (story().epic; as epic) {
-    <dt>Epic</dt>
-    <dd>
-      <button type="button" class="link" (click)="epicRequested.emit(epic.id)">
-        {{ epic.label }}
-      </button>
-    </dd>
-  }
   @if (story().owner; as owner) {
     <dt>Owner</dt>
     <dd>
@@ -37,16 +28,13 @@
     }
     {{ story().skillGaps.text }}
   </dd>
-  <dt>{{ story().peopleLabel }}</dt>
-  <dd>
-    @if (story().people.length === 0) {
-      None
-    } @else {
-      <ul class="list" role="list">
-        @for (person of story().people; track $index) {
-          <li>{{ person }}</li>
-        }
-      </ul>
-    }
-  </dd>
 </dl>
+
+<rm-node-children-table
+  heading="Tasks in this story"
+  nameHeading="Task"
+  whoHeading="Assigned to"
+  emptyText="No tasks match the filters in this story."
+  [rows]="story().children"
+  (opened)="taskRequested.emit($event)"
+/>

@@ -55,7 +55,12 @@ export class PlanPinFlow {
 
   private async change(taskId: string, memberId: string | null): Promise<void> {
     this.planning.dismissError();
-    const outcome = await this.plan.changePin(taskId, memberId);
+    // A pin made from the node dialog is only spoken: a toast would sit under its backdrop.
+    const outcome = await this.plan.changePin(
+      taskId,
+      memberId,
+      this.origin === 'dialog' ? 'notice' : 'success',
+    );
     // A message the dialog shows keeps the dialog open; anything else closes it.
     if (outcome !== 'invalid' && outcome !== 'failed') {
       this.taskId.set(null);

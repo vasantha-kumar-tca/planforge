@@ -31,7 +31,6 @@
         (editRequested)="openEditForm()"
       />
       <rm-route-tabs class="tabs" label="Project sections" [tabs]="tabs()" />
-      <rm-status-message class="notice" [announce]="false" [message]="announcer.successMessage()" />
       <div class="body">
         <router-outlet (activate)="tabActivated($event)" />
       </div>

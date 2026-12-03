@@ -1,11 +1,12 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { ToastService } from '../../../core/toast/toast.service';
 
 /** Messages announced within this many milliseconds of each other are read as one. */
 const JOIN_WINDOW_MS = 1000;
 
 /**
- * `success` is also shown in the visible success panel; `notice` (a failure, a lost stream, a
- * "now uploading") is only spoken, because a green panel would be the wrong signal for it.
+ * `success` is also shown as a toast; `notice` (a failure, a lost stream, a "now uploading", a save
+ * made inside a dialog whose backdrop would hide the toast) is only spoken.
  */
 export type AnnouncementKind = 'success' | 'notice';
 
@@ -20,14 +21,13 @@ function join(previous: string, text: string, joins: boolean): string {
  */
 @Injectable()
 export class DocumentAnnouncer {
+  private readonly toast = inject(ToastService);
   private readonly everything = signal('');
   private readonly successes = signal('');
   private lastAnnouncedAt = Number.NEGATIVE_INFINITY;
 
   /** Everything announced: goes into the hidden live region. */
   readonly message = this.everything.asReadonly();
-  /** Only the success messages, for the visible panel; empty when there are none. */
-  readonly successMessage = this.successes.asReadonly();
 
   announce(text: string, kind: AnnouncementKind = 'notice'): void {
     const now = Date.now();
@@ -37,6 +37,9 @@ export class DocumentAnnouncer {
       kind === 'success' ? join(previous, text, joins) : joins ? previous : '',
     );
     this.lastAnnouncedAt = now;
+    if (kind === 'success') {
+      this.toast.show(this.successes());
+    }
   }
 
   clear(): void {

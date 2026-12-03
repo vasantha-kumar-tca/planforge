@@ -36,9 +36,6 @@
               {{ filterSentence }}
             }
           </p>
-          @if (confirmation(); as line) {
-            <p class="confirmation">{{ line }}</p>
-          }
           @if (hasSuggestions()) {
             <ul class="suggestions" role="list">
               @for (suggestion of suggestions(); track suggestion.id) {

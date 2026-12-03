@@ -9,15 +9,12 @@ import {
   input,
   output,
   signal,
-  viewChild,
 } from '@angular/core';
 import { IconButton } from '../../../../shared/ui/icon-button/icon-button';
 import { Icon } from '../../../../shared/ui/icon/icon';
 import { OverflowMenu } from '../../../../shared/ui/overflow-menu/overflow-menu';
 import { StatusChip } from '../../../../shared/ui/status-chip/status-chip';
 import { type TreeRowView } from '../../data-access/plan-tree-rows';
-import { type EstimateChangeRequest } from '../../models/plan.model';
-import { EstimateEditorComponent } from './estimate-editor.component';
 import { rowAction, type RowAction } from './plan-tree-keys';
 
 function selectorOf(key: string): string {
@@ -30,19 +27,20 @@ function rowElementOf(target: EventTarget | null): HTMLElement | null {
 
 /**
  * The plan as a WAI-ARIA tree grid: epics, stories and tasks as rows with their roll-ups, and the
- * estimate editor in a task row. It shows the rows it is given (visible ones, in the API's order)
- * and decides nothing; the page owns the expansion, the selection and the saving.
+ * name of each row opening its dialog. It shows the rows it is given (visible ones, in the API's
+ * order) and decides nothing; the page owns the expansion, the dialog and the saving.
  *
  * Keyboard: the grid is one tab stop (a roving `tabindex` on the rows). In row mode the arrow keys,
  * Home, End, Enter and F2 act on rows (`plan-tree-keys.ts`); Right on a task, or Ctrl+Right, enters
  * cell mode, where Left and Right move between the row's buttons and Escape returns to the row.
- * Keys typed in the estimate editor or in an open menu are left alone.
+ * Keys typed in an open menu are left alone.
  *
- * Below 600px a table cannot reflow, so each row becomes a grid and the cells keep explicit roles.
+ * Below 1024px a table cannot show every column, so each row becomes a two-line grid and the cells
+ * keep explicit roles.
  */
 @Component({
   selector: 'rm-plan-tree',
-  imports: [EstimateEditorComponent, Icon, IconButton, OverflowMenu, StatusChip],
+  imports: [Icon, IconButton, OverflowMenu, StatusChip],
   templateUrl: './plan-tree.component.html',
   styleUrl: './plan-tree.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,22 +50,12 @@ export class PlanTreeComponent {
   readonly rows = input.required<readonly TreeRowView[]>();
   /** The id of the element that describes the grid, the summary line. */
   readonly describedBy = input<string | null>(null);
-  /** The largest estimate the API accepts (`policy.maxTaskHours`), shown in the editor's hint. */
-  readonly maxTaskHours = input.required<number>();
-  readonly editingTaskId = input<string | null>(null);
-  /** An estimate is being saved: starting another edit is unavailable until the answer arrives. */
+  /** A plan write is in flight: starting an edit or a pin is unavailable until the answer arrives. */
   readonly saving = input(false);
-  /** The API's message for the hours field. */
-  readonly fieldError = input<string | null>(null);
-  /** The row whose details are open: highlighted. */
-  readonly selectedKey = input<string | null>(null);
-  /** The id of the details panel, named by the open row's button in `aria-controls`. */
-  readonly panelId = input<string | null>(null);
   readonly toggled = output<string>();
   readonly detailsRequested = output<string>();
+  /** The pencil, F2 or More › Edit estimate: the dialog opens with the editor. */
   readonly editStarted = output<string>();
-  readonly editCancelled = output();
-  readonly estimateSaved = output<EstimateChangeRequest>();
   /** More › Pin to a person… or Change pin…: the task ID. */
   readonly pinRequested = output<string>();
   /** More › Unpin: the task ID. */
@@ -83,30 +71,12 @@ export class PlanTreeComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  private readonly editor = viewChild(EstimateEditorComponent);
 
   /** Moves keyboard focus to a row (row mode). */
   focusRow(key: string): void {
     this.activeKey.set(key);
     this.afterRender(() => {
       this.host.nativeElement.querySelector<HTMLElement>(selectorOf(key))?.focus();
-    });
-  }
-
-  /**
-   * Moves keyboard focus to the Edit button of a task. Below 600px the actions are not shown, so
-   * focus goes to the task's row instead of falling to the page (WCAG 2.4.3).
-   */
-  focusEditButton(taskId: string): void {
-    this.afterRender(() => {
-      const button = this.host.nativeElement.querySelector<HTMLElement>(
-        `[data-edit="${CSS.escape(taskId)}"]`,
-      );
-      if (button?.checkVisibility() === true) {
-        button.focus();
-      } else {
-        this.host.nativeElement.querySelector<HTMLElement>(selectorOf(taskId))?.focus();
-      }
     });
   }
 
@@ -123,13 +93,6 @@ export class PlanTreeComponent {
     });
   }
 
-  /** Moves keyboard focus back to the hours field, where its message is read. */
-  focusHoursField(): void {
-    this.afterRender(() => {
-      this.editor()?.focusField();
-    });
-  }
-
   protected onMenu(key: string, id: string): void {
     if (id === 'open') {
       this.detailsRequested.emit(key);
@@ -140,15 +103,6 @@ export class PlanTreeComponent {
     } else if (id === 'unpin') {
       this.unpinRequested.emit(key);
     }
-  }
-
-  protected saveEstimate(taskId: string, estimatedHours: number): void {
-    this.estimateSaved.emit({ taskId, estimatedHours });
-  }
-
-  protected cancelEdit(taskId: string): void {
-    this.editCancelled.emit();
-    this.focusEditButton(taskId);
   }
 
   protected onFocusin(event: FocusEvent): void {
@@ -164,7 +118,7 @@ export class PlanTreeComponent {
       !(target instanceof HTMLElement) ||
       event.altKey ||
       event.metaKey ||
-      target.closest('rm-estimate-editor, [role="menu"]') !== null
+      target.closest('[role="menu"]') !== null
     ) {
       return;
     }
@@ -235,10 +189,7 @@ export class PlanTreeComponent {
   /** The buttons of a row that can take focus, left to right (cell mode). */
   private controlsOf(rowElement: HTMLElement): HTMLElement[] {
     return Array.from(rowElement.querySelectorAll<HTMLElement>('button')).filter(
-      (button) =>
-        !button.hasAttribute('disabled') &&
-        button.closest('rm-estimate-editor') === null &&
-        button.checkVisibility(),
+      (button) => !button.hasAttribute('disabled') && button.checkVisibility(),
     );
   }
 

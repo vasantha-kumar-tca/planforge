@@ -60,6 +60,17 @@
   background: var(--color-surface);
 }
 
+// The toast host shares the workspace's grid cell, so the toast floats top centre over the sheet and
+// never over the sidebar. Above sticky headers and menus, below the skip link (60).
+.toast-layer {
+  grid-column: 2;
+  grid-row: 1;
+  z-index: 50;
+  align-self: start;
+  min-width: 0;
+  margin: calc(var(--space-3) + var(--space-4)) var(--space-3) 0 0;
+}
+
 .topbar {
   display: flex;
   align-items: center;
@@ -135,6 +146,13 @@
 
   .workspace {
     padding: 0;
+  }
+
+  // Full width below the top bar, so the Menu button stays usable.
+  .toast-layer {
+    grid-column: 1;
+    grid-row: 2;
+    margin: var(--space-2);
   }
 
   .sheet {
