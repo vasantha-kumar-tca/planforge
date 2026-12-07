@@ -1,22 +1,34 @@
 using ReqMapper.Agents.Abstractions.Allocation;
+using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Models.Plans;
+using ReqMapper.Domain.SkillAliases;
 
 namespace ReqMapper.Application.Helpers.Plans;
 
 /// <summary>
 /// Turns the stored review of a plan version into the commentary response. Nothing is checked or recomputed here:
-/// the verifier and the suggestion checker already did that before the review was stored. Names are looked up now.
+/// the verifier and the suggestion checker already did that before the review was stored. Names are looked up now,
+/// and the read-only skill-grouping note for unassigned tasks is computed from the current Suggested groups.
 /// </summary>
 public static class PlanCommentaryBuilder
 {
-    public static PlanCommentaryResponse Build(Guid versionId, AllocationReview? review, IReadOnlyDictionary<Guid, string> names)
+    public static PlanCommentaryResponse Build(
+        Guid versionId,
+        AllocationReview? review,
+        PlanContent content,
+        IReadOnlyList<SkillAliasGroup> groups,
+        IReadOnlyDictionary<Guid, string> names)
     {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(groups);
         ArgumentNullException.ThrowIfNull(names);
 
         if (review is null)
         {
             return new PlanCommentaryResponse(versionId, nameof(PlanCommentaryStatus.NotRequested), [], [], []);
         }
+
+        IReadOnlyDictionary<string, string> hints = SkillGroupingHintBuilder.Hints(content, groups);
 
         return new PlanCommentaryResponse(
             versionId,
@@ -26,7 +38,8 @@ public static class PlanCommentaryBuilder
                     explanation.TaskId,
                     explanation.MemberId?.Value,
                     PlanMemberNames.Of(explanation.MemberId?.Value, names),
-                    explanation.Text)),
+                    explanation.Text,
+                    explanation.MemberId is null ? hints.GetValueOrDefault(explanation.TaskId) : null)),
             ],
             [.. review.Accepted.Select(accepted => Suggestion(accepted, names))],
             [.. review.Rejected.Select(rejected => Rejected(rejected, names))]);

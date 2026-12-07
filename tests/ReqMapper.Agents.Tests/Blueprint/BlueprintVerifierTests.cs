@@ -111,6 +111,47 @@ public sealed class BlueprintVerifierTests
         Verify(Proposal(MandatedHosting, Choice("Backend", "Go", new string('a', 101)))).IsValid.ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData("C# / ASP.NET Core")]
+    [InlineData("C#, ASP.NET Core")]
+    [InlineData("C# & ASP.NET Core")]
+    [InlineData("C# + ASP.NET Core")]
+    [InlineData("C# and ASP.NET Core")]
+    public void A_skill_name_that_joins_two_pool_skills_is_rejected(string skill)
+    {
+        BlueprintVerification result = Verify(
+            Proposal(MandatedHosting, Choice("Backend", "C# and ASP.NET Core Web API", skill)));
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(error =>
+            error.Contains("joins the pool skills", StringComparison.Ordinal)
+            && error.Contains("'C#'", StringComparison.Ordinal)
+            && error.Contains("'ASP.NET Core'", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_skill_name_with_a_separator_that_does_not_join_pool_skills_is_accepted()
+    {
+        BlueprintProposal proposal = Proposal(
+            MandatedHosting,
+            Choice("Identity", "OAuth 2.0 / OpenID Connect", "OAuth 2.0 / OpenID Connect"));
+
+        TechChoice identity = Verify(proposal).Blueprint.ShouldNotBeNull().Choices[1];
+
+        identity.SkillName.ShouldBe("OAuth 2.0 / OpenID Connect");
+        identity.PotentialGap.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_single_pool_skill_is_still_accepted_when_a_confirmed_group_covers_it()
+    {
+        BlueprintProposal proposal = Proposal(MandatedHosting, Choice("Backend", "C#", "C#"));
+
+        TechChoice backend = Verify(proposal).Blueprint.ShouldNotBeNull().Choices[1];
+
+        backend.PoolHolderCount.ShouldBe(3);
+    }
+
     [Fact]
     public void An_empty_layer_rejects_the_proposal()
     {

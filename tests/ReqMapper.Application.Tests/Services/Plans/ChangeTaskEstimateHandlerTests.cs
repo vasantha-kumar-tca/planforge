@@ -31,7 +31,7 @@ public sealed class ChangeTaskEstimateHandlerTests
         _allocator.Allocate(Arg.Any<AllocationRequest>()).Returns(_stored.Content.Allocation);
         _projects.FindAsync(_stored.Version.ProjectId, Arg.Any<CancellationToken>()).Returns(ProjectBuilder.Valid());
         _handler = new ChangeTaskEstimateHandler(
-            new NextPlanVersionWriter(_projects, _plans, _allocator, new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>()), _time));
+            new NextPlanVersionWriter(_projects, _plans, _allocator, new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>(), FakeSkillAliasGroups.Empty()), _time));
     }
 
     [Fact]

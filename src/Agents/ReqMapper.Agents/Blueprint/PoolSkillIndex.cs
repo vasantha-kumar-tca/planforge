@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Matching;
 
@@ -18,6 +19,11 @@ internal sealed class PoolSkillIndex
 {
     /// <summary>A member holds a skill when the proficiency is at least this; any skill the pool lists counts.</summary>
     public const int AnyProficiency = 1;
+
+    /// <summary>A separator between two skill names in one written name, in the form the normaliser keeps.</summary>
+    private static readonly Regex _compoundSeparator = new(
+        @"\s*(?:/|&|,)\s*|\s+\+\s+|\s+AND\s+",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private readonly PoolSkillSnapshot _snapshot;
     private readonly ISkillNameNormaliser _normaliser;
@@ -58,4 +64,28 @@ internal sealed class PoolSkillIndex
             .DistinctBy(name => name.SkillKey, StringComparer.Ordinal)
             .Select(name => new PoolSkillSummary(name.SkillKey, name.DisplayName, CountHolders(name.SkillKey))),
     ];
+
+    /// <summary>
+    /// The pool skills that <paramref name="skillKey"/> joins with a separator, such as
+    /// <c>C# / ASP.NET Core</c>; empty when it names fewer than two pool skills. Used to keep a blueprint from
+    /// inventing a name that could never match: a task must ask for one skill, not two at once (ADR 0013).
+    /// </summary>
+    public IReadOnlyList<PoolSkillName> JoinedPoolSkills(string skillKey)
+    {
+        ArgumentNullException.ThrowIfNull(skillKey);
+
+        Dictionary<string, PoolSkillName> byKey = _snapshot.SkillNames
+            .DistinctBy(name => name.SkillKey, StringComparer.Ordinal)
+            .ToDictionary(name => name.SkillKey, StringComparer.Ordinal);
+
+        return
+        [
+            .. _compoundSeparator.Split(skillKey)
+                .Select(part => _normaliser.ToKey(part))
+                .Where(part => part.Length > 0)
+                .Distinct(StringComparer.Ordinal)
+                .Select(part => byKey.GetValueOrDefault(part))
+                .OfType<PoolSkillName>(),
+        ];
+    }
 }

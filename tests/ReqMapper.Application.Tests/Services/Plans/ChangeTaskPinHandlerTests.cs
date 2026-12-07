@@ -35,7 +35,7 @@ public sealed class ChangeTaskPinHandlerTests
         _allocator.Allocate(Arg.Any<AllocationRequest>()).Returns(_stored.Content.Allocation);
         UseStored(_stored);
         _handler = new ChangeTaskPinHandler(
-            new NextPlanVersionWriter(_projects, _plans, _allocator, new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>()), _time));
+            new NextPlanVersionWriter(_projects, _plans, _allocator, new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>(), FakeSkillAliasGroups.Empty()), _time));
     }
 
     [Fact]

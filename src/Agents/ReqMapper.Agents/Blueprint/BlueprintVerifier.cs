@@ -1,4 +1,5 @@
 using System.Globalization;
+using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Agents.SolutionArchitect;
 
@@ -11,8 +12,8 @@ namespace ReqMapper.Agents.Blueprint;
 /// <remarks>
 /// A proposal is rejected, with every reason listed so one repair round can fix them all, when it has no choice or
 /// more than <see cref="MaxChoices"/>, an empty or repeated layer, an empty technology, an empty or too long skill
-/// name, a reference to a technology that does not exist, a cited passage that is not in the digest, or no choice
-/// for a technology the documents mandate.
+/// name, a skill name that joins two or more pool skills, a reference to a technology that does not exist, a cited
+/// passage that is not in the digest, or no choice for a technology the documents mandate.
 /// </remarks>
 internal static class BlueprintVerifier
 {
@@ -75,6 +76,15 @@ internal static class BlueprintVerifier
         CheckName(technology, "technology", position, errors);
         CheckName(skillName, "skill name", position, errors);
 
+        string skillKey = pool.KeyOf(skillName);
+        IReadOnlyList<PoolSkillName> joined = pool.JoinedPoolSkills(skillKey);
+        if (skillName.Length > 0 && joined.Count > 1)
+        {
+            string names = string.Join(", ", joined.Select(skill => $"'{skill.DisplayName}'"));
+            errors.Add(Line(
+                $"Choice {position} names the skill '{skillName}', which joins the pool skills {names}. Name one skill, not several."));
+        }
+
         TechEvidence? referenced = ResolveReference(proposed.TechnologyRef, position, digest, errors);
         List<Evidence>? evidence = ResolveEvidence(proposed, referenced, position, digest, errors);
 
@@ -83,7 +93,6 @@ internal static class BlueprintVerifier
             return null;
         }
 
-        string skillKey = pool.KeyOf(skillName);
         int holders = pool.CountHolders(skillKey);
 
         return new TechChoice(

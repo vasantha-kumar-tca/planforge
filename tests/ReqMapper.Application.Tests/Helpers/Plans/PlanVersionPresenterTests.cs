@@ -2,6 +2,7 @@ using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
+using ReqMapper.Application.Contracts.Repositories.SkillAliases;
 using ReqMapper.Application.Helpers.Plans;
 using ReqMapper.Application.Models.Plans;
 using ReqMapper.Application.Tests.TestData;
@@ -13,9 +14,14 @@ namespace ReqMapper.Application.Tests.Helpers.Plans;
 public sealed class PlanVersionPresenterTests
 {
     private readonly ITeamMemberRepository _members = Substitute.For<ITeamMemberRepository>();
+    private readonly ISkillAliasGroupRepository _aliases = Substitute.For<ISkillAliasGroupRepository>();
     private readonly PlanVersionPresenter _presenter;
 
-    public PlanVersionPresenterTests() => _presenter = new PlanVersionPresenter(_members);
+    public PlanVersionPresenterTests()
+    {
+        _aliases.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _presenter = new PlanVersionPresenter(_members, _aliases);
+    }
 
     [Fact]
     public async Task Version_one_has_no_based_on_fields_and_no_estimate_change()

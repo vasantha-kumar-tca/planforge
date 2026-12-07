@@ -3,9 +3,11 @@ using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
+using ReqMapper.Application.Contracts.Repositories.SkillAliases;
 using ReqMapper.Application.Models.Plans;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.ResourcePool;
+using ReqMapper.Domain.SkillAliases;
 
 namespace ReqMapper.Application.Helpers.Plans;
 
@@ -15,7 +17,7 @@ namespace ReqMapper.Application.Helpers.Plans;
 /// recomputed here except the display percentage. The tree, the charts and the matched count follow the filter;
 /// the tasks, members, totals, filter options and commentary always cover the whole plan. The tree and its roll-ups come from <see cref="PlanBreakdownBuilder"/>.
 /// </summary>
-public sealed class PlanVersionPresenter(ITeamMemberRepository members)
+public sealed class PlanVersionPresenter(ITeamMemberRepository members, ISkillAliasGroupRepository aliases)
 {
     public async Task<PlanVersionResponse> ViewAsync(StoredPlanVersion stored, PlanBreakdownFilter filter, CancellationToken cancellationToken)
     {
@@ -26,6 +28,7 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members)
         PlanContent content = stored.Content;
         IReadOnlyList<TeamMember> team = await members.ListAsync(cancellationToken);
         Dictionary<Guid, string> names = team.ToDictionary(member => member.Id.Value, member => member.Name);
+        IReadOnlyList<SkillAliasGroup> groups = await aliases.ListAsync(cancellationToken);
 
         Dictionary<string, TaskPin> pins = content.Pins.ToDictionary(pin => pin.TaskId);
         Dictionary<string, PlanStory> stories = content.Stories.ToDictionary(story => story.StoryId);
@@ -53,7 +56,7 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members)
             ViewFilter(filter, inScope.Count),
             PlanFilterOptionsBuilder.Build(content, classified, names),
             PlanChartsBuilder.Build(content, inScope, names),
-            PlanCommentaryBuilder.Build(version.Id.Value, stored.Commentary, names));
+            PlanCommentaryBuilder.Build(version.Id.Value, stored.Commentary, content, groups, names));
     }
 
     /// <summary>The commentary of a version alone, for the request that writes it; never filtered.</summary>
@@ -62,8 +65,9 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members)
         ArgumentNullException.ThrowIfNull(stored);
 
         IReadOnlyList<TeamMember> team = await members.ListAsync(cancellationToken);
+        IReadOnlyList<SkillAliasGroup> groups = await aliases.ListAsync(cancellationToken);
         return PlanCommentaryBuilder.Build(
-            stored.Version.Id.Value, stored.Commentary, team.ToDictionary(member => member.Id.Value, member => member.Name));
+            stored.Version.Id.Value, stored.Commentary, stored.Content, groups, team.ToDictionary(member => member.Id.Value, member => member.Name));
     }
 
     // A version is always based on the one just before it, so its number says which one that is.

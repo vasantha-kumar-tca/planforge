@@ -40,3 +40,4 @@ Answer with a single JSON value that matches the provided schema, and nothing el
 4. Cite only `evidenceIds` that appear in the list. Never invent a number or a `ref`.
 5. Do not write tags, counts, gaps, estimates, hours or rankings of any kind.
 6. Do not write explanations, comments or markdown outside the JSON value.
+7. `skillName` is one skill, never two names joined with `/`, `&`, `,`, `+` or `and`. When `list_pool_skills` lists a skill for the technology, copy that skill's `skillDisplayName` exactly. When the technology needs a skill nobody holds, name that one skill.

@@ -4,6 +4,7 @@ using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
 using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
+using ReqMapper.Application.Contracts.Repositories.SkillAliases;
 using ReqMapper.Application.Contracts.Services.Plans;
 using ReqMapper.Application.Helpers.Plans;
 using ReqMapper.Application.Models.Plans;
@@ -23,6 +24,7 @@ public sealed class ReviewPlanVersionHandlerTests
     private readonly IPlanVersionRepository _plans = Substitute.For<IPlanVersionRepository>();
     private readonly IAllocationReviewer _reviewer = Substitute.For<IAllocationReviewer>();
     private readonly ITeamMemberRepository _members = Substitute.For<ITeamMemberRepository>();
+    private readonly ISkillAliasGroupRepository _aliases = Substitute.For<ISkillAliasGroupRepository>();
     private readonly ICommentaryTextPublisher _textPublisher = Substitute.For<ICommentaryTextPublisher>();
     private readonly StoredPlanVersion _stored = PlanVersionBuilder.First();
     private readonly ReviewPlanVersionHandler _handler;
@@ -31,7 +33,8 @@ public sealed class ReviewPlanVersionHandlerTests
     {
         _plans.FindAsync(_stored.Version.ProjectId, _stored.Version.Id, Arg.Any<CancellationToken>()).Returns(_stored);
         _plans.TrySetCommentaryAsync(default, default, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(true);
-        _handler = new ReviewPlanVersionHandler(_plans, _reviewer, _textPublisher, new PlanVersionPresenter(_members));
+        _aliases.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _handler = new ReviewPlanVersionHandler(_plans, _reviewer, _textPublisher, new PlanVersionPresenter(_members, _aliases));
     }
 
     [Fact]
