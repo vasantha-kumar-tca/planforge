@@ -71,8 +71,20 @@ export function readyCommentary(overrides: Partial<PlanCommentary> = {}): PlanCo
     versionId: VERSION_ID,
     status: 'Ready',
     explanations: [
-      { taskId: 'T1', memberId: MEMBER_ANNA, memberName: 'Anna Berg', text: 'Anna knows SQL.' },
-      { taskId: 'T3', memberId: null, memberName: null, text: 'Nobody has Angular.' },
+      {
+        taskId: 'T1',
+        memberId: MEMBER_ANNA,
+        memberName: 'Anna Berg',
+        text: 'Anna knows SQL.',
+        skillGroupingHint: null,
+      },
+      {
+        taskId: 'T3',
+        memberId: null,
+        memberName: null,
+        text: 'Nobody has Angular.',
+        skillGroupingHint: null,
+      },
     ],
     suggestions: [allocationSuggestion()],
     rejected: [
@@ -168,7 +180,7 @@ export function agentText(overrides: Partial<AgentText> = {}): AgentText {
     stage: 'DecomposingTasks',
     agentName: 'TaskDecomposer',
     attempt: 1,
-    line: 0,
+    line: 1,
     text: 'Set up CI',
     ...overrides,
   };

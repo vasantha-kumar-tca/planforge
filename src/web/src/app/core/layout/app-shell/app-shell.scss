@@ -87,6 +87,13 @@
   font-weight: var(--font-weight-semibold);
 }
 
+// The theme toggle sits at the far end of the top bar, as a compact icon button.
+.topbar .theme {
+  margin-left: auto;
+  display: block;
+  width: var(--size-icon-button);
+}
+
 .menu-button {
   display: inline-flex;
   align-items: center;

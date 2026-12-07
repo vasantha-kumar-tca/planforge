@@ -117,6 +117,8 @@
   // The reading measure of a text panel that fills a view, such as the planning progress.
   --size-panel-wide: 28rem;
   --size-panel-sheet-max-height: 85dvh;
+  // The scroll area of an agent's draft text: a fixed height, so streaming never moves the page.
+  --size-draft-text-height: 12rem;
   --size-menu-width: 12rem;
   // Shell: the expanded sidebar, the icon rail and the mobile drawer.
   --size-sidebar-width: 15rem;
@@ -165,53 +167,68 @@
   --motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
-// Dark ("paper at night"): follows the system setting, there is no manual switch. Only colour and
-// shadow tokens change.
+// Dark ("paper at night"): the colour and shadow tokens for the dark theme. They are applied when
+// the user forces dark, and when the user follows the system and it is dark. The `data-theme`
+// attribute is set by the theme service, and before the app loads by the inline script in index.html.
+@mixin dark-tokens {
+  --color-background: #0f0d17;
+  --color-surface: #16131f;
+  --color-surface-muted: #1e1a2b;
+  --color-row-hover: #1b1726;
+  --color-row-selected: #2a2245;
+  --color-tab-selected: #2a2245;
+  --color-text: #eeebf8;
+  --color-text-muted: #a9a3bf;
+  --color-text-subtle: #a9a3bf;
+  --color-border: #2a2539;
+  --color-divider: #3a3450;
+  --color-border-strong: #7a7390;
+  --color-primary: #c4b5fd;
+  --color-primary-hover: #ddd6fe;
+  --color-on-primary: #16131f;
+  --color-link: #c4b5fd;
+  --color-focus-ring: #c4b5fd;
+  --color-danger: #f2988a;
+  --color-danger-hover: #f7b3a8;
+  --color-on-danger: #1a1815;
+  --color-danger-surface: #3b211c;
+  --color-success: #4ade80;
+  --color-success-surface: #1f2e22;
+  --color-tooltip: #eeebf8;
+  --color-on-tooltip: #0f0d17;
+  --color-sidebar: #0f0d17;
+  --color-sidebar-text: #eeebf8;
+  --color-sidebar-muted: #a9a3bf;
+  --color-sidebar-current: #1e1a2b;
+  --color-sidebar-divider: #2a2539;
+  --color-backdrop: rgb(0 0 0 / 60%);
+  --color-status-running: #c4b5fd;
+  --color-status-available: #7ccb8f;
+  --color-status-at-capacity: #c4b5fd;
+  --color-status-overloaded: #f2988a;
+  --color-status-warning: #e5b567;
+  --color-status-gap: #fdba74;
+  --color-status-gap-surface: #431407;
+  --color-heat-available: #2b2d4a;
+  --color-heat-at-capacity: #3d4180;
+  --color-heat-overloaded: #5a2a22;
+  --shadow-raised: none;
+  --shadow-dialog: 0 0 0 1px rgb(238 235 248 / 12%), 0 16px 40px rgb(0 0 0 / 55%);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  @include dark-tokens;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
-    --color-background: #0f0d17;
-    --color-surface: #16131f;
-    --color-surface-muted: #1e1a2b;
-    --color-row-hover: #1b1726;
-    --color-row-selected: #2a2245;
-    --color-tab-selected: #2a2245;
-    --color-text: #eeebf8;
-    --color-text-muted: #a9a3bf;
-    --color-text-subtle: #a9a3bf;
-    --color-border: #2a2539;
-    --color-divider: #3a3450;
-    --color-border-strong: #7a7390;
-    --color-primary: #c4b5fd;
-    --color-primary-hover: #ddd6fe;
-    --color-on-primary: #16131f;
-    --color-link: #c4b5fd;
-    --color-focus-ring: #c4b5fd;
-    --color-danger: #f2988a;
-    --color-danger-hover: #f7b3a8;
-    --color-on-danger: #1a1815;
-    --color-danger-surface: #3b211c;
-    --color-success: #4ade80;
-    --color-success-surface: #1f2e22;
-    --color-tooltip: #eeebf8;
-    --color-on-tooltip: #0f0d17;
-    --color-sidebar: #0f0d17;
-    --color-sidebar-text: #eeebf8;
-    --color-sidebar-muted: #a9a3bf;
-    --color-sidebar-current: #1e1a2b;
-    --color-sidebar-divider: #2a2539;
-    --color-backdrop: rgb(0 0 0 / 60%);
-    --color-status-running: #c4b5fd;
-    --color-status-available: #7ccb8f;
-    --color-status-at-capacity: #c4b5fd;
-    --color-status-overloaded: #f2988a;
-    --color-status-warning: #e5b567;
-    --color-status-gap: #fdba74;
-    --color-status-gap-surface: #431407;
-    --color-heat-available: #2b2d4a;
-    --color-heat-at-capacity: #3d4180;
-    --color-heat-overloaded: #5a2a22;
-    --shadow-raised: none;
-    --shadow-dialog: 0 0 0 1px rgb(238 235 248 / 12%), 0 16px 40px rgb(0 0 0 / 55%);
+  :root:not([data-theme='light']):not([data-theme='dark']) {
+    color-scheme: dark;
+    @include dark-tokens;
   }
 }
 

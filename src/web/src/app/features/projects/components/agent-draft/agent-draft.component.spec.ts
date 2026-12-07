@@ -17,6 +17,23 @@ describe('AgentDraftComponent', () => {
     expect(root.querySelector('.text')?.textContent).toBe('Set up CI\nWrite the API');
   });
 
+  it('is a closed disclosure by default, so the text does not grow the page', async () => {
+    const root = await render(['Set up CI']);
+
+    const details = root.querySelector('details');
+    expect(details?.open).toBe(false);
+    expect(details?.querySelector('summary')?.textContent).toContain('Draft');
+    expect(details?.querySelector('.body .text')?.textContent).toBe('Set up CI');
+  });
+
+  it('keeps the text in a keyboard-reachable scroll area inside the disclosure', async () => {
+    const root = await render(['Set up CI', 'Write the API']);
+
+    const body = root.querySelector('details .body');
+    expect(body?.getAttribute('tabindex')).toBe('0');
+    expect(body?.querySelector('.text')?.textContent).toBe('Set up CI\nWrite the API');
+  });
+
   it('shows an HTML payload literally', async () => {
     const root = await render(['<img src=x onerror=alert(1)><b>bold</b>']);
 

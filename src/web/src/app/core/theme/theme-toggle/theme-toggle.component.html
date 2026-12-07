@@ -1,0 +1,11 @@
+<button
+  class="toggle"
+  [class.compact]="compact()"
+  type="button"
+  [attr.aria-label]="label()"
+  [attr.title]="compact() ? label() : null"
+  (click)="cycle()"
+>
+  <rm-icon [name]="icon()" />
+  <span class="label" [class.visually-hidden]="compact()">{{ name() }}</span>
+</button>

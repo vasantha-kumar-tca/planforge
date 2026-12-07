@@ -8,3 +8,11 @@
   margin-right: var(--space-1);
   color: var(--color-text-muted);
 }
+
+// The C#-computed skill-grouping note, distinct from the AI-written explanation above it.
+.grouping-hint {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  color: var(--color-status-gap);
+}

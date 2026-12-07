@@ -69,24 +69,24 @@ describe('BlueprintPanelStore', () => {
     TestBed.tick();
   }
 
-  it('shows nothing until a layer is chosen on a narrow screen', async () => {
+  it('shows nothing until a layer is chosen', async () => {
     await load();
 
     expect(panel.selectedLayer()).toBeNull();
     expect(panel.selectedChoice()).toBeNull();
   });
 
-  it('opens the first potential gap on its own on a wide screen', async () => {
+  it('shows nothing on its own on a wide screen', async () => {
     setViewport('column');
     await load();
 
-    expect(panel.selectedLayer()).toBe('Hosting');
-    expect(panel.selectedChoice()?.technology).toBe('Azure App Service');
+    expect(panel.selectedLayer()).toBeNull();
+    expect(panel.selectedChoice()).toBeNull();
   });
 
-  it('keeps the first gap open when that gap is swapped, until the user chooses another row', async () => {
-    setViewport('column');
+  it('keeps the chosen gap open when that gap is swapped, until the user chooses another row', async () => {
     await load();
+    panel.select('Hosting');
 
     review.swapChoice(hostingSwap);
     TestBed.tick();

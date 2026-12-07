@@ -159,7 +159,7 @@ The radius scale deliberately stops at `--radius-md` (§6.6). `--size-nav-rail-w
 |---|---|---|
 | 1 | Which direction | **C, Drafting Table**, with **more air and softer corners**: more padding and larger gaps between sections, rows, fields and panels; radii of 8–12 px on panels, inputs, buttons, chips and dialogs. Refined, not bubbly; tables stay the main way to show data |
 | 2 | Data table on medium and wide screens | **Yes**, for team members and documents (§3.1) |
-| 3 | Modes | **Light is primary.** Add a **dark variant**, "paper at night": warm dark surfaces, not pure black. It **follows `prefers-color-scheme`**; no manual switch for now |
+| 3 | Modes | **Light is primary.** Add a **dark variant**, "paper at night": warm dark surfaces, not pure black. It **follows `prefers-color-scheme`** by default, with a Light / Dark / System toggle in the navigation (added 2026-12-04) |
 | 4 | Fonts | **Add Inter** (text, numbers) and **Source Serif 4** (headings), both SIL OFL 1.1, **self-hosted**. frontend-dev implements; solution-architect is evaluating how to ship the font files |
 | 5 | Smallest text | **12 px** for column headers, hints and chips |
 | 6 | Input text size | **14 px on wide** (within the 13–14 px range), **16 px on narrow** |

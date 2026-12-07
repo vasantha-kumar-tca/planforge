@@ -2,20 +2,73 @@
   display: block;
 }
 
+// Collapsed by default: the streaming text never pushes the page down. The opening summary says
+// what the block is; the body has a fixed height and scrolls inside it.
 .draft {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  border: var(--size-border) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
 
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  list-style: none;
+  cursor: pointer;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:hover {
+    background: var(--color-row-hover);
+  }
+
+  &:focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-offset-inset);
+  }
+}
+
+.marker {
+  transition: none;
+}
+
+.draft[open] .marker {
+  transform: rotate(90deg);
+}
+
 .label {
-  align-self: flex-start;
   padding: 0 var(--space-2);
   border: var(--size-border) solid var(--color-border-strong);
   border-radius: var(--radius-pill);
+  color: var(--color-text);
   font-weight: var(--font-weight-semibold);
+}
+
+.hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.body {
+  height: var(--size-draft-text-height);
+  padding: 0 var(--space-3) var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+
+  &:focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-offset-inset);
+  }
 }
 
 .text {

@@ -72,7 +72,8 @@ describe('SidebarNav', () => {
   it('has no collapse or close button unless asked', async () => {
     await render('full');
 
-    expect(root.querySelector('button')).toBeNull();
+    expect(root.querySelector('button.collapse')).toBeNull();
+    expect(root.querySelector('button[aria-label="Close menu"]')).toBeNull();
   });
 
   it('offers a collapse button that reports whether the sidebar is expanded', async () => {

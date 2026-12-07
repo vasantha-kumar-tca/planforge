@@ -1,6 +1,12 @@
 @if (hasText()) {
-  <div class="draft">
-    <span class="label">Draft</span>
-    <p class="text">{{ text() }}</p>
-  </div>
+  <details class="draft">
+    <summary class="summary">
+      <rm-icon class="marker" name="chevron-right" />
+      <span class="label">Draft</span>
+      <span class="hint">Written by the agent so far</span>
+    </summary>
+    <div class="body" tabindex="0">
+      <p class="text">{{ text() }}</p>
+    </div>
+  </details>
 }

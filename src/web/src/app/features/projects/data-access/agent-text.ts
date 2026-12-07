@@ -40,13 +40,13 @@ export interface AgentDraft {
 }
 
 /**
- * Folds one update into a draft. A line replaces the line with the same index, so a repeat or a
- * replay after a reconnect changes nothing; a higher attempt starts the draft again; an update from
- * an older attempt is dropped.
+ * Folds one update into a draft. The server numbers lines from 1; a line replaces the line with the
+ * same number, so a repeat or a replay after a reconnect changes nothing; a higher attempt starts
+ * the draft again; an update from an older attempt is dropped.
  */
 export function applyAgentText(draft: AgentDraft | null, update: AgentText): AgentDraft {
   const isValidLine =
-    Number.isInteger(update.line) && update.line >= 0 && update.line < MAX_DRAFT_LINES;
+    Number.isInteger(update.line) && update.line >= 1 && update.line <= MAX_DRAFT_LINES;
   const base =
     draft !== null && draft.stage === update.stage && draft.attempt >= update.attempt
       ? draft
@@ -55,9 +55,9 @@ export function applyAgentText(draft: AgentDraft | null, update: AgentText): Age
     return base;
   }
   const lines = Array.from(
-    { length: Math.max(base.lines.length, update.line + 1) },
+    { length: Math.max(base.lines.length, update.line) },
     (_, index) => base.lines[index] ?? '',
   );
-  lines[update.line] = update.text;
+  lines[update.line - 1] = update.text;
   return { ...base, lines };
 }

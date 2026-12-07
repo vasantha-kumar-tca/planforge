@@ -1,18 +1,16 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { WIDE_PANEL_QUERY, matchesMedia } from '../../../shared/ui/media-query';
 import { type ChoiceSwap, type TechChoice } from '../models/planning.model';
 import { BlueprintReviewStore } from './blueprint-review.store';
 
 /**
- * What the user is looking at on the Blueprint tab: the choice open in the details panel, the
+ * What the user is looking at on the Blueprint tab: the choice open in the details dialog, the
  * choice being swapped and whether the approval question is open. It lives with the tab page and
- * starts again whenever another blueprint arrives, closing the swap and the question as well. The decisions themselves stay in
- * `BlueprintReviewStore`.
+ * starts again whenever another blueprint arrives, closing the dialog, the swap and the question as
+ * well. The decisions themselves stay in `BlueprintReviewStore`.
  */
 @Injectable()
 export class BlueprintPanelStore {
   private readonly blueprint = inject(BlueprintReviewStore);
-  private readonly isWide = matchesMedia(WIDE_PANEL_QUERY);
 
   private readonly selection = signal<string | null>(null);
   private readonly swapping = signal<string | null>(null);
@@ -31,14 +29,11 @@ export class BlueprintPanelStore {
   readonly confirmingApproval = this.confirming.asReadonly();
 
   constructor() {
-    // Another blueprint starts the review again: a wide screen opens the first gap, once, so
-    // swapping that gap later does not move the panel to another row.
+    // Another blueprint starts the review again: the dialog opens only when a row is chosen.
     effect(() => {
       this.blueprint.blueprint();
       untracked(() => {
-        this.selection.set(
-          this.isWide() ? (this.blueprint.openItems().gaps.at(0)?.layer ?? null) : null,
-        );
+        this.selection.set(null);
         this.swapping.set(null);
         this.confirming.set(false);
       });

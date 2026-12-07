@@ -64,9 +64,9 @@ describe('PlanCommentaryStore', () => {
 
       const asking = store.requestForVersionOnScreen(PROJECT_ID);
       expect(sources.last().url).toBe(`${COMMENTARY_URL}/events`);
-      sources.last().emitAgentText(draftLine(0, 'T1 went to Ana'));
-      sources.last().emitAgentText(draftLine(1, 'T2 went to Bo'));
-      sources.last().emitAgentText(draftLine(0, 'T1 went to Ana, who knows Angular'));
+      sources.last().emitAgentText(draftLine(1, 'T1 went to Ana'));
+      sources.last().emitAgentText(draftLine(2, 'T2 went to Bo'));
+      sources.last().emitAgentText(draftLine(1, 'T1 went to Ana, who knows Angular'));
 
       expect(store.draftLines()).toEqual(['T1 went to Ana, who knows Angular', 'T2 went to Bo']);
       http.expectOne(COMMENTARY_URL).flush(readyCommentary());
@@ -76,7 +76,7 @@ describe('PlanCommentaryStore', () => {
     it('replaces the draft with the verified answer and closes the stream', async () => {
       await loaded();
       const asking = store.requestForVersionOnScreen(PROJECT_ID);
-      sources.last().emitAgentText(draftLine(0, 'A rejected line'));
+      sources.last().emitAgentText(draftLine(1, 'A rejected line'));
 
       http.expectOne(COMMENTARY_URL).flush(readyCommentary());
       await asking;
@@ -89,7 +89,7 @@ describe('PlanCommentaryStore', () => {
     it('clears the draft and closes the stream when the request fails', async () => {
       await loaded();
       const asking = store.requestForVersionOnScreen(PROJECT_ID);
-      sources.last().emitAgentText(draftLine(0, 'Half a thought'));
+      sources.last().emitAgentText(draftLine(1, 'Half a thought'));
 
       http
         .expectOne(COMMENTARY_URL)
@@ -107,7 +107,7 @@ describe('PlanCommentaryStore', () => {
     it('starts a retry with an empty draft', async () => {
       await loaded();
       const asking = store.requestForVersionOnScreen(PROJECT_ID);
-      sources.last().emitAgentText(draftLine(0, 'Old'));
+      sources.last().emitAgentText(draftLine(1, 'Old'));
       http.expectOne(COMMENTARY_URL).flush(null, { status: 503, statusText: 'Unavailable' });
       await asking;
 

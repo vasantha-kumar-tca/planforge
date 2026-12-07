@@ -92,7 +92,7 @@
             [reviewed]="blueprint.reviewedLayers()"
             [swaps]="blueprint.swaps()"
             [selectedLayer]="panel.selectedLayer()"
-            [panelId]="detailsPanelId"
+            [panelId]="detailsDialogId"
             [readOnly]="isApproved()"
             [disabled]="applying()"
             (detailsRequested)="selectLayer($event)"
@@ -106,30 +106,18 @@
   </div>
 
   @if (view() === 'blueprint') {
-    <rm-details-panel
-      rmViewPanel
-      heading="Technology details"
-      [panelId]="detailsPanelId"
+    <rm-blueprint-choice-dialog
+      [attr.id]="detailsDialogId"
       [open]="panel.selectedChoice() !== null"
+      [choice]="panel.selectedChoice()"
+      [swap]="panel.selectedSwap()"
+      [reviewed]="panel.selectedReviewed()"
+      [readOnly]="isApproved()"
+      [disabled]="applying()"
       (closed)="closePanel()"
-    >
-      @if (panel.selectedChoice(); as choice) {
-        <rm-choice-details [choice]="choice" [swap]="panel.selectedSwap()" />
-      }
-      @if (panel.selectedChoice(); as choice) {
-        @if (!isApproved()) {
-          <rm-choice-details-footer
-            rmPanelFooter
-            [layer]="choice.layer"
-            [reviewed]="panel.selectedReviewed()"
-            [isSwapped]="panel.selectedSwap() !== null"
-            [disabled]="applying()"
-            (toggleReviewed)="blueprint.toggleReviewed(choice.layer)"
-            (swap)="panel.startSwap(choice.layer)"
-          />
-        }
-      }
-    </rm-details-panel>
+      (toggleReviewed)="blueprint.toggleReviewed($event)"
+      (swapRequested)="panel.startSwap($event)"
+    />
   }
 
   @if (view() === 'blueprint' && blueprint.blueprint(); as loaded) {

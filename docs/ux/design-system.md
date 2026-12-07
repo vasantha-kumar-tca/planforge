@@ -7,7 +7,7 @@
 The visual and interaction rules every ReqMapper screen follows. Token names are the CSS custom
 properties that `frontend-dev` declares on `:root` in
 [src/web/src/styles.scss](../../src/web/src/styles.scss). Patterns name the `shared/ui/`
-component that implements them. This file is written by `ux-designer`; `frontend-dev` builds
+component that implements them. This file is written by `architect`; `frontend-dev` builds
 it.
 
 Principles:
@@ -26,11 +26,14 @@ Principles:
 ### Colour
 
 Light is the primary design. Dark ("paper at night": warm charcoal, cream ink, never pure
-black) follows `prefers-color-scheme: dark`; there is no manual switch. Light values are
-declared on `:root`; the dark values are declared once, in
-`@media (prefers-color-scheme: dark) { :root { ... } }`. Components use the token names only:
-they never name a mode, never use a `.dark` class and never change a token reference per
-mode. `:root` also sets `color-scheme: light dark` so scrollbars and native form controls follow.
+black) follows `prefers-color-scheme: dark`, or is forced by the user. A `data-theme` attribute
+on `<html>` (`light`, `dark`, or absent for *system*), set by the theme service and before the app
+loads by an inline `index.html` script, chooses the mode. Light values are declared on `:root`;
+the dark values are declared once in a mixin and applied under `:root[data-theme='dark']` and
+`@media (prefers-color-scheme: dark) { :root:not([data-theme='light']):not([data-theme='dark']) { ... } }`.
+Components use the token names only: they never name a mode, never use a `.dark` class and never
+change a token reference per mode. `:root` also sets `color-scheme` so scrollbars and native form
+controls follow the mode.
 
 Contrast ratios use the WCAG 2.x relative-luminance formula and are **rounded down** to one
 decimal place. "Decorative" means the colour carries no information and has no contrast
@@ -178,6 +181,7 @@ element use `min-height`.
 | `--size-border-drop-zone` | `1px` | dashed border of a file drop zone (was 2 px) |
 | `--size-fit-content-min` | `16rem` (256 px) | smallest height of a page's panel row in fit-to-screen mode; below it `<main>` scrolls instead of squeezing the panels (new, *Fit-to-screen panel*) |
 | `--size-sticky-head-offset` | `3rem` (48 px) | `scroll-padding-top` of a panel body with a sticky table header, so a focused row is never hidden under it (WCAG 2.4.11) (new, *Fit-to-screen panel*) |
+| `--size-draft-text-height` | `12rem` (192 px) | fixed height of the scroll area that holds an agent's draft text; the page never grows as lines stream in (new, 2026-12-04, *Agent draft*) |
 
 A row with buttons (44 px) leaves 6 px above and below a 32 px compact action, so buttons never
 touch the hairlines. On a 1080p screen all 9 seeded team members fit with the page header.
@@ -277,9 +281,11 @@ information is conveyed by motion alone.
 
 ### Global rules for `styles.scss`
 
-- `:root`: `color-scheme: light dark`; light token values; then one
-  `@media (prefers-color-scheme: dark) { :root { ... } }` block that redefines only colour and
-  shadow tokens.
+- `:root`: `color-scheme: light dark`; light token values; then one dark-token mixin applied by
+  `:root[data-theme='dark']` and by
+  `@media (prefers-color-scheme: dark) { :root:not([data-theme='light']):not([data-theme='dark']) { ... } }`,
+  redefining only colour and shadow tokens. `data-theme` is set by the theme service (and pre-boot
+  by `index.html`).
 - `body`: `--font-family-base`, `--font-size-md`, `--line-height-base`, `--color-text` on
   `--color-background`. `h1`, `h2`: `--font-family-display`, `--font-weight-semibold`.
 - **Focus**: every focusable element uses `:focus-visible { outline: var(--size-focus-ring)

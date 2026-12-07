@@ -199,6 +199,8 @@ export interface AllocationExplanation {
   readonly memberId: string | null;
   readonly memberName: string | null;
   readonly text: string;
+  /** A C# note that an unconfirmed skill group could match the task; null when there is none. */
+  readonly skillGroupingHint: string | null;
 }
 
 /** A task the matcher suggests giving, whole, to one person. `memberName` is null for a deleted member. */

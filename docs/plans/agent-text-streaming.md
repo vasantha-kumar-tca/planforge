@@ -13,8 +13,9 @@ Two facts shape the design:
   So the library streams only chosen **narrative string fields** of the JSON. For the matcher that is
   the explanation text and never the suggestions. A small deterministic scanner extracts them.
 - An update carries **the whole line written so far**, not a token. The client replaces a line by
-  its index and never appends. Repeats, a missed update, or a reconnect can therefore never show
-  text twice (AC3), and a late subscriber catches up with its next update.
+  its server-given number, counting from 1, and never appends. Repeats, a missed update, or a
+  reconnect can therefore never show text twice (AC3), and a late subscriber catches up with its
+  next update.
 
 ## 2. Design
 
@@ -57,8 +58,9 @@ Two facts shape the design:
 - **ReqMapper.Api**: the planning SSE endpoint sends `SseItem`s with the event type `progress`
   (unchanged) or `agent-text`. New endpoint for commentary text.
 - **src/web**: the event services parse `agent-text`. The stores hold the draft lines per stage
-  (planning) and per version (commentary). The step and commentary components show them as a text
-  block marked as a draft.
+  (planning) and per version (commentary). The step and commentary components show them in a
+  collapsed disclosure marked as a draft; opening it reveals a fixed-height area that scrolls
+  inside itself, so streaming never pushes the page down. The disclosure is closed by default.
 
 Patterns: Observer (the existing hub), Adapter (`CommentaryTextSink`), and a state machine for the
 scanner. No new project and no new package.
@@ -122,7 +124,8 @@ rejected disappears.
   - Services parse `agent-text` and ignore malformed data.
   - Store: replace by line, reset on a new attempt, clear on stage change or failure, and no
     duplicate after a reconnect.
-  - Component: renders as text only (an HTML payload shows literally); the draft region has no
+  - Component: renders as text only (an HTML payload shows literally); it is a closed disclosure by
+    default and the opened text sits in a fixed-height scroll area; the draft region has no
     `aria-live` while the step announcements stay (AC5); the 503 path leaves no draft.
 
 ## 6. Work breakdown

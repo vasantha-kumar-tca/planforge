@@ -52,6 +52,8 @@ export interface TaskCommentaryView {
   readonly state: 'loading' | 'unavailable' | 'none' | 'ready';
   /** "Anna Berg: Anna knows SQL." or the text alone for a task nobody got. */
   readonly explanations: readonly string[];
+  /** A C# note that an unconfirmed skill group could match the task; null when there is none. */
+  readonly skillGroupingHint: string | null;
   /** "Named in suggestion SG1.": points to the suggestions that name the task; null when none does. */
   readonly namedIn: string | null;
 }
@@ -217,24 +219,27 @@ export function toTaskCommentary(
   commentary: PlanCommentary | null,
 ): TaskCommentaryView {
   if (state === 'idle' || state === 'loading') {
-    return { state: 'loading', explanations: [], namedIn: null };
+    return { state: 'loading', explanations: [], skillGroupingHint: null, namedIn: null };
   }
   if (state === 'unavailable' || commentary === null) {
-    return { state: 'unavailable', explanations: [], namedIn: null };
+    return { state: 'unavailable', explanations: [], skillGroupingHint: null, namedIn: null };
   }
-  const explanations = commentary.explanations
-    .filter((explanation) => explanation.taskId === taskId)
-    .map((explanation) =>
-      explanation.memberId === null
-        ? explanation.text
-        : `${nameOf(explanation.memberName)}: ${explanation.text}`,
-    );
+  const matching = commentary.explanations.filter((explanation) => explanation.taskId === taskId);
+  const explanations = matching.map((explanation) =>
+    explanation.memberId === null
+      ? explanation.text
+      : `${nameOf(explanation.memberName)}: ${explanation.text}`,
+  );
+  const skillGroupingHint =
+    matching.find((explanation) => explanation.skillGroupingHint !== null)?.skillGroupingHint ??
+    null;
   const namedIn = commentary.suggestions
     .filter((suggestion) => suggestion.pins.some((pin) => pin.taskId === taskId))
     .map((suggestion) => suggestion.suggestionId);
   return {
     state: explanations.length === 0 ? 'none' : 'ready',
     explanations,
+    skillGroupingHint,
     namedIn: namedInText(namedIn),
   };
 }

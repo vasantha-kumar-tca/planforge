@@ -106,9 +106,9 @@ describe('PlanningRunStore', () => {
     it('shows draft lines of the running stage, replaced by line', async () => {
       await loadLatestWith(decomposing());
 
-      sources.last().emitAgentText(agentText({ line: 0, text: 'Set' }));
-      sources.last().emitAgentText(agentText({ line: 1, text: 'Write API' }));
-      sources.last().emitAgentText(agentText({ line: 0, text: 'Set up CI' }));
+      sources.last().emitAgentText(agentText({ line: 1, text: 'Set' }));
+      sources.last().emitAgentText(agentText({ line: 2, text: 'Write API' }));
+      sources.last().emitAgentText(agentText({ line: 1, text: 'Set up CI' }));
 
       expect(store.draftLines()).toEqual(['Set up CI', 'Write API']);
     });
@@ -117,19 +117,19 @@ describe('PlanningRunStore', () => {
       await loadLatestWith(decomposing());
 
       sources.last().emitAgentText(agentText({ line: 1, text: 'old' }));
-      sources.last().emitAgentText(agentText({ attempt: 2, line: 0, text: 'new' }));
+      sources.last().emitAgentText(agentText({ attempt: 2, line: 1, text: 'new' }));
 
       expect(store.draftLines()).toEqual(['new']);
     });
 
     it('does not show text twice when the same lines come again after a reconnect', async () => {
       await loadLatestWith(decomposing());
-      sources.last().emitAgentText(agentText({ line: 0, text: 'A' }));
-      sources.last().emitAgentText(agentText({ line: 1, text: 'B' }));
+      sources.last().emitAgentText(agentText({ line: 1, text: 'A' }));
+      sources.last().emitAgentText(agentText({ line: 2, text: 'B' }));
 
       sources.last().emitError();
-      sources.last().emitAgentText(agentText({ line: 0, text: 'A' }));
-      sources.last().emitAgentText(agentText({ line: 1, text: 'B' }));
+      sources.last().emitAgentText(agentText({ line: 1, text: 'A' }));
+      sources.last().emitAgentText(agentText({ line: 2, text: 'B' }));
 
       expect(store.draftLines()).toEqual(['A', 'B']);
     });

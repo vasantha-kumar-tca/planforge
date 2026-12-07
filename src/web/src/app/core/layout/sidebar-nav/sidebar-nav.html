@@ -36,8 +36,9 @@
   </ul>
 </nav>
 
-@if (collapsible()) {
-  <div class="foot">
+<div class="foot">
+  <rm-theme-toggle [compact]="isRail()" />
+  @if (collapsible()) {
     <button
       class="collapse"
       type="button"
@@ -49,5 +50,5 @@
       <rm-icon [name]="collapseIcon()" />
       <span [class.visually-hidden]="isRail()">{{ collapseLabel() }}</span>
     </button>
-  </div>
-}
+  }
+</div>

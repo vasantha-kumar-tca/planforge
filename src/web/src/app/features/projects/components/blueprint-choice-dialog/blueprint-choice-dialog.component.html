@@ -1,0 +1,24 @@
+<rm-dialog
+  size="lg"
+  closeLabel="Close details"
+  [open]="open()"
+  [heading]="heading()"
+  (cancelRequested)="closed.emit()"
+>
+  @if (choice(); as choice) {
+    <rm-choice-details [choice]="choice" [swap]="swap()" />
+  }
+  @if (choice(); as choice) {
+    @if (!readOnly()) {
+      <rm-choice-details-footer
+        rmDialogFooter
+        [layer]="choice.layer"
+        [reviewed]="reviewed()"
+        [isSwapped]="swap() !== null"
+        [disabled]="disabled()"
+        (toggleReviewed)="toggleReviewed.emit(choice.layer)"
+        (swap)="swapRequested.emit(choice.layer)"
+      />
+    }
+  }
+</rm-dialog>

@@ -174,7 +174,7 @@ describe('BlueprintTabPageComponent', () => {
       expect(root(fixture).textContent).toContain('0 of 2 reviewed');
     });
 
-    it('opens the details of a technology in the panel and moves focus to its heading', async () => {
+    it('opens the details of a technology in a dialog and moves focus to its heading', async () => {
       const fixture = await openReview();
 
       await press(fixture, 'PostgreSQL');
@@ -213,14 +213,15 @@ describe('BlueprintTabPageComponent', () => {
       });
     });
 
-    it('closes the open panel with Escape on a wide screen and returns focus to its technology', async () => {
-      setViewport('column');
+    it('closes the open dialog with Escape and returns focus to its technology', async () => {
       const fixture = await openReview(
         blueprint([techChoice(), databaseChoice({ potentialGap: true })]),
       );
-      const panel = requireElement(root(fixture), 'rm-details-panel aside', HTMLElement);
+      await press(fixture, 'PostgreSQL');
 
-      panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      requireElement(root(fixture), 'rm-dialog dialog', HTMLDialogElement).dispatchEvent(
+        new Event('cancel', { cancelable: true }),
+      );
       await fixture.whenStable();
 
       expect(root(fixture).querySelector('rm-choice-details')).toBeNull();
@@ -229,15 +230,13 @@ describe('BlueprintTabPageComponent', () => {
       });
     });
 
-    it('opens the first gap by itself on a wide screen', async () => {
+    it('does not open the details dialog by itself on a wide screen', async () => {
       setViewport('column');
       const fixture = await openReview(
         blueprint([techChoice(), databaseChoice({ potentialGap: true })]),
       );
 
-      expect(requireElement(root(fixture), 'rm-choice-details h3', HTMLElement).textContent).toBe(
-        'Database',
-      );
+      expect(root(fixture).querySelector('rm-choice-details')).toBeNull();
     });
   });
 
@@ -331,11 +330,10 @@ describe('BlueprintTabPageComponent', () => {
       await press(fixture, 'Keep reviewing');
 
       expect(root(fixture).querySelector('rm-approve-open-items-dialog')).toBeNull();
-      expect(requireElement(root(fixture), 'rm-choice-details h3', HTMLElement).textContent).toBe(
-        'Hosting',
-      );
+      const heading = requireElement(root(fixture), 'rm-choice-details h3', HTMLElement);
+      expect(heading.textContent).toBe('Hosting');
       await vi.waitFor(() => {
-        expect(document.activeElement).toBe(technology(fixture, 'Hosting'));
+        expect(document.activeElement).toBe(heading);
       });
     });
 

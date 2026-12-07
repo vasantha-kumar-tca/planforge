@@ -14,7 +14,6 @@ import {
 import { RouterLink } from '@angular/router';
 import { ActionBar } from '../../../../shared/ui/action-bar/action-bar';
 import { Button } from '../../../../shared/ui/button/button';
-import { DetailsPanel } from '../../../../shared/ui/details-panel/details-panel';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { SkeletonRows } from '../../../../shared/ui/skeleton-rows/skeleton-rows';
@@ -22,10 +21,9 @@ import { SummaryLine } from '../../../../shared/ui/summary-line/summary-line';
 import { nextUniqueId } from '../../../../shared/ui/unique-id';
 import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
 import { ApproveOpenItemsDialogComponent } from '../../components/approve-open-items-dialog/approve-open-items-dialog.component';
+import { BlueprintChoiceDialogComponent } from '../../components/blueprint-choice-dialog/blueprint-choice-dialog.component';
 import { BlueprintSummaryComponent } from '../../components/blueprint-summary/blueprint-summary.component';
 import { BlueprintTableComponent } from '../../components/blueprint-table/blueprint-table.component';
-import { ChoiceDetailsFooterComponent } from '../../components/choice-details-footer/choice-details-footer.component';
-import { ChoiceDetailsComponent } from '../../components/choice-details/choice-details.component';
 import { PlanningRunPanelComponent } from '../../components/planning-run-panel/planning-run-panel.component';
 import { ReviewActionBarComponent } from '../../components/review-action-bar/review-action-bar.component';
 import { SwapFlowComponent } from '../../components/swap-flow/swap-flow.component';
@@ -58,12 +56,10 @@ const SKELETON_ROWS = 6;
   imports: [
     ActionBar,
     ApproveOpenItemsDialogComponent,
+    BlueprintChoiceDialogComponent,
     BlueprintSummaryComponent,
     BlueprintTableComponent,
     Button,
-    ChoiceDetailsComponent,
-    ChoiceDetailsFooterComponent,
-    DetailsPanel,
     EmptyState,
     ErrorState,
     PlanningRunPanelComponent,
@@ -113,7 +109,8 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
     const status = this.planning.run()?.status;
     return status === 'PlanReady' || status === 'Completed';
   });
-  protected readonly detailsPanelId = nextUniqueId('rm-details-panel');
+  /** The id the open row's button names in `aria-controls`, now the details dialog. */
+  protected readonly detailsDialogId = nextUniqueId('rm-blueprint-dialog');
   protected readonly busyLabel = computed(() =>
     this.planning.run()?.stage === 'ApplyingDecision' ? 'Applying…' : 'Approving…',
   );
@@ -150,7 +147,6 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
   private readonly applyingNote = viewChild<ElementRef<HTMLElement>>('applyingNote');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly table = viewChild(BlueprintTableComponent);
-  private readonly details = viewChild(ChoiceDetailsComponent);
   private readonly runPanel = viewChild(PlanningRunPanelComponent);
   private readonly reviewBar = viewChild(ReviewActionBarComponent);
   /** The user watched the run: it stays set through the loading of the blueprint that follows. */
@@ -179,9 +175,6 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
 
   protected selectLayer(layer: string): void {
     this.panel.select(layer);
-    this.afterRender(() => {
-      this.details()?.focusHeading();
-    });
   }
 
   protected closePanel(): void {
@@ -236,7 +229,6 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
       return;
     }
     this.panel.select(target.layer);
-    this.focusTechnology(target.layer);
   }
 
   protected cancelApproval(): void {

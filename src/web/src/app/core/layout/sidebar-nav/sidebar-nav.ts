@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { IconButton } from '../../../shared/ui/icon-button/icon-button';
 import { Icon, type IconName } from '../../../shared/ui/icon/icon';
+import { ThemeToggleComponent } from '../../theme/theme-toggle/theme-toggle.component';
 
 /** `full`: icons and labels. `rail`: icons with a short label under each. `drawer`: full, in the mobile menu. */
 export type SidebarVariant = 'full' | 'rail' | 'drawer';
@@ -27,7 +28,7 @@ const NAV_LINKS: readonly NavLink[] = [
  */
 @Component({
   selector: 'rm-sidebar-nav',
-  imports: [Icon, IconButton, RouterLink, RouterLinkActive],
+  imports: [Icon, IconButton, RouterLink, RouterLinkActive, ThemeToggleComponent],
   templateUrl: './sidebar-nav.html',
   styleUrl: './sidebar-nav.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

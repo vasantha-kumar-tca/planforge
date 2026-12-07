@@ -78,6 +78,7 @@ describe('commentary view', () => {
       expect(view).toEqual({
         state: 'ready',
         explanations: ['Anna Berg: Anna knows SQL.'],
+        skillGroupingHint: null,
         namedIn: 'Named in suggestion SG1.',
       });
     });
@@ -86,6 +87,25 @@ describe('commentary view', () => {
       expect(toTaskCommentary('T3', 'ready', readyCommentary()).explanations).toEqual([
         'Nobody has Angular.',
       ]);
+    });
+
+    it('surfaces the skill-grouping note of an unassigned task', () => {
+      const commentary = readyCommentary({
+        explanations: [
+          {
+            taskId: 'T3',
+            memberId: null,
+            memberName: null,
+            text: 'Nobody holds Angular.',
+            skillGroupingHint:
+              'Potential match based on skill grouping: 1 member holds a related skill.',
+          },
+        ],
+      });
+
+      expect(toTaskCommentary('T3', 'ready', commentary).skillGroupingHint).toBe(
+        'Potential match based on skill grouping: 1 member holds a related skill.',
+      );
     });
 
     it('has nothing to say about a task without an explanation', () => {

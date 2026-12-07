@@ -12,6 +12,7 @@ import { ToastHost } from '../../toast/toast-host';
 import { Icon } from '../../../shared/ui/icon/icon';
 import { DESKTOP_QUERY, MEDIUM_AND_UP_QUERY, matchesMedia } from '../../../shared/ui/media-query';
 import { nextUniqueId } from '../../../shared/ui/unique-id';
+import { ThemeToggleComponent } from '../../theme/theme-toggle/theme-toggle.component';
 import { SidebarNav, type SidebarVariant } from '../sidebar-nav/sidebar-nav';
 
 /**
@@ -24,7 +25,7 @@ import { SidebarNav, type SidebarVariant } from '../sidebar-nav/sidebar-nav';
  */
 @Component({
   selector: 'rm-app-shell',
-  imports: [Icon, RouterOutlet, SidebarNav, ToastHost],
+  imports: [Icon, RouterOutlet, SidebarNav, ThemeToggleComponent, ToastHost],
   templateUrl: './app-shell.html',
   styleUrl: './app-shell.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

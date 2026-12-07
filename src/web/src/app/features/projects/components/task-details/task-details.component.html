@@ -75,6 +75,9 @@
               <li>{{ line }}</li>
             }
           </ul>
+          @if (why.skillGroupingHint; as hint) {
+            <p class="grouping-hint"><rm-icon name="warning" />{{ hint }}</p>
+          }
           <p class="hint">Written by the Resource Matcher (AI).</p>
         }
       }
