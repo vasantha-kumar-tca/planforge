@@ -185,6 +185,55 @@ describe('PlanRisksStore', () => {
     expect(store.risks()?.reviewStatus).toBe('NotRequested');
   });
 
+  describe('the task lists open or closed', () => {
+    it('are all closed at first', async () => {
+      await loaded();
+
+      expect(store.openFindingIds().size).toBe(0);
+    });
+
+    it('opens a finding on the first toggle and closes it on the second', async () => {
+      await loaded();
+
+      store.toggleFinding('R4');
+      store.toggleFinding('R5');
+      expect([...store.openFindingIds()]).toEqual(['R4', 'R5']);
+      store.toggleFinding('R4');
+
+      expect([...store.openFindingIds()]).toEqual(['R5']);
+    });
+
+    it('does nothing before a plan is loaded', () => {
+      store.toggleFinding('R4');
+
+      expect(store.openFindingIds().size).toBe(0);
+    });
+
+    it('closes them all when a new plan version arrives', async () => {
+      await loaded();
+      store.toggleFinding('R4');
+
+      const reading = plan.loadLatest(PROJECT_ID);
+      http
+        .expectOne(LATEST_URL)
+        .flush(
+          planVersion({ versionId: 'next-version', risks: notRequestedRisks('next-version') }),
+        );
+      await reading;
+
+      expect(store.openFindingIds().size).toBe(0);
+    });
+
+    it('are forgotten on reset', async () => {
+      await loaded();
+      store.toggleFinding('R4');
+
+      store.reset();
+
+      expect(store.openFindingIds().size).toBe(0);
+    });
+  });
+
   describe('the region open or closed', () => {
     it('is open by default when there are findings', async () => {
       await loaded();

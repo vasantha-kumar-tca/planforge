@@ -132,6 +132,157 @@ describe('RiskFindingsListComponent', () => {
     expect(button(fixture, 'T2 Build the API')).toBeDefined();
   });
 
+  describe('the task disclosure', () => {
+    const TITLES = new Map([
+      ['T2', 'Build the API'],
+      ['T3', 'Design the dashboard'],
+    ]);
+
+    function toggle(fixture: ComponentFixture<unknown>, label: string): HTMLButtonElement {
+      return button(fixture, label);
+    }
+
+    function toggleTexts(fixture: ComponentFixture<unknown>): string[] {
+      return Array.from(root(fixture).querySelectorAll('button.toggle')).map((b) =>
+        b.textContent.trim(),
+      );
+    }
+
+    function listOf(
+      toggleButton: HTMLButtonElement,
+      fixture: ComponentFixture<unknown>,
+    ): HTMLElement {
+      const list = root(fixture).querySelector<HTMLElement>(
+        `#${toggleButton.getAttribute('aria-controls') ?? ''}`,
+      );
+      if (list === null) {
+        throw new Error('The toggle controls nothing.');
+      }
+      return list;
+    }
+
+    it('shows one header line and a closed list for a bus factor with several tasks', async () => {
+      const fixture = await render(notRequestedRisks(), { taskTitles: TITLES });
+      const toggleButton = toggle(fixture, '2 tasks');
+
+      expect(toggleButton.getAttribute('aria-expanded')).toBe('false');
+      expect(listOf(toggleButton, fixture).hidden).toBe(true);
+      expect(text(fixture)).toContain('React: only');
+    });
+
+    it('names each toggle after its finding, starting with the visible text', async () => {
+      const fixture = await render(notRequestedRisks());
+      const names = Array.from(root(fixture).querySelectorAll('button.toggle')).map((b) =>
+        b.getAttribute('aria-label'),
+      );
+
+      expect(names).toEqual([
+        '2 tasks needing React, only Ben Cole',
+        'Blocks 3 tasks after T1 Set up the database',
+      ]);
+    });
+
+    it('is a native button of type button, so Enter and Space toggle it and focus stays on it', async () => {
+      const fixture = await render(notRequestedRisks());
+      const toggleButton = toggle(fixture, '2 tasks');
+
+      expect(toggleButton.tagName).toBe('BUTTON');
+      expect(toggleButton.type).toBe('button');
+      toggleButton.focus();
+      toggleButton.click();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(toggleButton);
+    });
+
+    it('asks to toggle the finding when the toggle is pressed', async () => {
+      const fixture = await render(notRequestedRisks());
+      const toggled: string[] = [];
+      fixture.componentInstance.findingToggled.subscribe((id) => toggled.push(id));
+
+      toggle(fixture, '2 tasks').click();
+      toggle(fixture, 'Blocks 3 tasks').click();
+
+      expect(toggled).toEqual(['R4', 'R5']);
+    });
+
+    it('opens the list, one task button per line, when the finding is open', async () => {
+      const fixture = await render(notRequestedRisks(), { openFindingIds: new Set(['R4']) });
+      const toggleButton = toggle(fixture, '2 tasks');
+      const items = Array.from(listOf(toggleButton, fixture).querySelectorAll('li')).map((item) =>
+        item.textContent.trim(),
+      );
+
+      expect(toggleButton.getAttribute('aria-expanded')).toBe('true');
+      expect(listOf(toggleButton, fixture).hidden).toBe(false);
+      expect(listOf(toggleButton, fixture).getAttribute('role')).toBe('list');
+      expect(items).toEqual(['T1 Set up the database', 'T2 Build the API']);
+    });
+
+    it('puts the narrative before the task list', async () => {
+      const risks = notRequestedRisks();
+      const fixture = await render(
+        { ...risks, busFactor: [{ ...risks.busFactor[0], narrative: 'Ben holds it all.' }] },
+        { openFindingIds: new Set(['R4']) },
+      );
+      const finding = toggle(fixture, '2 tasks').closest('.finding');
+      const order = Array.from(finding?.children ?? []).map(
+        (child) => child.className || child.tagName,
+      );
+
+      expect(order).toEqual(['line', 'narrative', 'task-list']);
+    });
+
+    it('shows a bus factor of one task inline, with no toggle', async () => {
+      const risks = notRequestedRisks();
+      const fixture = await render({
+        ...risks,
+        busFactor: [{ ...risks.busFactor[0], tasks: [risks.busFactor[0].tasks[0]] }],
+      });
+
+      expect(button(fixture, 'T1 Set up the database')).toBeDefined();
+      expect(toggleTexts(fixture)).toEqual(['Blocks 3 tasks']);
+      expect(text(fixture)).not.toContain('1 task');
+    });
+
+    it('lists the dependants of a bottleneck with their titles under "Blocks 3 tasks"', async () => {
+      const fixture = await render(notRequestedRisks(), {
+        taskTitles: TITLES,
+        openFindingIds: new Set(['R5']),
+      });
+      const items = Array.from(
+        listOf(toggle(fixture, 'Blocks 3 tasks'), fixture).querySelectorAll('li'),
+      ).map((item) => item.textContent.trim());
+
+      expect(items).toEqual(['T2 Build the API', 'T3 Design the dashboard', 'T4']);
+    });
+
+    it('shows a bottleneck of one dependant inline with "Blocks 1 task" and no toggle', async () => {
+      const risks = notRequestedRisks();
+      const fixture = await render(
+        {
+          ...risks,
+          bottlenecks: [{ ...risks.bottlenecks[0], dependantCount: 1, dependantTaskIds: ['T2'] }],
+        },
+        { taskTitles: TITLES },
+      );
+
+      expect(text(fixture)).toContain('Blocks 1 task');
+      expect(button(fixture, 'T2 Build the API')).toBeDefined();
+      expect(toggleTexts(fixture)).toEqual(['2 tasks']);
+    });
+
+    it('asks for a task from the open list', async () => {
+      const fixture = await render(notRequestedRisks(), { openFindingIds: new Set(['R4']) });
+      const tasks: string[] = [];
+      fixture.componentInstance.taskRequested.subscribe((id) => tasks.push(id));
+
+      button(fixture, 'T2 Build the API').click();
+
+      expect(tasks).toEqual(['T2']);
+    });
+  });
+
   it('shows a bottleneck with how many tasks it blocks and why', async () => {
     const fixture = await render(notRequestedRisks());
 

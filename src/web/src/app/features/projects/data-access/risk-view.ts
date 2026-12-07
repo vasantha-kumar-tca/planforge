@@ -1,4 +1,5 @@
 import { formatCount } from '../../../shared/format/format-count';
+import { FORMER_MEMBER_NAME } from '../../../shared/format/former-member-name';
 import { type UnassignedReason } from '../models/plan.model';
 import {
   type BottleneckFinding,
@@ -30,6 +31,21 @@ export interface RiskTaskView {
   readonly label: string;
 }
 
+/** The tasks a finding hides behind one toggle: "13 tasks" or "Blocks 13 tasks". */
+export interface TaskDisclosureView {
+  readonly findingId: string;
+  readonly toggleText: string;
+  /** What a screen reader says: starts with `toggleText`, then names the finding, so toggles differ. */
+  readonly accessibleName: string;
+  readonly tasks: readonly RiskTaskView[];
+}
+
+/** A task ID to its title, for findings that carry IDs only. */
+export type RiskTaskTitles = ReadonlyMap<string, string>;
+
+/** Fewer tasks than this show inline, with no toggle. */
+const MIN_TASKS_FOR_DISCLOSURE = 2;
+
 export interface UnassignableRowView {
   readonly findingId: string;
   readonly task: RiskTaskView;
@@ -59,15 +75,22 @@ export interface BusFactorRowView {
   /** "React: only". */
   readonly skillText: string;
   readonly person: RiskPersonView;
+  /** Shown inline when there is no disclosure (one task). */
   readonly tasks: readonly RiskTaskView[];
+  /** Null for fewer than two tasks. */
+  readonly disclosure: TaskDisclosureView | null;
   readonly narrative: string | null;
 }
 
 export interface BottleneckRowView {
   readonly findingId: string;
   readonly task: RiskTaskView;
-  /** "Blocks 3 tasks". */
+  /** "Blocks 3 tasks"; "Blocks 1 task" when there is no toggle. */
   readonly blocksText: string;
+  /** The tasks that wait for this one, shown inline when there is no disclosure. */
+  readonly dependants: readonly RiskTaskView[];
+  /** Null for fewer than two dependants; its toggle reads `blocksText`. */
+  readonly disclosure: TaskDisclosureView | null;
   /** The cause is a sentence around the people: `{causePrefix}{people}{causeSuffix}`. */
   readonly causePrefix: string;
   readonly people: readonly RiskPersonView[];
@@ -143,12 +166,27 @@ function toOverloadedRow(finding: OverloadedFinding): OverloadedRowView {
   };
 }
 
+function disclosureOf(
+  findingId: string,
+  toggleText: string,
+  accessibleName: string,
+  tasks: readonly RiskTaskView[],
+): TaskDisclosureView | null {
+  return tasks.length < MIN_TASKS_FOR_DISCLOSURE
+    ? null
+    : { findingId, toggleText, accessibleName, tasks };
+}
+
 function toBusFactorRow(finding: BusFactorFinding): BusFactorRowView {
+  const tasks = finding.tasks.map((task) => taskOf(task.taskId, task.taskTitle));
+  const toggleText = formatCount(tasks.length, 'task', 'tasks');
+  const accessibleName = `${toggleText} needing ${finding.skillName}, only ${finding.memberName ?? FORMER_MEMBER_NAME}`;
   return {
     findingId: finding.findingId,
     skillText: `${finding.skillName}: only`,
     person: personOf(finding.memberId, finding.memberName),
-    tasks: finding.tasks.map((task) => taskOf(task.taskId, task.taskTitle)),
+    tasks,
+    disclosure: disclosureOf(finding.findingId, toggleText, accessibleName, tasks),
     narrative: finding.narrative,
   };
 }
@@ -157,12 +195,22 @@ function peopleOf(members: readonly RiskMemberRef[]): RiskPersonView[] {
   return members.map((member) => personOf(member.memberId, member.memberName));
 }
 
-function toBottleneckRow(finding: BottleneckFinding): BottleneckRowView {
+function toBottleneckRow(finding: BottleneckFinding, titles: RiskTaskTitles): BottleneckRowView {
   const single = finding.cause === 'SingleQualifiedMember';
+  // The API sends dependant IDs only; a task the plan no longer has shows its ID alone.
+  const dependants = finding.dependantTaskIds.map((taskId) => {
+    const title = titles.get(taskId);
+    return title === undefined ? { taskId, label: taskId } : taskOf(taskId, title);
+  });
+  const task = taskOf(finding.taskId, finding.taskTitle);
+  const blocksText = `Blocks ${formatCount(dependants.length, 'task', 'tasks')}`;
+  const accessibleName = `${blocksText} after ${task.label}`;
   return {
     findingId: finding.findingId,
-    task: taskOf(finding.taskId, finding.taskTitle),
-    blocksText: `Blocks ${formatCount(finding.dependantCount, 'task', 'tasks')}`,
+    task,
+    blocksText,
+    dependants,
+    disclosure: disclosureOf(finding.findingId, blocksText, accessibleName, dependants),
     causePrefix: single ? 'Only ' : '',
     people: peopleOf(finding.members),
     causeSuffix: single
@@ -175,11 +223,11 @@ function toBottleneckRow(finding: BottleneckFinding): BottleneckRowView {
 }
 
 /** The four groups of the version's findings, worded for the region, in the API's order. */
-export function toRiskRows(risks: PlanRisks): RiskRowsView {
+export function toRiskRows(risks: PlanRisks, taskTitles: RiskTaskTitles): RiskRowsView {
   return {
     unassignable: risks.unassignable.map(toUnassignableRow),
     overloaded: risks.overloaded.map(toOverloadedRow),
     busFactor: risks.busFactor.map(toBusFactorRow),
-    bottlenecks: risks.bottlenecks.map(toBottleneckRow),
+    bottlenecks: risks.bottlenecks.map((finding) => toBottleneckRow(finding, taskTitles)),
   };
 }

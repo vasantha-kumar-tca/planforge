@@ -16,6 +16,7 @@ import {
 import { PlanStore } from './plan.store';
 
 const MAX_LATEST_PLAN_READS = 1;
+const NO_FINDINGS: ReadonlySet<string> = new Set();
 
 /** The request for the explanations of one version: the answer, or why there is none. */
 interface RisksRequest {
@@ -39,6 +40,11 @@ export class PlanRisksStore {
   private readonly request = signal<RisksRequest | null>(null);
   /** The choice the user made per project, kept for the session: open by default only when there are findings. */
   private readonly choiceByProjectId = signal<ReadonlyMap<string, boolean>>(new Map());
+  /** The findings whose task list the user opened, for one plan version only. */
+  private readonly opened = signal<{
+    readonly versionId: string;
+    readonly findingIds: ReadonlySet<string>;
+  } | null>(null);
   /** Counts the requests; only the latest answer is used. */
   private latestRead = 0;
   /** Versions found gone since the last answer; one re-read of the latest plan is allowed. */
@@ -83,6 +89,17 @@ export class PlanRisksStore {
           summary.bottleneckCount;
   });
 
+  /**
+   * The findings whose task list is open. A finding ID names a finding of one version, so a new
+   * version starts with every list closed.
+   */
+  readonly openFindingIds = computed<ReadonlySet<string>>(() => {
+    const opened = this.opened();
+    return opened !== null && opened.versionId === this.plan.plan()?.versionId
+      ? opened.findingIds
+      : NO_FINDINGS;
+  });
+
   /** Asks for the explanations of the version on screen, unless it has them or was already asked. */
   async requestForVersionOnScreen(projectId: string): Promise<void> {
     const plan = this.plan.plan();
@@ -114,11 +131,25 @@ export class PlanRisksStore {
     this.choiceByProjectId.update((choices) => new Map(choices).set(projectId, open));
   }
 
+  /** Opens the task list of a finding, or closes it when it is open. */
+  toggleFinding(findingId: string): void {
+    const versionId = this.plan.plan()?.versionId;
+    if (versionId === undefined) {
+      return;
+    }
+    const findingIds = new Set(this.openFindingIds());
+    if (!findingIds.delete(findingId)) {
+      findingIds.add(findingId);
+    }
+    this.opened.set({ versionId, findingIds });
+  }
+
   /** The run left Plan ready: forget the request and any answer still on its way. */
   reset(): void {
     this.latestRead++;
     this.versionsGone = 0;
     this.request.set(null);
+    this.opened.set(null);
   }
 
   private async fetch(projectId: string, versionId: string): Promise<void> {

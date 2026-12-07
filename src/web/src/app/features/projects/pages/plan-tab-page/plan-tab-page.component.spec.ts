@@ -997,6 +997,53 @@ describe('PlanTabPageComponent', () => {
       expect(document.activeElement?.id).toBe(`member-${MEMBER_ANNA}`);
     });
 
+    describe('the task lists of bus factor and bottleneck findings', () => {
+      function toggleOf(fixture: ComponentFixture<unknown>, label: string): HTMLButtonElement {
+        const found = Array.from(
+          root(fixture).querySelectorAll<HTMLButtonElement>('rm-risk-findings-list button.toggle'),
+        ).find((candidate) => candidate.textContent.includes(label));
+        if (found === undefined) {
+          throw new Error(`No toggle "${label}".`);
+        }
+        return found;
+      }
+
+      it('opens the bottleneck list with the titles of the plan tasks', async () => {
+        const fixture = await openWithRisks();
+        http.expectOne(RISK_REVIEW_URL);
+
+        toggleOf(fixture, 'Blocks 3 tasks').click();
+        await fixture.whenStable();
+
+        const list = requireElement(
+          root(fixture),
+          '#' + (toggleOf(fixture, 'Blocks 3 tasks').getAttribute('aria-controls') ?? ''),
+          HTMLElement,
+        );
+        expect(toggleOf(fixture, 'Blocks 3 tasks').getAttribute('aria-expanded')).toBe('true');
+        expect(list.hidden).toBe(false);
+        expect(list.querySelectorAll('li')).toHaveLength(3);
+        expect(list.textContent).toContain('T2 ');
+      });
+
+      it('closes the lists again when a new plan version arrives', async () => {
+        const fixture = await openWithRisks();
+        http.expectOne(RISK_REVIEW_URL);
+        toggleOf(fixture, '2 tasks').click();
+        await fixture.whenStable();
+        expect(toggleOf(fixture, '2 tasks').getAttribute('aria-expanded')).toBe('true');
+
+        const loading = plan.loadLatest(PROJECT_ID);
+        http
+          .expectOne(LATEST_PLAN_URL)
+          .flush(planVersion({ versionId: 'next-version', risks: readyRisks('next-version') }));
+        await loading;
+        await fixture.whenStable();
+
+        expect(toggleOf(fixture, '2 tasks').getAttribute('aria-expanded')).toBe('false');
+      });
+    });
+
     it('opens the task of a finding in the node dialog', async () => {
       const fixture = await openWithRisks(readyRisks());
 

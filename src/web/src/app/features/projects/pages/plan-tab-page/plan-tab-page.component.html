@@ -82,10 +82,13 @@
         [filtersOn]="plan.isFiltered()"
         [expanded]="risksExpanded()"
         [reloading]="plan.reloading()"
+        [openFindingIds]="risks.openFindingIds()"
+        [taskTitles]="riskTaskTitles()"
         (taskRequested)="riskFlow.showTask($event)"
         (memberRequested)="riskFlow.showMember($event)"
         (retryRequested)="riskFlow.retry(projectId())"
         (expandedChange)="risks.setExpanded(projectId(), $event)"
+        (findingToggled)="risks.toggleFinding($event)"
         (openRequested)="openRisksSheet()"
       />
     }
@@ -284,10 +287,13 @@
           [filtersOn]="plan.isFiltered()"
           [expanded]="true"
           [reloading]="plan.reloading()"
+          [openFindingIds]="risks.openFindingIds()"
+          [taskTitles]="riskTaskTitles()"
           (taskRequested)="riskFlow.showTask($event)"
           (memberRequested)="riskFlow.showMember($event)"
           (retryRequested)="riskFlow.retry(projectId())"
           (expandedChange)="risks.setExpanded(projectId(), $event)"
+          (findingToggled)="risks.toggleFinding($event)"
           (openRequested)="openRisksSheet()"
         />
       }

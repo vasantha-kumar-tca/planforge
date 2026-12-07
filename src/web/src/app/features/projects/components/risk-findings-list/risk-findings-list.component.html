@@ -14,6 +14,35 @@
   </button>
 </ng-template>
 
+<ng-template #toggle let-disclosure>
+  <button
+    type="button"
+    class="disclosure toggle"
+    [attr.aria-expanded]="openFindingIds().has(disclosure.findingId)"
+    [attr.aria-controls]="bodyId + '-tasks-' + disclosure.findingId"
+    [attr.aria-label]="disclosure.accessibleName"
+    (click)="findingToggled.emit(disclosure.findingId)"
+  >
+    <rm-icon [name]="openFindingIds().has(disclosure.findingId) ? 'chevron' : 'chevron-right'" />
+    {{ disclosure.toggleText }}
+  </button>
+</ng-template>
+
+<ng-template #taskList let-disclosure>
+  <ul
+    class="task-list"
+    role="list"
+    [id]="bodyId + '-tasks-' + disclosure.findingId"
+    [hidden]="!openFindingIds().has(disclosure.findingId)"
+  >
+    @for (task of disclosure.tasks; track task.taskId) {
+      <li>
+        <ng-container *ngTemplateOutlet="taskLink; context: { $implicit: task }" />
+      </li>
+    }
+  </ul>
+</ng-template>
+
 <ng-template #narrative let-text>
   @if (text) {
     <p class="narrative">{{ text }}</p>
@@ -148,11 +177,18 @@
               <p class="line">
                 <span>{{ row.skillText }}</span>
                 <ng-container *ngTemplateOutlet="person; context: { $implicit: row.person }" />
-                @for (task of row.tasks; track task.taskId) {
-                  <ng-container *ngTemplateOutlet="taskLink; context: { $implicit: task }" />
+                @if (row.disclosure; as disclosure) {
+                  <ng-container *ngTemplateOutlet="toggle; context: { $implicit: disclosure }" />
+                } @else {
+                  @for (task of row.tasks; track task.taskId) {
+                    <ng-container *ngTemplateOutlet="taskLink; context: { $implicit: task }" />
+                  }
                 }
               </p>
               <ng-container *ngTemplateOutlet="narrative; context: { $implicit: row.narrative }" />
+              @if (row.disclosure; as disclosure) {
+                <ng-container *ngTemplateOutlet="taskList; context: { $implicit: disclosure }" />
+              }
             </div>
           } @empty {
             <p class="muted">None in this version.</p>
@@ -167,7 +203,14 @@
             <div class="finding">
               <p class="line">
                 <ng-container *ngTemplateOutlet="taskLink; context: { $implicit: row.task }" />
-                <span>{{ row.blocksText }}</span>
+                @if (row.disclosure; as disclosure) {
+                  <ng-container *ngTemplateOutlet="toggle; context: { $implicit: disclosure }" />
+                } @else {
+                  <span>{{ row.blocksText }}</span>
+                  @for (task of row.dependants; track task.taskId) {
+                    <ng-container *ngTemplateOutlet="taskLink; context: { $implicit: task }" />
+                  }
+                }
               </p>
               <p class="line">
                 @if (row.causePrefix) {
@@ -179,6 +222,9 @@
                 <span>{{ row.causeSuffix }}</span>
               </p>
               <ng-container *ngTemplateOutlet="narrative; context: { $implicit: row.narrative }" />
+              @if (row.disclosure; as disclosure) {
+                <ng-container *ngTemplateOutlet="taskList; context: { $implicit: disclosure }" />
+              }
             </div>
           } @empty {
             <p class="muted">None in this version.</p>

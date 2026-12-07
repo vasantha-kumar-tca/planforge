@@ -13,7 +13,11 @@ import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { Icon } from '../../../../shared/ui/icon/icon';
 import { nextUniqueId } from '../../../../shared/ui/unique-id';
 import { FORMER_MEMBER_NAME } from '../../../../shared/format/former-member-name';
-import { NO_RECOMMENDATION_TEXT, toRiskRows } from '../../data-access/risk-view';
+import {
+  NO_RECOMMENDATION_TEXT,
+  type RiskTaskTitles,
+  toRiskRows,
+} from '../../data-access/risk-view';
 import {
   type PlanRisks,
   type RisksUnavailableReason,
@@ -49,12 +53,17 @@ export class RiskFindingsListComponent {
   readonly expanded = input(true);
   /** A new plan version is being read. */
   readonly reloading = input(false);
+  /** The findings whose task list is open. */
+  readonly openFindingIds = input<ReadonlySet<string>>(new Set());
+  /** Task titles by ID, for the dependants of a bottleneck, which the API names by ID only. */
+  readonly taskTitles = input<RiskTaskTitles>(new Map());
 
   readonly taskRequested = output<string>();
   readonly memberRequested = output<string>();
   readonly retryRequested = output();
   readonly expandedChange = output<boolean>();
   readonly openRequested = output();
+  readonly findingToggled = output<string>();
 
   protected readonly headingId = nextUniqueId('rm-risks-heading');
   protected readonly bodyId = nextUniqueId('rm-risks-body');
@@ -68,7 +77,7 @@ export class RiskFindingsListComponent {
   private readonly rowButton = viewChild<ElementRef<HTMLButtonElement>>('rowButton');
   private readonly sheetSection = viewChild<ElementRef<HTMLElement>>('sheetSection');
 
-  protected readonly rows = computed(() => toRiskRows(this.risks()));
+  protected readonly rows = computed(() => toRiskRows(this.risks(), this.taskTitles()));
   protected readonly total = computed(() => {
     const summary = this.risks().summary;
     return (

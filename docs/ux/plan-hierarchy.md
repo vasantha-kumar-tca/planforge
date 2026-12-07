@@ -1487,9 +1487,29 @@ Wide, 1440 px, explanations ready:
 |   ⚠ Overloaded people (h4)                                                                 |
 |   [Asha Rao] 250 of 256 h · 97.7 %  ⚠ Overloaded                                           |
 |   ⚠ Bus factor (h4)                                                                        |
-|   React: only [Ben Ortiz] · [T2 Job form] [T5 Upload] [T9 Slots]                           |
+|   React: only [Ben Ortiz] · [> 3 tasks]                                                    |
+|      Ben holds every React task; losing him stops the front end.                           |
+|   Python: only [Mei Lin] · [v 13 tasks]                                                    |
+|      [T1 Define the scene graph]                                                           |
+|      [T2 Parse uploaded glTF]                                                              |
+|      [T3 ...] (one task per line)                                                          |
+|      Mei Lin is the only Python holder for the whole 3D path.                              |
+|   Docs: only [Ana Diaz] · [T8 Write the API guide]      <- one task: inline, no toggle     |
 |   ⚠ Bottlenecks (h4)                                                                       |
 |   None in this version.                                                                    |
+```
+
+**Bus factor and bottleneck finding, closed and open** (wide). One header line, then the
+narrative, then the disclosed list:
+
+```
+Closed   Python: only [Mei Lin] · [> 13 tasks]
+            Narrative text in muted colour.
+Open     Python: only [Mei Lin] · [v 13 tasks]
+            Narrative text in muted colour.
+            [T1 Define the scene graph]
+            [T2 Parse uploaded glTF]
+            ... one task button per line, in `tasks[]` order
 ```
 
 390 px:
@@ -1511,8 +1531,8 @@ member", then the kind ("Hire"), then the narrative.
 |---|---|---|
 | Unassignable | task button "`taskId` `taskTitle`"; "`skillName`, level `minimumProficiency`"; reason text from `unassignedReason` (same copy as the tree) | `recommendation` as the text "Hire" or "Upskill" (chosen by the reviewer, checked by C#). For Upskill: member button `nearestMember.memberName` + "has `skillName` `currentProficiency` and `freeHours` h free". When `recommendation` is null: neutral muted text "No recommendation yet" (shown with the "Explanation coming…" or unavailable notice states of D6.5). Pin reasons: "Change the pin to assign it." and no kind, no "No recommendation yet" |
 | Overloaded | member button `memberName`; "`assignedHours` of `availableHours` h · `utilisationPercent` %" | icon + the word "Overloaded" |
-| Bus factor | "`skillName`: only" + member button; one task button per `tasks[]` | - |
-| Bottleneck | task button; "Blocks `dependantCount` tasks"; cause: "Only {name} can do it" (`SingleQualifiedMember`) or "{name} is overloaded" (`OverloadedAssignee`), names from `members[]` | - |
+| Bus factor | Header line: "`skillName`: only" + member button + task disclosure (D6.3a). The task list holds one task button per `tasks[]` | - |
+| Bottleneck | task button; task disclosure "Blocks `dependantCount` tasks" (D6.3a), listing `dependantTaskIds[]`; cause: "Only {name} can do it" (`SingleQualifiedMember`) or "{name} is overloaded" (`OverloadedAssignee`), names from `members[]` | - |
 
 - Every row ends with its `narrative` in `--color-text-muted` when there is one.
 - A null `memberName` shows "Former member" (the app-wide `FORMER_MEMBER_NAME`) as text, not a button.
@@ -1527,6 +1547,40 @@ member", then the kind ("Hire"), then the narrative.
 
 No new tokens.
 
+### D6.3a Task disclosure (bus factor and bottleneck)
+
+A finding that lists several tasks keeps one header line and hides the tasks until asked.
+Unassignable and Overloaded rows are unchanged.
+
+- **Control**: a native `<button type="button">` with `aria-expanded` and `aria-controls` naming
+  the list. It reuses the chevron, classes and tokens of the `.disclosure` button in
+  `allocation-commentary` (`chevron-right` closed, `chevron` open). Native
+  `<details>/<summary>` (as in `agent-draft`) is not used here: a `<summary>` cannot sit on the
+  same line as the member button, and buttons inside it are invalid.
+- **Label**: bus factor "{n} tasks"; bottleneck "Blocks {n} tasks" (n = `tasks.length` or
+  `dependantCount`). Singular: "1 task", "Blocks 1 task". The count is part of the button's
+  accessible name; the chevron is decorative.
+- **Target**: at least 24 px high, on the header line, after the member button.
+- **Closed by default.** The list element stays in the page (`hidden` while closed) so
+  `aria-controls` always resolves. Open: a `<ul role="list">`, one `<li>` per task, each a task
+  button "`taskId` `taskTitle`", placed after the narrative so the explanation stays next to the
+  header line.
+- **Exactly 1 task**: no toggle. The task button shows inline on the header line (the bottleneck
+  keeps the text "Blocks 1 task").
+- **Keyboard**: Enter or Space toggles. Focus stays on the toggle; nothing moves into the list.
+  Tab then enters the open list in reading order. Closed list buttons are not in the tab order.
+- **Persistence**: the open set is kept in `PlanRisksStore` by `findingId`, so it survives the
+  region collapsing and the mobile sheet closing, for the page session. A new plan version
+  clears it (all lists closed again): a finding ID names a finding of one version, and a fresh
+  version is a fresh scan.
+- **Deep links**: no reveal is needed. The task dialog and `?item` open independently of the
+  list. The task button that opened the dialog was visible, so its list is open, and focus
+  returns to it as in D6.4.
+- **Bottleneck titles (contract note)**: `BottleneckRiskResponse` carries `dependantTaskIds`
+  only, no titles. The page resolves each ID to its title from the plan tasks already in
+  `PlanVersionResponse` (display lookup; C# already decided the dependants) and passes
+  `{taskId, taskTitle}` down. An ID with no match shows the ID alone. No contract change.
+
 ### D6.4 Buttons, keyboard and focus
 
 All buttons in the region are quiet link-style `<button>`s, at least 24 px high, with no
@@ -1538,7 +1592,8 @@ underline (V2.4). The focus ring is always visible.
   focus returns to the button that opened it.
 - **Member button**: if the layout is Charts, it switches to Breakdown. It then scrolls the People
   table row into view and focuses it (`id="member-{memberId}"`, `tabindex="-1"`).
-- **Tab order**: disclosure button → the buttons in each row, in reading order → Try again.
+- **Tab order**: disclosure button → the buttons in each row, in reading order (the task
+  toggle after the member button; list tasks only while open) → Try again.
 
 ### D6.5 States
 
@@ -1557,9 +1612,10 @@ underline (V2.4). The focus ring is always visible.
   "{n} {label}" items, with the icon only when n > 0.
 - `risk-findings-list` (dumb).
   - Inputs: `risks`, `viewState` (`loading | ready | unavailable`), `unavailableReason`,
-    `filtersOn`, `expanded`, `layout` (`region | row | sheet`).
+    `filtersOn`, `expanded`, `layout` (`region | row | sheet`), `openFindingIds` (`ReadonlySet<string>`
+    of `findingId`), `taskTitles` (task ID to `taskTitle` for the bottleneck list).
   - Outputs: `taskRequested(taskId)`, `memberRequested(memberId)`, `retryRequested`,
-    `expandedChange`, `openRequested`.
+    `expandedChange`, `openRequested`, `findingToggled(findingId)`.
 - `PlanRisksStore` (`data-access/plan-risks.store.ts`) works like `PlanCommentaryStore`. It sends
   one POST per version id when `reviewStatus` is NotRequested, maps the 503 `code`, and offers
   retry. A filter change never sends a request.
@@ -1570,5 +1626,10 @@ underline (V2.4). The focus ring is always visible.
 - [ ] Every value comes from a `risks` field; there are no thresholds in the UI.
 - [ ] Each kind has an icon and a text label; Hire and Upskill are text; "No recommendation yet" is text, not colour.
 - [ ] Task and member buttons work by keyboard, and focus returns after the dialog closes.
+- [ ] Bus factor and bottleneck findings with 2 or more tasks show one header line and a closed task list; the toggle is a `<button>` with `aria-expanded` and `aria-controls`, labelled "{n} tasks" / "Blocks {n} tasks".
+- [ ] Opening the toggle lists one task button per line; Enter and Space toggle it and focus stays on it.
+- [ ] A finding with exactly 1 task has no toggle and shows the task inline.
+- [ ] The open set is kept per `findingId` for the page session and cleared on a new plan version.
+- [ ] Bottleneck dependants show "`taskId` `taskTitle`" from the plan's tasks, or the ID alone when none matches.
 - [ ] All six D6.5 states are built; Try again is absent for NotConfigured.
 - [ ] Targets are at least 24 px and nothing is hover-only.

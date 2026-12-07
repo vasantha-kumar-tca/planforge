@@ -156,6 +156,10 @@ export class PlanTabPageComponent implements ProjectTabPage {
     this.commentary.isSuggestionsExpanded(this.projectId()),
   );
   protected readonly risksExpanded = computed(() => this.risks.isExpanded(this.projectId()));
+  /** The titles of the plan's tasks: a bottleneck names its dependants by ID only. */
+  protected readonly riskTaskTitles = computed<ReadonlyMap<string, string>>(
+    () => new Map([...this.plan.tasksById()].map(([taskId, task]) => [taskId, task.title])),
+  );
   /** The Why of the open task. */
   protected readonly taskCommentary = this.selected.taskCommentary;
   /** Below 600px the suggestions are one row that opens a sheet. */
