@@ -9,7 +9,7 @@ using ReqMapper.Domain.Results;
 namespace ReqMapper.Api.Endpoints.Plans;
 
 /// <summary>
-/// The plan routes of a project: read its newest or a given plan version, change one task's estimate, pin or unpin a task, or
+/// The plan routes of a project: list its versions, compare two, restore an earlier one as a new version, read its newest or a given plan version, change one task's estimate, pin or unpin a task, or
 /// apply a matcher suggestion (each makes a new version), ask for the matcher's commentary or the risk reviewer's review of a version, and watch the draft text it writes meanwhile. The two
 /// reads and the three edits take the optional filter query values
 /// (<c>q</c>, <c>assignee</c>, <c>layer</c>, <c>status</c>) and answer through it; the commentary is never filtered. No rules live here.
@@ -26,16 +26,50 @@ internal static class PlanVersionEndpoints
         RouteGroupBuilder group = app.MapGroup($"{ProjectEndpoints.ProjectsRoute}/{{projectId:guid}}/{VersionsSegment}")
             .WithTags("Plans");
 
+        group.MapGet("/", ListVersionsAsync).WithName("ListPlanVersions");
+        group.MapGet("/compare", CompareVersionsAsync).WithName("ComparePlanVersions");
         group.MapGet("/latest", GetLatestVersionAsync).WithName("GetLatestPlanVersion");
         group.MapGet("/{versionId:guid}", GetVersionAsync).WithName("GetPlanVersion");
         group.MapPost("/{versionId:guid}/estimate-changes", ChangeEstimateAsync).WithName("ChangeTaskEstimate");
         group.MapPost("/{versionId:guid}/pin-changes", ChangePinAsync).WithName("ChangeTaskPin");
         group.MapPost("/{versionId:guid}/suggestions/{suggestionId}/apply", ApplySuggestionAsync).WithName("ApplyAllocationSuggestion");
+        group.MapPost("/{versionId:guid}/restore", RestoreVersionAsync).WithName("RestorePlanVersion");
         group.MapPost("/{versionId:guid}/commentary", ReviewAsync).WithName("ReviewPlanVersion");
         group.MapPost("/{versionId:guid}/risk-review", ReviewRisksAsync).WithName("ReviewPlanRisks");
         group.MapGet("/{versionId:guid}/commentary/events", WatchCommentaryTextAsync).WithName("WatchPlanCommentaryText");
 
         return app;
+    }
+
+    private static async Task<Results<Ok<PlanVersionListResponse>, ProblemHttpResult>> ListVersionsAsync(
+        Guid projectId, ListPlanVersionsHandler handler, CancellationToken cancellationToken)
+    {
+        Result<PlanVersionListResponse> result = await handler.HandleAsync(new ListPlanVersionsQuery(projectId), cancellationToken);
+
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Errors.ToProblem();
+    }
+
+    private static async Task<Results<Ok<PlanVersionComparisonResponse>, ProblemHttpResult>> CompareVersionsAsync(
+        Guid projectId, Guid? from, Guid? to, ComparePlanVersionsHandler handler, CancellationToken cancellationToken)
+    {
+        Result<PlanVersionComparisonResponse> result = await handler.HandleAsync(
+            new ComparePlanVersionsQuery(projectId, from ?? Guid.Empty, to ?? Guid.Empty), cancellationToken);
+
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Errors.ToProblem();
+    }
+
+    private static async Task<Results<Created<PlanVersionResponse>, ProblemHttpResult>> RestoreVersionAsync(
+        Guid projectId,
+        Guid versionId,
+        RestorePlanVersionRequest request,
+        [AsParameters] PlanFilterRequest filter,
+        RestorePlanVersionHandler handler,
+        CancellationToken cancellationToken)
+    {
+        Result<PlanVersionResponse> result = await handler.HandleAsync(
+            new RestorePlanVersionCommand(projectId, versionId, request.CurrentVersionId ?? Guid.Empty, filter), cancellationToken);
+
+        return ToCreated(projectId, result);
     }
 
     private static async Task<Results<Ok<PlanVersionResponse>, ProblemHttpResult>> GetLatestVersionAsync(

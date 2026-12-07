@@ -24,6 +24,7 @@ const NAMES: readonly IconName[] = [
   'sun',
   'moon',
   'monitor',
+  'history',
 ];
 
 describe('Icon', () => {

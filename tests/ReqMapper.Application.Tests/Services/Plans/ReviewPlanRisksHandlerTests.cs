@@ -37,7 +37,7 @@ public sealed class ReviewPlanRisksHandlerTests
         _aliases.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
         GivenFindings(_findings);
         PlanRiskFinder finder = PlanRiskFinderBuilder.Create(_analyzer);
-        _handler = new ReviewPlanRisksHandler(_plans, _reviewer, finder, new PlanVersionPresenter(_members, _aliases, finder));
+        _handler = new ReviewPlanRisksHandler(_plans, _reviewer, finder, new PlanVersionPresenter(_members, _aliases, _plans, finder));
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class ReviewPlanRisksHandlerTests
         RiskPolicy changed = new(50m, 2);
         IPlanRiskAnalyzer analyzerAfterChange = PlanRiskFinderBuilder.AnalyzerFinding(_findings);
         PlanRiskFinder finderAfterChange = PlanRiskFinderBuilder.Create(analyzerAfterChange, changed);
-        var presenter = new PlanVersionPresenter(_members, _aliases, finderAfterChange);
+        var presenter = new PlanVersionPresenter(_members, _aliases, _plans, finderAfterChange);
 
         PlanRisksResponse response = await presenter.ViewRisksAsync(
             _stored with { Content = storedContent.ShouldNotBeNull(), RiskReview = _review }, TestContext.Current.CancellationToken);

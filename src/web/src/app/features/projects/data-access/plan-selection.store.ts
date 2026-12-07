@@ -36,9 +36,18 @@ export class PlanSelectionStore {
   /** The "Why" of the open task; null when no task is open. */
   readonly taskCommentary = computed<TaskCommentaryView | null>(() => {
     const selection = this.selection();
-    return selection?.kind === 'task'
-      ? toTaskCommentary(selection.key, this.commentary.viewState(), this.commentary.commentary())
-      : null;
+    if (selection?.kind !== 'task') {
+      return null;
+    }
+    // An older version has no request: its explanations are the stored ones, or none.
+    if (this.plan.isReadOnly() && this.commentary.commentary() === null) {
+      return { state: 'currentOnly', explanations: [], skillGroupingHint: null, namedIn: null };
+    }
+    return toTaskCommentary(
+      selection.key,
+      this.commentary.viewState(),
+      this.commentary.commentary(),
+    );
   });
 
   /** The task row for a task id, as the dialog shows it. */

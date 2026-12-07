@@ -80,7 +80,9 @@ describe('AppShell', () => {
       const host = requireElement(root, 'rm-toast-host', HTMLElement);
 
       expect(getComputedStyle(host).position).toBe('fixed');
-      expect(getComputedStyle(requireElement(root, 'main', HTMLElement)).position).not.toBe('fixed');
+      expect(getComputedStyle(requireElement(root, 'main', HTMLElement)).position).not.toBe(
+        'fixed',
+      );
     });
 
     it('shows the toast the service is given, outside main', async () => {

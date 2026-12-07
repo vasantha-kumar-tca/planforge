@@ -64,6 +64,9 @@ public static class DependencyInjection
 
         services.AddScoped<GetLatestPlanVersionHandler>();
         services.AddScoped<GetPlanVersionHandler>();
+        services.AddScoped<ListPlanVersionsHandler>();
+        services.AddScoped<ComparePlanVersionsHandler>();
+        services.AddScoped<RestorePlanVersionHandler>();
         services.AddScoped<ChangeTaskEstimateHandler>();
         services.AddScoped<ChangeTaskPinHandler>();
         services.AddScoped<ApplyAllocationSuggestionHandler>();

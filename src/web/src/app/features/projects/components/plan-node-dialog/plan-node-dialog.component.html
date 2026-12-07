@@ -64,7 +64,10 @@
     </div>
   }
 
-  @if (openTask(); as task) {
+  @if (openTask() && readOnly()) {
+    <p rmDialogAbove class="read-only-note">{{ readOnlyNote() }}</p>
+  }
+  @if (!readOnly() && openTask(); as task) {
     <button
       rmDialogFooter
       rmButton
@@ -77,7 +80,7 @@
       Edit estimate
     </button>
   }
-  @if (openTask(); as task) {
+  @if (!readOnly() && openTask(); as task) {
     <rm-pin-control
       rmDialogFooter
       [pinned]="task.task.pinned"

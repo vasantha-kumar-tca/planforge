@@ -15,6 +15,7 @@ import { Button } from '../../../../shared/ui/button/button';
 import { Dialog } from '../../../../shared/ui/dialog/dialog';
 import { type TaskCommentaryView } from '../../data-access/commentary-view';
 import { type EstimateChangeRequest } from '../../models/plan.model';
+import { readOnlyNoteMessage } from '../../data-access/plan-version-messages';
 import { dialogTitleOf, type PlanSelection } from '../../data-access/plan-selection';
 import { EpicDetailsComponent } from '../epic-details/epic-details.component';
 import { PinControlComponent } from '../pin-control/pin-control.component';
@@ -55,6 +56,8 @@ export class PlanNodeDialogComponent {
   readonly commentary = input<TaskCommentaryView | null>(null);
   readonly editing = input(false);
   readonly saving = input(false);
+  /** An older version is on screen: no Edit estimate and no pin; a note says why. */
+  readonly readOnly = input(false);
   readonly fieldError = input<string | null>(null);
   readonly maxTaskHours = input.required<number>();
   /** The task being unpinned. */
@@ -82,6 +85,7 @@ export class PlanNodeDialogComponent {
     const selection = this.selection();
     return selection?.kind === 'task' ? selection : null;
   });
+  protected readonly readOnlyNote = computed(() => readOnlyNoteMessage(this.versionNumber()));
   protected readonly unavailable = computed(() => this.busy() || this.saving());
   protected readonly goneText = computed(
     () => `${this.itemId()} is not in plan version ${String(this.versionNumber())}.`,

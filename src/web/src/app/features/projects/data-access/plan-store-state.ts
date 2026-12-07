@@ -38,6 +38,8 @@ export interface PlanState {
   /** The message in the pin dialog. */
   readonly pinError: string | null;
   readonly applyError: ApplyError | null;
+  /** The version asked for in the address is not in this project. */
+  readonly versionMissing: boolean;
 }
 
 export const INITIAL_PLAN_STATE: PlanState = {
@@ -53,6 +55,7 @@ export const INITIAL_PLAN_STATE: PlanState = {
   pinningTaskId: null,
   pinError: null,
   applyError: null,
+  versionMissing: false,
 };
 
 /** The state of a write that is not running: nothing saving, applying or pinned in flight. */

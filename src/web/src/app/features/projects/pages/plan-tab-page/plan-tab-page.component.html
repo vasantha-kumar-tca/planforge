@@ -11,6 +11,21 @@
             [showing]="plan.isFiltered() ? plan.showing() : null"
             [reloading]="plan.reloading()"
           />
+          <div class="version-row">
+            <span class="version-label">{{ versionFlow.versionLabel() }}</span>
+            <span class="version-tag">{{ versionFlow.stateTag() }}</span>
+            <button
+              data-versions-button
+              rmButton
+              type="button"
+              variant="quiet"
+              size="compact"
+              (click)="versionFlow.openList(projectId())"
+            >
+              <rm-icon name="history" />
+              Versions
+            </button>
+          </div>
         }
       } @else if (view() === 'run' && planning.run()?.status === 'Running') {
         <rm-summary-line>Building the plan…</rm-summary-line>
@@ -72,6 +87,18 @@
     </div>
   }
 
+  @if (plan.isReadOnly() && !plan.versionMissing()) {
+    @if (plan.plan(); as older) {
+      <rm-read-only-version-banner
+        [number]="older.number"
+        [latestNumber]="versionFlow.latestNumber()"
+        [canRestore]="true"
+        (backRequested)="versionFlow.backToCurrent()"
+        (restoreRequested)="versionFlow.openBannerRestore(projectId())"
+      />
+    }
+  }
+
   @if (showsCommentary()) {
     @if (risks.risks(); as found) {
       <rm-risk-findings-list
@@ -92,6 +119,12 @@
         (openRequested)="openRisksSheet()"
       />
     }
+    @if (versionFlow.explanationsMissing()) {
+      <p class="note">{{ versionFlow.explanationsNote }}</p>
+    }
+  }
+
+  @if (showsCommentary() && !plan.isReadOnly()) {
     <rm-allocation-commentary
       [layout]="isMediumOrWider() ? 'region' : 'row'"
       [viewState]="commentary.viewState()"
@@ -105,11 +138,11 @@
       [filtersOn]="plan.isFiltered()"
       [expanded]="suggestionsExpanded()"
       [rejectedExpanded]="commentary.rejectedExpanded()"
-      (applyRequested)="applySuggestion($event)"
-      (retryRequested)="retryCommentary()"
+      (applyRequested)="suggestionsFlow.apply($event)"
+      (retryRequested)="suggestionsFlow.retry(projectId())"
       (expandedChange)="commentary.setSuggestionsExpanded(projectId(), $event)"
       (rejectedExpandedChange)="commentary.setRejectedExpanded($event)"
-      (openRequested)="openSuggestionsSheet()"
+      (openRequested)="suggestionsFlow.openSheet()"
     />
   }
 
@@ -165,7 +198,15 @@
         />
       }
       @case ('plan') {
-        @if (plan.plan(); as version) {
+        @if (plan.versionMissing()) {
+          <rm-error-state
+            [headingLevel]="3"
+            [heading]="versionFlow.missingHeading"
+            [message]="versionFlow.missingMessage"
+            [retryLabel]="versionFlow.backLabel"
+            (retry)="versionFlow.backToCurrent()"
+          />
+        } @else if (plan.plan(); as version) {
           @if (hasNoTasks()) {
             <rm-empty-state
               heading="This plan has no tasks."
@@ -192,14 +233,15 @@
             <rm-plan-charts
               [charts]="version.charts"
               [busy]="plan.reloading()"
-              [tableViews]="plan.chartTableViews()"
-              (tableViewChanged)="plan.showChartAsTable($event.chart, $event.on)"
+              [tableViews]="chartViews.tableViews()"
+              (tableViewChanged)="chartViews.show($event.chart, $event.on)"
             />
           } @else {
             <rm-plan-tree
               [rows]="tree.rows()"
               describedBy="plan-summary"
               [saving]="plan.saving()"
+              [readOnly]="plan.isReadOnly()"
               (toggled)="tree.toggle($event)"
               (detailsRequested)="nodeFlow.open($event)"
               (editStarted)="nodeFlow.openForEdit($event)"
@@ -215,7 +257,7 @@
     }
   </div>
 
-  @if (view() === 'plan' && layout() === 'breakdown') {
+  @if (view() === 'plan' && layout() === 'breakdown' && !plan.versionMissing()) {
     @if (plan.plan(); as version) {
       <rm-plan-node-dialog
         [open]="nodeFlow.isOpen()"
@@ -226,6 +268,7 @@
         [commentary]="taskCommentary()"
         [editing]="nodeFlow.editing()"
         [saving]="plan.saving()"
+        [readOnly]="plan.isReadOnly()"
         [fieldError]="plan.fieldError()"
         [maxTaskHours]="version.policy.maxTaskHours"
         [unpinning]="pinFlow.unpinningTaskId() !== null"
@@ -242,12 +285,12 @@
     }
   }
 
-  @if (showsCommentary() && !isMediumOrWider()) {
+  @if (showsCommentary() && !plan.isReadOnly() && !isMediumOrWider()) {
     <rm-details-panel
       rmViewPanel
       heading="Suggestions"
-      [open]="suggestionsSheetOpen()"
-      (closed)="suggestionsSheetOpen.set(false)"
+      [open]="suggestionsFlow.sheetOpen()"
+      (closed)="suggestionsFlow.closeSheet()"
     >
       <rm-allocation-commentary
         layout="sheet"
@@ -262,11 +305,11 @@
         [filtersOn]="plan.isFiltered()"
         [expanded]="suggestionsExpanded()"
         [rejectedExpanded]="commentary.rejectedExpanded()"
-        (applyRequested)="applySuggestion($event)"
-        (retryRequested)="retryCommentary()"
+        (applyRequested)="suggestionsFlow.apply($event)"
+        (retryRequested)="suggestionsFlow.retry(projectId())"
         (expandedChange)="commentary.setSuggestionsExpanded(projectId(), $event)"
         (rejectedExpandedChange)="commentary.setRejectedExpanded($event)"
-        (openRequested)="openSuggestionsSheet()"
+        (openRequested)="suggestionsFlow.openSheet()"
       />
     </rm-details-panel>
   }
@@ -313,7 +356,58 @@
     }
   }
 
-  @if (view() === 'plan') {
+  <rm-plan-versions-dialog
+    [open]="versionFlow.isListOpen()"
+    [versions]="versions.versions()"
+    [viewingVersionId]="versionFlow.versionId()"
+    [viewState]="
+      versions.listStatus() === 'failed'
+        ? 'failed'
+        : versions.listStatus() === 'loaded'
+          ? 'ready'
+          : 'loading'
+    "
+    [restoreState]="versions.restoreStatus()"
+    [restoreError]="versions.restoreError()"
+    [restoreStale]="versions.isStale()"
+    (compareRequested)="versionFlow.compare(projectId(), $event)"
+    (viewRequested)="versionFlow.viewFromList($event)"
+    (restoreRequested)="versionFlow.restore(projectId(), $event)"
+    (retryRequested)="versionFlow.reloadList(projectId())"
+    (closed)="versionFlow.closeList()"
+  />
+
+  <rm-plan-version-comparison
+    [open]="versionFlow.isCompareOpen()"
+    [state]="
+      versions.compareStatus() === 'ready'
+        ? 'ready'
+        : versions.compareStatus() === 'failed'
+          ? 'failed'
+          : 'loading'
+    "
+    [comparison]="versions.comparison()"
+    [error]="versions.compareError()"
+    (retryRequested)="versions.retryCompare()"
+    (closed)="versionFlow.closeCompare()"
+  />
+
+  <rm-confirm-dialog
+    [open]="versionFlow.isBannerRestoreOpen()"
+    [heading]="versionFlow.restoreHeading()"
+    [message]="versionFlow.restoreText()"
+    confirmLabel="Restore"
+    busyLabel="Restoring…"
+    confirmVariant="primary"
+    [busy]="versions.restoreStatus() === 'busy'"
+    [error]="versions.restoreError()"
+    [errorActionLabel]="versions.isStale() ? 'Reload' : null"
+    (confirmed)="versionFlow.restore(projectId(), plan.plan()?.versionId ?? '')"
+    (errorActionRequested)="versionFlow.reloadList(projectId())"
+    (cancelled)="versionFlow.closeBannerRestore()"
+  />
+
+  @if (view() === 'plan' && !plan.isReadOnly()) {
     <rm-action-bar rmViewActions label="Plan actions">
       <button
         rmButton

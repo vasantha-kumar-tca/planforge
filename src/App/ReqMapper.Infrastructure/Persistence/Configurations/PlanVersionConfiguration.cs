@@ -32,6 +32,13 @@ internal sealed class PlanVersionConfiguration : IEntityTypeConfiguration<PlanVe
 
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
 
+    // The version ID is stored as a plain GUID: the JSON serializer cannot rebuild the ID type, which validates its value.
+    private static string ToJson(RestoredFrom? restored) =>
+        JsonSerializer.Serialize(restored is null ? null : new RestoredFromJson(restored.VersionId.Value, restored.Number), _json);
+
+    private static RestoredFrom? ToRestoredFrom(RestoredFromJson? stored) =>
+        stored is null ? null : new RestoredFrom(new PlanVersionId(stored.VersionId), stored.Number);
+
     public void Configure(EntityTypeBuilder<PlanVersion> builder)
     {
         // Backstop for the Domain rule: numbers start at 1.
@@ -90,6 +97,13 @@ internal sealed class PlanVersionConfiguration : IEntityTypeConfiguration<PlanVe
                     changes => changes == null ? null : changes.ToList()))
             .HasColumnType("jsonb");
 
+        // The earlier version a restore copied; empty for every other kind of version. Like BasedOnVersionId it is not a foreign key.
+        builder.Property(version => version.RestoredFrom)
+            .HasConversion(
+                restored => ToJson(restored),
+                json => ToRestoredFrom(JsonSerializer.Deserialize<RestoredFromJson>(json, _json)))
+            .HasColumnType("jsonb");
+
         builder.Property(version => version.AppliedSuggestionId).HasMaxLength(AppliedSuggestionIdMaxLength);
 
         builder.Property<string>(ContentColumn).HasColumnType("jsonb").IsRequired();
@@ -97,3 +111,6 @@ internal sealed class PlanVersionConfiguration : IEntityTypeConfiguration<PlanVe
         builder.Property<string?>(RiskReviewColumn).HasColumnType("jsonb");
     }
 }
+
+/// <summary>How <see cref="RestoredFrom"/> is written to its <c>jsonb</c> column.</summary>
+internal sealed record RestoredFromJson(Guid VersionId, int Number);

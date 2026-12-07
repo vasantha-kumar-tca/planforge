@@ -67,7 +67,8 @@ export class PlanRisksStore {
     if (risks === null) {
       return 'loading';
     }
-    if (risks.reviewStatus === 'Ready') {
+    // An older version shows its findings as they are: explanations are written for the current one.
+    if (risks.reviewStatus === 'Ready' || this.plan.isReadOnly()) {
       return 'ready';
     }
     return request?.versionId === risks.versionId && request.status === 'unavailable'
@@ -100,11 +101,12 @@ export class PlanRisksStore {
       : NO_FINDINGS;
   });
 
-  /** Asks for the explanations of the version on screen, unless it has them or was already asked. */
+  /** Asks for the explanations of the version on screen, unless it has them, was already asked, or is an older version (no model request is sent for those). */
   async requestForVersionOnScreen(projectId: string): Promise<void> {
     const plan = this.plan.plan();
     if (
       plan === null ||
+      !plan.isCurrent ||
       plan.risks.reviewStatus === 'Ready' ||
       this.request()?.versionId === plan.versionId
     ) {

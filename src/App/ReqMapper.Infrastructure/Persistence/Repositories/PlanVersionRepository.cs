@@ -27,6 +27,40 @@ public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVer
     public Task<StoredPlanVersion?> FindAsync(ProjectId projectId, PlanVersionId versionId, CancellationToken cancellationToken) =>
         FirstAsync(context.PlanVersions.Where(version => version.ProjectId == projectId && version.Id == versionId), cancellationToken);
 
+    public async Task<IReadOnlyList<PlanVersionHistoryEntry>> ListAsync(ProjectId projectId, CancellationToken cancellationToken)
+    {
+        List<HistoryRow> rows = await HistoryQuery(projectId).ToListAsync(cancellationToken);
+
+        return [.. rows.Select(row => new PlanVersionHistoryEntry(
+            row.Id, row.Number, row.CreatedAt, row.BasedOnVersionId, row.RestoredFrom, row.EstimateChange, row.PinChanges?.Count ?? 0, row.AppliedSuggestionId))];
+    }
+
+    /// <summary>Selects only the history columns, so the plan's Content, Commentary and RiskReview are never read for the list.</summary>
+    internal IQueryable<HistoryRow> HistoryQuery(ProjectId projectId) =>
+        context.PlanVersions
+            .AsNoTracking()
+            .Where(version => version.ProjectId == projectId)
+            .OrderByDescending(version => version.Number)
+            .Select(version => new HistoryRow(
+                version.Id,
+                version.Number,
+                version.CreatedAt,
+                version.BasedOnVersionId,
+                version.RestoredFrom,
+                version.EstimateChange,
+                version.PinChanges,
+                version.AppliedSuggestionId));
+
+    internal sealed record HistoryRow(
+        PlanVersionId Id,
+        int Number,
+        DateTimeOffset CreatedAt,
+        PlanVersionId? BasedOnVersionId,
+        RestoredFrom? RestoredFrom,
+        EstimateChange? EstimateChange,
+        IReadOnlyList<PinChange>? PinChanges,
+        string? AppliedSuggestionId);
+
     public async Task<int> NextNumberAsync(ProjectId projectId, CancellationToken cancellationToken)
     {
         int? highest = await context.PlanVersions

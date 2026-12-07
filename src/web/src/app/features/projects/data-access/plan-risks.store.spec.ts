@@ -255,4 +255,14 @@ describe('PlanRisksStore', () => {
       expect(store.isExpanded(PROJECT_ID)).toBe(false);
     });
   });
+
+  it('sends no review request for an older version', async () => {
+    const loading = plan.loadLatest(PROJECT_ID);
+    http.expectOne(LATEST_URL).flush(planVersion({ isCurrent: false, risks: notRequestedRisks() }));
+    await loading;
+
+    await store.requestForVersionOnScreen(PROJECT_ID);
+
+    http.expectNone(REVIEW_URL);
+  });
 });

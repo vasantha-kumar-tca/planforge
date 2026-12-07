@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output, viewChild } from '@angular/core';
 import { Icon } from '../../../../shared/ui/icon/icon';
+import { EXPLANATIONS_FOR_CURRENT_ONLY_MESSAGE } from '../../data-access/plan-version-messages';
 import { type TaskCommentaryView } from '../../data-access/commentary-view';
 import { type TaskRowView } from '../../data-access/task-row-view';
 import { EstimateEditorComponent } from '../estimate-editor/estimate-editor.component';
@@ -17,6 +18,8 @@ import { EstimateEditorComponent } from '../estimate-editor/estimate-editor.comp
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TaskDetailsComponent {
+  protected readonly currentOnlyText = EXPLANATIONS_FOR_CURRENT_ONLY_MESSAGE;
+
   readonly task = input.required<TaskRowView>();
   /** The "Why" of this task, from the commentary; null while the page has none to give. */
   readonly commentary = input<TaskCommentaryView | null>(null);

@@ -6,7 +6,6 @@ import {
   effect,
   inject,
   input,
-  signal,
   untracked,
   viewChild,
   viewChildren,
@@ -15,8 +14,10 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ActionBar } from '../../../../shared/ui/action-bar/action-bar';
 import { Button } from '../../../../shared/ui/button/button';
+import { Icon } from '../../../../shared/ui/icon/icon';
 import { DetailsPanel } from '../../../../shared/ui/details-panel/details-panel';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
+import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { SkeletonRows } from '../../../../shared/ui/skeleton-rows/skeleton-rows';
 import { SummaryLine } from '../../../../shared/ui/summary-line/summary-line';
@@ -32,6 +33,9 @@ import { PlanTreeComponent } from '../../components/plan-tree/plan-tree.componen
 import { PlanNodeDialogComponent } from '../../components/plan-node-dialog/plan-node-dialog.component';
 import { PlanningRunPanelComponent } from '../../components/planning-run-panel/planning-run-panel.component';
 import { PeopleTableComponent } from '../../components/people-table/people-table.component';
+import { PlanVersionComparisonComponent } from '../../components/plan-version-comparison/plan-version-comparison.component';
+import { PlanVersionsDialogComponent } from '../../components/plan-versions-dialog/plan-versions-dialog.component';
+import { ReadOnlyVersionBannerComponent } from '../../components/read-only-version-banner/read-only-version-banner.component';
 import { PlanSummaryComponent } from '../../components/plan-summary/plan-summary.component';
 import {
   CHARTS_LOADING_LABEL,
@@ -40,6 +44,8 @@ import {
   PLAN_MISSING_HEADING,
   PLAN_MISSING_MESSAGE,
 } from '../../data-access/plan-messages';
+import { PlanVersionsStore } from '../../data-access/plan-versions.store';
+import { PlanChartViewsStore } from '../../data-access/plan-chart-views.store';
 import { PlanSelectionStore } from '../../data-access/plan-selection.store';
 import { filterQueryOf, writeFilterToUrl } from '../../data-access/plan-filter-query';
 import { PlanTreeStore } from '../../data-access/plan-tree.store';
@@ -56,6 +62,8 @@ import { PlanNodeDialogFlow } from './plan-node-dialog-flow';
 import { PlanPageFocus } from './plan-page-focus';
 import { PlanPinFlow } from './plan-pin-flow';
 import { PlanRisksFlow } from './plan-risks-flow';
+import { PlanSuggestionsFlow } from './plan-suggestions-flow';
+import { PlanVersionsFlow } from './plan-versions-flow';
 
 const SKELETON_ROWS = 6;
 
@@ -71,9 +79,11 @@ const SKELETON_ROWS = 6;
     ActionBar,
     AllocationCommentaryComponent,
     Button,
+    ConfirmDialog,
     DetailsPanel,
     EmptyState,
     ErrorState,
+    Icon,
     PeopleTableComponent,
     PinMemberDialogComponent,
     PlanChartsComponent,
@@ -81,7 +91,10 @@ const SKELETON_ROWS = 6;
     PlanNodeDialogComponent,
     PlanSummaryComponent,
     PlanTreeComponent,
+    PlanVersionComparisonComponent,
+    PlanVersionsDialogComponent,
     PlanningRunPanelComponent,
+    ReadOnlyVersionBannerComponent,
     RiskFindingsListComponent,
     RouterLink,
     SegmentedControl,
@@ -91,7 +104,14 @@ const SKELETON_ROWS = 6;
   ],
   templateUrl: './plan-tab-page.component.html',
   styleUrl: './plan-tab-page.component.scss',
-  providers: [PlanPageFocus, PlanPinFlow, PlanNodeDialogFlow, PlanRisksFlow],
+  providers: [
+    PlanPageFocus,
+    PlanPinFlow,
+    PlanNodeDialogFlow,
+    PlanRisksFlow,
+    PlanSuggestionsFlow,
+    PlanVersionsFlow,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlanTabPageComponent implements ProjectTabPage {
@@ -104,6 +124,10 @@ export class PlanTabPageComponent implements ProjectTabPage {
   protected readonly plan = inject(PlanStore);
   protected readonly commentary = inject(PlanCommentaryStore);
   protected readonly risks = inject(PlanRisksStore);
+  protected readonly chartViews = inject(PlanChartViewsStore);
+  protected readonly versions = inject(PlanVersionsStore);
+  protected readonly versionFlow = inject(PlanVersionsFlow);
+  protected readonly suggestionsFlow = inject(PlanSuggestionsFlow);
   protected readonly pinFlow = inject(PlanPinFlow);
   protected readonly nodeFlow = inject(PlanNodeDialogFlow);
   protected readonly riskFlow = inject(PlanRisksFlow);
@@ -162,9 +186,9 @@ export class PlanTabPageComponent implements ProjectTabPage {
   );
   /** The Why of the open task. */
   protected readonly taskCommentary = this.selected.taskCommentary;
-  /** Below 600px the suggestions are one row that opens a sheet. */
-  protected readonly suggestionsSheetOpen = signal(false);
-  protected readonly showsCommentary = computed(() => this.view() === 'plan' && !this.hasNoTasks());
+  protected readonly showsCommentary = computed(
+    () => this.view() === 'plan' && !this.hasNoTasks() && !this.plan.versionMissing(),
+  );
   protected readonly offersProjects = computed(
     () => this.plan.alert()?.backToProjects === true || this.planning.projectGone(),
   );
@@ -200,6 +224,7 @@ export class PlanTabPageComponent implements ProjectTabPage {
       });
     });
     this.nodeFlow.watchAddress();
+    this.versionFlow.watchAddress(this.view, this.projectId);
     // Once per version, like the commentary: the findings are already on screen, this asks for their explanations.
     effect(() => {
       if (this.showsCommentary() && this.plan.plan() !== null) {
@@ -227,7 +252,7 @@ export class PlanTabPageComponent implements ProjectTabPage {
     if (this.planning.loadStatus() === 'failed') {
       void this.planning.loadLatest(this.projectId());
     } else {
-      void this.plan.loadLatest(this.projectId());
+      void this.versionFlow.reload(this.projectId());
     }
   }
 
@@ -267,30 +292,9 @@ export class PlanTabPageComponent implements ProjectTabPage {
     });
   }
 
-  protected async applySuggestion(suggestionId: string): Promise<void> {
-    this.planning.dismissError();
-    const taskIds = this.commentary
-      .suggestionViews()
-      .find((view) => view.id === suggestionId)?.taskIds;
-    const outcome = await this.plan.applySuggestion(suggestionId, taskIds ?? []);
-    this.focus.afterWrite(outcome, () => {
-      this.focus.commentary();
-    });
-  }
-
-  protected openSuggestionsSheet(): void {
-    this.riskFlow.closeSheet();
-    this.suggestionsSheetOpen.set(true);
-  }
-
   protected openRisksSheet(): void {
-    this.suggestionsSheetOpen.set(false);
+    this.suggestionsFlow.closeSheet();
     this.riskFlow.openSheet();
-  }
-
-  protected retryCommentary(): Promise<void> {
-    this.focus.beforeCommentaryRetry();
-    return this.commentary.retry(this.projectId());
   }
 
   protected async applyFilters(query: PlanFilterQuery): Promise<void> {

@@ -22,7 +22,8 @@ public sealed class PlanVersion
         PlanVersionId? basedOnVersionId,
         EstimateChange? estimateChange,
         IReadOnlyList<PinChange>? pinChanges,
-        string? appliedSuggestionId)
+        string? appliedSuggestionId,
+        RestoredFrom? restoredFrom = null)
     {
         Id = id;
         OwnerId = ownerId;
@@ -34,6 +35,7 @@ public sealed class PlanVersion
         EstimateChange = estimateChange;
         PinChanges = pinChanges;
         AppliedSuggestionId = appliedSuggestionId;
+        RestoredFrom = restoredFrom;
     }
 
     // EF Core cannot bind the constructor's value objects to columns, so it needs this constructor and then
@@ -72,6 +74,13 @@ public sealed class PlanVersion
     /// <summary>The ID of the matcher suggestion (<c>SG1</c>) whose pins made this version, if one did.</summary>
     public string? AppliedSuggestionId { get; }
 
+    /// <summary>The earlier version this one is a copy of, when a restore made it; <see langword="null"/> otherwise.</summary>
+    public RestoredFrom? RestoredFrom { get; }
+
+    /// <summary>What made this version. Worked out from the history fields, so it is never stored.</summary>
+    public PlanVersionOrigin Origin =>
+        PlanVersionOriginRule.Of(RestoredFrom, AppliedSuggestionId, PinChanges is not null, EstimateChange is not null);
+
     /// <summary>The version the run proposed. <paramref name="number"/> is the project's next free number.</summary>
     public static PlanVersion CreateFirst(
         UserId ownerId, ProjectId projectId, PlanningRunId runId, int number, DateTimeOffset now)
@@ -106,5 +115,26 @@ public sealed class PlanVersion
         }
 
         return new PlanVersion(PlanVersionId.New(), OwnerId, ProjectId, RunId, Number + 1, now, Id, null, [.. changes], suggestionId);
+    }
+
+    /// <summary>
+    /// The version that follows this one when the user restores the earlier <paramref name="source"/>: it takes the
+    /// place of the current plan and remembers where its content came from. Neither version is changed.
+    /// </summary>
+    public PlanVersion CreateRestoredFrom(PlanVersion source, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (source.ProjectId != ProjectId || source.OwnerId != OwnerId)
+        {
+            throw new ArgumentException("A version can only be restored from the same project and owner.", nameof(source));
+        }
+
+        if (source.Id == Id)
+        {
+            throw new ArgumentException("The current version cannot be restored onto itself.", nameof(source));
+        }
+
+        return new PlanVersion(
+            PlanVersionId.New(), OwnerId, ProjectId, RunId, Number + 1, now, Id, null, null, null, new RestoredFrom(source.Id, source.Number));
     }
 }

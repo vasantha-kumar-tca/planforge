@@ -1,0 +1,16 @@
+<section class="banner" aria-label="Older version">
+  <rm-icon name="history" />
+  <p class="text" tabindex="-1" data-banner-text>
+    You are viewing version {{ number() }} of {{ latestNumber() }}. It is read-only.
+  </p>
+  <div class="actions">
+    <button rmButton type="button" variant="secondary" (click)="backRequested.emit()">
+      {{ backLabel }}
+    </button>
+    @if (canRestore()) {
+      <button rmButton type="button" variant="quiet" (click)="restoreRequested.emit()">
+        Restore this version
+      </button>
+    }
+  </div>
+</section>

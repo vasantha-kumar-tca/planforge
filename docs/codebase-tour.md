@@ -147,7 +147,7 @@ evidence. Read the domain first, then the use cases, then the worker and the end
 - [PlanningRunEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Planning/PlanningRunEndpoints.cs): the routes that start a run, read a run, its evidence and its blueprint, decide the blueprint, retry a run and watch it live.
 - [PlanningRunPanel](../src/web/src/app/features/projects/components/planning-run-panel/planning-run-panel.component.ts): shows a run's status and live progress.
 - [BlueprintTabPage](../src/web/src/app/features/projects/pages/blueprint-tab-page/blueprint-tab-page.component.ts): where the user approves or overrides the proposed technology blueprint.
-- [PlanVersion.cs](../src/App/ReqMapper.Domain/Planning/PlanVersion.cs): one numbered plan version; each estimate edit creates the next one.
+- [PlanVersion.cs](../src/App/ReqMapper.Domain/Planning/PlanVersion.cs): one numbered plan version; each estimate edit, pin change, applied suggestion or restore creates the next one.
 - [EstimateChange.cs](../src/App/ReqMapper.Domain/Planning/EstimateChange.cs): the change from one task estimate to another that a version records.
 - [ChangeTaskEstimateHandler.cs](../src/App/ReqMapper.Application/Services/Plans/ChangeTaskEstimateHandler.cs): validates an estimate edit, recomputes the allocation with `IPlanAllocator` and saves the next version.
 - [PlanFilterRequestValidator.cs](../src/App/ReqMapper.Application/Services/Plans/PlanFilterRequestValidator.cs): checks the plan filter values from the request before any view is built.
@@ -156,11 +156,14 @@ evidence. Read the domain first, then the use cases, then the worker and the end
 - [PlanVersionPresenter.cs](../src/App/ReqMapper.Application/Helpers/Plans/PlanVersionPresenter.cs): builds the plan response, with member names and utilisation computed here.
 - [IPlanVersionRepository.cs](../src/App/ReqMapper.Application.Contracts/Repositories/Plans/IPlanVersionRepository.cs): the persistence port for plan versions.
 - [PlanVersionRepository.cs](../src/App/ReqMapper.Infrastructure/Persistence/Repositories/PlanVersionRepository.cs): saves versions to PostgreSQL; a duplicate number is reported as a conflict, not an error.
-- [PlanVersionEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Plans/PlanVersionEndpoints.cs): the routes that read a plan version, post an estimate change, pin a task, apply a matcher suggestion and request matcher commentary.
+- [PlanVersionEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Plans/PlanVersionEndpoints.cs): the routes that read, list, compare and restore plan versions, post an estimate change, pin a task, apply a matcher suggestion and request matcher commentary.
 - [ReviewPlanVersionHandler.cs](../src/App/ReqMapper.Application/Services/Plans/ReviewPlanVersionHandler.cs): runs the Resource Matcher review for one plan version through `IAllocationReviewer` (ADR 0039).
 - [ChangeTaskPinHandler.cs](../src/App/ReqMapper.Application/Services/Plans/ChangeTaskPinHandler.cs): validates a pin change and saves it as the next plan version.
 - [ApplyAllocationSuggestionHandler.cs](../src/App/ReqMapper.Application/Services/Plans/ApplyAllocationSuggestionHandler.cs): applies one accepted matcher suggestion, only when the user asks for it, as a new plan version.
 - [NextPlanVersionWriter.cs](../src/App/ReqMapper.Application/Helpers/Plans/NextPlanVersionWriter.cs): numbers and saves the next plan version for every change that creates one.
+- [ListPlanVersionsHandler.cs](../src/App/ReqMapper.Application/Services/Plans/ListPlanVersionsHandler.cs): lists the versions of a project, newest first, with where each came from (ADR 0043).
+- [PlanVersionComparer.cs](../src/App/ReqMapper.Application/Helpers/Plans/PlanVersionComparer.cs) and [ComparePlanVersionsHandler.cs](../src/App/ReqMapper.Application/Services/Plans/ComparePlanVersionsHandler.cs): compute in C# what changed between two versions: tasks, hours per person, risks added and removed.
+- [RestorePlanVersionHandler.cs](../src/App/ReqMapper.Application/Services/Plans/RestorePlanVersionHandler.cs): restores an older version as a new, frozen copy; nothing is re-allocated and no version is deleted.
 - [ReviewPlanRisksHandler.cs](../src/App/ReqMapper.Application/Services/Plans/ReviewPlanRisksHandler.cs): returns a version's gaps and risks, writing the reviewer's explanations first when none are stored (ADR 0042).
 - [PlanRiskFinder.cs](../src/App/ReqMapper.Application/Helpers/Plans/PlanRiskFinder.cs): runs the analyzer on a version's content with the thresholds frozen on that version.
 - [PlanRisksBuilder.cs](../src/App/ReqMapper.Application/Helpers/Plans/PlanRisksBuilder.cs): builds the risks response from the findings, the stored review and member names.
@@ -175,6 +178,9 @@ evidence. Read the domain first, then the use cases, then the worker and the end
 - [people-table component](../src/web/src/app/features/projects/components/people-table/people-table.component.ts): each member's assigned hours against available hours.
 - [PlanStore](../src/web/src/app/features/projects/data-access/plan.store.ts): the signal store that loads the latest plan and applies estimate changes.
 - [PlanCommentaryStore](../src/web/src/app/features/projects/data-access/plan-commentary.store.ts): the signal store that requests the matcher's commentary and holds its suggestions.
+- [PlanVersionsStore](../src/web/src/app/features/projects/data-access/plan-versions.store.ts): the signal store for the version list, one comparison and a restore.
+- [PlanVersionsFlow](../src/web/src/app/features/projects/pages/plan-tab-page/plan-versions-flow.ts): the steps of the Versions dialog, the comparison, viewing an older version (`?version=` in the address) and restoring one, with focus.
+- [plan-versions-dialog component](../src/web/src/app/features/projects/components/plan-versions-dialog/plan-versions-dialog.component.ts), [plan-version-comparison component](../src/web/src/app/features/projects/components/plan-version-comparison/plan-version-comparison.component.ts) and [read-only-version-banner component](../src/web/src/app/features/projects/components/read-only-version-banner/read-only-version-banner.component.ts): the list with compare and restore, the comparison, and the banner shown above an older version.
 - [plan-page-focus](../src/web/src/app/features/projects/pages/plan-tab-page/plan-page-focus.ts): decides which part of the plan page has focus after a pin or suggestion action.
 - [plan-pin-flow](../src/web/src/app/features/projects/pages/plan-tab-page/plan-pin-flow.ts): the steps of pinning a task to a member, from choosing the member to saving the pin.
 - [pin-control component](../src/web/src/app/features/projects/components/pin-control/pin-control.component.ts): the control on a task row that shows its pin and opens the pin dialog.

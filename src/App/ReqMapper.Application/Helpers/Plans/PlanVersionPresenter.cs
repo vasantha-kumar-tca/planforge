@@ -2,6 +2,7 @@ using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
+using ReqMapper.Application.Contracts.Repositories.Plans;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
 using ReqMapper.Application.Contracts.Repositories.SkillAliases;
 using ReqMapper.Application.Models.Plans;
@@ -17,7 +18,8 @@ namespace ReqMapper.Application.Helpers.Plans;
 /// recomputed here except the display percentage. The tree, the charts and the matched count follow the filter;
 /// the tasks, members, totals, filter options, commentary and risks always cover the whole plan. The tree and its roll-ups come from <see cref="PlanBreakdownBuilder"/>.
 /// </summary>
-public sealed class PlanVersionPresenter(ITeamMemberRepository members, ISkillAliasGroupRepository aliases, PlanRiskFinder riskFinder)
+public sealed class PlanVersionPresenter(
+    ITeamMemberRepository members, ISkillAliasGroupRepository aliases, IPlanVersionRepository plans, PlanRiskFinder riskFinder)
 {
     public async Task<PlanVersionResponse> ViewAsync(StoredPlanVersion stored, PlanBreakdownFilter filter, CancellationToken cancellationToken)
     {
@@ -48,6 +50,9 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members, ISkillAl
                 : new EstimateChangeResponse(version.EstimateChange.TaskId, version.EstimateChange.FromHours, version.EstimateChange.ToHours),
             version.PinChanges is null ? null : [.. version.PinChanges.Select(change => ViewPinChange(change, names))],
             version.AppliedSuggestionId,
+            await IsCurrentAsync(version, cancellationToken),
+            version.Origin,
+            version.RestoredFrom?.Number,
             new AllocationPolicyResponse(content.Policy.CapacityCeiling, content.Policy.MinimumSplitHours, content.Policy.MaxTaskHours),
             [.. classified.Select(task => ViewTask(task, stories[task.Task.StoryId].EpicId, pins.GetValueOrDefault(task.Task.TaskId), names))],
             [.. content.Pool.Members.Select(member => ViewMember(member, content.Allocation, names))],
@@ -59,6 +64,10 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members, ISkillAl
             PlanCommentaryBuilder.Build(version.Id.Value, stored.Commentary, content, groups, names),
             ViewRisks(stored, names));
     }
+
+    // The current version is the latest one, so no version has a higher number than it.
+    private async Task<bool> IsCurrentAsync(PlanVersion version, CancellationToken cancellationToken) =>
+        await plans.NextNumberAsync(version.ProjectId, cancellationToken) == version.Number + 1;
 
     /// <summary>The commentary of a version alone, for the request that writes it; never filtered.</summary>
     public async Task<PlanCommentaryResponse> ViewCommentaryAsync(StoredPlanVersion stored, CancellationToken cancellationToken)

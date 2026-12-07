@@ -9,6 +9,17 @@
   <p class="message" [id]="messageId">{{ message() }}</p>
   @if (error(); as errorText) {
     <p class="error" role="alert"><span class="visually-hidden">Error: </span>{{ errorText }}</p>
+    @if (errorActionLabel(); as actionLabel) {
+      <button
+        rmButton
+        type="button"
+        variant="secondary"
+        data-error-action
+        (click)="errorActionRequested.emit()"
+      >
+        {{ actionLabel }}
+      </button>
+    }
   }
   <ng-container rmDialogFooter>
     <button rmButton type="button" variant="secondary" data-initial-focus (click)="cancel()">
@@ -17,7 +28,7 @@
     <button
       rmButton
       type="button"
-      variant="danger"
+      [variant]="confirmVariant()"
       [busy]="busy()"
       [busyLabel]="busyLabel()"
       (click)="confirmed.emit()"

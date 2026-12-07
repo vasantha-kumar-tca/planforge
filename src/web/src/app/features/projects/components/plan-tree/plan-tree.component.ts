@@ -52,6 +52,8 @@ export class PlanTreeComponent {
   readonly describedBy = input<string | null>(null);
   /** A plan write is in flight: starting an edit or a pin is unavailable until the answer arrives. */
   readonly saving = input(false);
+  /** An older version is on screen: no edit, pin or unpin; only opening details stays. */
+  readonly readOnly = input(false);
   readonly toggled = output<string>();
   readonly detailsRequested = output<string>();
   /** The pencil, F2 or More › Edit estimate: the dialog opens with the editor. */
@@ -91,6 +93,10 @@ export class PlanTreeComponent {
         row?.focus();
       }
     });
+  }
+
+  protected menuOf(row: TreeRowView): TreeRowView['menu'] {
+    return this.readOnly() ? row.menu.filter((item) => item.id === 'open') : row.menu;
   }
 
   protected onMenu(key: string, id: string): void {
@@ -158,7 +164,7 @@ export class PlanTreeComponent {
         this.detailsRequested.emit(action.key);
         break;
       case 'edit':
-        if (!this.saving()) {
+        if (!this.saving() && !this.readOnly()) {
           this.editStarted.emit(action.key);
         }
         break;

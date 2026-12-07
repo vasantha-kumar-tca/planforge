@@ -12,7 +12,7 @@ using ReqMapper.Domain.Results;
 namespace ReqMapper.Application.Helpers.Plans;
 
 /// <summary>
-/// The shared steps of every edit that makes a new plan version (a changed estimate, a pin, an applied suggestion):
+/// The shared steps of every edit that makes a new plan version (a changed estimate, a pin, an applied suggestion) and of a restore:
 /// find the version to edit, allocate the whole plan again with the stored pool, policy and the given tasks and pins,
 /// save the next version and show it through the request's filter. The model is not involved: the allocation is the
 /// deterministic allocator, so the same edit always gives the same plan. Epics and stories are kept as they were; the
@@ -49,9 +49,9 @@ public sealed class NextPlanVersionWriter(
     }
 
     /// <summary>
-    /// Saves the next version. Only the latest version can be edited (VersionStale otherwise); when two edits race
-    /// for the same number, the one that saves second gets VersionStale too. <paramref name="createVersion"/> makes
-    /// the domain version from the edited one and the time.
+    /// Allocates the plan again with the given tasks and pins, then saves it as the next version (see
+    /// <see cref="SaveContentAsync"/> for the rules). <paramref name="createVersion"/> makes the domain version from the
+    /// edited one and the time.
     /// </summary>
     public async Task<Result<PlanVersionResponse>> SaveAsync(
         StoredPlanVersion basedOn,
@@ -61,7 +61,7 @@ public sealed class NextPlanVersionWriter(
         PlanBreakdownFilter filter,
         CancellationToken cancellationToken)
     {
-        if (await plans.NextNumberAsync(basedOn.Version.ProjectId, cancellationToken) != basedOn.Version.Number + 1)
+        if (await IsStaleAsync(basedOn, cancellationToken))
         {
             return Result.Failure<PlanVersionResponse>(PlanVersionErrors.VersionStale);
         }
@@ -69,12 +69,41 @@ public sealed class NextPlanVersionWriter(
         PlanContent content = basedOn.Content;
         AllocationResult allocation = allocator.Allocate((content with { Pins = pins, Tasks = tasks }).ToAllocationRequest());
 
-        var next = new StoredPlanVersion(
-            createVersion(basedOn.Version, timeProvider.GetUtcNow()),
-            riskFinder.WithPolicy(content with { Tasks = tasks, Allocation = allocation, Pins = pins }));
+        return await AddAsync(
+            basedOn, content with { Tasks = tasks, Allocation = allocation, Pins = pins }, createVersion, filter, cancellationToken);
+    }
+
+    /// <summary>
+    /// Saves <paramref name="content"/> as it is, as the version after <paramref name="basedOn"/>: nothing is allocated here.
+    /// Only the latest version can be the base (VersionStale otherwise); when two saves race for the same number, the one
+    /// that saves second gets VersionStale too. The new version has no commentary or risk review yet.
+    /// </summary>
+    public async Task<Result<PlanVersionResponse>> SaveContentAsync(
+        StoredPlanVersion basedOn,
+        PlanContent content,
+        Func<PlanVersion, DateTimeOffset, PlanVersion> createVersion,
+        PlanBreakdownFilter filter,
+        CancellationToken cancellationToken)
+    {
+        return await IsStaleAsync(basedOn, cancellationToken)
+            ? Result.Failure<PlanVersionResponse>(PlanVersionErrors.VersionStale)
+            : await AddAsync(basedOn, content, createVersion, filter, cancellationToken);
+    }
+
+    private async Task<Result<PlanVersionResponse>> AddAsync(
+        StoredPlanVersion basedOn,
+        PlanContent content,
+        Func<PlanVersion, DateTimeOffset, PlanVersion> createVersion,
+        PlanBreakdownFilter filter,
+        CancellationToken cancellationToken)
+    {
+        var next = new StoredPlanVersion(createVersion(basedOn.Version, timeProvider.GetUtcNow()), riskFinder.WithPolicy(content));
 
         return await plans.TryAddAsync(next.Version, next.Content, cancellationToken)
             ? Result.Success(await presenter.ViewAsync(next, filter, cancellationToken))
             : Result.Failure<PlanVersionResponse>(PlanVersionErrors.VersionStale);
     }
+
+    private async Task<bool> IsStaleAsync(StoredPlanVersion basedOn, CancellationToken cancellationToken) =>
+        await plans.NextNumberAsync(basedOn.Version.ProjectId, cancellationToken) != basedOn.Version.Number + 1;
 }

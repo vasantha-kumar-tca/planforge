@@ -231,4 +231,14 @@ describe('PlanCommentaryStore', () => {
     expect(store.viewState()).toBe('idle');
     expect(store.rejectedExpanded()).toBe(false);
   });
+
+  it('sends no commentary request for an older version', async () => {
+    const loading = plan.loadLatest(PROJECT_ID);
+    http.expectOne(LATEST_URL).flush(planVersion({ isCurrent: false }));
+    await loading;
+
+    await store.requestForVersionOnScreen(PROJECT_ID);
+
+    http.expectNone(COMMENTARY_URL);
+  });
 });

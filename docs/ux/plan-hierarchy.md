@@ -1633,3 +1633,189 @@ underline (V2.4). The focus ring is always visible.
 - [ ] Bottleneck dependants show "`taskId` `taskTitle`" from the plan's tasks, or the ID alone when none matches.
 - [ ] All six D6.5 states are built; Try again is absent for NotConfigured.
 - [ ] Targets are at least 24 px and nothing is hover-only.
+
+## Day 7a: plan versions
+
+Status: draft, 2026-12-07, for gate 1. Plan:
+[day7a-plan-versions.md](../plans/day7a-plan-versions.md); decision:
+[ADR 0043](../adr/0043-linear-plan-version-history-with-restore-as-a-frozen-copy.md). Every value
+comes from `PlanVersionListResponse`, `PlanVersionComparisonResponse` or `PlanVersionResponse`
+(plan §3). The UI computes no differences: the API sends before, after and the difference.
+
+### D7.1 Users, jobs and journey
+
+The user is the delivery manager from the backlog item. "When I have tried a few changes, I want
+to see what moved between two versions and go back to one of them, so I can try changes safely
+and explain them."
+
+```mermaid
+flowchart LR
+    Tab["Plan tab, current version"] --> V["Versions dialog"]
+    V -- Compare --> C["Comparison dialog (child)"]
+    C -- Close --> V
+    V -- View --> R["Plan tab, read-only ?version=id"]
+    R -- Back to current version --> Tab
+    V -- Restore --> K{{"Confirm restore"}}
+    R -- Restore this version --> K
+    K -- Restore --> N["Plan tab, new current version"]
+    K -- Cancel --> V
+```
+
+### D7.2 Where it sits
+
+The Plan tab summary row gains, right after the summary line, the text "Version {number}" and a
+tag "Current" (or "Read-only"), then a quiet **Versions** button with the `history` icon. There is
+no new route: viewing an older version adds `?version={versionId}` to the Plan tab URL, so Back
+and a shared link work. No `?version` means the current version.
+
+```
+| Plan   5 epics · 18 stories · 52 tasks · 412 h   Version 3 [Current]   [⟲ Versions]       |
+```
+
+### D7.3 Versions dialog (`plan-versions-dialog`, Dialog size lg, heading "Plan versions")
+
+```
++------------------------------------------------------------------------------------------+
+| Plan versions                                                                        [x] |
+| Every change saves a new version. Older versions are read-only.                          |
+|                                                                                          |
+| Compare [Version 2 v] with [Version 3 v]  [Compare]                                      |
+|                                                                                          |
+| Version | Made by                      | Created            | Actions                    |
+| 3       | Pin change: 2 tasks  [Current]| 7 Dec 2026, 14:20  | [View]                     |
+| 2       | Estimate edit: T14 40 → 56 h | 7 Dec 2026, 14:12  | [View] [Restore]           |
+| 1       | Planning run                 | 7 Dec 2026, 13:55  | [View] [Restore]           |
++------------------------------------------------------------------------------------------+
+```
+
+- **Made by** (from `origin` plus details): "Planning run"; "Estimate edit: {taskId}
+  {fromHours} → {toHours} h" (`estimateChange`); "Pin change: {n} tasks" (`pinChangeCount`);
+  "Applied suggestion" (`appliedSuggestionId` set); "Restored from version {restoredFromVersionNumber}".
+- The current row shows the tag "Current" (text, not colour) and no Restore. The row being viewed
+  on the page has `aria-current="true"` and the tag "Viewing".
+- Compare selects list every version as "Version {number}". Defaults: the version before the
+  current one, and the current one. Choosing the same version in both shows the inline error
+  "Choose two different versions." under the form and keeps Compare disabled.
+- The table is the design-system Data table; below 600 px it becomes the Record list (version and
+  tag on the first line, Made by, Created, then the buttons).
+
+### D7.4 Comparison dialog (`plan-version-comparison`, child Dialog, size lg)
+
+Heading "Version {fromNumber} → version {toNumber}". Three sections, each an h3; each says "No
+changes." when its list is empty.
+
+```
+| Version 1 → version 3                                                                 [x] |
+| Tasks that changed (h3)                                                                  |
+| Task                  | Before                 | After                    | Hours        |
+| T14 Payment gateway   | Asha Rao               | Ben Ortiz                | 40 → 56 h    |
+| T21 Search index      | Unassigned             | Chen Li                  | 24 h         |
+| Hours per person (h3)                                                                    |
+| Person      | Before   | After    | Difference                                           |
+| Asha Rao    | 250 h    | 210 h    | −40 h                                                |
+| Ben Ortiz   | 120 h    | 176 h    | +56 h                                                |
+| Gaps and risks (h3)                                                                      |
+| Added:   ⚠ Overloaded: Ben Ortiz                                                         |
+| Removed: ⚠ Unassignable: T21 Search index                                                |
+|                                                                        [Close]          |
+```
+
+- Before and After list the people on `fromAssignments` / `toAssignments` with their hours when a
+  task is split; "Unassigned" when empty.
+- Hours shows "{fromEstimatedHours} → {toEstimatedHours} h" when they differ, else the hours once.
+- Difference shows `differenceHours` with a sign character ("+56 h", "−40 h", "0 h"); the sign is
+  text, colour is not used.
+- A null `memberName` shows "Former member".
+- Risks use the D6 icons and labels: "{kind label}: {subject}", subject from `taskId`
+  `taskTitle`, `memberName` or `skillName`.
+
+### D7.5 Read-only view (Plan tab with `?version`)
+
+A one-line banner sits above the Gaps and risks region: the `history` icon, text in
+`--color-text` on `--color-row-selected`, `--radius-sm`, buttons secondary (Back) and quiet
+(Restore). It is not an Inline alert (that pattern is for errors). Existing tokens only.
+
+```
+| ⟲ You are viewing version 1 of 3. It is read-only.  [Back to current version] [Restore this version] |
+```
+
+- The tree, People table, charts, filters and the details dialog work as usual.
+- Not offered: the estimate edit and pin controls in the details dialog, the Suggestions region,
+  and "Start new run". The details dialog says "Read-only: this is version {number}."
+- Gaps and risks show the computed findings. Explanations and commentary show only if they were
+  stored for that version; otherwise "Explanations are written for the current version." No
+  model request is sent for an older version.
+- When the version is the only one, "Restore this version" is absent (it is the current one).
+
+### D7.6 Restore confirmation (ConfirmDialog, `confirmVariant="primary"`)
+
+- Heading: "Restore version {n}?"
+- Message: "Version {next} is saved with the plan of version {n}, exactly as it was then: the
+  team, hours and pins of that time. Versions {n+1} to {current} stay in the list."
+- Buttons: Cancel (initial focus), **Restore** (busy "Restoring…"). Restore is not destructive:
+  nothing is deleted, so the primary variant is used, not danger.
+- From the Versions dialog the confirmation is inline in the dialog (two-level rule): the row
+  turns into the message with Cancel and Restore.
+- On success: the dialogs close, `?version` is removed, the page shows the new current version and
+  the polite status says "Version {next} is now current, restored from version {n}." Focus goes
+  to the Versions button.
+
+### D7.7 States
+
+| Where | State | Shown |
+|---|---|---|
+| Versions dialog | Loading | Skeleton rows (3) with "Loading versions…" |
+| Versions dialog | Error | Error state "Versions could not be loaded." + Try again |
+| Versions dialog | Empty (no plan) | The button is not shown: the tab has its own no-plan state |
+| Versions dialog | One version | Table with one row; compare form disabled; note "Compare and restore need at least two versions." (linked by `aria-describedby`) |
+| Comparison | Loading | Skeleton rows with "Comparing…"; Close works |
+| Comparison | Error | Error message from ProblemDetails + Try again |
+| Comparison | No changes | Each section "No changes." |
+| Restore | Busy | Button "Restoring…", both buttons disabled |
+| Restore | 409 stale | Inline error "The plan has changed since you opened it. Reload it and try again." + Reload (reloads the list) |
+| Restore | 400 current | Inline error "Version {n} is already the current version." |
+| Read-only view | Version not found (404) | Error state "This version does not exist in this project." + Back to current version |
+
+### D7.8 Keyboard and focus
+
+- Summary row: Versions button follows the filters toggle in tab order.
+- Versions dialog: initial focus on the heading; order: close, From select, To select, Compare,
+  then per row View, Restore. Esc closes; focus returns to the Versions button.
+- Comparison: initial focus on its heading; Esc or Close returns focus to the Compare button.
+- View: the dialog closes; focus goes to the banner text (`tabindex="-1"`), which a polite live
+  region also announces. Back to current version returns focus to the Versions button.
+- All buttons ≥ 24 px; nothing is hover-only.
+
+### D7.9 Components
+
+- `plan-versions-dialog` (dumb). Inputs: `versions` (`PlanVersionSummaryResponse[]`),
+  `viewingVersionId`, `viewState`, `restoreState` (`idle | busy | error`), `restoreError`.
+  Outputs: `compareRequested({fromId, toId})`, `viewRequested(versionId)`,
+  `restoreRequested(versionId)`, `retryRequested`, `closed`.
+- `plan-version-comparison` (dumb). Inputs: `comparison` (`PlanVersionComparisonResponse`),
+  `viewState`. Outputs: `retryRequested`, `closed`.
+- `read-only-version-banner` (dumb). Inputs: `number`, `latestNumber`, `canRestore`. Outputs:
+  `backRequested`, `restoreRequested`.
+- `PlanVersionsStore` (`data-access/plan-versions.store.ts`): list, compare, restore; on restore
+  success it tells `PlanStore` to load the new version.
+- Shared changes: `ConfirmDialog` gets `confirmVariant` (`danger` default, `primary`); `Icon` gets
+  `history` (Lucide). No new tokens.
+
+### D7.10 Checklist
+
+- [ ] Versions button and "Version {n}" tag show in the summary row; the tag is text.
+- [ ] The table lists versions newest first with Made by copy from D7.3; Current has no Restore.
+- [ ] With one version, compare and restore are disabled and the reason is shown and linked.
+- [ ] Same version in both selects shows the inline error and Compare stays disabled.
+- [ ] Comparison shows the three sections with API values only; signs are text; "Former member" for null names.
+- [ ] Read-only view hides edit, pin, Suggestions and Start new run, and sends no model request.
+- [ ] Restore confirmation uses the primary variant, Cancel has initial focus, and focus lands on the Versions button after success.
+- [ ] Every D7.7 state renders with its copy; the 409 path offers Reload.
+- [ ] Keyboard order as D7.8; Esc returns focus to the opener; targets ≥ 24 px.
+- [ ] Below 600 px the versions table is the Record list and dialogs are full-width sheets.
+
+### D7.11 Open questions
+
+1. Restore copies the frozen team (ADR 0043); a removed person shows as "Former member". Confirm.
+2. The read-only view sends no model request, so an old version without stored explanations
+   shows none. Confirm.

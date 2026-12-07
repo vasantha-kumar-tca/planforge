@@ -270,6 +270,10 @@ export type CommentaryViewState = 'idle' | 'loading' | 'ready' | 'unavailable';
 /** Why commentary is unavailable: no model is configured (retrying cannot help) or the request failed. */
 export type CommentaryUnavailableReason = 'NotConfigured' | 'Failed';
 
+/** What made a plan version. */
+export type PlanVersionOrigin =
+  'PlanningRun' | 'EstimateEdit' | 'PinChange' | 'AppliedSuggestion' | 'Restore';
+
 /** `PlanVersionResponse`: every number in it was computed by the API, none by the UI. */
 export interface PlanVersion {
   readonly versionId: string;
@@ -279,6 +283,10 @@ export interface PlanVersion {
   readonly projectWeeks: number;
   readonly basedOnVersionId: string | null;
   readonly basedOnVersionNumber: number | null;
+  /** True for the latest version; any other version is read-only. */
+  readonly isCurrent: boolean;
+  readonly origin: PlanVersionOrigin;
+  readonly restoredFromVersionNumber: number | null;
   readonly estimateChange: EstimateChange | null;
   /** The pin changes that made this version, or null when it was made by something else. */
   readonly pinChanges: readonly TaskPinChange[] | null;

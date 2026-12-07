@@ -1,13 +1,10 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-import {
-  type PlanChartId,
-  type PlanFilterQuery,
-  type PlanTask,
-  type PlanVersion,
-} from '../models/plan.model';
+import { firstValueFrom, type Observable } from 'rxjs';
+import { type PlanFilterQuery, type PlanVersion } from '../models/plan.model';
 import { DocumentAnnouncer, type AnnouncementKind } from './document-announcer.store';
 import { PlanApiService } from './plan-api.service';
+import { showingOf, tasksByIdOf } from './plan-projections';
+import { isVersionMissing } from './plan-version-errors';
 import {
   classifyEstimateError,
   classifyPlanWriteError,
@@ -49,8 +46,6 @@ export class PlanStore {
   private readonly api = inject(PlanApiService);
   private readonly announcer = inject(DocumentAnnouncer);
   private readonly state = signal<PlanState>(INITIAL_PLAN_STATE);
-  /** The charts shown as a table. Kept outside `state`, so it survives `reset()`: a choice for the session. */
-  private readonly tableViewCharts = signal<ReadonlySet<PlanChartId>>(new Set());
   private projectId = '';
   /** Counts the reads and estimate edits; an answer is used only if no later one was started. */
   private latestRead = 0;
@@ -58,6 +53,10 @@ export class PlanStore {
   readonly loadStatus = computed(() => this.state().loadStatus);
   /** The version on screen. It stays while a newer one loads, so the table does not flash. */
   readonly plan = computed(() => this.state().plan);
+  /** True when an older version is on screen: it can be looked at, never changed. */
+  readonly isReadOnly = computed(() => this.plan()?.isCurrent === false);
+  /** The version asked for in the address is not in this project. */
+  readonly versionMissing = computed(() => this.state().versionMissing);
   /** True while the latest version is read again and an older one is still shown. */
   readonly reloading = computed(
     () => this.state().loadStatus === 'loading' && this.plan() !== null,
@@ -77,25 +76,12 @@ export class PlanStore {
 
   /** The tree, for the matching tasks only (an empty list when nothing matches). */
   readonly epics = computed(() => this.plan()?.epics ?? []);
-  /** The whole-plan totals, never filtered. */
-  readonly totals = computed(() => this.plan()?.totals ?? null);
   /** The choices for the filter controls, always for the whole plan. */
   readonly filterOptions = computed(() => this.plan()?.filterOptions ?? null);
-  /** The chart series, for the matching tasks. */
-  readonly charts = computed(() => this.plan()?.charts ?? null);
-  /** The charts the user chose to read as a table. */
-  readonly chartTableViews = this.tableViewCharts.asReadonly();
   /** "Showing {matched} of {total} tasks", both numbers from the API. */
-  readonly showing = computed(() => {
-    const plan = this.plan();
-    return plan === null
-      ? null
-      : { matched: plan.filter.matchedTaskCount, total: plan.totals.taskCount };
-  });
+  readonly showing = computed(() => showingOf(this.plan()));
   /** The whole-plan tasks by ID: a story's `taskIds` look up here. */
-  readonly tasksById = computed<ReadonlyMap<string, PlanTask>>(
-    () => new Map((this.plan()?.tasks ?? []).map((task) => [task.taskId, task])),
-  );
+  readonly tasksById = computed(() => tasksByIdOf(this.plan()));
 
   /** The suggestion being applied. */
   readonly applyingId = computed(() => this.state().applyingId);
@@ -109,8 +95,27 @@ export class PlanStore {
       this.patch({ filter: {}, rejectedFilter: null });
     }
     this.projectId = projectId;
-    this.patch({ alert: null });
+    this.patch({ alert: null, versionMissing: false });
     await this.readLatest(projectId);
+  }
+
+  /**
+   * Reads one version for looking at only (the filters stay). A 404 means it is not in this project:
+   * `versionMissing` is set and the plan on screen is kept for "Back to current version".
+   */
+  async loadVersion(projectId: string, versionId: string): Promise<void> {
+    this.projectId = projectId;
+    this.patch({ alert: null, versionMissing: false });
+    await this.read(this.api.get(projectId, versionId, this.state().filter), (error) =>
+      isVersionMissing(error)
+        ? { loadStatus: 'loaded', versionMissing: true }
+        : { loadStatus: 'failed' },
+    );
+  }
+
+  /** A restore made this version the latest: it replaces the plan on screen. `sentFilter` is what the restore was asked with. */
+  showRestored(restored: PlanVersion, sentFilter: PlanFilterQuery): void {
+    this.finishWrite(restored, sentFilter, { versionMissing: false });
   }
 
   /** The run left Plan ready (or the page closed): forget the plan, any edit and the filters. */
@@ -149,13 +154,6 @@ export class PlanStore {
     if (rejected !== null) {
       await this.applyFilter(rejected);
     }
-  }
-
-  /** Remembers whether a chart shows its table instead of its bars. */
-  showChartAsTable(chart: PlanChartId, on: boolean): void {
-    this.tableViewCharts.update((current) =>
-      on ? new Set(current).add(chart) : new Set([...current].filter((id) => id !== chart)),
-    );
   }
 
   /** The pin dialog closed without saving: its message goes with it. */
@@ -305,17 +303,23 @@ export class PlanStore {
   }
 
   private async readLatest(projectId: string): Promise<void> {
+    await this.read(this.api.getLatest(projectId, this.state().filter), (error) =>
+      isNoPlanYet(error) ? { plan: null, loadStatus: 'notFound' } : { loadStatus: 'failed' },
+    );
+  }
+
+  /** Reads one version into the state; a read that a later one overtook is dropped. */
+  private async read(
+    request: Observable<PlanVersion>,
+    failed: (error: unknown) => Partial<PlanState>,
+  ): Promise<void> {
     const read = ++this.latestRead;
     this.patch({ loadStatus: 'loading' });
     try {
-      const plan = await firstValueFrom(this.api.getLatest(projectId, this.state().filter));
+      const plan = await firstValueFrom(request);
       this.ifLatest(read, { plan, loadStatus: 'loaded', editingTaskId: null });
     } catch (error: unknown) {
-      const notFound = isNoPlanYet(error);
-      this.ifLatest(
-        read,
-        notFound ? { plan: null, loadStatus: 'notFound' } : { loadStatus: 'failed' },
-      );
+      this.ifLatest(read, failed(error));
     }
   }
 

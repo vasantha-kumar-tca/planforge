@@ -28,7 +28,8 @@ export type IconName =
   | 'pin-off'
   | 'sun'
   | 'moon'
-  | 'monitor';
+  | 'monitor'
+  | 'history';
 
 /**
  * Icons from Lucide (ISC), see THIRD-PARTY-NOTICES.md. Paths copied from Lucide commit

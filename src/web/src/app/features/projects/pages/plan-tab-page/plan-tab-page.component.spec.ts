@@ -13,6 +13,8 @@ import { PlanSelectionStore } from '../../data-access/plan-selection.store';
 import { PlanTreeStore } from '../../data-access/plan-tree.store';
 import { PlanCommentaryStore } from '../../data-access/plan-commentary.store';
 import { PlanRisksStore } from '../../data-access/plan-risks.store';
+import { PlanChartViewsStore } from '../../data-access/plan-chart-views.store';
+import { PlanVersionsStore } from '../../data-access/plan-versions.store';
 import { PlanStore } from '../../data-access/plan.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { START_FAILED_MESSAGE } from '../../data-access/planning-messages';
@@ -51,6 +53,8 @@ describe('PlanTabPageComponent', () => {
       providers: [
         PlanningRunStore,
         PlanStore,
+        PlanChartViewsStore,
+        PlanVersionsStore,
         PlanCommentaryStore,
         PlanRisksStore,
         PlanTreeStore,
@@ -800,7 +804,7 @@ describe('PlanTabPageComponent', () => {
       button(fixture, 'Charts').click();
       await fixture.whenStable();
 
-      expect(plan.chartTableViews().has('epic')).toBe(true);
+      expect(TestBed.inject(PlanChartViewsStore).tableViews().has('epic')).toBe(true);
       expect(button(fixture, 'Table view').getAttribute('aria-pressed')).toBe('true');
     });
 

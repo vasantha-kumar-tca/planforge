@@ -85,23 +85,25 @@
         <td role="gridcell" class="actions-cell">
           <span class="actions">
             @if (row.task; as task) {
-              <button
-                rmIconButton
-                type="button"
-                tabindex="-1"
-                [label]="task.editLabel"
-                shortcut="F2"
-                [attr.data-edit]="row.key"
-                [disabled]="saving()"
-                [attr.aria-disabled]="saving() ? 'true' : null"
-                (click)="editStarted.emit(row.key)"
-              >
-                <rm-icon name="pencil" />
-              </button>
+              @if (!readOnly()) {
+                <button
+                  rmIconButton
+                  type="button"
+                  tabindex="-1"
+                  [label]="task.editLabel"
+                  shortcut="F2"
+                  [attr.data-edit]="row.key"
+                  [disabled]="saving()"
+                  [attr.aria-disabled]="saving() ? 'true' : null"
+                  (click)="editStarted.emit(row.key)"
+                >
+                  <rm-icon name="pencil" />
+                </button>
+              }
             }
             <rm-overflow-menu
               [label]="row.moreLabel"
-              [items]="row.menu"
+              [items]="menuOf(row)"
               [tabbable]="false"
               [disabled]="saving()"
               (selected)="onMenu(row.key, $event)"

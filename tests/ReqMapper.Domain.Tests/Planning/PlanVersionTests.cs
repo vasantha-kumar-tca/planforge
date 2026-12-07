@@ -167,4 +167,62 @@ public sealed class PlanVersionTests
         Should.Throw<ArgumentException>(() => new PinChange("T3", member, member));
         Should.Throw<ArgumentException>(() => new PinChange("T3", null, null));
     }
+
+    [Fact]
+    public void Each_kind_of_version_reports_what_made_it()
+    {
+        PlanVersion first = PlanVersion.CreateFirst(_owner, _project, _run, 1, _now);
+        PlanVersion estimate = first.CreateNext(new EstimateChange("T1", 8m, 9m), _later);
+        PlanVersion pin = estimate.CreateNextWithPins([new PinChange("T1", null, Guid.NewGuid())], null, _later);
+        PlanVersion suggestion = pin.CreateNextWithPins([new PinChange("T2", null, Guid.NewGuid())], "SG1", _later);
+        PlanVersion restore = suggestion.CreateRestoredFrom(first, _later);
+
+        first.Origin.ShouldBe(PlanVersionOrigin.PlanningRun);
+        estimate.Origin.ShouldBe(PlanVersionOrigin.EstimateEdit);
+        pin.Origin.ShouldBe(PlanVersionOrigin.PinChange);
+        suggestion.Origin.ShouldBe(PlanVersionOrigin.AppliedSuggestion);
+        restore.Origin.ShouldBe(PlanVersionOrigin.Restore);
+    }
+
+    [Fact]
+    public void A_restored_version_counts_up_and_remembers_the_version_it_copied()
+    {
+        PlanVersion first = PlanVersion.CreateFirst(_owner, _project, _run, 1, _now);
+        PlanVersion second = first.CreateNext(new EstimateChange("T1", 8m, 9m), _now);
+        PlanVersion third = second.CreateNext(new EstimateChange("T1", 9m, 10m), _now);
+
+        PlanVersion fourth = third.CreateRestoredFrom(first, _later);
+
+        fourth.Id.ShouldNotBe(third.Id);
+        fourth.Number.ShouldBe(4);
+        fourth.OwnerId.ShouldBe(_owner);
+        fourth.ProjectId.ShouldBe(_project);
+        fourth.RunId.ShouldBe(_run);
+        fourth.CreatedAt.ShouldBe(_later);
+        fourth.BasedOnVersionId.ShouldBe(third.Id);
+        fourth.RestoredFrom.ShouldBe(new RestoredFrom(first.Id, 1));
+        fourth.EstimateChange.ShouldBeNull();
+        fourth.PinChanges.ShouldBeNull();
+        third.RestoredFrom.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_version_cannot_be_restored_onto_itself()
+    {
+        PlanVersion first = PlanVersion.CreateFirst(_owner, _project, _run, 1, _now);
+
+        Should.Throw<ArgumentException>(() => first.CreateRestoredFrom(first, _later));
+    }
+
+    [Fact]
+    public void A_version_of_another_project_or_owner_cannot_be_restored()
+    {
+        PlanVersion current = PlanVersion.CreateFirst(_owner, _project, _run, 2, _now);
+        PlanVersion otherProject = PlanVersion.CreateFirst(_owner, ProjectId.New(), _run, 1, _now);
+        PlanVersion otherOwner = PlanVersion.CreateFirst(new UserId(Guid.NewGuid()), _project, _run, 1, _now);
+
+        Should.Throw<ArgumentException>(() => current.CreateRestoredFrom(otherProject, _later));
+        Should.Throw<ArgumentException>(() => current.CreateRestoredFrom(otherOwner, _later));
+        Should.Throw<ArgumentNullException>(() => current.CreateRestoredFrom(null!, _later));
+    }
 }

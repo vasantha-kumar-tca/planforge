@@ -36,6 +36,8 @@ import { PlanSelectionStore } from '../../data-access/plan-selection.store';
 import { PlanTreeStore } from '../../data-access/plan-tree.store';
 import { PlanCommentaryStore } from '../../data-access/plan-commentary.store';
 import { PlanRisksStore } from '../../data-access/plan-risks.store';
+import { PlanVersionsStore } from '../../data-access/plan-versions.store';
+import { PlanChartViewsStore } from '../../data-access/plan-chart-views.store';
 import { PlanStore } from '../../data-access/plan.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { ProjectDetailStore } from '../../data-access/project-detail.store';
@@ -90,8 +92,10 @@ function blueprintNote(run: PlanningRun | null): RouteTabNote | undefined {
     PlanningRunStore,
     BlueprintReviewStore,
     PlanStore,
+    PlanChartViewsStore,
     PlanCommentaryStore,
     PlanRisksStore,
+    PlanVersionsStore,
     PlanTreeStore,
     PlanSelectionStore,
   ],
@@ -166,6 +170,7 @@ export class ProjectFramePageComponent {
   private readonly plan = inject(PlanStore);
   private readonly commentary = inject(PlanCommentaryStore);
   private readonly risks = inject(PlanRisksStore);
+  private readonly versions = inject(PlanVersionsStore);
   private readonly header = viewChild(ProjectHeaderComponent);
   private readonly notFoundHeading = viewChild<ElementRef<HTMLElement>>('notFoundHeading');
   /** Counts tab activations: the first one is the arrival, which focuses the project heading. */
@@ -225,6 +230,7 @@ export class ProjectFramePageComponent {
           this.plan.reset();
           this.commentary.reset();
           this.risks.reset();
+          this.versions.reset();
         } else {
           void this.plan.loadLatest(this.projectId());
         }

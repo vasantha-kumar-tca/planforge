@@ -34,7 +34,7 @@ public sealed class ReviewPlanVersionHandlerTests
         _plans.FindAsync(_stored.Version.ProjectId, _stored.Version.Id, Arg.Any<CancellationToken>()).Returns(_stored);
         _plans.TrySetCommentaryAsync(default, default, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(true);
         _aliases.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
-        _handler = new ReviewPlanVersionHandler(_plans, _reviewer, _textPublisher, new PlanVersionPresenter(_members, _aliases, PlanRiskFinderBuilder.Create()));
+        _handler = new ReviewPlanVersionHandler(_plans, _reviewer, _textPublisher, new PlanVersionPresenter(_members, _aliases, _plans, PlanRiskFinderBuilder.Create()));
     }
 
     [Fact]

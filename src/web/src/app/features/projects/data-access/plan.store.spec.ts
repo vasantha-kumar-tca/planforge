@@ -110,9 +110,7 @@ describe('PlanStore', () => {
       await loaded();
 
       expect(store.epics().map((epic) => epic.epicId)).toEqual(['E1', 'E2']);
-      expect(store.totals()?.taskCount).toBe(3);
       expect(store.filterOptions()?.layers).toEqual(['Database', 'Backend', 'Frontend']);
-      expect(store.charts()?.hoursByEpic).toHaveLength(2);
       expect(store.showing()).toEqual({ matched: 3, total: 3 });
       expect(store.tasksById().get('T2')?.title).toBe('Build the API');
       expect(store.isFiltered()).toBe(false);
@@ -120,20 +118,7 @@ describe('PlanStore', () => {
 
     it('has nothing before a plan is loaded', () => {
       expect(store.epics()).toEqual([]);
-      expect(store.totals()).toBeNull();
-      expect(store.charts()).toBeNull();
       expect(store.showing()).toBeNull();
-    });
-  });
-
-  describe('chart table views', () => {
-    it('remembers which charts show their table, also after a reset', () => {
-      store.showChartAsTable('people', true);
-      store.showChartAsTable('epic', true);
-      store.showChartAsTable('people', false);
-      store.reset();
-
-      expect([...store.chartTableViews()]).toEqual(['epic']);
     });
   });
 
@@ -643,6 +628,69 @@ describe('PlanStore', () => {
 
     it('does nothing without a plan', async () => {
       expect(await store.changeEstimate('T1', 8)).toBe('failed');
+    });
+  });
+
+  describe('older versions', () => {
+    const OLDER_URL = `${VERSIONS_URL}/older`;
+
+    it('is not read-only while the current version is on screen', async () => {
+      await loaded();
+
+      expect(store.isReadOnly()).toBe(false);
+    });
+
+    it('shows an older version read-only, with the filters', async () => {
+      const loading = store.loadVersion(PROJECT_ID, 'older');
+      http.expectOne(OLDER_URL).flush(planVersion({ isCurrent: false, number: 1 }));
+      await loading;
+
+      expect(store.plan()?.number).toBe(1);
+      expect(store.isReadOnly()).toBe(true);
+      expect(store.versionMissing()).toBe(false);
+    });
+
+    it('says the version is missing on 404 and keeps the plan on screen', async () => {
+      await loaded();
+
+      const loading = store.loadVersion(PROJECT_ID, 'older');
+      http.expectOne(OLDER_URL).flush(null, { status: 404, statusText: 'Not Found' });
+      await loading;
+
+      expect(store.versionMissing()).toBe(true);
+      expect(store.plan()?.versionId).toBe(VERSION_ID);
+      expect(store.loadStatus()).toBe('loaded');
+    });
+
+    it('fails to load the version on other errors', async () => {
+      const loading = store.loadVersion(PROJECT_ID, 'older');
+      http.expectOne(OLDER_URL).flush(null, { status: 500, statusText: 'Error' });
+      await loading;
+
+      expect(store.loadStatus()).toBe('failed');
+      expect(store.versionMissing()).toBe(false);
+    });
+
+    it('clears the missing version when the latest plan is read again', async () => {
+      const loading = store.loadVersion(PROJECT_ID, 'older');
+      http.expectOne(OLDER_URL).flush(null, { status: 404, statusText: 'Not Found' });
+      await loading;
+
+      await loaded();
+
+      expect(store.versionMissing()).toBe(false);
+      expect(store.isReadOnly()).toBe(false);
+    });
+
+    it('shows a restored version in place of the older one', async () => {
+      const loading = store.loadVersion(PROJECT_ID, 'older');
+      http.expectOne(OLDER_URL).flush(planVersion({ isCurrent: false, number: 1 }));
+      await loading;
+
+      store.showRestored(planVersion({ number: 4 }), {});
+
+      expect(store.plan()?.number).toBe(4);
+      expect(store.isReadOnly()).toBe(false);
     });
   });
 });

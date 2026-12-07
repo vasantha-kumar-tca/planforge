@@ -5,6 +5,7 @@ using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Application.Contracts.Models.Plans;
+using ReqMapper.Application.Contracts.Repositories.Plans;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
@@ -156,6 +157,88 @@ public sealed class PlanVersionRepositoryTests(PostgresDatabaseFixture database)
         loaded.Version.EstimateChange.ShouldBeNull();
         loaded.Content.Pins.ShouldHaveSingleItem().ShouldBe(new TaskPin("T1", new MemberId(asha)));
         (await FindAsync(project.Id, first.Id, ct)).Version.PinChanges.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_restored_version_keeps_the_version_it_copied()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion first = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        PlanVersion second = first.CreateNext(new EstimateChange("T1", 20m, 30m), PlanningData.Now.AddHours(1));
+        PlanVersion third = second.CreateRestoredFrom(first, PlanningData.Now.AddHours(2));
+        await AddAsync(first, Content(), ct);
+        await AddAsync(second, Content(), ct);
+        await AddAsync(third, Content(), ct);
+
+        StoredPlanVersion loaded = await FindAsync(project.Id, third.Id, ct);
+
+        loaded.Version.RestoredFrom.ShouldBe(new RestoredFrom(first.Id, 1));
+        loaded.Version.Origin.ShouldBe(PlanVersionOrigin.Restore);
+        loaded.Version.BasedOnVersionId.ShouldBe(second.Id);
+        (await FindAsync(project.Id, second.Id, ct)).Version.RestoredFrom.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task The_versions_of_a_project_are_listed_newest_first_with_their_history()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion first = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        PlanVersion second = first.CreateNext(new EstimateChange("T1", 20m, 30m), PlanningData.Now);
+        PlanVersion third = second.CreateRestoredFrom(first, PlanningData.Now);
+        await AddAsync(second, Content(), ct);
+        await AddAsync(first, Content(), ct);
+        await AddAsync(third, Content(), ct);
+
+        await using ReqMapperDbContext context = database.CreateContext(_owner);
+        IReadOnlyList<PlanVersionHistoryEntry> versions = await new PlanVersionRepository(context).ListAsync(project.Id, ct);
+
+        versions.Select(version => version.Number).ShouldBe([3, 2, 1]);
+        versions.Select(version => version.Origin).ShouldBe([PlanVersionOrigin.Restore, PlanVersionOrigin.EstimateEdit, PlanVersionOrigin.PlanningRun]);
+        versions[0].RestoredFrom.ShouldBe(new RestoredFrom(first.Id, 1));
+        versions[1].EstimateChange.ShouldBe(new EstimateChange("T1", 20m, 30m));
+        versions[1].BasedOnVersionId.ShouldBe(first.Id);
+    }
+
+    [Fact]
+    public async Task The_history_list_keeps_pin_changes_and_never_reads_the_plan_content()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion first = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        PlanVersion second = first.CreateNextWithPins([new PinChange("T1", null, Guid.NewGuid())], "SG1", PlanningData.Now.AddHours(1));
+        await AddAsync(first, Content(), ct);
+        await AddAsync(second, Content(), ct);
+
+        await using ReqMapperDbContext context = database.CreateContext(_owner);
+        var repository = new PlanVersionRepository(context);
+        IReadOnlyList<PlanVersionHistoryEntry> versions = await repository.ListAsync(project.Id, ct);
+
+        versions[0].PinChangeCount.ShouldBe(1);
+        versions[0].AppliedSuggestionId.ShouldBe("SG1");
+        versions[0].Origin.ShouldBe(PlanVersionOrigin.AppliedSuggestion);
+        string sql = repository.HistoryQuery(project.Id).ToQueryString();
+        sql.ShouldNotContain("\"Content\"");
+        sql.ShouldNotContain("\"Commentary\"");
+        sql.ShouldNotContain("\"RiskReview\"");
+    }
+
+    [Fact]
+    public async Task A_project_without_versions_lists_none_and_another_owner_sees_none()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+
+        await using (ReqMapperDbContext empty = database.CreateContext(_owner))
+        {
+            (await new PlanVersionRepository(empty).ListAsync(project.Id, ct)).ShouldBeEmpty();
+        }
+
+        await AddAsync(PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now), Content(), ct);
+
+        await using ReqMapperDbContext other = database.CreateContext(TestOwners.Fresh());
+        (await new PlanVersionRepository(other).ListAsync(project.Id, ct)).ShouldBeEmpty();
     }
 
     [Fact]

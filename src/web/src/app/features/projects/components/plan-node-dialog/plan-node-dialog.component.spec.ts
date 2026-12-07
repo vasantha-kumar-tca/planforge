@@ -151,4 +151,15 @@ describe('PlanNodeDialogComponent', () => {
 
     expect(document.activeElement).toBe(root.querySelector('h2'));
   });
+
+  it('offers no Edit estimate or pin on an older version and says it is read-only', async () => {
+    await render({ selection: selection('T2'), readOnly: true });
+
+    expect(button('Edit estimate')).toBeUndefined();
+    expect(root.querySelector('rm-pin-control')).toBeNull();
+    expect(root.querySelector('.read-only-note')?.textContent.trim()).toBe(
+      'Read-only: this is version 3.',
+    );
+    expect(button('Close')).toBeDefined();
+  });
 });

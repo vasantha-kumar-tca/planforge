@@ -1,0 +1,110 @@
+<rm-dialog
+  size="lg"
+  [heading]="heading()"
+  closeLabel="Close comparison"
+  [open]="open()"
+  [focusTitleOnOpen]="true"
+  (cancelRequested)="closed.emit()"
+>
+  @switch (state()) {
+    @case ('loading') {
+      <rm-skeleton-rows [count]="3" [label]="loadingLabel" />
+    }
+    @case ('failed') {
+      <rm-error-state
+        [headingLevel]="3"
+        [heading]="failedHeading"
+        [message]="error() ?? ''"
+        (retry)="retryRequested.emit()"
+      />
+    }
+    @case ('ready') {
+      @if (comparison(); as result) {
+        <section class="section" aria-labelledby="rm-compare-tasks">
+          <h3 id="rm-compare-tasks" class="section-heading">Tasks that changed</h3>
+          @if (tasks().length === 0) {
+            <p class="none">No changes.</p>
+          } @else {
+            <ul class="tasks">
+              @for (task of tasks(); track task.key) {
+                <li class="task">
+                  <p class="task-name">{{ task.label }}</p>
+                  <dl class="task-sides">
+                    <div>
+                      <dt>Before</dt>
+                      <dd>{{ task.before }}</dd>
+                    </div>
+                    <div>
+                      <dt>After</dt>
+                      <dd>{{ task.after }}</dd>
+                    </div>
+                    <div>
+                      <dt>Hours</dt>
+                      <dd>{{ task.hours }}</dd>
+                    </div>
+                  </dl>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
+        <section class="section" aria-labelledby="rm-compare-members">
+          <h3 id="rm-compare-members" class="section-heading">Hours per person</h3>
+          @if (result.members.length === 0) {
+            <p class="none">No changes.</p>
+          } @else {
+            <table class="members">
+              <thead>
+                <tr>
+                  <th scope="col">Person</th>
+                  <th scope="col" class="number">Before</th>
+                  <th scope="col" class="number">After</th>
+                  <th scope="col" class="number">Difference</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (member of result.members; track member.memberId) {
+                  <tr>
+                    <th scope="row">{{ member.memberName ?? formerMember }}</th>
+                    <td class="number">{{ member.fromAssignedHours }} h</td>
+                    <td class="number">{{ member.toAssignedHours }} h</td>
+                    <td class="number">{{ signedHours(member.differenceHours) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </section>
+
+        <section class="section" aria-labelledby="rm-compare-risks">
+          <h3 id="rm-compare-risks" class="section-heading">Gaps and risks</h3>
+          @if (added().length === 0 && removed().length === 0) {
+            <p class="none">No changes.</p>
+          } @else {
+            @if (added().length > 0) {
+              <p class="risk-group">Added:</p>
+              <ul class="risks">
+                @for (text of added(); track $index) {
+                  <li>{{ text }}</li>
+                }
+              </ul>
+            }
+            @if (removed().length > 0) {
+              <p class="risk-group">Removed:</p>
+              <ul class="risks">
+                @for (text of removed(); track $index) {
+                  <li>{{ text }}</li>
+                }
+              </ul>
+            }
+          }
+        </section>
+      }
+    }
+  }
+
+  <button rmDialogFooter rmButton type="button" variant="secondary" (click)="closed.emit()">
+    Close
+  </button>
+</rm-dialog>

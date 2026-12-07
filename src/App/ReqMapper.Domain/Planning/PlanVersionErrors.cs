@@ -9,6 +9,9 @@ public static class PlanVersionErrors
     public const string EstimatedHoursProperty = "EstimatedHours";
     public const string TaskIdProperty = "TaskId";
     public const string MemberIdProperty = "MemberId";
+    public const string FromVersionIdProperty = "FromVersionId";
+    public const string ToVersionIdProperty = "ToVersionId";
+    public const string CurrentVersionIdProperty = "CurrentVersionId";
 
     public const string FilterTextProperty = "Q";
     public const string FilterStatusProperty = "Status";
@@ -23,6 +26,21 @@ public static class PlanVersionErrors
         "Plans.VersionStale",
         "The plan has changed since you opened it. Reload it and try again.",
         ErrorType.Conflict);
+
+    public static ResultError RestoreCurrentVersion(int number) => new(
+        "Plans.RestoreCurrentVersion", $"Version {number} is already the current version.", ErrorType.BadRequest);
+
+    public static ResultError CompareSameVersion { get; } = new(
+        "Plans.CompareSameVersion", "Choose two different versions to compare.", ErrorType.BadRequest);
+
+    public static ResultError FromVersionRequired { get; } = new(
+        "Plans.FromVersionRequired", "Choose the version to compare from.", ErrorType.Validation, FromVersionIdProperty);
+
+    public static ResultError ToVersionRequired { get; } = new(
+        "Plans.ToVersionRequired", "Choose the version to compare to.", ErrorType.Validation, ToVersionIdProperty);
+
+    public static ResultError CurrentVersionRequired { get; } = new(
+        "Plans.CurrentVersionRequired", "Say which version you see as current.", ErrorType.Validation, CurrentVersionIdProperty);
 
     public static ResultError TaskIdRequired { get; } = new(
         "Plans.TaskIdRequired", "Choose the task whose estimate changes.", ErrorType.Validation, TaskIdProperty);

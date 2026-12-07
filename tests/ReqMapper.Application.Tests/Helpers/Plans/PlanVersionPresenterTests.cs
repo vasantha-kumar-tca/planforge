@@ -1,6 +1,7 @@
 using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
+using ReqMapper.Application.Contracts.Repositories.Plans;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
 using ReqMapper.Application.Contracts.Repositories.SkillAliases;
 using ReqMapper.Application.Helpers.Plans;
@@ -15,12 +16,13 @@ public sealed class PlanVersionPresenterTests
 {
     private readonly ITeamMemberRepository _members = Substitute.For<ITeamMemberRepository>();
     private readonly ISkillAliasGroupRepository _aliases = Substitute.For<ISkillAliasGroupRepository>();
+    private readonly IPlanVersionRepository _plans = Substitute.For<IPlanVersionRepository>();
     private readonly PlanVersionPresenter _presenter;
 
     public PlanVersionPresenterTests()
     {
         _aliases.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
-        _presenter = new PlanVersionPresenter(_members, _aliases, PlanRiskFinderBuilder.Create());
+        _presenter = new PlanVersionPresenter(_members, _aliases, _plans, PlanRiskFinderBuilder.Create());
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 # 0014. A deterministic planning workflow, where C# assigns and the LLM explains
 
-- **Status**: Accepted (gate 1, 2026-11-27)
+- **Status**: Accepted (gate 1, 2026-11-27); superseded in part by
+  [0043](0043-linear-plan-version-history-with-restore-as-a-frozen-copy.md) (replan workflow)
 - **Date**: 2026-11-27
 - **Supersedes in part**: [ADR 0011](0011-large-document-ingestion-pipeline.md) (port shape):
   its streamed `IRequirementsDocumentSource` becomes a paged one; the rest of ADR 0011 stands.

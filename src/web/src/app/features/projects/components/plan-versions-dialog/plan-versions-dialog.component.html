@@ -1,0 +1,169 @@
+<rm-dialog
+  size="lg"
+  heading="Plan versions"
+  closeLabel="Close versions"
+  [open]="open()"
+  [focusTitleOnOpen]="true"
+  [busy]="restoreState() === 'busy'"
+  [descriptionId]="introId"
+  (cancelRequested)="escape()"
+>
+  <p class="intro" [id]="introId">
+    Every change saves a new version. Older versions are read-only.
+  </p>
+
+  @switch (viewState()) {
+    @case ('loading') {
+      <rm-skeleton-rows [count]="skeletonRows" [label]="loadingLabel" />
+    }
+    @case ('failed') {
+      <rm-error-state
+        [headingLevel]="3"
+        [heading]="failedHeading"
+        [message]="failedMessage"
+        (retry)="retryRequested.emit()"
+      />
+    }
+    @case ('ready') {
+      <form class="compare" (submit)="$event.preventDefault(); compare()">
+        @if (hasSeveral()) {
+          <rm-select-field
+            [fieldId]="selectIds.from"
+            label="Compare version"
+            [options]="options()"
+            [(value)]="fromId"
+          />
+          <rm-select-field
+            [fieldId]="selectIds.to"
+            label="with version"
+            [options]="options()"
+            [errors]="sameErrors()"
+            [(value)]="toId"
+          />
+        } @else {
+          <p class="note" [id]="noteId">{{ notEnoughText }}</p>
+        }
+        <button
+          rmButton
+          type="submit"
+          variant="secondary"
+          [unavailable]="compareUnavailable()"
+          [attr.aria-describedby]="hasSeveral() ? null : noteId"
+        >
+          Compare
+        </button>
+      </form>
+
+      <table class="table" role="table">
+        <caption class="visually-hidden">
+          Plan versions, newest first
+        </caption>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader" class="number-head">Version</th>
+            <th scope="col" role="columnheader">Made by</th>
+            <th scope="col" role="columnheader" class="created-head">Created</th>
+            <th scope="col" role="columnheader" class="actions-head">Actions</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          @for (row of rows(); track row.summary.versionId) {
+            <tr role="row" [attr.aria-current]="row.viewing ? 'true' : null">
+              <th scope="row" role="rowheader" class="number">{{ row.summary.number }}</th>
+              <td role="cell" class="made-by">
+                {{ row.madeBy }}
+                @if (row.tag; as tag) {
+                  <span class="tag">{{ tag }}</span>
+                }
+              </td>
+              <td role="cell" class="created">
+                {{ row.summary.createdAt | date: 'd MMM y, HH:mm' }}
+              </td>
+              <td role="cell" class="actions-cell">
+                <div class="actions">
+                  <button
+                    rmButton
+                    type="button"
+                    variant="secondary"
+                    size="compact"
+                    [attr.aria-label]="'View ' + row.label"
+                    [unavailable]="restoreState() === 'busy'"
+                    (click)="viewRequested.emit(row.summary.versionId)"
+                  >
+                    View
+                  </button>
+                  @if (!row.summary.isCurrent) {
+                    <button
+                      rmButton
+                      type="button"
+                      variant="secondary"
+                      size="compact"
+                      [attr.aria-label]="'Restore ' + row.label"
+                      [attr.data-restore]="row.summary.versionId"
+                      [unavailable]="restoreState() === 'busy'"
+                      (click)="askRestore(row.summary.versionId)"
+                    >
+                      Restore
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      @if (confirming(); as version) {
+        <section class="confirm" aria-labelledby="rm-versions-confirm-heading">
+          <h3 id="rm-versions-confirm-heading" class="confirm-heading">{{ confirmHeading() }}</h3>
+          <p class="confirm-text">{{ confirmText() }}</p>
+          <div class="confirm-actions">
+            <button
+              rmButton
+              type="button"
+              variant="secondary"
+              data-confirm-cancel
+              [unavailable]="restoreState() === 'busy'"
+              (click)="cancelRestore()"
+            >
+              Cancel
+            </button>
+            <button
+              rmButton
+              type="button"
+              variant="primary"
+              busyLabel="Restoring…"
+              [attr.data-confirm-restore]="version.versionId"
+              [busy]="restoreState() === 'busy'"
+              (click)="confirmRestore()"
+            >
+              Restore
+            </button>
+          </div>
+        </section>
+      }
+
+      @if (restoreError(); as message) {
+        <div class="error" role="alert">
+          <p class="error-text"><span class="visually-hidden">Error: </span>{{ message }}</p>
+          @if (restoreStale()) {
+            <button rmButton type="button" variant="secondary" (click)="retryRequested.emit()">
+              Reload
+            </button>
+          }
+        </div>
+      }
+    }
+  }
+
+  <button
+    rmDialogFooter
+    rmButton
+    type="button"
+    variant="secondary"
+    [unavailable]="restoreState() === 'busy'"
+    (click)="closed.emit()"
+  >
+    Close
+  </button>
+</rm-dialog>

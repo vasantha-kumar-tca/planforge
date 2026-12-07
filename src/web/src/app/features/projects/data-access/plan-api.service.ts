@@ -8,6 +8,11 @@ import {
   type PlanFilterQuery,
   type PlanVersion,
 } from '../models/plan.model';
+import {
+  type PlanVersionComparison,
+  type PlanVersionList,
+  type RestoreVersionRequest,
+} from '../models/plan-version.model';
 import { type PlanRisks } from '../models/risk.model';
 
 /**
@@ -108,6 +113,41 @@ export class PlanApiService {
    */
   requestRiskReview(projectId: string, versionId: string): Observable<PlanRisks> {
     return this.http.post<PlanRisks>(`${versionsUrl(projectId)}/${versionId}/risk-review`, null);
+  }
+
+  /** Answers 200 with every version, newest first (an empty list when there is no plan). 404 `Projects.NotFound`. */
+  listVersions(projectId: string): Observable<PlanVersionList> {
+    return this.http.get<PlanVersionList>(versionsUrl(projectId));
+  }
+
+  /**
+   * Answers 200 with what changed from one version to another, all computed by the API. 400
+   * `Plans.CompareSameVersion`; 404 when the project or either version is not found.
+   */
+  compareVersions(
+    projectId: string,
+    fromVersionId: string,
+    toVersionId: string,
+  ): Observable<PlanVersionComparison> {
+    return this.http.get<PlanVersionComparison>(`${versionsUrl(projectId)}/compare`, {
+      params: new HttpParams().set('from', fromVersionId).set('to', toVersionId),
+    });
+  }
+
+  /**
+   * Answers 201 with the new version, a frozen copy of `versionId`, filtered by `filter`. 400
+   * `Plans.RestoreCurrentVersion`; 404 `Plans.VersionNotFound`; 409 `Plans.VersionStale` when
+   * `request.currentVersionId` is no longer the latest.
+   */
+  restoreVersion(
+    projectId: string,
+    versionId: string,
+    request: RestoreVersionRequest,
+    filter: PlanFilterQuery = {},
+  ): Observable<PlanVersion> {
+    return this.http.post<PlanVersion>(`${versionsUrl(projectId)}/${versionId}/restore`, request, {
+      params: filterParams(filter),
+    });
   }
 }
 

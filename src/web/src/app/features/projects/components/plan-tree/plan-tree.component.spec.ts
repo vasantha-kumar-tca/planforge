@@ -8,6 +8,7 @@ interface Inputs {
   open?: readonly string[];
   contextKeys?: readonly string[];
   saving?: boolean;
+  readOnly?: boolean;
 }
 
 describe('PlanTreeComponent', () => {
@@ -246,6 +247,30 @@ describe('PlanTreeComponent', () => {
       await render({ saving: true });
 
       expect(inRow('T1', '[data-edit="T1"]', HTMLButtonElement).disabled).toBe(true);
+    });
+  });
+
+  describe('an older version', () => {
+    it('has no pencil and only Open details in the menu', async () => {
+      await render({ readOnly: true });
+
+      expect(root.querySelector('[data-edit]')).toBeNull();
+      inRow('T1', 'rm-overflow-menu button', HTMLButtonElement).click();
+      await fixture.whenStable();
+      const items = Array.from(root.querySelectorAll('[role="menuitem"]')).map((item) =>
+        item.textContent.trim(),
+      );
+      expect(items).toEqual(['Open details']);
+    });
+
+    it('ignores F2 but still opens the details with Enter', async () => {
+      await render({ readOnly: true });
+
+      press(row('T1'), 'F2');
+      press(row('T1'), 'Enter');
+
+      expect(edits).toEqual([]);
+      expect(opened).toEqual(['T1']);
     });
   });
 });

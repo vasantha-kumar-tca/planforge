@@ -18,7 +18,7 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0011 | [Large-document ingestion pipeline](0011-large-document-ingestion-pipeline.md) | Accepted; superseded in part by 0014 (port shape) and 0019 (job state store) |
 | 0012 | [Single user in v1, with an ownership seam for many users later](0012-single-user-v1-with-ownership-seam.md) | Accepted |
 | 0013 | [Free-text skills matched through user-confirmed alias groups](0013-confirmed-skill-aliases-for-matching.md) | Accepted |
-| 0014 | [A deterministic planning workflow, where C# assigns and the LLM explains](0014-deterministic-planning-workflow-with-csharp-allocation.md) (supersedes 0011 in part, extends 0002) | Accepted |
+| 0014 | [A deterministic planning workflow, where C# assigns and the LLM explains](0014-deterministic-planning-workflow-with-csharp-allocation.md) (supersedes 0011 in part, extends 0002) | Accepted; superseded in part by 0043 |
 | 0015 | [External MCP tools, supplied by the host through a port](0015-external-mcp-tools-through-a-host-port.md) (extends 0002, 0010) | Accepted |
 | 0016 | [A knowledge base of reference projects, for precedents only](0016-knowledge-base-of-reference-projects.md) (extends 0010, 0011, 0012) | Proposed (deferred past v1) |
 | 0017 | [LLM configuration is opt-in and lives outside checked-in settings](0017-opt-in-llm-configuration-outside-checked-in-settings.md) (extends 0010) | Accepted; superseded in part by 0030 |
@@ -47,3 +47,4 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0040 | [The plan hierarchy is checked in C#, with story owners and roll-ups derived from the allocation](0040-plan-hierarchy-checked-in-csharp-with-derived-owners-and-rollups.md) (extends 0014) | Accepted |
 | 0041 | [A lean agent team that loads skills on demand](0041-lean-agent-team-and-on-demand-skills.md) (supersedes 0007, 0009, 0022 and 0025 in part) | Accepted |
 | 0042 | [Gap and risk findings are computed on read; the Gap & Risk Reviewer is a facade](0042-gap-risk-findings-on-read-and-reviewer-facade.md) (extends 0014, 0039) | Accepted |
+| 0043 | [A linear plan version history, where restore saves a frozen copy and no replan workflow exists](0043-linear-plan-version-history-with-restore-as-a-frozen-copy.md) (supersedes 0014 in part, extends 0039, 0042) | Accepted |

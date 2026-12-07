@@ -49,7 +49,7 @@ export interface RejectedView {
 
 /** What a task's details panel shows under "Why". */
 export interface TaskCommentaryView {
-  readonly state: 'loading' | 'unavailable' | 'none' | 'ready';
+  readonly state: 'loading' | 'unavailable' | 'none' | 'ready' | 'currentOnly';
   /** "Anna Berg: Anna knows SQL." or the text alone for a task nobody got. */
   readonly explanations: readonly string[];
   /** A C# note that an unconfirmed skill group could match the task; null when there is none. */

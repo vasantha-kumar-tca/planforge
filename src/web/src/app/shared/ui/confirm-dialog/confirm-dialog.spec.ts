@@ -13,6 +13,8 @@ import { ConfirmDialog } from './confirm-dialog';
       [open]="open()"
       [busy]="busy()"
       [error]="error()"
+      [errorActionLabel]="errorActionLabel()"
+      (errorActionRequested)="errorActions.set(errorActions() + 1)"
       (confirmed)="confirmations.set(confirmations() + 1)"
       (cancelled)="cancellations.set(cancellations() + 1)"
     />
@@ -22,6 +24,8 @@ class Host {
   readonly open = signal(false);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
+  readonly errorActionLabel = signal<string | null>(null);
+  readonly errorActions = signal(0);
   readonly confirmations = signal(0);
   readonly cancellations = signal(0);
 }
@@ -104,6 +108,27 @@ describe('ConfirmDialog', () => {
     expect(buttons().every((button) => !button.hasAttribute('aria-disabled'))).toBe(true);
   });
 
+  it('offers no error action unless a label is given', async () => {
+    await update((host) => {
+      host.error.set('Something went wrong.');
+    });
+
+    expect(root().querySelector('[data-error-action]')).toBeNull();
+  });
+
+  it('offers an error action next to the error and reports its use', async () => {
+    await update((host) => {
+      host.error.set('The plan changed.');
+      host.errorActionLabel.set('Reload');
+    });
+
+    const action = root().querySelector<HTMLButtonElement>('[data-error-action]');
+    action?.click();
+
+    expect(action?.textContent.trim()).toBe('Reload');
+    expect(fixture.componentInstance.errorActions()).toBe(1);
+  });
+
   describe('while busy', () => {
     beforeEach(async () => {
       await update((host) => {
@@ -159,5 +184,41 @@ describe('ConfirmDialog with its own Cancel wording', () => {
       'Stay',
       'Leave and stop uploads',
     ]);
+  });
+});
+
+@Component({
+  imports: [ConfirmDialog],
+  template: `
+    <rm-confirm-dialog
+      heading="Restore version 1?"
+      message="Version 4 is saved with the plan of version 1."
+      confirmLabel="Restore"
+      busyLabel="Restoring…"
+      confirmVariant="primary"
+      [open]="true"
+    />
+  `,
+})
+class PrimaryHost {}
+
+describe('ConfirmDialog confirm variant', () => {
+  async function confirmButton(host: new () => unknown): Promise<HTMLButtonElement | null> {
+    const fixture = TestBed.createComponent(host);
+    await fixture.whenStable();
+    return (fixture.nativeElement as HTMLElement).querySelector('footer button:last-child');
+  }
+
+  it('is a danger button by default', async () => {
+    const button = await confirmButton(Host);
+
+    expect(button?.classList.contains('danger')).toBe(true);
+  });
+
+  it('is a primary button when nothing is lost', async () => {
+    const button = await confirmButton(PrimaryHost);
+
+    expect(button?.classList.contains('primary')).toBe(true);
+    expect(button?.classList.contains('danger')).toBe(false);
   });
 });

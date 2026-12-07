@@ -66,6 +66,9 @@
         @case ('unavailable') {
           <p class="hint">No explanation: explanations are unavailable.</p>
         }
+        @case ('currentOnly') {
+          <p class="hint">{{ currentOnlyText }}</p>
+        }
         @case ('none') {
           <p class="hint">No explanation for this task.</p>
         }

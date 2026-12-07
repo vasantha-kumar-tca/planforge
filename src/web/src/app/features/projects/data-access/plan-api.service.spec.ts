@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { type PlanVersion } from '../models/plan.model';
 import { planVersion, readyCommentary } from '../testing/planning.testing';
+import { versionList } from '../testing/plan-version.testing';
 import { readyRisks } from '../testing/risk.testing';
 import { PlanApiService } from './plan-api.service';
 
@@ -124,5 +125,33 @@ describe('PlanApiService', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toBeNull();
     expect(received).toEqual(['v1']);
+  });
+
+  it('lists the versions of the project', () => {
+    const received: number[] = [];
+    api.listVersions('p1').subscribe((list) => received.push(list.versions.length));
+
+    const request = http.expectOne(BASE);
+    request.flush(versionList());
+
+    expect(request.request.method).toBe('GET');
+    expect(received).toEqual([3]);
+  });
+
+  it('compares two versions with from and to as query parameters', () => {
+    api.compareVersions('p1', 'a', 'b').subscribe();
+
+    const request = http.expectOne((candidate) => candidate.url === `${BASE}/compare`);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('from')).toBe('a');
+    expect(request.request.params.get('to')).toBe('b');
+  });
+
+  it('restores a version, naming the version the user believes is current, with the filters', () => {
+    api.restoreVersion('p1', 'v1', { currentVersionId: 'v3' }, { q: 'api' }).subscribe();
+
+    const request = http.expectOne(`${BASE}/v1/restore?q=api`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ currentVersionId: 'v3' });
   });
 });

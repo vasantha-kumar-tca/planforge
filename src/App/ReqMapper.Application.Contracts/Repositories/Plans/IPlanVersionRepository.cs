@@ -19,6 +19,9 @@ public interface IPlanVersionRepository
     /// <summary>The project's version with this ID, or <see langword="null"/> when there is none. Not tracked.</summary>
     Task<StoredPlanVersion?> FindAsync(ProjectId projectId, PlanVersionId versionId, CancellationToken cancellationToken);
 
+    /// <summary>The project's versions as history lines, newest first, without their content. Empty when it has none. Not tracked.</summary>
+    Task<IReadOnlyList<PlanVersionHistoryEntry>> ListAsync(ProjectId projectId, CancellationToken cancellationToken);
+
     /// <summary>The number the project's next version takes: one more than its highest, or 1.</summary>
     Task<int> NextNumberAsync(ProjectId projectId, CancellationToken cancellationToken);
 

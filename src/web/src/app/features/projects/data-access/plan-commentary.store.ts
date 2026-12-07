@@ -97,11 +97,15 @@ export class PlanCommentaryStore {
     return versionId !== null && this.rejectedOpenForVersionId() === versionId;
   });
 
-  /** Asks for the commentary of the version on screen, unless it came with it or was already asked for. */
+  /**
+   * Asks for the commentary of the version on screen, unless it came with it, was already asked for,
+   * or is not the current version: no model request is sent for an older version.
+   */
   async requestForVersionOnScreen(projectId: string): Promise<void> {
     const plan = this.plan.plan();
     if (
       plan === null ||
+      !plan.isCurrent ||
       plan.commentary.status === 'Ready' ||
       this.request()?.versionId === plan.versionId
     ) {
