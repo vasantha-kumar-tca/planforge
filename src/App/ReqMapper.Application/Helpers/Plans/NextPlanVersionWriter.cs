@@ -16,12 +16,13 @@ namespace ReqMapper.Application.Helpers.Plans;
 /// find the version to edit, allocate the whole plan again with the stored pool, policy and the given tasks and pins,
 /// save the next version and show it through the request's filter. The model is not involved: the allocation is the
 /// deterministic allocator, so the same edit always gives the same plan. Epics and stories are kept as they were; the
-/// story owners come out of the allocator.
+/// story owners come out of the allocator. The risk thresholds of the version are carried forward (frozen if the version had none), and the new version has no risk review yet: its findings are worked out on read.
 /// </summary>
 public sealed class NextPlanVersionWriter(
     IProjectRepository projects,
     IPlanVersionRepository plans,
     IPlanAllocator allocator,
+    PlanRiskFinder riskFinder,
     PlanVersionPresenter presenter,
     TimeProvider timeProvider)
 {
@@ -66,11 +67,11 @@ public sealed class NextPlanVersionWriter(
         }
 
         PlanContent content = basedOn.Content;
-        AllocationResult allocation = allocator.Allocate(new AllocationRequest(tasks, content.Pool, content.Policy, content.ProjectWeeks, pins));
+        AllocationResult allocation = allocator.Allocate((content with { Pins = pins, Tasks = tasks }).ToAllocationRequest());
 
         var next = new StoredPlanVersion(
             createVersion(basedOn.Version, timeProvider.GetUtcNow()),
-            content with { Tasks = tasks, Allocation = allocation, Pins = pins });
+            riskFinder.WithPolicy(content with { Tasks = tasks, Allocation = allocation, Pins = pins }));
 
         return await plans.TryAddAsync(next.Version, next.Content, cancellationToken)
             ? Result.Success(await presenter.ViewAsync(next, filter, cancellationToken))

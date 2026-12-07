@@ -31,7 +31,7 @@ public sealed class ChangeTaskEstimateHandlerTests
         _allocator.Allocate(Arg.Any<AllocationRequest>()).Returns(_stored.Content.Allocation);
         _projects.FindAsync(_stored.Version.ProjectId, Arg.Any<CancellationToken>()).Returns(ProjectBuilder.Valid());
         _handler = new ChangeTaskEstimateHandler(
-            new NextPlanVersionWriter(_projects, _plans, _allocator, new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>(), FakeSkillAliasGroups.Empty()), _time));
+            new NextPlanVersionWriter(_projects, _plans, _allocator, PlanRiskFinderBuilder.Create(), new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>(), FakeSkillAliasGroups.Empty(), PlanRiskFinderBuilder.Create()), _time));
     }
 
     [Fact]
@@ -77,6 +77,19 @@ public sealed class ChangeTaskEstimateHandlerTests
             Arg.Is<PlanContent>(content => content.Pins.Count == 1 && content.Pins[0].TaskId == "T3"),
             Arg.Any<CancellationToken>());
         result.Value.Tasks.Single(task => task.TaskId == "T3").PinnedMemberId.ShouldBe(PlanVersionBuilder.MemberId);
+    }
+
+    [Fact]
+    public async Task The_new_version_freezes_the_risk_thresholds_it_was_made_with_and_reports_fresh_findings()
+    {
+        Result<PlanVersionResponse> result = await ChangeAsync("T1", 30m);
+
+        await _plans.Received(1).TryAddAsync(
+            Arg.Any<PlanVersion>(),
+            Arg.Is<PlanContent>(content => content.RiskPolicy == PlanRiskFinderBuilder.Policy),
+            Arg.Any<CancellationToken>());
+        result.Value.Risks.VersionId.ShouldBe(result.Value.VersionId);
+        result.Value.Risks.Policy.ShouldBe(new RiskPolicyResponse(95m, 3));
     }
 
     [Fact]

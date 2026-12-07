@@ -14,7 +14,7 @@ namespace ReqMapper.Application.Tests.Models.Plans;
 public sealed class PlanVersionQueryTests
 {
     private readonly IPlanVersionRepository _plans = Substitute.For<IPlanVersionRepository>();
-    private readonly PlanVersionPresenter _presenter = new(Substitute.For<ITeamMemberRepository>(), FakeSkillAliasGroups.Empty());
+    private readonly PlanVersionPresenter _presenter = new(Substitute.For<ITeamMemberRepository>(), FakeSkillAliasGroups.Empty(), PlanRiskFinderBuilder.Create());
     private readonly StoredPlanVersion _stored = PlanVersionBuilder.First();
 
     [Fact]

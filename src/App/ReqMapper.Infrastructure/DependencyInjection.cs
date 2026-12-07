@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using ReqMapper.Agents;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Application.Contracts.Models.Documents;
 using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Repositories.Documents;
@@ -93,6 +94,12 @@ public static class DependencyInjection
         {
             PlanningPolicyOptions policy = provider.GetRequiredService<IOptions<PlanningPolicyOptions>>().Value;
             return new WeeklyCapacityPolicy(policy.DefaultWeeklyCapacityHours, policy.MaximumWeeklyCapacityHours);
+        });
+
+        services.AddSingleton(provider =>
+        {
+            PlanningPolicyOptions policy = provider.GetRequiredService<IOptions<PlanningPolicyOptions>>().Value;
+            return new RiskPolicy(policy.OverloadThresholdPercent, policy.BottleneckMinimumDependants);
         });
 
         return services;

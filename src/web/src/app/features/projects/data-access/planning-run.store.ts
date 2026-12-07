@@ -20,6 +20,7 @@ import {
   DESIGNING_ANNOUNCEMENT,
   PLAN_READY_ANNOUNCEMENT,
   PROGRESS_LOST_ANNOUNCEMENT,
+  REVIEWING_RISKS_ANNOUNCEMENT,
   REFRESH_FAILED_MESSAGE,
   RUN_GONE_MESSAGE,
 } from './planning-messages';
@@ -30,6 +31,7 @@ const STAGE_ANNOUNCEMENTS: Partial<Record<PlanningStage, string>> = {
   DesigningBlueprint: DESIGNING_ANNOUNCEMENT,
   DecomposingTasks: DECOMPOSING_ANNOUNCEMENT,
   AllocatingCapacity: ALLOCATING_ANNOUNCEMENT,
+  ReviewingRisks: REVIEWING_RISKS_ANNOUNCEMENT,
 };
 
 /** Whether the live stream is open, dropped and retrying, or given up. */

@@ -34,6 +34,11 @@ export const APPLY_FAILED_MESSAGE = 'Could not apply the suggestion. Try again.'
 export const COMMENTARY_UNAVAILABLE_ANNOUNCEMENT =
   'Explanations and suggestions are unavailable. The plan is unchanged.';
 
+export const RISKS_WRITING_ANNOUNCEMENT = 'Writing explanations…';
+export const RISKS_UNAVAILABLE_ANNOUNCEMENT =
+  'Explanations for gaps and risks are unavailable. The findings are unchanged.';
+export const RISKS_READY_ANNOUNCEMENT = 'Explanations for gaps and risks are ready.';
+
 export const FILTER_FAILED_MESSAGE = 'Could not apply the filters.';
 export const FILTER_INVALID_MESSAGE = 'These filters are no longer valid, so they were cleared.';
 

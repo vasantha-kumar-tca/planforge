@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
@@ -23,6 +24,8 @@ public sealed class RunPlanningJobHandlerTests
     private readonly IProjectRepository _projects = Substitute.For<IProjectRepository>();
     private readonly IPlanVersionRepository _plans = Substitute.For<IPlanVersionRepository>();
     private readonly IPlanningWorkflow _workflow = Substitute.For<IPlanningWorkflow>();
+    private readonly IRiskReviewer _riskReviewer = Substitute.For<IRiskReviewer>();
+    private readonly IPlanRiskAnalyzer _analyzer = PlanRiskFinderBuilder.AnalyzerFinding(PlanRiskFinderBuilder.NoFindings);
     private readonly RecordingLogger<RunPlanningJobHandler> _logger = new();
     private readonly RecordingPlanningProgressPublisher _published = new();
     private readonly Project _project = ProjectBuilder.Valid(durationWeeks: 9);
@@ -35,8 +38,19 @@ public sealed class RunPlanningJobHandlerTests
         _runs.FindAsync(_run.Id, Arg.Any<CancellationToken>()).Returns(_run);
         _projects.FindAsync(_project.Id, Arg.Any<CancellationToken>()).Returns(_project);
         _runs.SaveFinishedRunAsync(_run.Id, Arg.Any<CancellationToken>()).Returns(true);
+        GivenRiskReview(new RiskReviewResult(RiskReviewOutcome.Completed, new RiskReview([])));
+        _plans.NextNumberAsync(_project.Id, Arg.Any<CancellationToken>()).Returns(1);
         _handler = new RunPlanningJobHandler(
-            _runs, _projects, _plans, _workflow, PlanningUpdates.Policy, PlanningRunPresenterBuilder.Create(_runs, _published), new FakeTimeProvider(), _logger);
+            _runs,
+            _projects,
+            _plans,
+            _workflow,
+            PlanningUpdates.Policy,
+            _riskReviewer,
+            PlanRiskFinderBuilder.Create(_analyzer),
+            PlanningRunPresenterBuilder.Create(_runs, _published),
+            new FakeTimeProvider(),
+            _logger);
     }
 
     [Fact]
@@ -123,7 +137,7 @@ public sealed class RunPlanningJobHandlerTests
         _run.Status.ShouldBe(PlanningRunStatus.AwaitingBlueprintReview);
         await _runs.Received(1).StoreProposedBlueprintAsync(_run.Id, PlanningUpdates.Blueprint, Arg.Any<CancellationToken>());
         _published.Published.Last().Status.ShouldBe(nameof(PlanningRunStatus.AwaitingBlueprintReview));
-        await _runs.DidNotReceiveWithAnyArgs().SaveFinishedRunAsync(default, TestContext.Current.CancellationToken);
+        await _runs.DidNotReceive().SaveFinishedRunAsync(Arg.Any<DomainRunId>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -180,13 +194,130 @@ public sealed class RunPlanningJobHandlerTests
         _run.Status.ShouldBe(PlanningRunStatus.PlanReady);
         _plans.Received(1).Add(
             Arg.Is<PlanVersion>(version => version.Number == 1 && version.RunId == _run.Id && version.ProjectId == _project.Id),
-            Arg.Is<PlanContent>(content => content.ProjectWeeks == 9 && content.Tasks.Count == 1));
+            Arg.Is<PlanContent>(content => content.ProjectWeeks == 9 && content.Tasks.Count == 1),
+            Arg.Any<RiskReview?>());
         Received.InOrder(() =>
         {
-            _plans.Add(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>());
+            _plans.Add(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>(), Arg.Any<RiskReview?>());
             _runs.SaveFinishedRunAsync(_run.Id, Arg.Any<CancellationToken>());
         });
         _published.Published.Last().Status.ShouldBe(nameof(PlanningRunStatus.PlanReady));
+    }
+
+    [Fact]
+    public async Task A_plan_with_findings_is_reviewed_while_the_run_is_reviewing_risks_and_the_review_is_saved_with_version_one()
+    {
+        GivenFindings();
+        RiskReview review = new([new RiskNarrative("R1", "Asha is nearly full.", null, null)]);
+        GivenRiskReview(new RiskReviewResult(RiskReviewOutcome.Completed, review));
+        GivenDecisionStream(new BlueprintApproved(PlanningUpdates.Blueprint), new PlanProposed(PlanningUpdates.Proposal));
+
+        await RunAsync(PlanningJobKind.BlueprintDecision, new BlueprintDecision([]));
+
+        _published.Published.Select(run => run.Stage).ShouldContain(nameof(PlanningRunStage.ReviewingRisks));
+        _plans.Received(1).Add(
+            Arg.Any<PlanVersion>(),
+            Arg.Is<PlanContent>(content => content.RiskPolicy == PlanRiskFinderBuilder.Policy),
+            review);
+        _published.Published.Last().Status.ShouldBe(nameof(PlanningRunStatus.PlanReady));
+    }
+
+    [Fact]
+    public async Task A_plan_without_findings_is_saved_without_asking_the_reviewer()
+    {
+        GivenDecisionStream(new BlueprintApproved(PlanningUpdates.Blueprint), new PlanProposed(PlanningUpdates.Proposal));
+
+        await RunAsync(PlanningJobKind.BlueprintDecision, new BlueprintDecision([]));
+
+        await _riskReviewer.DidNotReceive().ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>());
+        _published.Published.Select(run => run.Stage).ShouldNotContain(nameof(PlanningRunStage.ReviewingRisks));
+        _plans.Received(1).Add(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>(), null);
+    }
+
+    [Theory]
+    [InlineData(RiskReviewOutcome.LlmNotConfigured)]
+    [InlineData(RiskReviewOutcome.LlmUnavailable)]
+    [InlineData(RiskReviewOutcome.InvalidModelResponse)]
+    public async Task A_reviewer_that_cannot_answer_does_not_fail_the_run(RiskReviewOutcome outcome)
+    {
+        GivenFindings();
+        GivenRiskReview(new RiskReviewResult(outcome, null));
+        GivenDecisionStream(new BlueprintApproved(PlanningUpdates.Blueprint), new PlanProposed(PlanningUpdates.Proposal));
+
+        Result result = await RunAsync(PlanningJobKind.BlueprintDecision, new BlueprintDecision([]));
+
+        result.IsSuccess.ShouldBeTrue();
+        _run.Status.ShouldBe(PlanningRunStatus.PlanReady);
+        _plans.Received(1).Add(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>(), null);
+        _logger.Entries.ShouldContain(entry => entry.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task A_run_that_stopped_running_before_its_risks_are_reviewed_returns_that_failure_and_saves_no_plan()
+    {
+        _analyzer.Analyse(Arg.Any<RiskAnalysisRequest>()).Returns(call =>
+        {
+            _run.Fail("Cancelled", "Stopped by the user.", ProjectBuilder.Now);
+            return OverloadedFindings();
+        });
+        GivenDecisionStream(new BlueprintApproved(PlanningUpdates.Blueprint), new PlanProposed(PlanningUpdates.Proposal));
+
+        Result result = await RunAsync(PlanningJobKind.BlueprintDecision, new BlueprintDecision([]));
+
+        result.Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.Conflict);
+        await _riskReviewer.DidNotReceive().ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>());
+        _plans.DidNotReceive().Add(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>(), Arg.Any<RiskReview?>());
+        await _runs.DidNotReceiveWithAnyArgs().SaveFinishedRunAsync(default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_run_resumed_after_a_restart_during_the_risk_review_proposes_the_plan_again_and_saves_version_one_once()
+    {
+        GivenFindings();
+        using var stopping = new CancellationTokenSource();
+        _riskReviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>())
+            .Returns(
+                async call =>
+                {
+                    await stopping.CancelAsync();
+                    call.Arg<CancellationToken>().ThrowIfCancellationRequested();
+                    return new RiskReviewResult(RiskReviewOutcome.Completed, new RiskReview([]));
+                },
+                _ => Task.FromResult(new RiskReviewResult(RiskReviewOutcome.Completed, new RiskReview([]))));
+        GivenDecisionStream(new BlueprintApproved(PlanningUpdates.Blueprint), new PlanProposed(PlanningUpdates.Proposal));
+        await Should.ThrowAsync<OperationCanceledException>(() => _handler.HandleAsync(
+            new RunPlanningJobCommand(_run.Id.Value, PlanningJobKind.BlueprintDecision, new BlueprintDecision([])), stopping.Token));
+        _run.Status.ShouldBe(PlanningRunStatus.Running);
+        _run.Stage.ShouldBe(PlanningRunStage.ReviewingRisks);
+        _plans.DidNotReceive().Add(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>(), Arg.Any<RiskReview?>());
+        _workflow.ResumeAfterInterruptionAsync(Arg.Any<ResumePlanning>(), Arg.Any<CancellationToken>())
+            .Returns(_ => PlanningUpdates.Stream([new PlanProposed(PlanningUpdates.Proposal)]));
+
+        Result result = await RunAsync(PlanningJobKind.Resume);
+
+        result.IsSuccess.ShouldBeTrue();
+        _run.Status.ShouldBe(PlanningRunStatus.PlanReady);
+        _plans.Received(1).Add(Arg.Is<PlanVersion>(version => version.Number == 1), Arg.Any<PlanContent>(), Arg.Any<RiskReview?>());
+        await _runs.Received(1).SaveFinishedRunAsync(_run.Id, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_reviewers_draft_text_is_published_to_the_run()
+    {
+        GivenFindings();
+        _riskReviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                await call.ArgAt<IAgentTextSink>(1).WriteAsync(new AgentTextUpdate("GapRiskReviewer", 1, 1, "Asha is nearly full."), TestContext.Current.CancellationToken);
+                return new RiskReviewResult(RiskReviewOutcome.Completed, new RiskReview([]));
+            });
+        GivenDecisionStream(new BlueprintApproved(PlanningUpdates.Blueprint), new PlanProposed(PlanningUpdates.Proposal));
+
+        await RunAsync(PlanningJobKind.BlueprintDecision, new BlueprintDecision([]));
+
+        (_, AgentTextResponse text) = _published.Texts.ShouldHaveSingleItem();
+        text.Stage.ShouldBe(nameof(PlanningRunStage.ReviewingRisks));
+        text.Text.ShouldBe("Asha is nearly full.");
     }
 
     [Fact]
@@ -202,8 +333,8 @@ public sealed class RunPlanningJobHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         reloaded.Status.ShouldBe(PlanningRunStatus.PlanReady);
-        _plans.Received(1).Add(Arg.Is<PlanVersion>(version => version.Number == 1), Arg.Any<PlanContent>());
-        _plans.Received(1).Add(Arg.Is<PlanVersion>(version => version.Number == 2 && version.RunId == reloaded.Id), Arg.Any<PlanContent>());
+        _plans.Received(1).Add(Arg.Is<PlanVersion>(version => version.Number == 1), Arg.Any<PlanContent>(), Arg.Any<RiskReview?>());
+        _plans.Received(1).Add(Arg.Is<PlanVersion>(version => version.Number == 2 && version.RunId == reloaded.Id), Arg.Any<PlanContent>(), Arg.Any<RiskReview?>());
         await _runs.Received(2).SaveFinishedRunAsync(Arg.Any<DomainRunId>(), Arg.Any<CancellationToken>());
     }
 
@@ -384,6 +515,14 @@ public sealed class RunPlanningJobHandlerTests
         await Task.Yield();
         events.Add("last checkpoint written");
     }
+
+    private static RiskFindings OverloadedFindings() => new(
+        [], [new OverloadFinding("R1", new ReqMapper.Agents.Abstractions.Matching.MemberId(Guid.NewGuid()), 95m, 100m)], [], []);
+
+    private void GivenFindings() => _analyzer.Analyse(Arg.Any<RiskAnalysisRequest>()).Returns(OverloadedFindings());
+
+    private void GivenRiskReview(RiskReviewResult result) =>
+        _riskReviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>()).Returns(result);
 
     private void GivenDecisionStream(params PlanningUpdate[] updates) =>
         _workflow.ResumeWithBlueprintDecisionAsync(Arg.Any<ResumePlanning>(), Arg.Any<BlueprintDecision>(), Arg.Any<CancellationToken>())

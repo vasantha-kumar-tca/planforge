@@ -239,6 +239,9 @@ describe('PlanningRunStore', () => {
 
       emit(planningRun({ stage: 'AllocatingCapacity' }));
       expect(announcer.message()).toContain('Assigning people within capacity.');
+
+      emit(planningRun({ stage: 'ReviewingRisks' }));
+      expect(announcer.message()).toContain('Reviewing gaps and risks.');
     });
 
     it('announces when the plan is ready and closes the stream', async () => {

@@ -10,7 +10,7 @@ namespace ReqMapper.Api.Endpoints.Plans;
 
 /// <summary>
 /// The plan routes of a project: read its newest or a given plan version, change one task's estimate, pin or unpin a task, or
-/// apply a matcher suggestion (each makes a new version), ask for the matcher's commentary on a version, and watch the draft text it writes meanwhile. The two
+/// apply a matcher suggestion (each makes a new version), ask for the matcher's commentary or the risk reviewer's review of a version, and watch the draft text it writes meanwhile. The two
 /// reads and the three edits take the optional filter query values
 /// (<c>q</c>, <c>assignee</c>, <c>layer</c>, <c>status</c>) and answer through it; the commentary is never filtered. No rules live here.
 /// </summary>
@@ -32,6 +32,7 @@ internal static class PlanVersionEndpoints
         group.MapPost("/{versionId:guid}/pin-changes", ChangePinAsync).WithName("ChangeTaskPin");
         group.MapPost("/{versionId:guid}/suggestions/{suggestionId}/apply", ApplySuggestionAsync).WithName("ApplyAllocationSuggestion");
         group.MapPost("/{versionId:guid}/commentary", ReviewAsync).WithName("ReviewPlanVersion");
+        group.MapPost("/{versionId:guid}/risk-review", ReviewRisksAsync).WithName("ReviewPlanRisks");
         group.MapGet("/{versionId:guid}/commentary/events", WatchCommentaryTextAsync).WithName("WatchPlanCommentaryText");
 
         return app;
@@ -115,6 +116,17 @@ internal static class PlanVersionEndpoints
         CancellationToken cancellationToken)
     {
         Result<PlanCommentaryResponse> result = await handler.HandleAsync(new ReviewPlanVersionCommand(projectId, versionId), cancellationToken);
+
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Errors.ToProblem();
+    }
+
+    private static async Task<Results<Ok<PlanRisksResponse>, ProblemHttpResult>> ReviewRisksAsync(
+        Guid projectId,
+        Guid versionId,
+        ReviewPlanRisksHandler handler,
+        CancellationToken cancellationToken)
+    {
+        Result<PlanRisksResponse> result = await handler.HandleAsync(new ReviewPlanRisksCommand(projectId, versionId), cancellationToken);
 
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Errors.ToProblem();
     }

@@ -24,6 +24,7 @@ import { SegmentedControl } from '../../../../shared/ui/segmented-control/segmen
 import { MEDIUM_AND_UP_QUERY, matchesMedia } from '../../../../shared/ui/media-query';
 import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
 import { AllocationCommentaryComponent } from '../../components/allocation-commentary/allocation-commentary.component';
+import { RiskFindingsListComponent } from '../../components/risk-findings-list/risk-findings-list.component';
 import { PinMemberDialogComponent } from '../../components/pin-member-dialog/pin-member-dialog.component';
 import { PlanChartsComponent } from '../../components/plan-charts/plan-charts.component';
 import { PlanFilterBarComponent } from '../../components/plan-filter-bar/plan-filter-bar.component';
@@ -42,6 +43,7 @@ import {
 import { PlanSelectionStore } from '../../data-access/plan-selection.store';
 import { filterQueryOf, writeFilterToUrl } from '../../data-access/plan-filter-query';
 import { PlanTreeStore } from '../../data-access/plan-tree.store';
+import { PlanRisksStore } from '../../data-access/plan-risks.store';
 import { PlanCommentaryStore } from '../../data-access/plan-commentary.store';
 import { PlanStore } from '../../data-access/plan.store';
 import { PLANNING_LOAD_FAILED_MESSAGE } from '../../data-access/planning-messages';
@@ -53,6 +55,7 @@ import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { PlanNodeDialogFlow } from './plan-node-dialog-flow';
 import { PlanPageFocus } from './plan-page-focus';
 import { PlanPinFlow } from './plan-pin-flow';
+import { PlanRisksFlow } from './plan-risks-flow';
 
 const SKELETON_ROWS = 6;
 
@@ -79,6 +82,7 @@ const SKELETON_ROWS = 6;
     PlanSummaryComponent,
     PlanTreeComponent,
     PlanningRunPanelComponent,
+    RiskFindingsListComponent,
     RouterLink,
     SegmentedControl,
     SkeletonRows,
@@ -87,7 +91,7 @@ const SKELETON_ROWS = 6;
   ],
   templateUrl: './plan-tab-page.component.html',
   styleUrl: './plan-tab-page.component.scss',
-  providers: [PlanPageFocus, PlanPinFlow, PlanNodeDialogFlow],
+  providers: [PlanPageFocus, PlanPinFlow, PlanNodeDialogFlow, PlanRisksFlow],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlanTabPageComponent implements ProjectTabPage {
@@ -99,8 +103,10 @@ export class PlanTabPageComponent implements ProjectTabPage {
   protected readonly planning = inject(PlanningRunStore);
   protected readonly plan = inject(PlanStore);
   protected readonly commentary = inject(PlanCommentaryStore);
+  protected readonly risks = inject(PlanRisksStore);
   protected readonly pinFlow = inject(PlanPinFlow);
   protected readonly nodeFlow = inject(PlanNodeDialogFlow);
+  protected readonly riskFlow = inject(PlanRisksFlow);
   protected readonly announcer = inject(DocumentAnnouncer);
   private readonly focus = inject(PlanPageFocus);
   protected readonly tree = inject(PlanTreeStore);
@@ -149,6 +155,7 @@ export class PlanTabPageComponent implements ProjectTabPage {
   protected readonly suggestionsExpanded = computed(() =>
     this.commentary.isSuggestionsExpanded(this.projectId()),
   );
+  protected readonly risksExpanded = computed(() => this.risks.isExpanded(this.projectId()));
   /** The Why of the open task. */
   protected readonly taskCommentary = this.selected.taskCommentary;
   /** Below 600px the suggestions are one row that opens a sheet. */
@@ -161,6 +168,7 @@ export class PlanTabPageComponent implements ProjectTabPage {
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly treeGrid = viewChild(PlanTreeComponent);
   private readonly commentaryRegions = viewChildren(AllocationCommentaryComponent);
+  private readonly riskRegions = viewChildren(RiskFindingsListComponent);
   private readonly filterBar = viewChild(PlanFilterBarComponent);
   private readonly errorState = viewChild(ErrorState);
   private readonly alerts = viewChild<ElementRef<HTMLElement>>('alerts');
@@ -174,6 +182,7 @@ export class PlanTabPageComponent implements ProjectTabPage {
       tree: this.treeGrid,
       errorState: this.errorState,
       commentary: () => this.commentaryRegions().at(-1),
+      risks: () => this.riskRegions().at(-1),
       alertLink: () => this.alerts()?.nativeElement.querySelector<HTMLElement>('a') ?? undefined,
       nodeDialog: this.nodeDialog,
       heading: () => this.heading()?.nativeElement,
@@ -187,6 +196,14 @@ export class PlanTabPageComponent implements ProjectTabPage {
       });
     });
     this.nodeFlow.watchAddress();
+    // Once per version, like the commentary: the findings are already on screen, this asks for their explanations.
+    effect(() => {
+      if (this.showsCommentary() && this.plan.plan() !== null) {
+        untracked(() => {
+          void this.risks.requestForVersionOnScreen(this.projectId());
+        });
+      }
+    });
     // Once per version: the store ignores a version it has already asked for.
     effect(() => {
       if (this.showsCommentary() && this.plan.plan() !== null) {
@@ -255,6 +272,16 @@ export class PlanTabPageComponent implements ProjectTabPage {
     this.focus.afterWrite(outcome, () => {
       this.focus.commentary();
     });
+  }
+
+  protected openSuggestionsSheet(): void {
+    this.riskFlow.closeSheet();
+    this.suggestionsSheetOpen.set(true);
+  }
+
+  protected openRisksSheet(): void {
+    this.suggestionsSheetOpen.set(false);
+    this.riskFlow.openSheet();
   }
 
   protected retryCommentary(): Promise<void> {

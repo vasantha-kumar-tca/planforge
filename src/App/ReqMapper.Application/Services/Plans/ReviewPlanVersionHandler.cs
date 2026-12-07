@@ -39,7 +39,7 @@ public sealed class ReviewPlanVersionHandler(
         }
 
         AllocationReviewResult result = await reviewer.ReviewAsync(
-            RequestFor(stored.Content), new CommentaryTextSink(textPublisher, stored.Version.Id), cancellationToken);
+            ToReviewRequest(stored.Content), new CommentaryTextSink(textPublisher, stored.Version.Id), cancellationToken);
         ResultError? failure = FailureOf(result);
         if (failure is not null)
         {
@@ -54,11 +54,8 @@ public sealed class ReviewPlanVersionHandler(
             ? null
             : await plans.FindAsync(new ProjectId(command.ProjectId), new PlanVersionId(command.VersionId), cancellationToken);
 
-    private static AllocationReviewRequest RequestFor(PlanContent content) => new(
-        content.Epics,
-        content.Stories,
-        new AllocationRequest(content.Tasks, content.Pool, content.Policy, content.ProjectWeeks, content.Pins),
-        content.Allocation);
+    private static AllocationReviewRequest ToReviewRequest(PlanContent content) => new(
+        content.Epics, content.Stories, content.ToAllocationRequest(), content.Allocation);
 
     private static ResultError? FailureOf(AllocationReviewResult result) => result.Outcome switch
     {

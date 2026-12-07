@@ -77,6 +77,11 @@ Read in this order. Each entry is one place worth opening, with why.
 - [TaskIdNormaliser.cs](../src/Agents/ReqMapper.Agents/Allocation/TaskIdNormaliser.cs): maps the task ids the model writes onto the plan's own ids before they are checked.
 - [AllocationReviewer.cs](../src/Agents/ReqMapper.Agents/Allocation/AllocationReviewer.cs): the facade behind `IAllocationReviewer`; it runs the matcher, then the checks, and returns the reviewed result.
 - [IAllocationReviewer.cs](../src/Agents/ReqMapper.Agents.Abstractions/Allocation/IAllocationReviewer.cs): the on-demand review contract the host calls for one plan version; it is outside the planning workflow (ADR 0039).
+- [PlanRiskAnalyzer.cs](../src/Agents/ReqMapper.Agents/Risk/PlanRiskAnalyzer.cs): finds a plan's unassignable tasks, overloaded people, bus-factor skills and bottleneck tasks; pure C#, run on every read (ADR 0042).
+- [GapRiskReviewerStep.cs](../src/Agents/ReqMapper.Agents/Agents/GapRiskReviewer/GapRiskReviewerStep.cs) and its [prompt](../src/Agents/ReqMapper.Agents/Prompts/GapRiskReviewer.md): the Gap & Risk Reviewer explains each finding and picks Hire or Upskill; it never finds a risk itself.
+- [RiskReviewVerifier.cs](../src/Agents/ReqMapper.Agents/Risk/RiskReviewVerifier.cs): drops explanations and recommendations C# cannot verify.
+- [RiskReviewer.cs](../src/Agents/ReqMapper.Agents/Risk/RiskReviewer.cs): the facade behind `IRiskReviewer`; with no findings it makes no model call.
+- [IRiskReviewer.cs](../src/Agents/ReqMapper.Agents.Abstractions/Risk/IRiskReviewer.cs): the on-demand risk review contract, also used by the planning run's `ReviewingRisks` stage.
 - [AllocationPolicy.cs](../src/Agents/ReqMapper.Agents.Abstractions/Planning/AllocationPolicy.cs): the capacity ceiling, minimum split and maximum task hours that the host configures.
 - [PlanningRunStream.cs](../src/Agents/ReqMapper.Agents/Workflow/PlanningRunStream.cs): the stream of progress updates that one planning run produces.
 
@@ -156,6 +161,9 @@ evidence. Read the domain first, then the use cases, then the worker and the end
 - [ChangeTaskPinHandler.cs](../src/App/ReqMapper.Application/Services/Plans/ChangeTaskPinHandler.cs): validates a pin change and saves it as the next plan version.
 - [ApplyAllocationSuggestionHandler.cs](../src/App/ReqMapper.Application/Services/Plans/ApplyAllocationSuggestionHandler.cs): applies one accepted matcher suggestion, only when the user asks for it, as a new plan version.
 - [NextPlanVersionWriter.cs](../src/App/ReqMapper.Application/Helpers/Plans/NextPlanVersionWriter.cs): numbers and saves the next plan version for every change that creates one.
+- [ReviewPlanRisksHandler.cs](../src/App/ReqMapper.Application/Services/Plans/ReviewPlanRisksHandler.cs): returns a version's gaps and risks, writing the reviewer's explanations first when none are stored (ADR 0042).
+- [PlanRiskFinder.cs](../src/App/ReqMapper.Application/Helpers/Plans/PlanRiskFinder.cs): runs the analyzer on a version's content with the thresholds frozen on that version.
+- [PlanRisksBuilder.cs](../src/App/ReqMapper.Application/Helpers/Plans/PlanRisksBuilder.cs): builds the risks response from the findings, the stored review and member names.
 - [PlanCommentaryBuilder.cs](../src/App/ReqMapper.Application/Helpers/Plans/PlanCommentaryBuilder.cs): builds the commentary response the UI shows, from the review result.
 - [plan-tree component](../src/web/src/app/features/projects/components/plan-tree/plan-tree.component.ts): the epic, story and task tree, with filters applied and the inline estimate editor.
 - [plan-filter-bar component](../src/web/src/app/features/projects/components/plan-filter-bar/plan-filter-bar.component.ts): the filters above the plan tree and charts.

@@ -3,6 +3,8 @@ import {
   classifyPlanWriteError,
   commentaryUnavailableReasonOf,
   isCommentaryVersionGone,
+  isRiskReviewVersionGone,
+  risksUnavailableReasonOf,
 } from './plan-errors';
 import { APPLY_UNAVAILABLE_MESSAGE, PIN_CONFLICT_MESSAGE } from './plan-messages';
 
@@ -78,6 +80,26 @@ describe('plan errors', () => {
     it('knows a 404 means the version is gone', () => {
       expect(isCommentaryVersionGone(problem(404))).toBe(true);
       expect(isCommentaryVersionGone(problem(503))).toBe(false);
+    });
+  });
+
+  describe('risk review failures', () => {
+    it('is not configured only for the 503 of an unset model', () => {
+      expect(risksUnavailableReasonOf(problem(503, 'Plans.RiskReviewLlmNotConfigured'))).toBe(
+        'NotConfigured',
+      );
+    });
+
+    it.each([
+      ['invalid', problem(503, 'Plans.RiskReviewInvalid')],
+      ['a network failure', new Error('offline')],
+    ])('is failed when it is %s', (_name, error) => {
+      expect(risksUnavailableReasonOf(error)).toBe('Failed');
+    });
+
+    it('knows a 404 means the version is gone', () => {
+      expect(isRiskReviewVersionGone(problem(404))).toBe(true);
+      expect(isRiskReviewVersionGone(problem(503))).toBe(false);
     });
   });
 });

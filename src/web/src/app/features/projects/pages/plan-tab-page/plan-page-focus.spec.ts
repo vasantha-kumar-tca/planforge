@@ -50,6 +50,7 @@ describe('PlanPageFocus', () => {
       }),
       errorState: () => undefined,
       commentary: () => ({ focusDisclosure: () => focused.push('commentary') }),
+      risks: () => ({ focusDisclosure: () => focused.push('risks') }),
       alertLink: () => undefined,
       nodeDialog: () => ({
         focusPinButton: () => focused.push('pin button'),
@@ -150,5 +151,30 @@ describe('PlanPageFocus', () => {
     focus.commentary();
 
     expect(focused).toEqual(['commentary']);
+  });
+
+  it('moves focus to the gaps and risks disclosure once the retry has started', () => {
+    focus.beforeRisksRetry();
+    TestBed.tick();
+
+    expect(focused).toEqual(['risks']);
+  });
+
+  it('moves focus to the row of a person a finding named', () => {
+    const row = document.createElement('th');
+    row.id = 'member-4444';
+    row.tabIndex = -1;
+    document.body.append(row);
+
+    focus.toMember('4444');
+
+    expect(document.activeElement).toBe(row);
+    row.remove();
+  });
+
+  it('does nothing for a person the table does not show', () => {
+    expect(() => {
+      focus.toMember('missing');
+    }).not.toThrow();
   });
 });

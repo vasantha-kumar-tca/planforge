@@ -183,6 +183,9 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ProjectId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("RiskReview")
+                        .HasColumnType("jsonb");
+
                     b.Property<Guid>("RunId")
                         .HasColumnType("uuid");
 

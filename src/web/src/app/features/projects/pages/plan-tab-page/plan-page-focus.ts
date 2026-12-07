@@ -12,6 +12,7 @@ export interface PlanFocusTargets {
   readonly tree: () => TreeFocus | undefined;
   readonly errorState: () => { focusHeading(): void } | undefined;
   readonly commentary: () => { focusDisclosure(): void } | undefined;
+  readonly risks: () => { focusDisclosure(): void } | undefined;
   readonly alertLink: () => HTMLElement | undefined;
   readonly nodeDialog: () => NodeDialogFocus | undefined;
   readonly heading: () => HTMLElement | undefined;
@@ -161,6 +162,18 @@ export class PlanPageFocus {
     this.whenRendered(() => {
       this.commentary();
     });
+  }
+
+  /** Try again vanishes as the request starts, so focus moves to the gaps and risks disclosure then. */
+  beforeRisksRetry(): void {
+    this.whenRendered(() => {
+      this.targets?.risks()?.focusDisclosure();
+    });
+  }
+
+  /** A person named by a finding: their row in the People table takes focus. Ids start with a digit, so the id is matched as an attribute. */
+  toMember(memberId: string): void {
+    this.targets?.host().querySelector<HTMLElement>(`[id="member-${memberId}"]`)?.focus();
   }
 
   private parentsOf(key: string): { storyId: string; epicId: string } | undefined {

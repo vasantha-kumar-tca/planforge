@@ -35,6 +35,8 @@ export class PlanNodeDialogFlow {
   /** The item the dialog has shown at least once: when it later vanishes, the dialog says so. */
   private readonly resolvedFor = signal<string | null>(null);
   private openedHere = false;
+  /** The control a gaps and risks finding was opened from: focus returns there when the dialog closes. */
+  private opener: HTMLElement | null = null;
 
   /** The open node's id from the address, or null. */
   readonly item = computed(() => this.params().get(ITEM_PARAM));
@@ -84,13 +86,28 @@ export class PlanNodeDialogFlow {
   }
 
   /** A row's name, Enter or More › Open details: a new history entry. */
-  open(key: string): void {
+  open(key: string, opener: HTMLElement | null = null): void {
     if (isBlankKey(key)) {
       return;
     }
     this.notice.set(null);
     this.openedHere = true;
+    this.opener = opener;
     void this.router.navigate([], this.address(key, false));
+  }
+
+  /** A task named by a finding while Charts is shown: the dialog belongs to Breakdown, so one step changes both. */
+  openInBreakdown(key: string, opener: HTMLElement | null): void {
+    if (isBlankKey(key)) {
+      return;
+    }
+    this.notice.set(null);
+    this.openedHere = true;
+    this.opener = opener;
+    void this.router.navigate([], {
+      ...this.address(key, false),
+      queryParams: { view: null, [ITEM_PARAM]: key },
+    });
   }
 
   /** The pencil, F2 or More › Edit estimate: opens the dialog with the editor in it. */
@@ -138,13 +155,22 @@ export class PlanNodeDialogFlow {
 
   private afterClosed(): void {
     const key = this.selected.selectedKey();
+    const opener = this.opener;
     this.openedHere = false;
+    this.opener = null;
     this.selected.close();
     this.resolvedFor.set(null);
     if (this.plan.editingTaskId() !== null) {
       this.plan.cancelEdit();
     }
-    if (key !== null) {
+    if (key === null) {
+      return;
+    }
+    if (opener?.isConnected === true) {
+      this.focus.whenRendered(() => {
+        opener.focus();
+      });
+    } else {
       this.focus.afterNodeDialogClosed(key);
     }
   }

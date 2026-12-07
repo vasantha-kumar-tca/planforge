@@ -9,6 +9,7 @@ import {
   type PlanVersion,
 } from '../models/plan.model';
 
+export const VERSION_ID = '33333333-3333-3333-3333-333333333333';
 export const MEMBER_ANNA = '44444444-4444-4444-4444-444444444441';
 export const MEMBER_BEN = '44444444-4444-4444-4444-444444444442';
 

@@ -3,6 +3,9 @@ import { type OverflowMenuItem } from '../../../shared/ui/overflow-menu/overflow
 import { type StatusTone } from '../../../shared/ui/status-chip/status-chip';
 import { type PlanTask, type UnassignedReason } from '../models/plan.model';
 
+export const NO_QUALIFIED_MEMBER_TEXT = 'No qualified person in the pool';
+export const INSUFFICIENT_CAPACITY_TEXT = 'Not enough available hours';
+
 /**
  * The words for a task nobody could take, as the task panel shows them. The API gives the
  * reason, this gives it a sentence. The pin reasons name the person, so they need the task.
@@ -10,9 +13,9 @@ import { type PlanTask, type UnassignedReason } from '../models/plan.model';
 export function unassignedReasonText(task: PlanTask, reason: UnassignedReason): string {
   switch (reason) {
     case 'NoQualifiedMember':
-      return 'No qualified person in the pool';
+      return NO_QUALIFIED_MEMBER_TEXT;
     case 'InsufficientCapacity':
-      return 'Not enough available hours';
+      return INSUFFICIENT_CAPACITY_TEXT;
     case 'PinnedMemberNotQualified':
       return `Pinned to ${pinnedName(task)}, who does not have ${task.skillName} at level ${String(task.minimumProficiency)}+. Pin someone else or unpin the task.`;
     case 'PinnedMemberOverCapacity':

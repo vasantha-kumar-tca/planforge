@@ -1,5 +1,7 @@
 // Mirrors the API's plan version DTOs (plans day5a-tasks-allocator and day5b-matcher-suggestions, section 3.2).
 
+import { type PlanRisks } from './risk.model';
+
 /** Why a task has nobody assigned. */
 export type UnassignedReason =
   | 'NoQualifiedMember'
@@ -292,6 +294,8 @@ export interface PlanVersion {
   readonly charts: PlanCharts;
   /** The version's own stored commentary: `NotRequested` until `POST commentary` has succeeded. */
   readonly commentary: PlanCommentary;
+  /** The gaps and risks of this version: findings always, explanations once `reviewStatus` is `Ready`. */
+  readonly risks: PlanRisks;
 }
 
 /** `EstimateChangeRequest`: the body of POST estimate-changes. */

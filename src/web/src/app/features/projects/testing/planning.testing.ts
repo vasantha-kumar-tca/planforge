@@ -12,12 +12,12 @@ import {
   type TechBlueprint,
   type TechChoice,
 } from '../models/planning.model';
-import { MEMBER_ANNA, MEMBER_BEN, planHierarchy } from './plan-hierarchy.testing';
+import { MEMBER_ANNA, MEMBER_BEN, VERSION_ID, planHierarchy } from './plan-hierarchy.testing';
+import { noRisks } from './risk.testing';
 import { PROJECT_ID } from './projects.testing';
 
 export const RUN_ID = '22222222-2222-2222-2222-222222222222';
-export const VERSION_ID = '33333333-3333-3333-3333-333333333333';
-export { MEMBER_ANNA, MEMBER_BEN };
+export { MEMBER_ANNA, MEMBER_BEN, VERSION_ID };
 
 export function taskAssignment(overrides: Partial<TaskAssignment> = {}): TaskAssignment {
   return { memberId: MEMBER_ANNA, memberName: 'Anna Berg', hours: 16, ...overrides };
@@ -170,6 +170,7 @@ export function planVersion(overrides: Partial<PlanVersion> = {}): PlanVersion {
     ],
     ...planHierarchy(),
     commentary: notRequestedCommentary(),
+    risks: noRisks(),
     ...overrides,
   };
 }

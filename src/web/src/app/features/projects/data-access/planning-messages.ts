@@ -23,6 +23,7 @@ export const DESIGNING_ANNOUNCEMENT = 'Designing the technology blueprint.';
 export const BLUEPRINT_READY_ANNOUNCEMENT = 'The blueprint is ready for your review.';
 export const DECOMPOSING_ANNOUNCEMENT = 'Breaking the work into tasks.';
 export const ALLOCATING_ANNOUNCEMENT = 'Assigning people within capacity.';
+export const REVIEWING_RISKS_ANNOUNCEMENT = 'Reviewing gaps and risks.';
 export const PLAN_READY_ANNOUNCEMENT = 'Plan version 1 is ready.';
 export const BLUEPRINT_APPROVED_ANNOUNCEMENT = 'Blueprint approved.';
 export const PROGRESS_LOST_ANNOUNCEMENT = 'Live progress lost.';

@@ -33,4 +33,10 @@ tbody td {
 
 .person {
   overflow-wrap: anywhere;
+
+  /* A risk finding moves focus here, so the person it named is easy to find. */
+  &:focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(var(--size-focus-ring) * -1);
+  }
 }

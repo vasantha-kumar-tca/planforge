@@ -17,7 +17,9 @@
       <tbody>
         @for (row of rows(); track row.memberId) {
           <tr>
-            <th scope="row" class="person">{{ row.name }}</th>
+            <th scope="row" class="person" tabindex="-1" [id]="'member-' + row.memberId">
+              {{ row.name }}
+            </th>
             <td class="numeric">{{ row.hours }}</td>
             <td class="numeric">{{ row.utilisation }}</td>
           </tr>

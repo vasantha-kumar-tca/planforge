@@ -7,7 +7,7 @@ namespace ReqMapper.Application.Models.Plans;
 /// based-on fields, the estimate change and the pin changes are null for version 1 (an edit has one kind of change only). <paramref name="Tasks"/>, <paramref name="Members"/>,
 /// <paramref name="Totals"/> and <paramref name="FilterOptions"/> cover the whole plan; <paramref name="Epics"/> and
 /// <paramref name="Charts"/> cover the tasks in scope of <paramref name="Filter"/>.
-/// <paramref name="Commentary"/> covers the whole plan and is never filtered.
+/// <paramref name="Commentary"/> and <paramref name="Risks"/> cover the whole plan and are never filtered.
 /// </summary>
 public sealed record PlanVersionResponse(
     Guid VersionId,
@@ -28,4 +28,5 @@ public sealed record PlanVersionResponse(
     PlanFilterResponse Filter,
     PlanFilterOptionsResponse FilterOptions,
     PlanChartsResponse Charts,
-    PlanCommentaryResponse Commentary);
+    PlanCommentaryResponse Commentary,
+    PlanRisksResponse Risks);

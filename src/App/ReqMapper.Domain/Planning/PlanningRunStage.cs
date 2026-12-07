@@ -17,4 +17,7 @@ public enum PlanningRunStage
 
     /// <summary>C# assigns the tasks to the resource pool within its capacity.</summary>
     AllocatingCapacity,
+
+    /// <summary>The Gap and Risk Reviewer explains the risks C# found in the allocated plan.</summary>
+    ReviewingRisks,
 }

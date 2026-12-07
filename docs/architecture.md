@@ -83,7 +83,7 @@ dependency. There is no arrow from Infrastructure to Application. The rules (enf
   `AddApplication()` registers each handler under its interface. Every other handler stays a
   concrete class that only the Api calls; there is still no mediator (ADR 0005).
 - **Application** calls the library only through Abstractions: on-demand facades
-  (`ISkillAliasSuggester`, `ISkillHolderCounter`, `IAllocationReviewer`) inside the request, and the planning workflow
+  (`ISkillAliasSuggester`, `ISkillHolderCounter`, `IAllocationReviewer`, `IRiskReviewer`) inside the request, and the planning workflow
   through a queued job ([ADR 0023](adr/0023-application-calls-on-demand-library-facades.md)).
 - **Api** maps HTTP to use cases. It never touches agents or the database directly. From the
   Domain it may use only the `ReqMapper.Domain.Results` namespace (`Result`, `Result<T>`,
@@ -468,6 +468,34 @@ step, so the topology stays at 4. This replaces the earlier placement after the 
   [PlanVersionErrors](../src/App/ReqMapper.Domain/Planning/PlanVersionErrors.cs). The UI shows an
   "unavailable" state.
 
+### Gaps and risks (found on read, explained by the reviewer)
+
+Built (Day 6). [ADR 0042](adr/0042-gap-risk-findings-on-read-and-reviewer-facade.md) decides it;
+plan: [day6-gap-risk-review.md](plans/day6-gap-risk-review.md). The workflow topology stays at 4.
+
+- **C# finds.** [PlanRiskAnalyzer](../src/Agents/ReqMapper.Agents/Risk/PlanRiskAnalyzer.cs) behind
+  `IPlanRiskAnalyzer` is pure and model-free. From a version's allocation it finds four kinds:
+  unassignable tasks (with the members who could be upskilled), people at or above the overload
+  threshold, skills with a single qualified holder (bus factor) and bottleneck tasks. The app runs
+  it **on every read** through
+  [PlanRiskFinder](../src/App/ReqMapper.Application/Helpers/Plans/PlanRiskFinder.cs), so an estimate
+  edit gives the new version fresh findings without a new run. The thresholds (Planning policy:
+  `OverloadThresholdPercent`, `BottleneckMinimumDependants`) are frozen on each version in
+  `PlanContent.RiskPolicy`.
+- **The LLM explains.** [IRiskReviewer](../src/Agents/ReqMapper.Agents.Abstractions/Risk/IRiskReviewer.cs)
+  (facade, outcome enum) runs the
+  [GapRiskReviewerStep](../src/Agents/ReqMapper.Agents/Agents/GapRiskReviewer/GapRiskReviewerStep.cs):
+  a sentence per finding and, for an unassignable task, Hire or Upskill. C# supplies the upskill
+  candidates, and
+  [RiskReviewVerifier](../src/Agents/ReqMapper.Agents/Risk/RiskReviewVerifier.cs) drops anything it
+  cannot verify; no valid recommendation means none is shown. A version with no findings makes no
+  model call.
+- **Storage.** The review is written once per version (`PlanVersions.RiskReview`, first write
+  wins). It runs as the `ReviewingRisks` stage of each planning run and on demand through
+  `POST /api/.../plan-versions/{versionId}/risk-review`. Failures never block the plan: the run
+  saves version 1 without a review, and the endpoint returns 503 with
+  `Plans.RiskReviewLlmNotConfigured`, `Plans.RiskReviewLlmUnavailable` or `Plans.RiskReviewInvalid`.
+
 ### Run status
 
 A planning run's status moves through the states below. `Running` also carries a stage
@@ -498,6 +526,7 @@ stateDiagram-v2
 | Planning workflow | Fixed MAF workflow (topology 4); C# allocator assigns; checkpoint 2 is app state | [0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
 | Plan hierarchy | Epic → story → task in the plan JSON; the LLM proposes, C# validates, derives story owners and computes roll-ups, filters and chart series | [0040](adr/0040-plan-hierarchy-checked-in-csharp-with-derived-owners-and-rollups.md) |
 | Resource Matcher | On-demand review per plan version behind `IAllocationReviewer`, outside the workflow; C# verifies every explanation and suggestion | [0039](adr/0039-resource-matcher-reviews-each-plan-version-on-demand.md) |
+| Gaps and risks | Findings computed on read by a pure analyzer; the Gap & Risk Reviewer explains them behind `IRiskReviewer`, stored once per version | [0042](adr/0042-gap-risk-findings-on-read-and-reviewer-facade.md) |
 | External tools | MCP owned by the host, supplied through `IExternalToolSource`; Microsoft Learn, HTTP only, two agents | [0015](adr/0015-external-mcp-tools-through-a-host-port.md) |
 | Application boundary | Ports and boundary records in `ReqMapper.Application.Contracts`; Infrastructure never references Application; hosted services call six inbound `Handlers/` ports; both projects laid out by category, then feature | [0038](adr/0038-application-contracts-project-and-category-feature-layout.md) |
 | HTTP API | Minimal APIs, one explicit endpoint group per feature; no mediator library | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md) |

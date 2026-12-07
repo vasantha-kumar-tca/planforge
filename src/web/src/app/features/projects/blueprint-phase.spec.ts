@@ -13,6 +13,7 @@ describe('blueprintPhaseOf', () => {
     ['Running', 'ApplyingDecision', 'review'],
     ['Running', 'DecomposingTasks', 'approved'],
     ['Running', 'AllocatingCapacity', 'approved'],
+    ['Running', 'ReviewingRisks', 'approved'],
     ['Failed', 'Analysing', null],
   ];
 

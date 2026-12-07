@@ -1,6 +1,6 @@
-using System.Text.RegularExpressions;
 using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
+using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Agents.ResourceMatcher;
 
 namespace ReqMapper.Agents.Allocation;
@@ -11,7 +11,7 @@ namespace ReqMapper.Agents.Allocation;
 /// text is short and carries no number except inside a known task, story or epic id. Only the first explanation for a
 /// task and member is kept. The model never changes an assignment; this class only drops what contradicts one.
 /// </summary>
-internal static partial class AllocationCommentaryVerifier
+internal static class AllocationCommentaryVerifier
 {
     /// <summary>The explanations that pass, in the order the model wrote them.</summary>
     public static IReadOnlyList<AllocationExplanation> Verify(IReadOnlyList<ProposedExplanation> proposed, AllocationReviewRequest request)
@@ -29,7 +29,7 @@ internal static partial class AllocationCommentaryVerifier
         {
             if (!TryParseMember(explanation.MemberId, out MemberId? memberId)
                 || !IsExplainable(explanation.TaskId, memberId, assigned, unassigned)
-                || !IsAcceptableText(explanation.Text, knownIds)
+                || !ReviewTextRule.IsAcceptable(explanation.Text, knownIds)
                 || !seen.Add((explanation.TaskId, memberId)))
             {
                 continue;
@@ -39,20 +39,6 @@ internal static partial class AllocationCommentaryVerifier
         }
 
         return kept;
-    }
-
-    /// <summary>True when <paramref name="text"/> is not blank, within the length cap, and has no number outside a known id.</summary>
-    public static bool IsAcceptableText(string? text, IReadOnlySet<string> knownIds)
-    {
-        if (string.IsNullOrWhiteSpace(text) || text.Length > AllocationReviewLimits.MaxTextCharacters)
-        {
-            return false;
-        }
-
-        return WordPattern().Matches(text)
-            .Select(match => match.Value.TrimEnd('.'))
-            .Where(word => word.Any(char.IsDigit))
-            .All(knownIds.Contains);
     }
 
     /// <summary>The task, story and epic ids of the plan, which a text may mention.</summary>
@@ -83,7 +69,4 @@ internal static partial class AllocationCommentaryVerifier
         memberId = new MemberId(guid);
         return true;
     }
-
-    [GeneratedRegex(@"[\p{L}\p{Nd}.]+")]
-    private static partial Regex WordPattern();
 }

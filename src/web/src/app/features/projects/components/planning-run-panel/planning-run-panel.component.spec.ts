@@ -149,6 +149,30 @@ describe('PlanningRunPanelComponent', () => {
       expect(text).toContain('Assigning people within capacity…');
     });
 
+    it('shows assigning as done and the gaps and risks review as running', async () => {
+      const fixture = await render({
+        run: planningRun({ stage: 'ReviewingRisks' }),
+        draftLines: ['R1 has no Angular holder'],
+      });
+
+      const text = root(fixture).textContent;
+      expect(text).toContain('Assigning people within capacity');
+      expect(text).not.toContain('Assigning people within capacity…');
+      expect(text).toContain('Reviewing gaps and risks…');
+      expect(root(fixture).querySelectorAll('rm-agent-draft')).toHaveLength(1);
+      expect(root(fixture).querySelector('rm-agent-draft .label')?.textContent).toBe(
+        'Gap & Risk Reviewer',
+      );
+    });
+
+    it('lists the gaps and risks review as waiting while people are assigned', async () => {
+      const fixture = await render({ run: planningRun({ stage: 'AllocatingCapacity' }) });
+
+      const text = root(fixture).textContent;
+      expect(text).toContain('Reviewing gaps and risks');
+      expect(text).not.toContain('Reviewing gaps and risks…');
+    });
+
     it('shows only the applying heading after a decision', async () => {
       const fixture = await render({ run: planningRun({ stage: 'ApplyingDecision' }) });
 

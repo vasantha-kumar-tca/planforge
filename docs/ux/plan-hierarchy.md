@@ -1441,3 +1441,134 @@ Checklist (replaces the superseded §6 items):
 - 2026-12-03 **Redesign v2**: details move into a `lg` modal dialog with a `?item` deep link; epics lose people lists, stories show one owner; tree columns per width, no
   ellipsis, minimum row heights, per-kind gap chips; visibility audit F1–F10 and shared layout
   fixes; the Day 5b apply confirmation becomes a standard timed toast (user decision).
+
+## Day 6: gaps and risks
+
+Status: draft, 2026-12-07, for gate 1. Plan:
+[day6-gap-risk-review.md](../plans/day6-gap-risk-review.md). Every value comes from
+`PlanVersionResponse.risks` (`PlanRisksResponse`, plan §3). The UI never compares a number with
+a threshold: the API decides what is a finding.
+
+### D6.1 Journey
+
+The user is the delivery manager from the backlog item. The journey:
+1. They open the Plan tab and see the summary strip.
+2. They scan the findings, open a task or a person from a finding, and come back.
+3. After an estimate edit or a pin, the findings change at once and the explanations follow.
+
+On the planning run page, the stage list gains "Reviewing gaps and risks" after "Allocating
+capacity". Its draft text shows under the agent label "Gap & Risk Reviewer", as other stages do.
+
+### D6.2 Where it sits
+
+The "Gaps and risks" region is the first block in the scroll root, above Suggestions (§5b.2). It
+shows in both Breakdown and Charts.
+- It is a `<section aria-labelledby>` with an h3 inside a disclosure button. There is no card:
+  whitespace groups it, like Suggestions.
+- It starts expanded when any count is above 0. The store keeps the toggle per project for the
+  session.
+- It is never filtered. With filters on, the intro adds "Covers the whole plan, not only the
+  filtered tasks."
+- Below 600 px it becomes one 48 px row, "Gaps and risks ({total})", which opens the shared
+  `DetailsPanel` sheet titled "Gaps and risks". Only one sheet is open at a time.
+
+Wide, 1440 px, explanations ready:
+
+```
+| v Gaps and risks                                                                           |
+|   ⚠ 2 unassignable · ⚠ 1 overloaded · ⚠ 1 bus factor · 0 bottlenecks                       |
+|   Checked against skills and capacity. Explanations by the Gap & Risk Reviewer (AI).       |
+|   ⚠ Unassignable tasks (h4)                                                                |
+|   [T14 Payment gateway] Stripe, level 4 · No qualified member              Hire            |
+|      No one in the pool works with this payment provider; hire for the integration.        |
+|   [T21 Search index] Elastic, level 3 · No qualified member                Upskill         |
+|      [Chen Li] has Elastic 2 and 64 h free.                                                 |
+|      Chen is the closest match and has room in the schedule.                               |
+|   ⚠ Overloaded people (h4)                                                                 |
+|   [Asha Rao] 250 of 256 h · 97.7 %  ⚠ Overloaded                                           |
+|   ⚠ Bus factor (h4)                                                                        |
+|   React: only [Ben Ortiz] · [T2 Job form] [T5 Upload] [T9 Slots]                           |
+|   ⚠ Bottlenecks (h4)                                                                       |
+|   None in this version.                                                                    |
+```
+
+390 px:
+
+```
++------------------------------------+
+| Gaps and risks (4)               > |   <- 48 px row, opens the sheet
+| Suggestions (2)                  > |
+|------------------------------------|
+| v E1 Candidate intake       260 h  |
+```
+
+In the sheet, rows stack: the task button on one line, then "Stripe, level 4 · No qualified
+member", then the kind ("Hire"), then the narrative.
+
+### D6.3 Content per finding (DTO fields)
+
+| Kind | Line | Extra |
+|---|---|---|
+| Unassignable | task button "`taskId` `taskTitle`"; "`skillName`, level `minimumProficiency`"; reason text from `unassignedReason` (same copy as the tree) | `recommendation` as the text "Hire" or "Upskill" (chosen by the reviewer, checked by C#). For Upskill: member button `nearestMember.memberName` + "has `skillName` `currentProficiency` and `freeHours` h free". When `recommendation` is null: neutral muted text "No recommendation yet" (shown with the "Explanation coming…" or unavailable notice states of D6.5). Pin reasons: "Change the pin to assign it." and no kind, no "No recommendation yet" |
+| Overloaded | member button `memberName`; "`assignedHours` of `availableHours` h · `utilisationPercent` %" | icon + the word "Overloaded" |
+| Bus factor | "`skillName`: only" + member button; one task button per `tasks[]` | - |
+| Bottleneck | task button; "Blocks `dependantCount` tasks"; cause: "Only {name} can do it" (`SingleQualifiedMember`) or "{name} is overloaded" (`OverloadedAssignee`), names from `members[]` | - |
+
+- Every row ends with its `narrative` in `--color-text-muted` when there is one.
+- A null `memberName` shows "Former member" (the app-wide `FORMER_MEMBER_NAME`) as text, not a button.
+- A null `utilisationPercent` drops " · {n} %".
+- Each kind with no items shows "None in this version." under its h4.
+
+**Severity and colour.** Each kind heading has an icon and a text label.
+- Unassignable uses `--color-status-gap`.
+- Overloaded uses `--color-status-overloaded`.
+- Bus factor and Bottlenecks use `--color-status-warning`.
+- The "Hire" and "Upskill" labels are text in `--color-text` with weight 600, not colour-coded.
+
+No new tokens.
+
+### D6.4 Buttons, keyboard and focus
+
+All buttons in the region are quiet link-style `<button>`s, at least 24 px high, with no
+underline (V2.4). The focus ring is always visible.
+
+- **Task button**: if the layout is Charts, it switches to Breakdown. It then opens the details
+  dialog (V2.2) through the same path as a tree row, so `?item` and Back behave as V2.2. A task
+  hidden by filters shows the V2.2 inline alert with "Clear filters". When the dialog closes,
+  focus returns to the button that opened it.
+- **Member button**: if the layout is Charts, it switches to Breakdown. It then scrolls the People
+  table row into view and focuses it (`id="member-{memberId}"`, `tabindex="-1"`).
+- **Tab order**: disclosure button → the buttons in each row, in reading order → Try again.
+
+### D6.5 States
+
+| State | Shown |
+|---|---|
+| Plan loading or plan error | Region hidden; the page skeleton or error state applies |
+| Empty (all four counts 0) | Shared empty state, heading "No gaps or risks in this version." (h4), message "Every task is assigned, no one is at or above `policy.overloadThresholdPercent` % of their hours, and every skill has more than one holder." |
+| Populated, `reviewStatus` NotRequested or request in flight | Findings at once; the page's polite status says "Writing explanations…"; each row shows a muted "Explanation coming…"; unassignable rows show "No recommendation yet" |
+| Populated, Ready | Narratives and recommendations under their rows; a finding whose item was dropped shows neither, and an unassignable one shows "No recommendation yet" |
+| Explanations unavailable (503) | Unassignable rows show "No recommendation yet". Notice in `--color-status-warning` with icon: "Explanations unavailable. The findings are checked and complete." + **Try again** (secondary). For `Plans.RiskReviewLlmNotConfigured`: "The AI model is not set up, so findings show without explanations." with no Try again |
+| Updating (new version loading) | `aria-busy="true"` on the region, old values kept |
+
+### D6.6 Components
+
+- `risk-summary-strip` (dumb). Input: `summary`. It renders a `<ul role="list">` of four
+  "{n} {label}" items, with the icon only when n > 0.
+- `risk-findings-list` (dumb).
+  - Inputs: `risks`, `viewState` (`loading | ready | unavailable`), `unavailableReason`,
+    `filtersOn`, `expanded`, `layout` (`region | row | sheet`).
+  - Outputs: `taskRequested(taskId)`, `memberRequested(memberId)`, `retryRequested`,
+    `expandedChange`, `openRequested`.
+- `PlanRisksStore` (`data-access/plan-risks.store.ts`) works like `PlanCommentaryStore`. It sends
+  one POST per version id when `reviewStatus` is NotRequested, maps the 503 `code`, and offers
+  retry. A filter change never sends a request.
+
+### D6.7 Checklist
+
+- [ ] The region is above Suggestions in Breakdown and Charts, and is one 48 px row below 600 px.
+- [ ] Every value comes from a `risks` field; there are no thresholds in the UI.
+- [ ] Each kind has an icon and a text label; Hire and Upskill are text; "No recommendation yet" is text, not colour.
+- [ ] Task and member buttons work by keyboard, and focus returns after the dialog closes.
+- [ ] All six D6.5 states are built; Try again is absent for NotConfigured.
+- [ ] Targets are at least 24 px and nothing is hover-only.

@@ -46,3 +46,4 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0039 | [The Resource Matcher reviews each plan version on demand, outside the planning workflow](0039-resource-matcher-reviews-each-plan-version-on-demand.md) (extends 0014, 0023) | Accepted |
 | 0040 | [The plan hierarchy is checked in C#, with story owners and roll-ups derived from the allocation](0040-plan-hierarchy-checked-in-csharp-with-derived-owners-and-rollups.md) (extends 0014) | Accepted |
 | 0041 | [A lean agent team that loads skills on demand](0041-lean-agent-team-and-on-demand-skills.md) (supersedes 0007, 0009, 0022 and 0025 in part) | Accepted |
+| 0042 | [Gap and risk findings are computed on read; the Gap & Risk Reviewer is a facade](0042-gap-risk-findings-on-read-and-reviewer-facade.md) (extends 0014, 0039) | Accepted |

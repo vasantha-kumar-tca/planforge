@@ -1,6 +1,7 @@
 using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Risk;
 
 namespace ReqMapper.Application.Contracts.Models.Plans;
 
@@ -26,6 +27,15 @@ public sealed record PlanContent(
     /// constructor parameter so that content stored before pins existed reads as no pins.
     /// </summary>
     public IReadOnlyList<TaskPin> Pins { get; init; } = [];
+
+    /// <summary>
+    /// The risk thresholds this version was analysed with, frozen like the allocation policy. An init property so that
+    /// content stored before the risk review reads as <see langword="null"/>, which falls back to the configured policy.
+    /// </summary>
+    public RiskPolicy? RiskPolicy { get; init; }
+
+    /// <summary>What the allocator was given to produce <see cref="Allocation"/>: the tasks, the stored pool and policy, the weeks and the pins.</summary>
+    public AllocationRequest ToAllocationRequest() => new(Tasks, Pool, Policy, ProjectWeeks, Pins);
 
     /// <summary>The content of version 1: what the planning workflow proposed.</summary>
     public static PlanContent From(PlanProposal proposal)

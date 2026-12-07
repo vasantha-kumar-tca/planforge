@@ -1,4 +1,5 @@
 using ReqMapper.Agents.Abstractions.Allocation;
+using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
@@ -23,9 +24,10 @@ public interface IPlanVersionRepository
 
     /// <summary>
     /// Adds a version to be saved by the next save of the run repository's <c>SaveFinishedRunAsync</c>, in the same
-    /// transaction as the finished run.
+    /// transaction as the finished run. <paramref name="riskReview"/> is the risk reviewer's review, or <see langword="null"/> when
+    /// there is none (the reviewer failed or was not configured).
     /// </summary>
-    void Add(PlanVersion version, PlanContent content);
+    void Add(PlanVersion version, PlanContent content, RiskReview? riskReview);
 
     /// <summary>
     /// Adds a version and saves it. Returns <see langword="false"/> when another version with the same number was
@@ -39,4 +41,13 @@ public interface IPlanVersionRepository
     /// </summary>
     Task<bool> TrySetCommentaryAsync(
         ProjectId projectId, PlanVersionId versionId, AllocationReview review, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Stores the risk reviewer's review of a version, once, together with <paramref name="content"/>: the version's content
+    /// with the risk thresholds the review was made with frozen in it, so the findings it explains read the same later.
+    /// Returns <see langword="false"/> when the version already has a review (two requests raced; the first stays) or the
+    /// version is not visible to the owner.
+    /// </summary>
+    Task<bool> TrySetRiskReviewAsync(
+        ProjectId projectId, PlanVersionId versionId, RiskReview review, PlanContent content, CancellationToken cancellationToken);
 }

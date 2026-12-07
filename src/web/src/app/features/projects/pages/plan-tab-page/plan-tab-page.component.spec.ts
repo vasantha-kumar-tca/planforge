@@ -12,6 +12,7 @@ import { EVENT_SOURCE_FACTORY } from '../../data-access/document-events.service'
 import { PlanSelectionStore } from '../../data-access/plan-selection.store';
 import { PlanTreeStore } from '../../data-access/plan-tree.store';
 import { PlanCommentaryStore } from '../../data-access/plan-commentary.store';
+import { PlanRisksStore } from '../../data-access/plan-risks.store';
 import { PlanStore } from '../../data-access/plan.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { START_FAILED_MESSAGE } from '../../data-access/planning-messages';
@@ -26,12 +27,15 @@ import {
   readyCommentary,
 } from '../../testing/planning.testing';
 import { PROJECT_ID } from '../../testing/projects.testing';
+import { noRisks, notRequestedRisks, readyRisks } from '../../testing/risk.testing';
+import { MEMBER_ANNA } from '../../testing/plan-hierarchy.testing';
 import { PlanTabPageComponent } from './plan-tab-page.component';
 
 const RUNS_URL = `/api/projects/${PROJECT_ID}/planning-runs`;
 const LATEST_RUN_URL = `${RUNS_URL}/latest`;
 const LATEST_PLAN_URL = `/api/projects/${PROJECT_ID}/plan-versions/latest`;
 const COMMENTARY_URL = `/api/projects/${PROJECT_ID}/plan-versions/${VERSION_ID}/commentary`;
+const RISK_REVIEW_URL = `/api/projects/${PROJECT_ID}/plan-versions/${VERSION_ID}/risk-review`;
 const SERVER_ERROR = { status: 500, statusText: 'Error' };
 const CONFLICT = { status: 409, statusText: 'Conflict' };
 
@@ -48,6 +52,7 @@ describe('PlanTabPageComponent', () => {
         PlanningRunStore,
         PlanStore,
         PlanCommentaryStore,
+        PlanRisksStore,
         PlanTreeStore,
         PlanSelectionStore,
         DocumentAnnouncer,
@@ -67,7 +72,11 @@ describe('PlanTabPageComponent', () => {
   afterEach(() => {
     // The page asks for the commentary of every new version; the tests above do not look at it
     // (the commentary tests below answer the request themselves).
-    http.match((request) => request.method === 'POST' && request.url.endsWith('/commentary'));
+    http.match(
+      (request) =>
+        request.method === 'POST' &&
+        (request.url.endsWith('/commentary') || request.url.endsWith('/risk-review')),
+    );
     http.verify();
     document.body.replaceChildren();
   });
@@ -877,6 +886,128 @@ describe('PlanTabPageComponent', () => {
 
       expect(TestBed.inject(ToastService).toast()?.text).toContain('Applied suggestion SG1.');
       expect(TestBed.inject(ToastService).toast()?.text).toContain('unpin T1');
+    });
+  });
+
+  describe('gaps and risks', () => {
+    async function openWithRisks(
+      risks = notRequestedRisks(),
+    ): Promise<ComponentFixture<PlanTabPageComponent>> {
+      await loadRun(planReady);
+      const loading = plan.loadLatest(PROJECT_ID);
+      http.expectOne(LATEST_PLAN_URL).flush(planVersion({ risks }));
+      await loading;
+      reveal('T2');
+      const fixture = await open();
+      await settle();
+      return fixture;
+    }
+
+    function regionText(fixture: ComponentFixture<unknown>): string {
+      return root(fixture).querySelector('rm-risk-findings-list')?.textContent ?? '';
+    }
+
+    it('shows the region above the suggestions, with the findings at once', async () => {
+      const fixture = await openWithRisks();
+      http.expectOne(RISK_REVIEW_URL);
+
+      const regions = Array.from(
+        root(fixture).querySelectorAll('rm-risk-findings-list, rm-allocation-commentary'),
+      ).map((element) => element.tagName.toLowerCase());
+
+      expect(regions).toEqual(['rm-risk-findings-list', 'rm-allocation-commentary']);
+      expect(regionText(fixture)).toContain('Gaps and risks (5)');
+      expect(regionText(fixture)).toContain('T3 Design the dashboard');
+    });
+
+    it('asks once for the explanations and shows the answer', async () => {
+      const fixture = await openWithRisks();
+
+      const request = http.expectOne(RISK_REVIEW_URL);
+      expect(request.request.method).toBe('POST');
+      expect(regionText(fixture)).toContain('Explanation coming…');
+      request.flush(readyRisks());
+      await settle();
+      await fixture.whenStable();
+
+      expect(regionText(fixture)).toContain('No one has Angular 4.');
+      expect(regionText(fixture)).toContain('Hire');
+    });
+
+    it('sends nothing when the version already has its explanations', async () => {
+      const fixture = await openWithRisks(readyRisks());
+
+      http.expectNone(RISK_REVIEW_URL);
+      expect(regionText(fixture)).toContain('No one has Angular 4.');
+    });
+
+    it('shows an empty state when the version has no findings', async () => {
+      const fixture = await openWithRisks(noRisks());
+
+      expect(regionText(fixture)).toContain('No gaps or risks in this version.');
+    });
+
+    it('keeps the findings, says so, and moves focus while Try again waits', async () => {
+      const fixture = await openWithRisks();
+      http.expectOne(RISK_REVIEW_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+      await settle();
+      await fixture.whenStable();
+
+      expect(regionText(fixture)).toContain('Explanations unavailable.');
+      expect(regionText(fixture)).toContain('T3 Design the dashboard');
+      const retry = Array.from(
+        root(fixture).querySelectorAll<HTMLButtonElement>('rm-risk-findings-list button'),
+      ).find((candidate) => candidate.textContent.trim() === 'Try again');
+      retry?.click();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(
+        requireElement(root(fixture), 'rm-risk-findings-list button.disclosure', HTMLElement),
+      );
+      http.expectOne(RISK_REVIEW_URL).flush(readyRisks());
+    });
+
+    it('moves focus to the row of the person a finding names', async () => {
+      const fixture = await openWithRisks(readyRisks());
+
+      const memberButton = Array.from(
+        root(fixture).querySelectorAll<HTMLButtonElement>('rm-risk-findings-list button.link'),
+      ).find((candidate) => candidate.textContent.includes('Anna Berg'));
+      memberButton?.click();
+      await settle();
+      await fixture.whenStable();
+
+      expect(document.activeElement?.id).toBe(`member-${MEMBER_ANNA}`);
+    });
+
+    it('shows the person row from Charts by switching to Breakdown', async () => {
+      const fixture = await openWithRisks(readyRisks());
+      await TestBed.inject(Router).navigateByUrl('/?view=charts');
+      await fixture.whenStable();
+
+      const memberButton = Array.from(
+        root(fixture).querySelectorAll<HTMLButtonElement>('rm-risk-findings-list button.link'),
+      ).find((candidate) => candidate.textContent.includes('Anna Berg'));
+      memberButton?.click();
+      await settle();
+      await fixture.whenStable();
+      await fixture.whenStable();
+
+      expect(TestBed.inject(Router).url).not.toContain('view=charts');
+      expect(document.activeElement?.id).toBe(`member-${MEMBER_ANNA}`);
+    });
+
+    it('opens the task of a finding in the node dialog', async () => {
+      const fixture = await openWithRisks(readyRisks());
+
+      const taskButton = Array.from(
+        root(fixture).querySelectorAll<HTMLButtonElement>('rm-risk-findings-list button.link'),
+      ).find((candidate) => candidate.textContent.includes('T1 Set up the database'));
+      taskButton?.click();
+      await settle();
+      await fixture.whenStable();
+
+      expect(TestBed.inject(Router).url).toContain('item=T1');
     });
   });
 

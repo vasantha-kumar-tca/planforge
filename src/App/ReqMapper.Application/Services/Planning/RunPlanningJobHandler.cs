@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Application.Contracts.Handlers.Planning;
 using ReqMapper.Application.Contracts.Models.Planning;
@@ -7,6 +8,7 @@ using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Application.Contracts.Repositories.Plans;
 using ReqMapper.Application.Contracts.Repositories.Projects;
+using ReqMapper.Application.Helpers.Plans;
 using ReqMapper.Application.Helpers.Planning;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
@@ -23,7 +25,7 @@ namespace ReqMapper.Application.Services.Planning;
 /// readable whatever happens next, and the approved blueprint is saved the moment the user's approval is
 /// reported, because the run goes on to plan the tasks. A proposed blueprint or a proposed plan is applied once
 /// the update stream has ended (the workflow may write a last checkpoint after reporting it): the run pauses for
-/// the review, or it is completed with plan version 1 and its checkpoints are deleted, in one transaction. A failure the workflow reports
+/// the review, or the Gap and Risk Reviewer explains the plan's risks (a failure there only leaves version 1 without that review) and the run is completed with plan version 1 and its checkpoints are deleted, in one transaction. A failure the workflow reports
 /// fails the run and keeps its checkpoints. An unexpected exception also fails the run, with a message for the
 /// user and the detail in the log. Cancellation (the host stopping) propagates and leaves the run as it is, so
 /// startup recovery can resume it.
@@ -34,6 +36,8 @@ public sealed class RunPlanningJobHandler(
     IPlanVersionRepository plans,
     IPlanningWorkflow workflow,
     AllocationPolicy allocationPolicy,
+    IRiskReviewer riskReviewer,
+    PlanRiskFinder riskFinder,
     PlanningRunPresenter presenter,
     TimeProvider timeProvider,
     ILogger<RunPlanningJobHandler> logger) : IRunPlanningJobHandler
@@ -223,6 +227,22 @@ public sealed class RunPlanningJobHandler(
 
     private async Task<Result> CompleteAsync(PlanningRun run, PlanProposal proposal, CancellationToken cancellationToken)
     {
+        PlanContent content = riskFinder.WithPolicy(PlanContent.From(proposal));
+        RiskFindings findings = riskFinder.Find(content);
+        RiskReview? riskReview = null;
+        if (!findings.IsEmpty)
+        {
+            // Only a run that is no longer running fails here, and then nothing is reviewed or saved.
+            Result entered = await SaveAndPublishAsync(
+                run, run.EnterStage(PlanningRunStage.ReviewingRisks, timeProvider.GetUtcNow()), cancellationToken);
+            if (entered.IsFailure)
+            {
+                return entered;
+            }
+
+            riskReview = await ReviewRisksAsync(run, content, findings, cancellationToken);
+        }
+
         // A task-hours edit of the project's previous plan can take the same number at the same moment. The save
         // then reports it, and the number is worked out again, once; after that the run fails.
         PlanningRun current = run;
@@ -235,7 +255,7 @@ public sealed class RunPlanningJobHandler(
             }
 
             int number = await plans.NextNumberAsync(current.ProjectId, cancellationToken);
-            plans.Add(PlanVersion.CreateFirst(current.OwnerId, current.ProjectId, current.Id, number, timeProvider.GetUtcNow()), PlanContent.From(proposal));
+            plans.Add(PlanVersion.CreateFirst(current.OwnerId, current.ProjectId, current.Id, number, timeProvider.GetUtcNow()), content, riskReview);
 
             // The run, its first plan version and the deletion of its checkpoints are saved together.
             if (await runs.SaveFinishedRunAsync(current.Id, cancellationToken))
@@ -250,6 +270,19 @@ public sealed class RunPlanningJobHandler(
         }
 
         return await FailAsync(current, FailureCode.Unexpected.ToString(), PlanNumberTakenMessage, cancellationToken);
+    }
+
+    // The review only explains what C# found, so the plan is saved whatever the reviewer does; cancellation still propagates.
+    private async Task<RiskReview?> ReviewRisksAsync(PlanningRun run, PlanContent content, RiskFindings findings, CancellationToken cancellationToken)
+    {
+        var sink = new PlanningRunTextSink(presenter, run.Id, PlanningRunStage.ReviewingRisks);
+        RiskReviewResult result = await riskReviewer.ReviewAsync(PlanRiskFinder.ReviewRequestFor(content, findings), sink, cancellationToken);
+        if (result.Outcome != RiskReviewOutcome.Completed)
+        {
+            PlanningLog.RiskReviewSkipped(logger, run.Id.Value, result.Outcome.ToString());
+        }
+
+        return result.Outcome == RiskReviewOutcome.Completed ? result.Review : null;
     }
 
     private Task<Result> FailRunAsync(PlanningRun run, RunFailed failed, CancellationToken cancellationToken)

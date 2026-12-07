@@ -1,10 +1,21 @@
+using ReqMapper.Agents.Abstractions.Planning;
+
 namespace ReqMapper.Agents.Agents.ResourceMatcher;
 
 /// <summary>The hierarchy and tasks of the plan as the Resource Matcher reads them: plain data for the user message.</summary>
 /// <param name="Epics">The epics.</param>
 /// <param name="Stories">The stories, each in one epic.</param>
 /// <param name="Tasks">The tasks, each in one story.</param>
-internal sealed record MatcherPlan(IReadOnlyList<MatcherEpic> Epics, IReadOnlyList<MatcherStory> Stories, IReadOnlyList<MatcherTask> Tasks);
+internal sealed record MatcherPlan(IReadOnlyList<MatcherEpic> Epics, IReadOnlyList<MatcherStory> Stories, IReadOnlyList<MatcherTask> Tasks)
+{
+    /// <summary>The plan as the model reads it. Shared by every agent that reviews a plan version.</summary>
+    public static MatcherPlan From(IReadOnlyList<PlanEpic> epics, IReadOnlyList<PlanStory> stories, IReadOnlyList<PlanTask> tasks) =>
+        new(
+            [.. epics.Select(epic => new MatcherEpic(epic.EpicId, epic.Title))],
+            [.. stories.Select(story => new MatcherStory(story.StoryId, story.EpicId, story.Title))],
+            [.. tasks.Select(task => new MatcherTask(
+                task.TaskId, task.StoryId, task.Title, task.Layer, task.SkillName, task.SkillKey, task.MinimumProficiency, task.EstimatedHours, task.DependsOn))]);
+}
 
 /// <summary>One epic of the plan.</summary>
 /// <param name="EpicId">The epic id, for example E1.</param>

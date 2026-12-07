@@ -1,4 +1,11 @@
-import { type PlanningRun } from './models/planning.model';
+import { type PlanningRun, type PlanningStage } from './models/planning.model';
+
+/** The stages after the user approved the blueprint, once the work is being broken into tasks. */
+const TASK_STAGES: readonly PlanningStage[] = [
+  'DecomposingTasks',
+  'AllocatingCapacity',
+  'ReviewingRisks',
+];
 
 /** Which blueprint a run has: the one in review, the approved one, or none yet. */
 export type BlueprintPhase = 'review' | 'approved';
@@ -27,5 +34,5 @@ function runningPhaseOf(run: PlanningRun): BlueprintPhase | null {
   if (run.stage === 'ApplyingDecision') {
     return 'review';
   }
-  return run.stage === 'DecomposingTasks' || run.stage === 'AllocatingCapacity' ? 'approved' : null;
+  return TASK_STAGES.includes(run.stage) ? 'approved' : null;
 }

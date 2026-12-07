@@ -228,7 +228,7 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
         await SaveCheckpointAsync(run.Id, ct);
         await using (ReqMapperDbContext other = database.CreateContext(_owner))
         {
-            new PlanVersionRepository(other).Add(PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now), PlanContent.From(PlanningData.Proposal));
+            new PlanVersionRepository(other).Add(PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now), PlanContent.From(PlanningData.Proposal), null);
             await other.SaveChangesAsync(ct);
         }
 
@@ -237,7 +237,7 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
         var plans = new PlanVersionRepository(context);
         PlanningRun tracked = (await repository.FindAsync(run.Id, ct)).ShouldNotBeNull();
         tracked.CompletePlan(PlanningData.Now);
-        plans.Add(PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now), PlanContent.From(PlanningData.Proposal));
+        plans.Add(PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now), PlanContent.From(PlanningData.Proposal), null);
 
         (await repository.SaveFinishedRunAsync(run.Id, ct)).ShouldBeFalse();
 
@@ -245,7 +245,7 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
         reloaded.Status.ShouldBe(PlanningRunStatus.Running);
         (await repository.HasCheckpointAsync(run.Id, ct)).ShouldBeTrue();
         reloaded.CompletePlan(PlanningData.Now);
-        plans.Add(PlanVersion.CreateFirst(_owner, project.Id, run.Id, await plans.NextNumberAsync(project.Id, ct), PlanningData.Now), PlanContent.From(PlanningData.Proposal));
+        plans.Add(PlanVersion.CreateFirst(_owner, project.Id, run.Id, await plans.NextNumberAsync(project.Id, ct), PlanningData.Now), PlanContent.From(PlanningData.Proposal), null);
         (await repository.SaveFinishedRunAsync(run.Id, ct)).ShouldBeTrue();
         (await FindAsync(run.Id, _owner, ct)).Status.ShouldBe(PlanningRunStatus.PlanReady);
         (await repository.HasCheckpointAsync(run.Id, ct)).ShouldBeFalse();

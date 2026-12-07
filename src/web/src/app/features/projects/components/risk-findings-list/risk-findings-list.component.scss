@@ -1,0 +1,147 @@
+:host {
+  display: block;
+}
+
+.region {
+  padding-bottom: var(--space-3);
+  border-bottom: var(--size-border) solid var(--color-divider);
+
+  &.sheet {
+    padding: 0;
+    border-bottom: 0;
+  }
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.disclosure,
+.row-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-icon-gap);
+  min-height: var(--size-target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.row-button {
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--size-row-height);
+  font-weight: var(--font-weight-semibold);
+  border-bottom: var(--size-border) solid var(--color-divider);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+
+/* A collapsed body stays in the page, so the disclosure's aria-controls always names an element. */
+.body[hidden] {
+  display: none;
+}
+
+.body p {
+  margin: 0;
+}
+
+.muted,
+.narrative {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.unavailable {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-icon-gap);
+  color: var(--color-status-warning);
+}
+
+.line strong {
+  font-weight: var(--font-weight-semibold);
+}
+
+.group {
+  align-self: stretch;
+}
+
+.group-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-icon-gap);
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.unassignable rm-icon {
+  color: var(--color-status-gap);
+}
+
+.overloaded rm-icon,
+.overloaded-label {
+  color: var(--color-status-overloaded);
+}
+
+.warning rm-icon {
+  color: var(--color-status-warning);
+}
+
+.overloaded-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-icon-gap);
+}
+
+.finding {
+  padding: var(--space-2) 0;
+  border-top: var(--size-border) solid var(--color-border);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-variant-numeric: var(--font-numeric);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-link);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    text-decoration: underline;
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.removed {
+  color: var(--color-text-muted);
+}

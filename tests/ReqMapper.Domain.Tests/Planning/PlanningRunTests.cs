@@ -170,6 +170,18 @@ public sealed class PlanningRunTests
     }
 
     [Fact]
+    public void A_running_run_can_enter_the_risk_review_stage_after_allocating_capacity()
+    {
+        PlanningRun run = Start();
+
+        Result result = run.EnterStage(PlanningRunStage.ReviewingRisks, _later);
+
+        result.IsSuccess.ShouldBeTrue();
+        run.Stage.ShouldBe(PlanningRunStage.ReviewingRisks);
+        ((int)PlanningRunStage.ReviewingRisks).ShouldBeGreaterThan((int)PlanningRunStage.AllocatingCapacity);
+    }
+
+    [Fact]
     public void Entering_a_stage_keeps_the_chunk_counts()
     {
         PlanningRun run = Start();

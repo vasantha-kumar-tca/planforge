@@ -48,6 +48,7 @@ export class PlanningRunPanelComponent {
   readonly refreshRequested = output();
 
   protected readonly notResumableMessage = NOT_RESUMABLE_MESSAGE;
+  protected readonly reviewerLabel = 'Gap & Risk Reviewer';
   protected readonly leaveNote = 'You can leave this page; planning keeps running.';
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
@@ -55,16 +56,29 @@ export class PlanningRunPanelComponent {
   /** After approval the list is about tasks: the blueprint is done, then tasks, then people. */
   protected readonly taskPhase = computed(() => {
     const { stage } = this.run();
-    return stage === 'DecomposingTasks' || stage === 'AllocatingCapacity';
+    return (
+      stage === 'DecomposingTasks' || stage === 'AllocatingCapacity' || stage === 'ReviewingRisks'
+    );
   });
   protected readonly decomposing = computed(() => this.run().stage === 'DecomposingTasks');
+  protected readonly allocating = computed(() => this.run().stage === 'AllocatingCapacity');
+  protected readonly reviewing = computed(() => this.run().stage === 'ReviewingRisks');
   protected readonly decomposeKind = computed(() => (this.decomposing() ? 'running' : 'done'));
-  protected readonly allocateKind = computed(() => (this.decomposing() ? 'waiting' : 'running'));
+  protected readonly allocateKind = computed(() => {
+    if (this.decomposing()) {
+      return 'waiting';
+    }
+    return this.allocating() ? 'running' : 'done';
+  });
+  protected readonly reviewKind = computed(() => (this.reviewing() ? 'running' : 'waiting'));
   protected readonly decomposeLabel = computed(() =>
     this.decomposing() ? 'Breaking the work into tasks…' : 'Breaking the work into tasks',
   );
   protected readonly allocateLabel = computed(() =>
-    this.decomposing() ? 'Assigning people within capacity' : 'Assigning people within capacity…',
+    this.allocating() ? 'Assigning people within capacity…' : 'Assigning people within capacity',
+  );
+  protected readonly reviewLabel = computed(() =>
+    this.reviewing() ? 'Reviewing gaps and risks…' : 'Reviewing gaps and risks',
   );
   protected readonly designing = computed(() => this.run().stage === 'DesigningBlueprint');
   protected readonly analysisKind = computed(() => (this.designing() ? 'done' : 'running'));

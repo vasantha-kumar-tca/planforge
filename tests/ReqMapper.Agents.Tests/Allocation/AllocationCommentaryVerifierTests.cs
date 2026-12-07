@@ -1,5 +1,6 @@
 using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Agents.ResourceMatcher;
 using ReqMapper.Agents.Allocation;
 using static ReqMapper.Agents.Tests.TestData.AllocationBuilder;
@@ -119,8 +120,8 @@ public sealed class AllocationCommentaryVerifierTests
     {
         string text = $"Mentions {knownId} only.";
 
-        AllocationCommentaryVerifier.IsAcceptableText(text, new HashSet<string> { knownId }).ShouldBeTrue();
-        AllocationCommentaryVerifier.IsAcceptableText(text, new HashSet<string>()).ShouldBeFalse();
+        ReviewTextRule.IsAcceptable(text, new HashSet<string> { knownId }).ShouldBeTrue();
+        ReviewTextRule.IsAcceptable(text, new HashSet<string>()).ShouldBeFalse();
     }
 
     [Fact]

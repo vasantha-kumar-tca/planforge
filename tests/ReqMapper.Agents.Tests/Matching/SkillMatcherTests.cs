@@ -149,4 +149,29 @@ public sealed class SkillMatcherTests
 
         matcher.CountHolders([Member((".NET", 4), ("C#", 4), ("ASP.NET Core", 4))], Key(".NET"), MinimumProficiency).ShouldBe(1);
     }
+
+    [Fact]
+    public void The_group_key_of_an_alias_is_the_canonical_key_and_of_an_ungrouped_skill_itself()
+    {
+        SkillMatcher matcher = MatcherWith(Group(".NET", "C#"));
+
+        matcher.GroupKey(Key("C#")).ShouldBe(matcher.GroupKey(Key(".NET")));
+        matcher.GroupKey(Key("Java")).ShouldBe(Key("Java"));
+    }
+
+    [Fact]
+    public void Held_proficiency_is_the_best_across_the_alias_group()
+    {
+        SkillMatcher matcher = MatcherWith(Group(".NET", "C#"));
+
+        matcher.HeldProficiency(Member(("C#", 2), (".NET", 4)), Key("C#")).ShouldBe(4);
+    }
+
+    [Fact]
+    public void Held_proficiency_is_zero_when_the_member_holds_nothing_of_the_group()
+    {
+        SkillMatcher matcher = MatcherWith(Group(".NET", "C#"));
+
+        matcher.HeldProficiency(Member(("Java", 5)), Key("C#")).ShouldBe(0);
+    }
 }

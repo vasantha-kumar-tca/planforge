@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ReqMapper.Agents.Agents.GapRiskReviewer;
 using ReqMapper.Agents.Agents.RequirementsAnalyst;
 using ReqMapper.Agents.Agents.ResourceMatcher;
 using ReqMapper.Agents.Agents.SkillAliasSuggester;
@@ -25,6 +26,8 @@ namespace ReqMapper.Agents;
 [JsonSerializable(typeof(MatcherMember[]), TypeInfoPropertyName = "MatcherMemberArray")]
 [JsonSerializable(typeof(MatcherPlan))]
 [JsonSerializable(typeof(PlanHierarchyProposal))]
+[JsonSerializable(typeof(RiskFindingsView))]
+[JsonSerializable(typeof(RiskReviewProposal))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(string[]))]
 internal sealed partial class AgentsJsonContext : JsonSerializerContext;

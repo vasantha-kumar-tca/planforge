@@ -25,6 +25,9 @@ internal sealed class PlanVersionConfiguration : IEntityTypeConfiguration<PlanVe
     /// <summary>The shadow column that holds the matcher's verified review as JSON; empty until one is stored.</summary>
     internal const string CommentaryColumn = "Commentary";
 
+    /// <summary>The shadow column that holds the risk reviewer's verified review as JSON; empty until one is stored.</summary>
+    internal const string RiskReviewColumn = "RiskReview";
+
     private const int AppliedSuggestionIdMaxLength = 20;
 
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
@@ -91,5 +94,6 @@ internal sealed class PlanVersionConfiguration : IEntityTypeConfiguration<PlanVe
 
         builder.Property<string>(ContentColumn).HasColumnType("jsonb").IsRequired();
         builder.Property<string?>(CommentaryColumn).HasColumnType("jsonb");
+        builder.Property<string?>(RiskReviewColumn).HasColumnType("jsonb");
     }
 }

@@ -73,6 +73,22 @@
   }
 
   @if (showsCommentary()) {
+    @if (risks.risks(); as found) {
+      <rm-risk-findings-list
+        [layout]="isMediumOrWider() ? 'region' : 'row'"
+        [risks]="found"
+        [viewState]="risks.viewState()"
+        [unavailableReason]="risks.unavailableReason()"
+        [filtersOn]="plan.isFiltered()"
+        [expanded]="risksExpanded()"
+        [reloading]="plan.reloading()"
+        (taskRequested)="riskFlow.showTask($event)"
+        (memberRequested)="riskFlow.showMember($event)"
+        (retryRequested)="riskFlow.retry(projectId())"
+        (expandedChange)="risks.setExpanded(projectId(), $event)"
+        (openRequested)="openRisksSheet()"
+      />
+    }
     <rm-allocation-commentary
       [layout]="isMediumOrWider() ? 'region' : 'row'"
       [viewState]="commentary.viewState()"
@@ -90,7 +106,7 @@
       (retryRequested)="retryCommentary()"
       (expandedChange)="commentary.setSuggestionsExpanded(projectId(), $event)"
       (rejectedExpandedChange)="commentary.setRejectedExpanded($event)"
-      (openRequested)="suggestionsSheetOpen.set(true)"
+      (openRequested)="openSuggestionsSheet()"
     />
   }
 
@@ -247,8 +263,34 @@
         (retryRequested)="retryCommentary()"
         (expandedChange)="commentary.setSuggestionsExpanded(projectId(), $event)"
         (rejectedExpandedChange)="commentary.setRejectedExpanded($event)"
-        (openRequested)="suggestionsSheetOpen.set(true)"
+        (openRequested)="openSuggestionsSheet()"
       />
+    </rm-details-panel>
+  }
+
+  @if (showsCommentary() && !isMediumOrWider()) {
+    <rm-details-panel
+      rmViewPanel
+      heading="Gaps and risks"
+      [open]="riskFlow.sheetOpen()"
+      (closed)="riskFlow.closeSheet()"
+    >
+      @if (risks.risks(); as found) {
+        <rm-risk-findings-list
+          layout="sheet"
+          [risks]="found"
+          [viewState]="risks.viewState()"
+          [unavailableReason]="risks.unavailableReason()"
+          [filtersOn]="plan.isFiltered()"
+          [expanded]="true"
+          [reloading]="plan.reloading()"
+          (taskRequested)="riskFlow.showTask($event)"
+          (memberRequested)="riskFlow.showMember($event)"
+          (retryRequested)="riskFlow.retry(projectId())"
+          (expandedChange)="risks.setExpanded(projectId(), $event)"
+          (openRequested)="openRisksSheet()"
+        />
+      }
     </rm-details-panel>
   }
 

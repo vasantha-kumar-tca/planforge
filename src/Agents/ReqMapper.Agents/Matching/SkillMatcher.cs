@@ -10,6 +10,7 @@ namespace ReqMapper.Agents.Matching;
 internal sealed class SkillMatcher
 {
     private readonly Dictionary<string, HashSet<string>> _groupOfKey = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _canonicalOfKey = new(StringComparer.Ordinal);
 
     /// <exception cref="ArgumentException">Two groups share a skill key (a host bug).</exception>
     public SkillMatcher(IReadOnlyList<ConfirmedAliasGroup> confirmedGroups)
@@ -41,6 +42,25 @@ internal sealed class SkillMatcher
         return members.Count(member => Holds(member, skillKey, minimumProficiency));
     }
 
+    /// <summary>The key that stands for the whole skill group of <paramref name="skillKey"/>: the canonical key of its confirmed alias group, or the key itself when it is in none.</summary>
+    public string GroupKey(string skillKey)
+    {
+        ArgumentNullException.ThrowIfNull(skillKey);
+
+        return _canonicalOfKey.GetValueOrDefault(skillKey, skillKey);
+    }
+
+    /// <summary>The best proficiency <paramref name="member"/> holds in <paramref name="skillKey"/> or one of its aliases, or 0 when they hold none.</summary>
+    public int HeldProficiency(PoolMemberSkills member, string skillKey)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(skillKey);
+
+        HashSet<string> keys = KeysThatCountAs(skillKey);
+
+        return member.Skills.Where(skill => keys.Contains(skill.SkillKey)).Select(skill => skill.Proficiency).DefaultIfEmpty(0).Max();
+    }
+
     private HashSet<string> KeysThatCountAs(string skillKey) =>
         _groupOfKey.TryGetValue(skillKey, out HashSet<string>? group) ? group : [skillKey];
 
@@ -55,6 +75,8 @@ internal sealed class SkillMatcher
             {
                 throw new ArgumentException($"The skill key '{key}' is in more than one confirmed alias group.", nameof(group));
             }
+
+            _canonicalOfKey[key] = group.CanonicalKey;
         }
     }
 }

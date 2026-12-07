@@ -15,9 +15,9 @@ namespace ReqMapper.Application.Helpers.Plans;
 /// Turns a stored plan version into its response. Member names are looked up now, not stored, so a renamed member
 /// shows the new name and a deleted one shows none. Every figure comes from the stored allocation; nothing is
 /// recomputed here except the display percentage. The tree, the charts and the matched count follow the filter;
-/// the tasks, members, totals, filter options and commentary always cover the whole plan. The tree and its roll-ups come from <see cref="PlanBreakdownBuilder"/>.
+/// the tasks, members, totals, filter options, commentary and risks always cover the whole plan. The tree and its roll-ups come from <see cref="PlanBreakdownBuilder"/>.
 /// </summary>
-public sealed class PlanVersionPresenter(ITeamMemberRepository members, ISkillAliasGroupRepository aliases)
+public sealed class PlanVersionPresenter(ITeamMemberRepository members, ISkillAliasGroupRepository aliases, PlanRiskFinder riskFinder)
 {
     public async Task<PlanVersionResponse> ViewAsync(StoredPlanVersion stored, PlanBreakdownFilter filter, CancellationToken cancellationToken)
     {
@@ -56,7 +56,8 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members, ISkillAl
             ViewFilter(filter, inScope.Count),
             PlanFilterOptionsBuilder.Build(content, classified, names),
             PlanChartsBuilder.Build(content, inScope, names),
-            PlanCommentaryBuilder.Build(version.Id.Value, stored.Commentary, content, groups, names));
+            PlanCommentaryBuilder.Build(version.Id.Value, stored.Commentary, content, groups, names),
+            ViewRisks(stored, names));
     }
 
     /// <summary>The commentary of a version alone, for the request that writes it; never filtered.</summary>
@@ -69,6 +70,24 @@ public sealed class PlanVersionPresenter(ITeamMemberRepository members, ISkillAl
         return PlanCommentaryBuilder.Build(
             stored.Version.Id.Value, stored.Commentary, stored.Content, groups, team.ToDictionary(member => member.Id.Value, member => member.Name));
     }
+
+    /// <summary>The risks of a version alone, for the request that writes the review; never filtered.</summary>
+    public async Task<PlanRisksResponse> ViewRisksAsync(StoredPlanVersion stored, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+
+        IReadOnlyList<TeamMember> team = await members.ListAsync(cancellationToken);
+        return ViewRisks(stored, team.ToDictionary(member => member.Id.Value, member => member.Name));
+    }
+
+    private PlanRisksResponse ViewRisks(StoredPlanVersion stored, Dictionary<Guid, string> names) =>
+        PlanRisksBuilder.Build(
+            stored.Version.Id.Value,
+            stored.Content,
+            riskFinder.PolicyOf(stored.Content),
+            riskFinder.Find(stored.Content),
+            stored.RiskReview,
+            names);
 
     // A version is always based on the one just before it, so its number says which one that is.
     private static int? BasedOnNumber(PlanVersion version) => version.BasedOnVersionId is null ? null : version.Number - 1;

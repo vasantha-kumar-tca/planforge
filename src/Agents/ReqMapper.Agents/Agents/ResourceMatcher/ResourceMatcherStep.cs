@@ -51,7 +51,7 @@ internal sealed class ResourceMatcherStep(PromptLibrary prompts, AgentStepRunner
     }
 
     internal static string UserMessage(AllocationReviewRequest request) =>
-        Block(PlanBlockName, JsonSerializer.Serialize(PlanView(request), AgentsJsonContext.Default.MatcherPlan))
+        Block(PlanBlockName, JsonSerializer.Serialize(MatcherPlan.From(request.Epics, request.Stories, request.Input.Tasks), AgentsJsonContext.Default.MatcherPlan))
         + Environment.NewLine
         + Block(MembersBlockName, JsonSerializer.Serialize(MemberViews(request), AgentsJsonContext.Default.MatcherMemberArray))
         + Environment.NewLine
@@ -66,13 +66,6 @@ internal sealed class ResourceMatcherStep(PromptLibrary prompts, AgentStepRunner
                 ["max_pins_per_suggestion"] = Text(AllocationReviewLimits.MaxPinsPerSuggestion),
                 ["max_text_characters"] = Text(AllocationReviewLimits.MaxTextCharacters),
             });
-
-    private static MatcherPlan PlanView(AllocationReviewRequest request) =>
-        new(
-            [.. request.Epics.Select(epic => new MatcherEpic(epic.EpicId, epic.Title))],
-            [.. request.Stories.Select(story => new MatcherStory(story.StoryId, story.EpicId, story.Title))],
-            [.. request.Input.Tasks.Select(task => new MatcherTask(
-                task.TaskId, task.StoryId, task.Title, task.Layer, task.SkillName, task.SkillKey, task.MinimumProficiency, task.EstimatedHours, task.DependsOn))]);
 
     private static MatcherMember[] MemberViews(AllocationReviewRequest request) =>
         [.. request.Allocation.Loads.Select(load => new MatcherMember(

@@ -4,6 +4,7 @@ const STAGES_AFTER_APPROVAL: readonly PlanningStage[] = [
   'ApplyingDecision',
   'DecomposingTasks',
   'AllocatingCapacity',
+  'ReviewingRisks',
 ];
 
 /**

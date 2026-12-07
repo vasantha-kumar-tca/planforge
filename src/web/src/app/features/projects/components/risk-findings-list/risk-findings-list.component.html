@@ -1,0 +1,190 @@
+<ng-template #person let-person>
+  @if (person.name; as name) {
+    <button type="button" class="link" (click)="memberRequested.emit(person.memberId)">
+      {{ name }}
+    </button>
+  } @else {
+    <span class="removed">{{ removedMember }}</span>
+  }
+</ng-template>
+
+<ng-template #taskLink let-task>
+  <button type="button" class="link" (click)="taskRequested.emit(task.taskId)">
+    {{ task.label }}
+  </button>
+</ng-template>
+
+<ng-template #narrative let-text>
+  @if (text) {
+    <p class="narrative">{{ text }}</p>
+  } @else if (isPending()) {
+    <p class="narrative">{{ explanationPending }}</p>
+  }
+</ng-template>
+
+@if (layout() === 'row') {
+  <button #rowButton type="button" class="row-button" (click)="openRequested.emit()">
+    <span>{{ headingText() }}</span>
+    <rm-icon name="chevron-right" />
+  </button>
+} @else {
+  <section
+    #sheetSection
+    class="region"
+    [class.sheet]="layout() === 'sheet'"
+    [attr.aria-labelledby]="layout() === 'region' ? headingId : null"
+    [attr.aria-label]="layout() === 'sheet' ? 'Gaps and risks' : null"
+    [attr.aria-busy]="isBusy()"
+    [attr.tabindex]="layout() === 'sheet' ? -1 : null"
+  >
+    @if (layout() === 'region') {
+      <h3 class="heading" [id]="headingId">
+        <button
+          #disclosure
+          type="button"
+          class="disclosure"
+          [attr.aria-expanded]="expanded()"
+          [attr.aria-controls]="bodyId"
+          (click)="expandedChange.emit(!expanded())"
+        >
+          <rm-icon [name]="expanded() ? 'chevron' : 'chevron-right'" />
+          {{ headingText() }}
+        </button>
+      </h3>
+    }
+    <div class="body" [id]="bodyId" [hidden]="!isBodyShown()">
+      <rm-risk-summary-strip [summary]="risks().summary" />
+      <p class="muted">
+        {{ intro }}
+        @if (filtersOn()) {
+          {{ filterSentence }}
+        }
+      </p>
+      @if (viewState() === 'unavailable') {
+        <p class="unavailable">
+          <rm-icon name="warning" />
+          @if (unavailableReason() === 'NotConfigured') {
+            <span>The AI model is not set up, so findings show without explanations.</span>
+          } @else {
+            <span>Explanations unavailable. The findings are checked and complete.</span>
+          }
+        </p>
+        @if (unavailableReason() !== 'NotConfigured') {
+          <button rmButton type="button" variant="secondary" (click)="retryRequested.emit()">
+            Try again
+          </button>
+        }
+      }
+      @if (total() === 0) {
+        <rm-empty-state
+          heading="No gaps or risks in this version."
+          [headingLevel]="4"
+          [message]="emptyMessage()"
+        />
+      } @else {
+        <section class="group" [attr.aria-labelledby]="bodyId + '-unassignable'">
+          <h4 class="group-heading unassignable" [id]="bodyId + '-unassignable'">
+            <rm-icon name="warning" />
+            Unassignable tasks
+          </h4>
+          @for (row of rows().unassignable; track row.findingId) {
+            <div class="finding">
+              <p class="line">
+                <ng-container *ngTemplateOutlet="taskLink; context: { $implicit: row.task }" />
+                <span class="muted">{{ row.skillText }}</span>
+              </p>
+              <p class="line">
+                <span>{{ row.reasonText }}</span>
+                @if (row.recommendation; as kind) {
+                  <strong>{{ kind }}</strong>
+                }
+                @if (row.upskill; as upskill) {
+                  <ng-container
+                    *ngTemplateOutlet="person; context: { $implicit: upskill.person }"
+                  />
+                  <span>{{ upskill.text }}</span>
+                }
+                @if (row.pinHint; as hint) {
+                  <span>{{ hint }}</span>
+                }
+                @if (row.noRecommendation) {
+                  <span class="muted">{{ noRecommendation }}</span>
+                }
+              </p>
+              <ng-container *ngTemplateOutlet="narrative; context: { $implicit: row.narrative }" />
+            </div>
+          } @empty {
+            <p class="muted">None in this version.</p>
+          }
+        </section>
+        <section class="group" [attr.aria-labelledby]="bodyId + '-overloaded'">
+          <h4 class="group-heading overloaded" [id]="bodyId + '-overloaded'">
+            <rm-icon name="warning" />
+            Overloaded people
+          </h4>
+          @for (row of rows().overloaded; track row.findingId) {
+            <div class="finding">
+              <p class="line">
+                <ng-container *ngTemplateOutlet="person; context: { $implicit: row.person }" />
+                <span>{{ row.hoursText }}</span>
+                <strong class="overloaded-label">
+                  <rm-icon name="warning" />
+                  Overloaded
+                </strong>
+              </p>
+              <ng-container *ngTemplateOutlet="narrative; context: { $implicit: row.narrative }" />
+            </div>
+          } @empty {
+            <p class="muted">None in this version.</p>
+          }
+        </section>
+        <section class="group" [attr.aria-labelledby]="bodyId + '-bus-factor'">
+          <h4 class="group-heading warning" [id]="bodyId + '-bus-factor'">
+            <rm-icon name="warning" />
+            Bus factor
+          </h4>
+          @for (row of rows().busFactor; track row.findingId) {
+            <div class="finding">
+              <p class="line">
+                <span>{{ row.skillText }}</span>
+                <ng-container *ngTemplateOutlet="person; context: { $implicit: row.person }" />
+                @for (task of row.tasks; track task.taskId) {
+                  <ng-container *ngTemplateOutlet="taskLink; context: { $implicit: task }" />
+                }
+              </p>
+              <ng-container *ngTemplateOutlet="narrative; context: { $implicit: row.narrative }" />
+            </div>
+          } @empty {
+            <p class="muted">None in this version.</p>
+          }
+        </section>
+        <section class="group" [attr.aria-labelledby]="bodyId + '-bottlenecks'">
+          <h4 class="group-heading warning" [id]="bodyId + '-bottlenecks'">
+            <rm-icon name="warning" />
+            Bottlenecks
+          </h4>
+          @for (row of rows().bottlenecks; track row.findingId) {
+            <div class="finding">
+              <p class="line">
+                <ng-container *ngTemplateOutlet="taskLink; context: { $implicit: row.task }" />
+                <span>{{ row.blocksText }}</span>
+              </p>
+              <p class="line">
+                @if (row.causePrefix) {
+                  <span>{{ row.causePrefix }}</span>
+                }
+                @for (member of row.people; track member.memberId) {
+                  <ng-container *ngTemplateOutlet="person; context: { $implicit: member }" />
+                }
+                <span>{{ row.causeSuffix }}</span>
+              </p>
+              <ng-container *ngTemplateOutlet="narrative; context: { $implicit: row.narrative }" />
+            </div>
+          } @empty {
+            <p class="muted">None in this version.</p>
+          }
+        </section>
+      }
+    </div>
+  </section>
+}

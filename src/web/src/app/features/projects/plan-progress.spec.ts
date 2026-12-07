@@ -10,6 +10,8 @@ describe('isPlanInProgress', () => {
     ['Running', 'ApplyingDecision', true],
     ['Running', 'DecomposingTasks', true],
     ['Running', 'AllocatingCapacity', true],
+    ['Running', 'ReviewingRisks', true],
+    ['Failed', 'ReviewingRisks', true],
     ['Failed', 'DecomposingTasks', true],
     ['Failed', 'Analysing', false],
     ['BlueprintApproved', 'ApplyingDecision', false],

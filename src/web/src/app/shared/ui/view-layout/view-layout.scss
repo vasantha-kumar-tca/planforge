@@ -68,8 +68,10 @@
 }
 
 // The only scroll root. A focused row is scrolled clear of the sticky table header (WCAG 2.4.11).
+// Positioned so visually hidden text inside it is clipped by the scroll area, not the document.
 .content {
   grid-area: content;
+  position: relative;
   min-width: 0;
   min-height: 0;
   overflow: auto;

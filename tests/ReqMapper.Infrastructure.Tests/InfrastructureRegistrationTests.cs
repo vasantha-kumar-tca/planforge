@@ -1,3 +1,4 @@
+using ReqMapper.Agents.Abstractions.Risk;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -310,6 +311,14 @@ public sealed class InfrastructureRegistrationTests
         using ServiceProvider provider = BuildProvider();
 
         provider.GetRequiredService<AllocationPolicy>().ShouldBe(new AllocationPolicy(0.8m, 4m, 400m));
+    }
+
+    [Fact]
+    public void The_risk_policy_comes_from_the_planning_policy_settings()
+    {
+        using ServiceProvider provider = BuildProvider(Settings(("PlanningPolicy:OverloadThresholdPercent", "90"), ("PlanningPolicy:BottleneckMinimumDependants", "4")));
+
+        provider.GetRequiredService<RiskPolicy>().ShouldBe(new RiskPolicy(90m, 4));
     }
 
     [Fact]

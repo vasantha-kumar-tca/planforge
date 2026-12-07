@@ -5,8 +5,10 @@ using Microsoft.Extensions.Options;
 using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Agents.Abstractions.SkillAliases;
 using ReqMapper.Agents.Agents;
+using ReqMapper.Agents.Agents.GapRiskReviewer;
 using ReqMapper.Agents.Agents.RequirementsAnalyst;
 using ReqMapper.Agents.Agents.ResourceMatcher;
 using ReqMapper.Agents.Agents.SkillAliasSuggester;
@@ -17,6 +19,7 @@ using ReqMapper.Agents.Analysis;
 using ReqMapper.Agents.Blueprint;
 using ReqMapper.Agents.Matching;
 using ReqMapper.Agents.Prompts;
+using ReqMapper.Agents.Risk;
 using ReqMapper.Agents.Workflow;
 
 namespace ReqMapper.Agents;
@@ -43,6 +46,7 @@ public static class ServiceCollectionExtensions
 
         services.TryAddSingleton<ISkillHolderCounter, SkillHolderCounter>();
         services.TryAddSingleton<IPlanAllocator, PlanAllocator>();
+        services.TryAddSingleton<IPlanRiskAnalyzer, PlanRiskAnalyzer>();
 
         services.TryAddSingleton<PromptLibrary>();
         services.TryAddSingleton<AgentStepRunner>();
@@ -54,6 +58,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<TaskDecomposerStep>();
         services.TryAddSingleton<AllocationSuggestionChecker>();
         services.TryAddSingleton<ResourceMatcherStep>();
+        services.TryAddSingleton<GapRiskReviewerStep>();
 
         // Scoped: they depend on the host's normaliser and chat clients, whose lifetimes the host chooses.
         services.TryAddScoped<AgentChatClientResolver>();
@@ -72,6 +77,11 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<ResourceMatcherStep>(),
             provider.GetRequiredService<AllocationSuggestionChecker>(),
             provider.GetRequiredService<ILogger<AllocationReviewer>>()));
+
+        services.TryAddScoped<IRiskReviewer>(provider => new RiskReviewer(
+            provider.GetRequiredService<AgentChatClientResolver>(),
+            provider.GetRequiredService<GapRiskReviewerStep>(),
+            provider.GetRequiredService<ILogger<RiskReviewer>>()));
 
         AddPlanningWorkflow(services);
 

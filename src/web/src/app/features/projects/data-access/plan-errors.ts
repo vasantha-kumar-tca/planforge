@@ -5,6 +5,7 @@ import {
   problemFromError,
 } from '../../../core/http/problem-details';
 import { type CommentaryUnavailableReason } from '../models/plan.model';
+import { type RisksUnavailableReason } from '../models/risk.model';
 import {
   APPLY_CONFLICT_MESSAGE,
   APPLY_FAILED_MESSAGE,
@@ -174,5 +175,19 @@ export function commentaryUnavailableReasonOf(error: unknown): CommentaryUnavail
 
 /** `POST commentary` answers 404 when the version is no longer there. */
 export function isCommentaryVersionGone(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 404;
+}
+
+/** Why a risk review request failed: only `Plans.RiskReviewLlmNotConfigured` cannot be fixed by trying again. */
+export function risksUnavailableReasonOf(error: unknown): RisksUnavailableReason {
+  return error instanceof HttpErrorResponse &&
+    error.status === 503 &&
+    problemCodeFrom(error) === 'Plans.RiskReviewLlmNotConfigured'
+    ? 'NotConfigured'
+    : 'Failed';
+}
+
+/** `POST risk-review` answers 404 when the version is no longer there. */
+export function isRiskReviewVersionGone(error: unknown): boolean {
   return error instanceof HttpErrorResponse && error.status === 404;
 }

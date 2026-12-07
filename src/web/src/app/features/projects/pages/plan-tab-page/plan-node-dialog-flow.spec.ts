@@ -70,6 +70,9 @@ describe('PlanNodeDialogFlow', () => {
         {
           provide: PlanPageFocus,
           useValue: {
+            whenRendered: (callback: () => void) => {
+              callback();
+            },
             afterNodeDialogClosed: (key: string) => {
               closedRows.push(key);
             },
@@ -134,6 +137,50 @@ describe('PlanNodeDialogFlow', () => {
 
     expect(flow.item()).toBeNull();
     expect(flow.isOpen()).toBe(false);
+    expect(closedRows).toEqual(['T1']);
+  });
+
+  it('opens a task from Charts in Breakdown in one step, and Back returns to Charts', async () => {
+    await router.navigateByUrl('/?view=charts');
+    await settle();
+
+    flow.openInBreakdown('T1', null);
+    await settle();
+
+    expect(router.url).toBe('/?item=T1');
+    expect(flow.isOpen()).toBe(true);
+    await goBack();
+    expect(router.url).toBe('/?view=charts');
+  });
+
+  it('ignores an empty id when opening in Breakdown', async () => {
+    flow.openInBreakdown(' ', null);
+    await settle();
+
+    expect(router.url).toBe('/');
+  });
+
+  it('returns focus to the control a finding opened the dialog from, when it is still there', async () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    const focused = vi.spyOn(opener, 'focus');
+
+    flow.open('T1', opener);
+    await settle();
+    await goBack();
+
+    expect(focused).toHaveBeenCalledOnce();
+    expect(closedRows).toEqual([]);
+    opener.remove();
+  });
+
+  it('falls back to the row when the opener is gone', async () => {
+    const opener = document.createElement('button');
+
+    flow.open('T1', opener);
+    await settle();
+    await goBack();
+
     expect(closedRows).toEqual(['T1']);
   });
 

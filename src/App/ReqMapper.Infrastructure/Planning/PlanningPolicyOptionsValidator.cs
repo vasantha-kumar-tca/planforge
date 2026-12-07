@@ -12,6 +12,10 @@ public sealed class PlanningPolicyOptionsValidator : IValidateOptions<PlanningPo
     private const string DefaultSetting = $"{PlanningPolicyOptions.SectionName}:{nameof(PlanningPolicyOptions.DefaultWeeklyCapacityHours)}";
     private const string MaximumSetting = $"{PlanningPolicyOptions.SectionName}:{nameof(PlanningPolicyOptions.MaximumWeeklyCapacityHours)}";
 
+    private const decimal MaximumPercent = 100m;
+    private const string OverloadSetting = $"{PlanningPolicyOptions.SectionName}:{nameof(PlanningPolicyOptions.OverloadThresholdPercent)}";
+    private const string BottleneckSetting = $"{PlanningPolicyOptions.SectionName}:{nameof(PlanningPolicyOptions.BottleneckMinimumDependants)}";
+
     public ValidateOptionsResult Validate(string? name, PlanningPolicyOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -39,6 +43,16 @@ public sealed class PlanningPolicyOptionsValidator : IValidateOptions<PlanningPo
         {
             failures.Add(
                 $"{DefaultSetting} ({Format(options.DefaultWeeklyCapacityHours)}) must not exceed {MaximumSetting} ({Format(options.MaximumWeeklyCapacityHours)}).");
+        }
+
+        if (options.OverloadThresholdPercent is <= 0m or > MaximumPercent)
+        {
+            failures.Add($"{OverloadSetting} ({Format(options.OverloadThresholdPercent)}) must be more than 0 and at most {Format(MaximumPercent)}.");
+        }
+
+        if (options.BottleneckMinimumDependants < 1)
+        {
+            failures.Add($"{BottleneckSetting} ({options.BottleneckMinimumDependants}) must be at least 1.");
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);

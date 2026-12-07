@@ -1,0 +1,10 @@
+<ul class="strip" role="list" aria-label="Gaps and risks by kind">
+  @for (item of items(); track item.key) {
+    <li class="item" [class]="'kind-' + item.key" [class.has-findings]="item.count > 0">
+      @if (item.count > 0) {
+        <rm-icon name="warning" />
+      }
+      <span>{{ item.count }} {{ item.label }}</span>
+    </li>
+  }
+</ul>

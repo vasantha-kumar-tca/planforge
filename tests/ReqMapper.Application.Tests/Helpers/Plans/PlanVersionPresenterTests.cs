@@ -20,7 +20,7 @@ public sealed class PlanVersionPresenterTests
     public PlanVersionPresenterTests()
     {
         _aliases.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
-        _presenter = new PlanVersionPresenter(_members, _aliases);
+        _presenter = new PlanVersionPresenter(_members, _aliases, PlanRiskFinderBuilder.Create());
     }
 
     [Fact]

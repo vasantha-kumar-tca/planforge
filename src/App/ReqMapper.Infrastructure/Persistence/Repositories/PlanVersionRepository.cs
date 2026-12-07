@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using ReqMapper.Agents.Abstractions.Allocation;
+using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
 using ReqMapper.Domain.Planning;
@@ -13,8 +14,8 @@ namespace ReqMapper.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Stores plan versions in PostgreSQL. It never filters by owner: the context's owner filter does (ADR 0012).
 /// The content is the agents library's types, so it is stored as JSON in the version's shadow <c>Content</c>
-/// column and read back whole. The matcher's review is stored beside it in the nullable <c>Commentary</c> column,
-/// written once with a conditional update.
+/// column and read back whole. The matcher's review is stored beside it in the nullable <c>Commentary</c> column and the
+/// risk reviewer's in <c>RiskReview</c>, each written once with a conditional update.
 /// </summary>
 public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVersionRepository
 {
@@ -35,7 +36,7 @@ public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVer
         return (highest ?? 0) + 1;
     }
 
-    public void Add(PlanVersion version, PlanContent content)
+    public void Add(PlanVersion version, PlanContent content, RiskReview? riskReview)
     {
         ArgumentNullException.ThrowIfNull(version);
         ArgumentNullException.ThrowIfNull(content);
@@ -43,11 +44,13 @@ public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVer
         context.PlanVersions.Add(version);
         context.Entry(version).Property<string>(PlanVersionConfiguration.ContentColumn).CurrentValue =
             JsonSerializer.Serialize(content, _json);
+        context.Entry(version).Property<string?>(PlanVersionConfiguration.RiskReviewColumn).CurrentValue =
+            riskReview is null ? null : JsonSerializer.Serialize(riskReview, _json);
     }
 
     public async Task<bool> TryAddAsync(PlanVersion version, PlanContent content, CancellationToken cancellationToken)
     {
-        Add(version, content);
+        Add(version, content, riskReview: null);
 
         try
         {
@@ -78,6 +81,27 @@ public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVer
         return updated > 0;
     }
 
+    public async Task<bool> TrySetRiskReviewAsync(
+        ProjectId projectId, PlanVersionId versionId, RiskReview review, PlanContent content, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        ArgumentNullException.ThrowIfNull(content);
+
+        string json = JsonSerializer.Serialize(review, _json);
+        string contentJson = JsonSerializer.Serialize(content, _json);
+        int updated = await context.PlanVersions
+            .Where(version => version.ProjectId == projectId
+                && version.Id == versionId
+                && EF.Property<string?>(version, PlanVersionConfiguration.RiskReviewColumn) == null)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(version => EF.Property<string?>(version, PlanVersionConfiguration.RiskReviewColumn), json)
+                    .SetProperty(version => EF.Property<string>(version, PlanVersionConfiguration.ContentColumn), contentJson),
+                cancellationToken);
+
+        return updated > 0;
+    }
+
     private static async Task<StoredPlanVersion?> FirstAsync(IQueryable<PlanVersion> query, CancellationToken cancellationToken)
     {
         var row = await query
@@ -87,6 +111,7 @@ public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVer
                 Version = version,
                 Json = EF.Property<string>(version, PlanVersionConfiguration.ContentColumn),
                 CommentaryJson = EF.Property<string?>(version, PlanVersionConfiguration.CommentaryColumn),
+                RiskReviewJson = EF.Property<string?>(version, PlanVersionConfiguration.RiskReviewColumn),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -96,7 +121,8 @@ public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVer
                 row.Version,
                 JsonSerializer.Deserialize<PlanContent>(row.Json, _json)
                     ?? throw new InvalidOperationException("A stored plan is empty."),
-                row.CommentaryJson is null ? null : JsonSerializer.Deserialize<AllocationReview>(row.CommentaryJson, _json));
+                row.CommentaryJson is null ? null : JsonSerializer.Deserialize<AllocationReview>(row.CommentaryJson, _json),
+                row.RiskReviewJson is null ? null : JsonSerializer.Deserialize<RiskReview>(row.RiskReviewJson, _json));
     }
 
     private static JsonSerializerOptions CreateJsonOptions()

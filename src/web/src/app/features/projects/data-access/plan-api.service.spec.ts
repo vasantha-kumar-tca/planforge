@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { type PlanVersion } from '../models/plan.model';
 import { planVersion, readyCommentary } from '../testing/planning.testing';
+import { readyRisks } from '../testing/risk.testing';
 import { PlanApiService } from './plan-api.service';
 
 const BASE = '/api/projects/p1/plan-versions';
@@ -107,6 +108,18 @@ describe('PlanApiService', () => {
 
     const request = http.expectOne(`${BASE}/v1/commentary`);
     request.flush(readyCommentary({ versionId: 'v1' }));
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeNull();
+    expect(received).toEqual(['v1']);
+  });
+
+  it('requests the risk review of a version with no body', () => {
+    const received: string[] = [];
+    api.requestRiskReview('p1', 'v1').subscribe((risks) => received.push(risks.versionId));
+
+    const request = http.expectOne(`${BASE}/v1/risk-review`);
+    request.flush(readyRisks('v1'));
 
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toBeNull();

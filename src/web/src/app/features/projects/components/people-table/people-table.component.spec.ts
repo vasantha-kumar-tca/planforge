@@ -17,6 +17,16 @@ describe('PeopleTableComponent', () => {
     );
   }
 
+  it('gives each person row a focusable id so a finding can take the user there', async () => {
+    const member = memberUtilisation();
+    const root = await render([member]);
+
+    const header = root.querySelector('tbody th');
+
+    expect(header?.id).toBe(`member-${member.memberId}`);
+    expect(header?.getAttribute('tabindex')).toBe('-1');
+  });
+
   it('lists each person with assigned of available hours and the API percentage', async () => {
     const root = await render([memberUtilisation()]);
 

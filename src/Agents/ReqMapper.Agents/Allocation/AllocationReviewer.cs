@@ -128,7 +128,7 @@ public sealed partial class AllocationReviewer : IAllocationReviewer
         bool pinsUsable = suggestion.Pins.Count is > 0 and <= AllocationReviewLimits.MaxPinsPerSuggestion
             && suggestion.Pins.All(pin => pin.TaskId is not null)
             && suggestion.Pins.Select(pin => TaskIdNormaliser.Normalise(pin.TaskId)).Distinct(StringComparer.Ordinal).Count() == suggestion.Pins.Count;
-        if (!pinsUsable || !AllocationCommentaryVerifier.IsAcceptableText(suggestion.Reason, knownIds))
+        if (!pinsUsable || !ReviewTextRule.IsAcceptable(suggestion.Reason, knownIds))
         {
             return null;
         }

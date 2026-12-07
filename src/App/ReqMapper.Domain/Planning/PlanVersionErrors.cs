@@ -53,6 +53,17 @@ public static class PlanVersionErrors
     public static ResultError CommentaryInvalid { get; } = new(
         "Plans.CommentaryInvalid", "The AI model gave an answer that could not be used. Try again.", ErrorType.Unavailable);
 
+    public static ResultError RiskReviewLlmNotConfigured { get; } = new(
+        "Plans.RiskReviewLlmNotConfigured",
+        "Explanations of the risks need an AI model, and none is configured.",
+        ErrorType.Unavailable);
+
+    public static ResultError RiskReviewLlmUnavailable { get; } = new(
+        "Plans.RiskReviewLlmUnavailable", "The AI model did not respond. Try again later.", ErrorType.Unavailable);
+
+    public static ResultError RiskReviewInvalid { get; } = new(
+        "Plans.RiskReviewInvalid", "The AI model gave an answer that could not be used. Try again.", ErrorType.Unavailable);
+
     public static ResultError UnknownMember(Guid memberId) => new(
         "Plans.UnknownMember", $"The team in this plan has no member '{memberId}'.", ErrorType.BadRequest);
 

@@ -14,14 +14,16 @@ export type PlanningRunStatus =
 
 /**
  * `ApplyingDecision` is the stage after the user approved the blueprint; then the run breaks the
- * work into tasks (`DecomposingTasks`) and assigns them (`AllocatingCapacity`).
+ * work into tasks (`DecomposingTasks`), assigns them (`AllocatingCapacity`) and reviews gaps and
+ * risks (`ReviewingRisks`).
  */
 export type PlanningStage =
   | 'Analysing'
   | 'DesigningBlueprint'
   | 'ApplyingDecision'
   | 'DecomposingTasks'
-  | 'AllocatingCapacity';
+  | 'AllocatingCapacity'
+  | 'ReviewingRisks';
 
 /** Why a run failed: a stable code and the message to show as is. */
 export interface PlanningFailure {

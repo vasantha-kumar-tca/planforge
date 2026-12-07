@@ -8,6 +8,7 @@ import {
   type PlanFilterQuery,
   type PlanVersion,
 } from '../models/plan.model';
+import { type PlanRisks } from '../models/risk.model';
 
 /**
  * The plan version HTTP calls (plans day5a-tasks-allocator and day5b-matcher-suggestions,
@@ -98,6 +99,15 @@ export class PlanApiService {
       `${versionsUrl(projectId)}/${versionId}/commentary`,
       null,
     );
+  }
+
+  /**
+   * Answers 200 with the gaps and risks of the version, now with explanations (idempotent, no
+   * filter). 404 `Plans.VersionNotFound`; 503 with `code` `Plans.RiskReviewLlmNotConfigured`,
+   * `Plans.RiskReviewLlmUnavailable` or `Plans.RiskReviewInvalid`.
+   */
+  requestRiskReview(projectId: string, versionId: string): Observable<PlanRisks> {
+    return this.http.post<PlanRisks>(`${versionsUrl(projectId)}/${versionId}/risk-review`, null);
   }
 }
 

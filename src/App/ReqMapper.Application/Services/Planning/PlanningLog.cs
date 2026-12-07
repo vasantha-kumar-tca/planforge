@@ -16,4 +16,8 @@ internal static partial class PlanningLog
     [LoggerMessage(EventId = 3, Level = LogLevel.Warning,
         Message = "Planning run {RunId} could not save its plan as version {Number}: another version took that number.")]
     public static partial void PlanNumberTaken(ILogger logger, Guid runId, int number);
+
+    [LoggerMessage(EventId = 4, Level = LogLevel.Warning,
+        Message = "Planning run {RunId} saved its plan without a risk review: {Outcome}.")]
+    public static partial void RiskReviewSkipped(ILogger logger, Guid runId, string outcome);
 }

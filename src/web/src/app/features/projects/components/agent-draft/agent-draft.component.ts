@@ -16,6 +16,8 @@ import { Icon } from '../../../../shared/ui/icon/icon';
 })
 export class AgentDraftComponent {
   readonly lines = input.required<readonly string[]>();
+  /** The agent's name, when the draft should say whose it is. */
+  readonly label = input('Draft');
 
   protected readonly text = computed(() => this.lines().join('\n'));
   protected readonly hasText = computed(() => this.text().trim() !== '');

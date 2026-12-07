@@ -18,8 +18,14 @@
             </li>
             <li>
               <rm-processing-status [label]="allocateLabel()" [kind]="allocateKind()" />
-              @if (!decomposing()) {
+              @if (allocating()) {
                 <rm-agent-draft class="draft" [lines]="draftLines()" />
+              }
+            </li>
+            <li>
+              <rm-processing-status [label]="reviewLabel()" [kind]="reviewKind()" />
+              @if (reviewing()) {
+                <rm-agent-draft class="draft" [label]="reviewerLabel" [lines]="draftLines()" />
               }
             </li>
           </ul>

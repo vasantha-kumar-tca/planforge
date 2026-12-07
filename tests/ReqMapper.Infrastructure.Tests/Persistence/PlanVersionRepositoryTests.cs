@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.Planning;
@@ -15,6 +16,8 @@ namespace ReqMapper.Infrastructure.Tests.Persistence;
 
 public sealed class PlanVersionRepositoryTests(PostgresDatabaseFixture database) : IClassFixture<PostgresDatabaseFixture>
 {
+    private static readonly RiskPolicy _frozenPolicy = new(85m, 5);
+
     private readonly UserId _owner = TestOwners.Fresh();
 
     [Fact]
@@ -225,6 +228,105 @@ public sealed class PlanVersionRepositoryTests(PostgresDatabaseFixture database)
     }
 
     [Fact]
+    public async Task A_version_has_no_risk_review_or_risk_policy_until_they_are_stored()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        await AddAsync(version, Content(), ct);
+
+        StoredPlanVersion loaded = await FindAsync(project.Id, version.Id, ct);
+
+        loaded.RiskReview.ShouldBeNull();
+        loaded.Content.RiskPolicy.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_risk_review_and_the_risk_policy_saved_with_a_new_version_are_read_back()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        var member = new MemberId(Guid.NewGuid());
+        var review = new RiskReview([new RiskNarrative("R1", "Grow Asha.", RecommendationKind.Upskill, member)]);
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            new PlanVersionRepository(context).Add(version, Content() with { RiskPolicy = new RiskPolicy(90m, 4) }, review);
+            await context.SaveChangesAsync(ct);
+        }
+
+        StoredPlanVersion loaded = await FindAsync(project.Id, version.Id, ct);
+
+        JsonSerializer.Serialize(loaded.RiskReview).ShouldBe(JsonSerializer.Serialize(review));
+        loaded.Content.RiskPolicy.ShouldBe(new RiskPolicy(90m, 4));
+    }
+
+    [Fact]
+    public async Task The_risk_review_is_stored_once_and_the_first_review_wins()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        await AddAsync(version, Content(), ct);
+        var first = new RiskReview([new RiskNarrative("R1", "First.", null, null)]);
+        var second = new RiskReview([new RiskNarrative("R1", "Second.", null, null)]);
+
+        bool storedFirst = await SetRiskReviewAsync(project.Id, version.Id, first, ct);
+        bool storedSecond = await SetRiskReviewAsync(project.Id, version.Id, second, ct);
+
+        storedFirst.ShouldBeTrue();
+        storedSecond.ShouldBeFalse();
+        JsonSerializer.Serialize((await FindAsync(project.Id, version.Id, ct)).RiskReview).ShouldBe(JsonSerializer.Serialize(first));
+    }
+
+    [Fact]
+    public async Task Storing_a_risk_review_also_stores_the_content_with_the_policy_it_was_made_with()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        await AddAsync(version, Content(), ct);
+
+        await SetRiskReviewAsync(project.Id, version.Id, new RiskReview([]), ct);
+
+        (await FindAsync(project.Id, version.Id, ct)).Content.RiskPolicy.ShouldBe(_frozenPolicy);
+    }
+
+    [Fact]
+    public async Task A_risk_review_that_loses_the_race_does_not_change_the_stored_policy()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            new PlanVersionRepository(context).Add(version, Content() with { RiskPolicy = new RiskPolicy(90m, 4) }, new RiskReview([]));
+            await context.SaveChangesAsync(ct);
+        }
+
+        bool stored = await SetRiskReviewAsync(project.Id, version.Id, new RiskReview([]), ct);
+
+        stored.ShouldBeFalse();
+        (await FindAsync(project.Id, version.Id, ct)).Content.RiskPolicy.ShouldBe(new RiskPolicy(90m, 4));
+    }
+
+    [Fact]
+    public async Task Another_owner_cannot_store_a_risk_review_on_the_version()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        await AddAsync(version, Content(), ct);
+
+        await using (ReqMapperDbContext other = database.CreateContext(TestOwners.Fresh()))
+        {
+            (await new PlanVersionRepository(other).TrySetRiskReviewAsync(project.Id, version.Id, new RiskReview([]), Content(), ct)).ShouldBeFalse();
+        }
+
+        (await FindAsync(project.Id, version.Id, ct)).RiskReview.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task Deleting_the_project_deletes_its_versions()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
@@ -252,7 +354,7 @@ public sealed class PlanVersionRepositoryTests(PostgresDatabaseFixture database)
     private async Task AddAsync(PlanVersion version, PlanContent content, CancellationToken cancellationToken)
     {
         await using ReqMapperDbContext context = database.CreateContext(_owner);
-        new PlanVersionRepository(context).Add(version, content);
+        new PlanVersionRepository(context).Add(version, content, null);
         await context.SaveChangesAsync(cancellationToken);
     }
 
@@ -260,6 +362,12 @@ public sealed class PlanVersionRepositoryTests(PostgresDatabaseFixture database)
     {
         await using ReqMapperDbContext context = database.CreateContext(_owner);
         return await new PlanVersionRepository(context).TrySetCommentaryAsync(projectId, versionId, review, cancellationToken);
+    }
+
+    private async Task<bool> SetRiskReviewAsync(ProjectId projectId, PlanVersionId versionId, RiskReview review, CancellationToken cancellationToken)
+    {
+        await using ReqMapperDbContext context = database.CreateContext(_owner);
+        return await new PlanVersionRepository(context).TrySetRiskReviewAsync(projectId, versionId, review, Content() with { RiskPolicy = _frozenPolicy }, cancellationToken);
     }
 
     private async Task<StoredPlanVersion> FindAsync(ProjectId projectId, PlanVersionId versionId, CancellationToken cancellationToken)

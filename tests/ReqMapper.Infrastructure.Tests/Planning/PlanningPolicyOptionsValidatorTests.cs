@@ -108,6 +108,47 @@ public sealed class PlanningPolicyOptionsValidatorTests
         result.Failures.Count().ShouldBe(2);
     }
 
+    [Fact]
+    public void The_risk_thresholds_default_to_ninety_five_percent_and_three_dependants()
+    {
+        var options = new PlanningPolicyOptions();
+
+        options.OverloadThresholdPercent.ShouldBe(95m);
+        options.BottleneckMinimumDependants.ShouldBe(3);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    [InlineData(100.1)]
+    public void An_overload_threshold_outside_zero_to_one_hundred_is_rejected_and_the_message_names_the_setting(double percent)
+    {
+        ValidateOptionsResult result = _validator.Validate(name: null, new PlanningPolicyOptions { OverloadThresholdPercent = (decimal)percent });
+
+        result.Failed.ShouldBeTrue();
+        result.FailureMessage.ShouldContain("OverloadThresholdPercent");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(95)]
+    [InlineData(100)]
+    public void An_overload_threshold_above_zero_and_up_to_one_hundred_is_accepted(double percent)
+    {
+        _validator.Validate(name: null, new PlanningPolicyOptions { OverloadThresholdPercent = (decimal)percent }).Succeeded.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void A_bottleneck_minimum_below_one_is_rejected_and_the_message_names_the_setting(int dependants)
+    {
+        ValidateOptionsResult result = _validator.Validate(name: null, new PlanningPolicyOptions { BottleneckMinimumDependants = dependants });
+
+        result.Failed.ShouldBeTrue();
+        result.FailureMessage.ShouldContain("BottleneckMinimumDependants");
+    }
+
     private ValidateOptionsResult Validate(double defaultHours, double maximumHours) =>
         _validator.Validate(
             name: null,
