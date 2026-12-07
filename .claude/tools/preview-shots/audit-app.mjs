@@ -141,10 +141,15 @@ function collectSnapshot() {
     explicit: root ? box(root) : null,
     inner,
     document: box(document.scrollingElement),
-    tableRowCount: all.filter((el) => el.matches('tbody tr, [role="rowgroup"] [role="row"]')).length,
+    tableRows: all
+      .filter((el) => el.matches('tr, [role="row"]') && el.closest('table, [role="table"], [role="grid"]'))
+      .map((row) => ({
+        inHeaderGroup: Boolean(row.closest('thead')),
+        cellRoles: [...row.children].map((cell) => cell.getAttribute('role') || (cell.tagName === 'TH' && cell.scope !== 'row' ? 'columnheader' : 'cell')),
+      })),
     stickies,
     rows,
-    links: { rest: links.map((el) => ({ name: describe(el), decoration: decorationOf(el) })), hover: null, focus: null },
+    links: { rest: links.map((el) => ({ name: describe(el), decoration: decorationOf(el), inSidebarNav: Boolean(el.closest('rm-sidebar-nav')) })), hover: null, focus: null },
     iconButtons,
     detailsCount: document.querySelectorAll('details, summary').length,
     fontSizes: [...fontSizes],
@@ -159,7 +164,7 @@ function markProbeLink() {
   const link = [...document.querySelectorAll('a[href]')].find((el) => {
     const rect = el.getBoundingClientRect();
     const inView = rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.left >= 0 && rect.bottom <= innerHeight && rect.right <= innerWidth;
-    return inView && !el.getAttribute('href').startsWith('#');
+    return inView && !el.getAttribute('href').startsWith('#') && !el.closest('rm-sidebar-nav'); // the sidebar nav is exempt from C5 (see checkLinkDecoration)
   });
   link?.setAttribute('data-audit-probe', '');
   return Boolean(link);

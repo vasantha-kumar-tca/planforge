@@ -53,10 +53,21 @@ export function checkOneScrollRoot(s) {
   return found;
 }
 
-/** C2: the Blueprint table has 30 rows and its scroll root scrolls at 2560x1440. */
+/**
+ * Body rows of a table. A row is a header row when it sits in a thead or header rowgroup (`inHeaderGroup`)
+ * or when every cell is a columnheader (`cellRoles`), so both markup and ARIA-only headers are skipped.
+ * `rows` is [{ inHeaderGroup: boolean, cellRoles: string[] }] taken in the page.
+ */
+export function countBodyRows(rows) {
+  const onlyColumnHeaders = (row) => row.cellRoles.length > 0 && row.cellRoles.every((role) => role === 'columnheader');
+  return rows.filter((row) => !row.inHeaderGroup && !onlyColumnHeaders(row)).length;
+}
+
+/** C2: the Blueprint table has 30 body rows (header row excluded) and its scroll root scrolls at 2560x1440. */
 export function checkBlueprintScrolls(s) {
   const found = [];
-  if (s.tableRowCount !== blueprintRowCount) found.push(`expected ${blueprintRowCount} table rows, found ${s.tableRowCount}`);
+  const bodyRows = s.tableRows ? countBodyRows(s.tableRows) : s.tableRowCount;
+  if (bodyRows !== blueprintRowCount) found.push(`expected ${blueprintRowCount} table body rows, found ${bodyRows}`);
   if (!s.scrollRoot) found.push('no scroll root to scroll');
   else if (!heightOverflows(s.scrollRoot)) {
     found.push(`scroll root does not scroll (scrollHeight ${s.scrollRoot.scrollHeight} <= clientHeight ${s.scrollRoot.clientHeight})`);
@@ -86,9 +97,12 @@ export function checkRowCentres(s) {
 
 const underlined = (decoration) => String(decoration ?? '').includes('underline');
 
-/** C5: links have no underline at rest and an underline on hover and on keyboard focus. */
+/**
+ * C5: links have no underline at rest and an underline on hover and on keyboard focus.
+ * Sidebar nav links are exempt (product decision): they signal state by fill and the focus ring, never an underline.
+ */
 export function checkLinkDecoration(s) {
-  const found = s.links.rest.filter((link) => underlined(link.decoration)).map((link) => `${link.name}: underlined at rest`);
+  const found = s.links.rest.filter((link) => !link.inSidebarNav && underlined(link.decoration)).map((link) => `${link.name}: underlined at rest`);
   if (s.links.hover && !underlined(s.links.hover.decoration)) found.push(`${s.links.hover.name}: no underline on hover`);
   if (s.links.focus && !underlined(s.links.focus.decoration)) found.push(`${s.links.focus.name}: no underline on focus`);
   return found;

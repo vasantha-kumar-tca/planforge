@@ -1,6 +1,7 @@
 using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
+using ReqMapper.Application.Contracts.Services.Plans;
 using ReqMapper.Application.Helpers.Plans;
 using ReqMapper.Application.Models.Plans;
 using ReqMapper.Domain.Planning;
@@ -12,13 +13,14 @@ namespace ReqMapper.Application.Services.Plans;
 /// <summary>
 /// Returns the matcher's commentary on one plan version, writing it first when the version has none (ADR 0039).
 /// The stored commentary is returned without calling the model; only a review the library has verified is stored,
-/// and the first one wins when two requests race. A model that is not configured, does not answer or answers
+/// and the first one wins when two requests race. The matcher's draft text is published to the version's watchers while it writes, and never stored. A model that is not configured, does not answer or answers
 /// something unusable is an Unavailable error and nothing is stored, so a later request can try again. A version
 /// the project does not have, also of a project that does not exist or is another owner's, is VersionNotFound.
 /// </summary>
 public sealed class ReviewPlanVersionHandler(
     IPlanVersionRepository plans,
     IAllocationReviewer reviewer,
+    ICommentaryTextPublisher textPublisher,
     PlanVersionPresenter presenter)
 {
     public async Task<Result<PlanCommentaryResponse>> HandleAsync(ReviewPlanVersionCommand command, CancellationToken cancellationToken)
@@ -36,7 +38,8 @@ public sealed class ReviewPlanVersionHandler(
             return Result.Success(await presenter.ViewCommentaryAsync(stored, cancellationToken));
         }
 
-        AllocationReviewResult result = await reviewer.ReviewAsync(RequestFor(stored.Content), cancellationToken);
+        AllocationReviewResult result = await reviewer.ReviewAsync(
+            RequestFor(stored.Content), new CommentaryTextSink(textPublisher, stored.Version.Id), cancellationToken);
         ResultError? failure = FailureOf(result);
         if (failure is not null)
         {

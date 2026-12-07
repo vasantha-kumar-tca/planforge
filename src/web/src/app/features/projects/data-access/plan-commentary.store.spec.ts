@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { FakeEventSources } from '../testing/fake-event-source.testing';
 import {
+  agentText,
   notRequestedCommentary,
   planVersion,
   readyCommentary,
@@ -9,6 +11,7 @@ import {
 } from '../testing/planning.testing';
 import { PROJECT_ID } from '../testing/projects.testing';
 import { DocumentAnnouncer } from './document-announcer.store';
+import { EVENT_SOURCE_FACTORY } from './document-events.service';
 import { PlanCommentaryStore } from './plan-commentary.store';
 import { COMMENTARY_UNAVAILABLE_ANNOUNCEMENT } from './plan-messages';
 import { PlanStore } from './plan.store';
@@ -22,8 +25,10 @@ describe('PlanCommentaryStore', () => {
   let plan: PlanStore;
   let http: HttpTestingController;
   let announcer: DocumentAnnouncer;
+  let sources: FakeEventSources;
 
   beforeEach(() => {
+    sources = new FakeEventSources();
     TestBed.configureTestingModule({
       providers: [
         PlanStore,
@@ -31,6 +36,7 @@ describe('PlanCommentaryStore', () => {
         DocumentAnnouncer,
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: EVENT_SOURCE_FACTORY, useValue: sources.factory },
       ],
     });
     store = TestBed.inject(PlanCommentaryStore);
@@ -48,6 +54,70 @@ describe('PlanCommentaryStore', () => {
     http.expectOne(LATEST_URL).flush(planVersion({ commentary }));
     await loading;
   }
+
+  describe('draft explanations', () => {
+    const draftLine = (line: number, text: string): ReturnType<typeof agentText> =>
+      agentText({ stage: '', agentName: 'ResourceMatcher', line, text });
+
+    it('opens the draft stream for the version before the request and shows its lines', async () => {
+      await loaded();
+
+      const asking = store.requestForVersionOnScreen(PROJECT_ID);
+      expect(sources.last().url).toBe(`${COMMENTARY_URL}/events`);
+      sources.last().emitAgentText(draftLine(0, 'T1 went to Ana'));
+      sources.last().emitAgentText(draftLine(1, 'T2 went to Bo'));
+      sources.last().emitAgentText(draftLine(0, 'T1 went to Ana, who knows Angular'));
+
+      expect(store.draftLines()).toEqual(['T1 went to Ana, who knows Angular', 'T2 went to Bo']);
+      http.expectOne(COMMENTARY_URL).flush(readyCommentary());
+      await asking;
+    });
+
+    it('replaces the draft with the verified answer and closes the stream', async () => {
+      await loaded();
+      const asking = store.requestForVersionOnScreen(PROJECT_ID);
+      sources.last().emitAgentText(draftLine(0, 'A rejected line'));
+
+      http.expectOne(COMMENTARY_URL).flush(readyCommentary());
+      await asking;
+
+      expect(store.draftLines()).toEqual([]);
+      expect(store.viewState()).toBe('ready');
+      expect(sources.last().closed).toBe(true);
+    });
+
+    it('clears the draft and closes the stream when the request fails', async () => {
+      await loaded();
+      const asking = store.requestForVersionOnScreen(PROJECT_ID);
+      sources.last().emitAgentText(draftLine(0, 'Half a thought'));
+
+      http
+        .expectOne(COMMENTARY_URL)
+        .flush(
+          { title: 'Unavailable', status: 503, code: 'Plans.CommentaryLlmUnavailable' },
+          { status: 503, statusText: 'Unavailable' },
+        );
+      await asking;
+
+      expect(store.draftLines()).toEqual([]);
+      expect(store.viewState()).toBe('unavailable');
+      expect(sources.last().closed).toBe(true);
+    });
+
+    it('starts a retry with an empty draft', async () => {
+      await loaded();
+      const asking = store.requestForVersionOnScreen(PROJECT_ID);
+      sources.last().emitAgentText(draftLine(0, 'Old'));
+      http.expectOne(COMMENTARY_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+      await asking;
+
+      const again = store.retry(PROJECT_ID);
+
+      expect(store.draftLines()).toEqual([]);
+      http.expectOne(COMMENTARY_URL).flush(readyCommentary());
+      await again;
+    });
+  });
 
   it('does nothing without a plan', async () => {
     await store.requestForVersionOnScreen(PROJECT_ID);

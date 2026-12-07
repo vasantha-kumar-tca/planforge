@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
+using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Agents.ResourceMatcher;
 
@@ -40,7 +41,7 @@ public sealed partial class AllocationReviewer : IAllocationReviewer
     /// A model failure, including an endpoint timeout (a <see cref="TaskCanceledException"/> the caller did not ask for),
     /// is <see cref="AllocationReviewOutcome.LlmUnavailable"/>. Only the caller's own cancellation propagates.
     /// </remarks>
-    public async Task<AllocationReviewResult> ReviewAsync(AllocationReviewRequest request, CancellationToken cancellationToken)
+    public async Task<AllocationReviewResult> ReviewAsync(AllocationReviewRequest request, IAgentTextSink? textSink, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -58,7 +59,7 @@ public sealed partial class AllocationReviewer : IAllocationReviewer
         AgentStepResult<AllocationCommentary> result;
         try
         {
-            result = await _step.ReviewAsync(client, request, cancellationToken);
+            result = await _step.ReviewAsync(client, request, textSink, cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { FakeEventSources } from '../testing/fake-event-source.testing';
-import { planningRun } from '../testing/planning.testing';
+import { agentText, planningRun } from '../testing/planning.testing';
 import { EVENT_SOURCE_FACTORY, MAX_RECONNECT_FAILURES } from './document-events.service';
 import {
   PlanningEventsService,
@@ -69,6 +69,24 @@ describe('PlanningEventsService', () => {
       expect(sources.last().closed).toBe(true);
     },
   );
+
+  it('passes agent text on without ending the stream', () => {
+    watch();
+
+    sources.last().emitAgentText(agentText());
+
+    expect(received).toEqual([{ kind: 'agent-text', text: agentText() }]);
+    expect(completed).toBe(false);
+  });
+
+  it('ignores malformed agent text', () => {
+    watch();
+
+    sources.last().emitAgentText('not json');
+    sources.last().emitAgentText('{"line":0}');
+
+    expect(received).toEqual([]);
+  });
 
   it('ignores data that is not a run', () => {
     watch();

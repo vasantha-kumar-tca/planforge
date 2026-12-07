@@ -21,7 +21,7 @@ public sealed class SolutionArchitectStepTests
         ArchitectChatClient model = client ?? new ArchitectChatClient();
 
         AgentStepResult<BlueprintProposal> result = await provider.GetRequiredService<SolutionArchitectStep>()
-            .ProposeAsync(model, digest, _pool, previousErrors ?? [], TestContext.Current.CancellationToken);
+            .ProposeAsync(model, digest, _pool, previousErrors ?? [], textSink: null, TestContext.Current.CancellationToken);
 
         return (model.Requests[0], result);
     }

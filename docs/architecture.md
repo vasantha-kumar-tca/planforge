@@ -330,7 +330,7 @@ sequenceDiagram
     Api-->>Web: 202 Accepted (run ID)
     Planner->>Wf: StartAsync (owner scope)
     Wf-->>Planner: PlanningUpdate stream
-    Planner-->>Web: Progress events via Api SSE (stages, chunks done / total, step warnings)
+    Planner-->>Web: Progress events via Api SSE (stages, chunks done / total, step warnings) and agent-text events (draft text of a step, never stored)
     loop Each chunk of each ready document
         Wf->>LLM: Chunk as delimited data, no tools
         LLM-->>Wf: Evidence with quotes

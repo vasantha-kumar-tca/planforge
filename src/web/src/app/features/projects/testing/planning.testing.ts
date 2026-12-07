@@ -6,7 +6,12 @@ import {
   type PlanVersion,
   type TaskAssignment,
 } from '../models/plan.model';
-import { type PlanningRun, type TechBlueprint, type TechChoice } from '../models/planning.model';
+import {
+  type AgentText,
+  type PlanningRun,
+  type TechBlueprint,
+  type TechChoice,
+} from '../models/planning.model';
 import { MEMBER_ANNA, MEMBER_BEN, planHierarchy } from './plan-hierarchy.testing';
 import { PROJECT_ID } from './projects.testing';
 
@@ -153,6 +158,18 @@ export function planVersion(overrides: Partial<PlanVersion> = {}): PlanVersion {
     ],
     ...planHierarchy(),
     commentary: notRequestedCommentary(),
+    ...overrides,
+  };
+}
+
+/** One draft line an agent has written so far; the stage is a planning stage, or empty for commentary. */
+export function agentText(overrides: Partial<AgentText> = {}): AgentText {
+  return {
+    stage: 'DecomposingTasks',
+    agentName: 'TaskDecomposer',
+    attempt: 1,
+    line: 0,
+    text: 'Set up CI',
     ...overrides,
   };
 }

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.AI;
 using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Agents.Blueprint;
 using ReqMapper.Agents.Prompts;
 using ReqMapper.Agents.Tools;
@@ -19,15 +20,20 @@ internal sealed class SolutionArchitectStep(PromptLibrary prompts, AgentStepRunn
     private const string DigestBlockName = "requirements_digest";
     private const string ErrorsBlockName = "verification_errors";
 
+    /// <summary>The readable fields of a choice that stream as draft text: the layer, the technology and the rationale.</summary>
+    private static readonly string[] _streamedFields = ["choices.layer", "choices.technology", "choices.rationale"];
+
     /// <summary>
     /// Asks the model for a blueprint. <paramref name="previousErrors"/> is empty on the first round; on the repair round
-    /// it lists what the verifier found wrong. Client exceptions propagate to the caller, who owns them.
+    /// it lists what the verifier found wrong. <paramref name="textSink"/> receives the draft text, or is <see langword="null"/> for none.
+    /// Client exceptions propagate to the caller, who owns them.
     /// </summary>
     public Task<AgentStepResult<BlueprintProposal>> ProposeAsync(
         IChatClient client,
         RequirementsDigest digest,
         PoolSkillIndex pool,
         IReadOnlyList<string> previousErrors,
+        IAgentTextSink? textSink,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(client);
@@ -43,6 +49,8 @@ internal sealed class SolutionArchitectStep(PromptLibrary prompts, AgentStepRunn
             AgentsJsonContext.Default.BlueprintProposal)
         {
             Tools = [ListPoolSkillsTool.Create(pool), CountSkillHoldersTool.Create(pool)],
+            StreamedFields = _streamedFields,
+            TextSink = textSink,
         };
 
         return runner.RunAsync(step, cancellationToken);

@@ -11,6 +11,7 @@ import { Button } from '../../../../shared/ui/button/button';
 import { Icon } from '../../../../shared/ui/icon/icon';
 import { ProcessingStatus } from '../../../../shared/ui/processing-status/processing-status';
 import { nextUniqueId } from '../../../../shared/ui/unique-id';
+import { AgentDraftComponent } from '../agent-draft/agent-draft.component';
 import { type ApplyError } from '../../data-access/plan-store-state';
 import { type RejectedView, type SuggestionView } from '../../data-access/commentary-view';
 import {
@@ -31,7 +32,7 @@ const FILTER_SENTENCE = 'Suggestions cover the whole plan, not only the filtered
  */
 @Component({
   selector: 'rm-allocation-commentary',
-  imports: [Button, Icon, ProcessingStatus],
+  imports: [AgentDraftComponent, Button, Icon, ProcessingStatus],
   templateUrl: './allocation-commentary.component.html',
   styleUrl: './allocation-commentary.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +41,8 @@ export class AllocationCommentaryComponent {
   readonly layout = input<CommentaryLayout>('region');
   readonly viewState = input.required<CommentaryViewState>();
   readonly unavailableReason = input<CommentaryUnavailableReason | null>(null);
+  /** The explanations written so far while the matcher works: a draft the answer replaces. */
+  readonly draftLines = input<readonly string[]>([]);
   readonly suggestions = input<readonly SuggestionView[]>([]);
   readonly rejected = input<readonly RejectedView[]>([]);
   readonly applyingId = input<string | null>(null);

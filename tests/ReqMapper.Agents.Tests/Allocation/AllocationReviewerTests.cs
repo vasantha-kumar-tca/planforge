@@ -45,7 +45,7 @@ public sealed class AllocationReviewerTests
         AgentServices.Build(client).GetRequiredService<IAllocationReviewer>();
 
     private static async Task<AllocationReviewResult> Review(IAllocationReviewer reviewer, AllocationReviewRequest? request = null) =>
-        await reviewer.ReviewAsync(request ?? Request(), TestContext.Current.CancellationToken);
+        await reviewer.ReviewAsync(request ?? Request(), textSink: null, TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task Verified_explanations_and_a_checked_suggestion_come_back_when_the_model_answers_well()
@@ -193,7 +193,7 @@ public sealed class AllocationReviewerTests
         await cancelled.CancelAsync();
         IAllocationReviewer reviewer = ReviewerFor(ScriptedChatClient.Replying(Answer(_goodExplanations)));
 
-        await Should.ThrowAsync<OperationCanceledException>(() => reviewer.ReviewAsync(Request(), cancelled.Token));
+        await Should.ThrowAsync<OperationCanceledException>(() => reviewer.ReviewAsync(Request(), textSink: null, cancelled.Token));
     }
 
     [Fact]

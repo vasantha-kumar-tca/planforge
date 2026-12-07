@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Application.Contracts.Handlers.Planning;
 using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
@@ -157,8 +158,17 @@ public sealed class RunPlanningJobHandler(
         RequirementsAnalysed analysed => SaveDigestAsync(run, analysed.Digest, cancellationToken),
         BlueprintApproved approval => SaveApprovedBlueprintAsync(run, approval.Blueprint, cancellationToken),
         RunFailed failed => FailRunAsync(run, failed, cancellationToken),
+        AgentTextWritten text => PublishAgentText(run, text),
         _ => throw new InvalidOperationException($"Unknown planning update {update.GetType().Name}."),
     };
+
+    // A draft: shown live to the watchers and never saved.
+    private Task<Result> PublishAgentText(PlanningRun run, AgentTextWritten written)
+    {
+        AgentTextUpdate line = written.Update;
+        presenter.PublishAgentText(run.Id, new AgentTextResponse(written.Stage.ToString(), line.AgentName, line.Attempt, line.Line, line.Text));
+        return Task.FromResult(Result.Success());
+    }
 
     private async Task<Result> RecordProgressAsync(PlanningRun run, StageProgressed progressed, CancellationToken cancellationToken)
     {

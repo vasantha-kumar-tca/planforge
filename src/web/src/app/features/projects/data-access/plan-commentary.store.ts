@@ -1,10 +1,12 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, type Subscription } from 'rxjs';
 import {
   type CommentaryUnavailableReason,
   type CommentaryViewState,
   type PlanCommentary,
 } from '../models/plan.model';
+import { applyAgentText, type AgentDraft } from './agent-text';
+import { CommentaryEventsService } from './commentary-events.service';
 import {
   toRejectedViews,
   toSuggestionViews,
@@ -33,6 +35,7 @@ interface CommentaryRequest {
 @Injectable()
 export class PlanCommentaryStore {
   private readonly api = inject(PlanApiService);
+  private readonly events = inject(CommentaryEventsService);
   private readonly plan = inject(PlanStore);
   private readonly announcer = inject(DocumentAnnouncer);
   private readonly request = signal<CommentaryRequest | null>(null);
@@ -40,6 +43,8 @@ export class PlanCommentaryStore {
   private readonly rejectedOpenForVersionId = signal<string | null>(null);
   /** The projects whose suggestions list the user closed: open is the default, and a choice lasts for the session. */
   private readonly projectIdsWithSuggestionsClosed = signal<readonly string[]>([]);
+  /** The explanations the matcher has written so far; a draft, replaced by the verified answer. */
+  private readonly draft = signal<AgentDraft | null>(null);
   /** Counts the requests; only the latest answer is used. */
   private latestRead = 0;
 
@@ -68,6 +73,10 @@ export class PlanCommentaryStore {
       ? request.status
       : 'idle';
   });
+  /** The draft explanation lines while the request runs; none once it has settled. */
+  readonly draftLines = computed<readonly string[]>(() =>
+    this.viewState() === 'loading' ? (this.draft()?.lines ?? []) : [],
+  );
   /** Why there are no explanations: not set up (no retry) or failed (retry), else null. */
   readonly unavailableReason = computed<CommentaryUnavailableReason | null>(() =>
     this.viewState() === 'unavailable' ? (this.request()?.reason ?? 'Failed') : null,
@@ -129,22 +138,44 @@ export class PlanCommentaryStore {
   reset(): void {
     this.latestRead++;
     this.request.set(null);
+    this.draft.set(null);
     this.rejectedOpenForVersionId.set(null);
   }
 
   private async fetch(projectId: string, versionId: string): Promise<void> {
     const read = ++this.latestRead;
     this.request.set({ versionId, status: 'loading', commentary: null, reason: null });
+    this.draft.set(null);
+    const drafting = this.followDraft(projectId, versionId, read);
     try {
       const commentary = await firstValueFrom(this.api.requestCommentary(projectId, versionId));
+      this.endDraft(drafting, read);
       if (read === this.latestRead && commentary.versionId === this.plan.plan()?.versionId) {
         this.request.set({ versionId, status: 'ready', commentary, reason: null });
         this.announcer.announce(commentaryReadyAnnouncement(commentary.suggestions.length));
       }
     } catch (error: unknown) {
+      this.endDraft(drafting, read);
       if (read === this.latestRead) {
         await this.failed(projectId, versionId, error);
       }
+    }
+  }
+
+  /** Opens the draft stream just before the request is sent. */
+  private followDraft(projectId: string, versionId: string, read: number): Subscription {
+    return this.events.watch(projectId, versionId).subscribe((text) => {
+      if (read === this.latestRead) {
+        this.draft.update((current) => applyAgentText(current, text));
+      }
+    });
+  }
+
+  /** The request settled: close the draft stream and drop the draft, whatever the outcome. */
+  private endDraft(drafting: Subscription, read: number): void {
+    drafting.unsubscribe();
+    if (read === this.latestRead) {
+      this.draft.set(null);
     }
   }
 

@@ -12,9 +12,15 @@
             </li>
             <li>
               <rm-processing-status [label]="decomposeLabel()" [kind]="decomposeKind()" />
+              @if (decomposing()) {
+                <rm-agent-draft class="draft" [lines]="draftLines()" />
+              }
             </li>
             <li>
               <rm-processing-status [label]="allocateLabel()" [kind]="allocateKind()" />
+              @if (!decomposing()) {
+                <rm-agent-draft class="draft" [lines]="draftLines()" />
+              }
             </li>
           </ul>
         } @else {
@@ -39,6 +45,9 @@
                 label="Designing the technology blueprint"
                 [kind]="designKind()"
               />
+              @if (designing()) {
+                <rm-agent-draft class="draft" [lines]="draftLines()" />
+              }
             </li>
           </ul>
         }

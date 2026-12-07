@@ -13,7 +13,7 @@ public sealed class AgentStepRunnerTests
     private const string ValidAnswer = """{"groups":[{"canonicalName":".NET","aliases":["C#"]}]}""";
 
     private static AgentStepRunner RunnerWith(int maxRepairAttempts) =>
-        new(Options.Create(new ReqMapperAgentsOptions { MaxRepairAttempts = maxRepairAttempts }), NullLogger<AgentStepRunner>.Instance);
+        new(Options.Create(new ReqMapperAgentsOptions { MaxRepairAttempts = maxRepairAttempts }), TimeProvider.System, NullLogger<AgentStepRunner>.Instance);
 
     private static AgentStep<AliasProposal> StepFor(ScriptedChatClient client) =>
         new(AgentNames.SkillAliasSuggester, client, "You are a test agent.", "the user message", AgentsJsonContext.Default.AliasProposal);

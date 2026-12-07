@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.AI;
 
 namespace ReqMapper.Agents.Tests.TestDoubles;
@@ -11,6 +12,8 @@ internal sealed class ArchitectChatClient : IChatClient
     public const string ValidAnswer =
         """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"The team knows it.","evidenceIds":[]}]}""";
 
+    private const int ChunkSize = 7;
+
     /// <summary>What the model answers when <see cref="ReplyFor"/> has no answer. A decomposer test sets a task breakdown here.</summary>
     public string DefaultAnswer { get; init; } = ValidAnswer;
 
@@ -21,7 +24,22 @@ internal sealed class ArchitectChatClient : IChatClient
 
     /// <summary>Throws on every call when set, like a client whose fallback chain is exhausted.</summary>
     public Exception? Failure { get; init; }
-    public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+    public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, Answer(messages, options, cancellationToken))));
+
+    /// <summary>Streams the same answer in small pieces, as a real model would, so a chunk can end anywhere in the JSON.</summary>
+    public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+        IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        string answer = Answer(messages, options, cancellationToken);
+        for (int start = 0; start < answer.Length; start += ChunkSize)
+        {
+            await Task.Yield();
+            yield return new ChatResponseUpdate(ChatRole.Assistant, answer.Substring(start, Math.Min(ChunkSize, answer.Length - start)));
+        }
+    }
+
+    private string Answer(IEnumerable<ChatMessage> messages, ChatOptions? options, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         Requests.Add(new ChatRequest([.. messages], options));
@@ -30,13 +48,8 @@ internal sealed class ArchitectChatClient : IChatClient
             throw Failure;
         }
 
-        string answer = ReplyFor?.Invoke(Requests.Count) ?? DefaultAnswer;
-
-        return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, answer)));
+        return ReplyFor?.Invoke(Requests.Count) ?? DefaultAnswer;
     }
-
-    public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("The library asks for whole responses.");
 
     public object? GetService(Type serviceType, object? serviceKey = null) => null;
 

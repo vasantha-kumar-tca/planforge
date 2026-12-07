@@ -17,6 +17,7 @@ using ReqMapper.Application.Contracts.Repositories.SkillAliases;
 using ReqMapper.Application.Contracts.Services.Documents;
 using ReqMapper.Application.Contracts.Services.Ownership;
 using ReqMapper.Application.Contracts.Services.Planning;
+using ReqMapper.Application.Contracts.Services.Plans;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Infrastructure.Agents;
@@ -26,6 +27,7 @@ using ReqMapper.Infrastructure.Persistence;
 using ReqMapper.Infrastructure.Persistence.Repositories;
 using ReqMapper.Infrastructure.Persistence.Seeding;
 using ReqMapper.Infrastructure.Planning;
+using ReqMapper.Infrastructure.Plans;
 
 namespace ReqMapper.Infrastructure;
 
@@ -179,6 +181,10 @@ public static class DependencyInjection
         services.AddSingleton<PlanningProgressHub>();
         services.AddSingleton<IPlanningProgressPublisher>(provider => provider.GetRequiredService<PlanningProgressHub>());
         services.AddSingleton<IPlanningProgressFeed>(provider => provider.GetRequiredService<PlanningProgressHub>());
+
+        services.AddSingleton<CommentaryTextHub>();
+        services.AddSingleton<ICommentaryTextPublisher>(provider => provider.GetRequiredService<CommentaryTextHub>());
+        services.AddSingleton<ICommentaryTextFeed>(provider => provider.GetRequiredService<CommentaryTextHub>());
 
         // One instance serves both: the port for the use cases, the class itself for the worker's reading.
         services.AddSingleton<ChannelPlanningJobScheduler>();

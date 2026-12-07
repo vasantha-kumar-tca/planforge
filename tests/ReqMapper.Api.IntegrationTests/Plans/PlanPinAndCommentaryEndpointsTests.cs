@@ -1,11 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.ServerSentEvents;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
+using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Api.IntegrationTests.Planning;
 using static ReqMapper.Api.IntegrationTests.Plans.PlanApiCalls;
 using static ReqMapper.Api.IntegrationTests.Projects.ProjectApiCalls;
@@ -207,7 +209,7 @@ public sealed class PlanPinAndCommentaryEndpointsTests(ReqMapperApiFactory facto
 
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
         second.StatusCode.ShouldBe(HttpStatusCode.OK);
-        await reviewer.ReceivedWithAnyArgs(1).ReviewAsync(default!, Cancellation);
+        await reviewer.ReceivedWithAnyArgs(1).ReviewAsync(default!, default, Cancellation);
     }
 
     [Theory]
@@ -239,6 +241,65 @@ public sealed class PlanPinAndCommentaryEndpointsTests(ReqMapperApiFactory facto
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await ReadAsync(response)).RequiredString("code").ShouldBe("Plans.VersionNotFound");
+    }
+
+    [Fact]
+    public async Task Commentary_events_of_an_unknown_version_return_404_version_not_found_before_any_stream_starts()
+    {
+        using WebApplicationFactory<Program> host = HostWithMatcher(CompletedReview());
+        using HttpClient client = host.CreateClient();
+        string projectId = await CreateProjectAsync(client, "Commentary events unknown version");
+
+        HttpResponseMessage response = await client.GetAsync(
+            Route($"{VersionsRoute(projectId)}/{Guid.NewGuid()}/commentary/events"), Cancellation);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ReadAsync(response)).RequiredString("code").ShouldBe("Plans.VersionNotFound");
+    }
+
+    [Fact]
+    public async Task The_matchers_draft_text_arrives_as_an_agent_text_event_while_the_commentary_is_requested()
+    {
+        // The stream sends its headers with its first event, so the test cannot know when it is subscribed.
+        // The matcher therefore repeats the line until the test has read it; a repeated line is harmless by design.
+        TaskCompletionSource lineRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IAllocationReviewer reviewer = Substitute.For<IAllocationReviewer>();
+        AllocationReviewResult completed = CompletedReview();
+        reviewer.ReviewAsync(default!, default, Cancellation).ReturnsForAnyArgs(async call =>
+        {
+            var line = new AgentTextUpdate("ResourceMatcher", 1, 1, "Asha knows C#.");
+            while (!lineRead.Task.IsCompleted)
+            {
+                await call.ArgAt<IAgentTextSink>(1).WriteAsync(line, Cancellation);
+                await Task.Delay(TimeSpan.FromMilliseconds(50), Cancellation);
+            }
+
+            return completed;
+        });
+        using WebApplicationFactory<Program> host = HostWithMatcher(reviewer);
+        using HttpClient client = host.CreateClient();
+        string projectId = await PlannedProjectAsync(client, host, "Commentary draft text");
+        string versionId = (await LatestAsync(client, projectId)).RequiredString("versionId");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        Task<HttpResponseMessage> opening = client.GetAsync(
+            Route($"{VersionsRoute(projectId)}/{versionId}/commentary/events"), HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        Task<HttpResponseMessage> review = CommentaryAsync(client, projectId, versionId);
+
+        using HttpResponseMessage events = await opening;
+        await using Stream stream = await events.Content.ReadAsStreamAsync(timeout.Token);
+        SseItem<string> item = await SseParser.Create(stream).EnumerateAsync(timeout.Token).FirstAsync(timeout.Token);
+        lineRead.SetResult();
+
+        (await review).StatusCode.ShouldBe(HttpStatusCode.OK);
+        events.StatusCode.ShouldBe(HttpStatusCode.OK);
+        events.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("text/event-stream");
+        item.EventType.ShouldBe("agent-text");
+        JsonElement text = JsonSerializer.Deserialize<JsonElement>(item.Data);
+        text.GetProperty("stage").GetString().ShouldBe(string.Empty);
+        text.GetProperty("agentName").GetString().ShouldBe("ResourceMatcher");
+        text.GetProperty("line").GetInt32().ShouldBe(1);
+        text.GetProperty("text").GetString().ShouldBe("Asha knows C#.");
     }
 
     [Fact]
@@ -334,7 +395,7 @@ public sealed class PlanPinAndCommentaryEndpointsTests(ReqMapperApiFactory facto
     private static IAllocationReviewer ReviewerReturning(AllocationReviewResult result)
     {
         IAllocationReviewer reviewer = Substitute.For<IAllocationReviewer>();
-        reviewer.ReviewAsync(default!, default).ReturnsForAnyArgs(result);
+        reviewer.ReviewAsync(default!, default, default).ReturnsForAnyArgs(result);
         return reviewer;
     }
 

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.AI;
 using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Agents.Agents.SolutionArchitect;
 using ReqMapper.Agents.Prompts;
 using ReqMapper.Agents.Tasks;
@@ -21,9 +22,13 @@ internal sealed class TaskDecomposerStep(PromptLibrary prompts, AgentStepRunner 
     private const string DigestBlockName = "requirements_digest";
     private const string ErrorsBlockName = "verification_errors";
 
+    /// <summary>The titles of epics, stories and tasks stream as draft text.</summary>
+    private static readonly string[] _streamedFields = ["epics.title", "epics.stories.title", "epics.stories.tasks.title"];
+
     /// <summary>
     /// Asks the model for an epic, story and task breakdown. <paramref name="previousErrors"/> is empty on the first round; on the repair
-    /// round it lists what the verifier found wrong. Client exceptions propagate to the caller, who owns them.
+    /// round it lists what the verifier found wrong. <paramref name="textSink"/> receives the draft text, or is <see langword="null"/> for none.
+    /// Client exceptions propagate to the caller, who owns them.
     /// </summary>
     public Task<AgentStepResult<PlanHierarchyProposal>> ProposeAsync(
         IChatClient client,
@@ -32,6 +37,7 @@ internal sealed class TaskDecomposerStep(PromptLibrary prompts, AgentStepRunner 
         SkillVocabulary vocabulary,
         AllocationPolicy policy,
         IReadOnlyList<string> previousErrors,
+        IAgentTextSink? textSink,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(client);
@@ -49,6 +55,8 @@ internal sealed class TaskDecomposerStep(PromptLibrary prompts, AgentStepRunner 
             AgentsJsonContext.Default.PlanHierarchyProposal)
         {
             Tools = [ListSkillVocabularyTool.Create(vocabulary), ValidatePlanHierarchyTool.Create()],
+            StreamedFields = _streamedFields,
+            TextSink = textSink,
         };
 
         return runner.RunAsync(step, cancellationToken);

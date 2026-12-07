@@ -1,5 +1,6 @@
 using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Services.Planning;
+using ReqMapper.Domain.Planning;
 
 namespace ReqMapper.Application.Tests.TestData;
 
@@ -8,5 +9,9 @@ internal sealed class RecordingPlanningProgressPublisher : IPlanningProgressPubl
 {
     public List<PlanningRunResponse> Published { get; } = [];
 
+    public List<(PlanningRunId RunId, AgentTextResponse Text)> Texts { get; } = [];
+
     public void Publish(PlanningRunResponse run) => Published.Add(run);
+
+    public void PublishAgentText(PlanningRunId id, AgentTextResponse text) => Texts.Add((id, text));
 }

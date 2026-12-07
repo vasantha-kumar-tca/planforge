@@ -1,7 +1,10 @@
 using ReqMapper.Agents.Abstractions.Allocation;
+using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
+using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
+using ReqMapper.Application.Contracts.Services.Plans;
 using ReqMapper.Application.Helpers.Plans;
 using ReqMapper.Application.Models.Plans;
 using ReqMapper.Application.Services.Plans;
@@ -20,6 +23,7 @@ public sealed class ReviewPlanVersionHandlerTests
     private readonly IPlanVersionRepository _plans = Substitute.For<IPlanVersionRepository>();
     private readonly IAllocationReviewer _reviewer = Substitute.For<IAllocationReviewer>();
     private readonly ITeamMemberRepository _members = Substitute.For<ITeamMemberRepository>();
+    private readonly ICommentaryTextPublisher _textPublisher = Substitute.For<ICommentaryTextPublisher>();
     private readonly StoredPlanVersion _stored = PlanVersionBuilder.First();
     private readonly ReviewPlanVersionHandler _handler;
 
@@ -27,7 +31,7 @@ public sealed class ReviewPlanVersionHandlerTests
     {
         _plans.FindAsync(_stored.Version.ProjectId, _stored.Version.Id, Arg.Any<CancellationToken>()).Returns(_stored);
         _plans.TrySetCommentaryAsync(default, default, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(true);
-        _handler = new ReviewPlanVersionHandler(_plans, _reviewer, new PlanVersionPresenter(_members));
+        _handler = new ReviewPlanVersionHandler(_plans, _reviewer, _textPublisher, new PlanVersionPresenter(_members));
     }
 
     [Fact]
@@ -36,7 +40,7 @@ public sealed class ReviewPlanVersionHandlerTests
         StoredPlanVersion pinned = PlanVersionBuilder.WithPins(_stored, ("T3", PlanVersionBuilder.MemberId));
         _plans.FindAsync(_stored.Version.ProjectId, _stored.Version.Id, Arg.Any<CancellationToken>()).Returns(pinned);
         AllocationReviewRequest? seen = null;
-        _reviewer.ReviewAsync(Arg.Do<AllocationReviewRequest>(request => seen = request), Arg.Any<CancellationToken>())
+        _reviewer.ReviewAsync(Arg.Do<AllocationReviewRequest>(request => seen = request), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>())
             .Returns(new AllocationReviewResult(AllocationReviewOutcome.Completed, Review()));
         TeamMember asha = MemberBuilder.Valid("Asha");
         _members.ListAsync(Arg.Any<CancellationToken>()).Returns([asha]);
@@ -52,6 +56,23 @@ public sealed class ReviewPlanVersionHandlerTests
         seen.Allocation.ShouldBe(_stored.Content.Allocation);
         seen.Input.Tasks.ShouldBe(_stored.Content.Tasks);
         seen.Input.Pins.ShouldHaveSingleItem().TaskId.ShouldBe("T3");
+        await _plans.Received(1).TrySetCommentaryAsync(
+            _stored.Version.ProjectId, _stored.Version.Id, Arg.Any<AllocationReview>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_draft_text_the_matcher_writes_is_published_for_the_version_and_not_stored()
+    {
+        _reviewer.ReviewAsync(Arg.Any<AllocationReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                await call.ArgAt<IAgentTextSink>(1).WriteAsync(new AgentTextUpdate("ResourceMatcher", 1, 2, "Asha knows C#."), TestContext.Current.CancellationToken);
+                return new AllocationReviewResult(AllocationReviewOutcome.Completed, Review());
+            });
+
+        await ReviewAsync();
+
+        _textPublisher.Received(1).Publish(_stored.Version.Id, new AgentTextResponse(string.Empty, "ResourceMatcher", 1, 2, "Asha knows C#."));
         await _plans.Received(1).TrySetCommentaryAsync(
             _stored.Version.ProjectId, _stored.Version.Id, Arg.Any<AllocationReview>(), Arg.Any<CancellationToken>());
     }
@@ -74,7 +95,7 @@ public sealed class ReviewPlanVersionHandlerTests
                     [new MovedTask("T1", former)]),
             ],
             [new RejectedSuggestion(new SuggestedChange([new TaskPin("T2", former)], "Try it."), RejectionReason.WouldUnassignOtherTask, "T1")]);
-        _reviewer.ReviewAsync(Arg.Any<AllocationReviewRequest>(), Arg.Any<CancellationToken>())
+        _reviewer.ReviewAsync(Arg.Any<AllocationReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>())
             .Returns(new AllocationReviewResult(AllocationReviewOutcome.Completed, review));
 
         Result<PlanCommentaryResponse> result = await ReviewAsync();
@@ -100,7 +121,7 @@ public sealed class ReviewPlanVersionHandlerTests
 
         result.Value.Status.ShouldBe("Ready");
         result.Value.Explanations.ShouldHaveSingleItem();
-        await _reviewer.DidNotReceiveWithAnyArgs().ReviewAsync(default!, TestContext.Current.CancellationToken);
+        await _reviewer.DidNotReceiveWithAnyArgs().ReviewAsync(default!, default, TestContext.Current.CancellationToken);
         await _plans.DidNotReceiveWithAnyArgs().TrySetCommentaryAsync(default, default, default!, TestContext.Current.CancellationToken);
     }
 
@@ -110,7 +131,7 @@ public sealed class ReviewPlanVersionHandlerTests
     [InlineData(AllocationReviewOutcome.InvalidModelResponse, "Plans.CommentaryInvalid")]
     public async Task A_review_that_did_not_complete_is_an_unavailable_error_and_stores_nothing(AllocationReviewOutcome outcome, string code)
     {
-        _reviewer.ReviewAsync(Arg.Any<AllocationReviewRequest>(), Arg.Any<CancellationToken>())
+        _reviewer.ReviewAsync(Arg.Any<AllocationReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>())
             .Returns(new AllocationReviewResult(outcome, null));
 
         Result<PlanCommentaryResponse> result = await ReviewAsync();
@@ -124,7 +145,7 @@ public sealed class ReviewPlanVersionHandlerTests
     [Fact]
     public async Task A_completed_outcome_without_a_review_is_an_invalid_answer()
     {
-        _reviewer.ReviewAsync(Arg.Any<AllocationReviewRequest>(), Arg.Any<CancellationToken>())
+        _reviewer.ReviewAsync(Arg.Any<AllocationReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>())
             .Returns(new AllocationReviewResult(AllocationReviewOutcome.Completed, null));
 
         Result<PlanCommentaryResponse> result = await ReviewAsync();
@@ -136,7 +157,7 @@ public sealed class ReviewPlanVersionHandlerTests
     public async Task Losing_the_race_returns_the_review_that_was_stored_first()
     {
         AllocationReview first = new([new AllocationExplanation("T1", _asha, "First writer.")], [], []);
-        _reviewer.ReviewAsync(Arg.Any<AllocationReviewRequest>(), Arg.Any<CancellationToken>())
+        _reviewer.ReviewAsync(Arg.Any<AllocationReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>())
             .Returns(new AllocationReviewResult(AllocationReviewOutcome.Completed, Review()));
         _plans.TrySetCommentaryAsync(default, default, default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(false);
         _plans.FindAsync(_stored.Version.ProjectId, _stored.Version.Id, Arg.Any<CancellationToken>())
@@ -154,7 +175,7 @@ public sealed class ReviewPlanVersionHandlerTests
             new ReviewPlanVersionCommand(_stored.Version.ProjectId.Value, Guid.NewGuid()), TestContext.Current.CancellationToken);
 
         result.Errors.ShouldHaveSingleItem().ShouldBe(PlanVersionErrors.VersionNotFound);
-        await _reviewer.DidNotReceiveWithAnyArgs().ReviewAsync(default!, TestContext.Current.CancellationToken);
+        await _reviewer.DidNotReceiveWithAnyArgs().ReviewAsync(default!, default, TestContext.Current.CancellationToken);
     }
 
     private static AllocationReview Review() => new([new AllocationExplanation("T1", _asha, "Asha knows C#.")], [], []);

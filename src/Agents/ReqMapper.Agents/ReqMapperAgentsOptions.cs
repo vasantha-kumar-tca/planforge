@@ -61,6 +61,9 @@ public sealed class ReqMapperAgentsOptions
     /// </summary>
     public int MaxQuoteCharacters { get; set; } = 600;
 
+    /// <summary>The shortest time between two updates of streamed draft text. A line that closes is sent at once. The default is 250 ms.</summary>
+    public TimeSpan StreamedTextInterval { get; set; } = TimeSpan.FromMilliseconds(250);
+
     /// <summary>
     /// Replaces an agent's embedded prompt for an experiment, without a code change. The key is the agent name
     /// (a constant of <c>AgentNames</c>) and the value is the full prompt text, with the same <c>{{placeholders}}</c>

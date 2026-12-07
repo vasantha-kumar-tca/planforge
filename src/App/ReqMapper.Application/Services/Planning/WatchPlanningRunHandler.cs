@@ -12,15 +12,15 @@ namespace ReqMapper.Application.Services.Planning;
 
 /// <summary>
 /// Opens a stream of a run's states: first its saved state (so a client that reconnects gets the current
-/// one), then every saved change until the run waits for the user or ends (anything but Running). NotFound
+/// one), then every saved change and line of draft text until the run waits for the user or ends (anything but Running). NotFound
 /// is returned before any stream exists. The handler subscribes before it reads the saved state, so a change
-/// in between is not lost; at worst a state repeats. A state older than the one already sent is dropped.
+/// in between is not lost; at worst a state repeats. A state older than the one already sent is dropped; draft text is never dropped for its age.
 /// The caller must enumerate the stream, which releases the subscription when it ends.
 /// </summary>
 public sealed class WatchPlanningRunHandler(
     IPlanningRunRepository runs, IPlanningProgressFeed feed, PlanningRunPresenter presenter)
 {
-    public async Task<Result<IAsyncEnumerable<PlanningRunResponse>>> HandleAsync(
+    public async Task<Result<IAsyncEnumerable<PlanningRunEvent>>> HandleAsync(
         WatchPlanningRunQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -28,17 +28,17 @@ public sealed class WatchPlanningRunHandler(
         // An empty GUID cannot be an ID, and no run can have it.
         if (query.RunId == Guid.Empty)
         {
-            return Result.Failure<IAsyncEnumerable<PlanningRunResponse>>(PlanningRunErrors.RunNotFound);
+            return Result.Failure<IAsyncEnumerable<PlanningRunEvent>>(PlanningRunErrors.RunNotFound);
         }
 
-        ProgressSubscription<PlanningRunResponse> subscription = feed.Subscribe(new PlanningRunId(query.RunId));
+        ProgressSubscription<PlanningRunEvent> subscription = feed.Subscribe(new PlanningRunId(query.RunId));
         bool handedToStream = false;
         try
         {
             Result<PlanningRun> found = await runs.FindInProjectAsync(query.ProjectId, query.RunId, cancellationToken);
             if (found.IsFailure)
             {
-                return Result.Failure<IAsyncEnumerable<PlanningRunResponse>>(found.Errors);
+                return Result.Failure<IAsyncEnumerable<PlanningRunEvent>>(found.Errors);
             }
 
             PlanningRunResponse snapshot = await presenter.ViewAsync(found.Value, cancellationToken);
@@ -54,31 +54,38 @@ public sealed class WatchPlanningRunHandler(
         }
     }
 
-    private static async IAsyncEnumerable<PlanningRunResponse> StreamAsync(
+    private static async IAsyncEnumerable<PlanningRunEvent> StreamAsync(
         PlanningRunResponse snapshot,
-        ProgressSubscription<PlanningRunResponse> subscription,
+        ProgressSubscription<PlanningRunEvent> subscription,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await using (subscription)
         {
-            yield return snapshot;
+            yield return new PlanningRunSnapshot(snapshot);
             if (snapshot.IsFinished)
             {
                 yield break;
             }
 
             DateTimeOffset latest = snapshot.UpdatedAt;
-            await foreach (PlanningRunResponse update in subscription.ReadAllAsync(cancellationToken))
+            await foreach (PlanningRunEvent item in subscription.ReadAllAsync(cancellationToken))
             {
+                // Draft text has no time: it passes, and only a snapshot can end the stream.
+                if (item is not PlanningRunSnapshot update)
+                {
+                    yield return item;
+                    continue;
+                }
+
                 // Published before the snapshot was read, so the snapshot already includes it.
-                if (update.UpdatedAt < latest)
+                if (update.Run.UpdatedAt < latest)
                 {
                     continue;
                 }
 
-                latest = update.UpdatedAt;
+                latest = update.Run.UpdatedAt;
                 yield return update;
-                if (update.IsFinished)
+                if (update.Run.IsFinished)
                 {
                     yield break;
                 }

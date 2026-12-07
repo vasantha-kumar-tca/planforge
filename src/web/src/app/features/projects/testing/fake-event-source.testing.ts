@@ -1,5 +1,6 @@
 import { type EventSourceLike } from '../data-access/document-events.service';
 import { type DocumentProgressEvent } from '../models/document.model';
+import { type AgentText } from '../models/planning.model';
 
 const CLOSED = 2;
 
@@ -26,6 +27,11 @@ export class FakeEventSource implements EventSourceLike {
 
   emitRaw(data: string): void {
     this.dispatch('progress', data);
+  }
+
+  /** An `agent-text` event; a string is sent as it is, to test malformed data. */
+  emitAgentText(payload: AgentText | string): void {
+    this.dispatch('agent-text', typeof payload === 'string' ? payload : JSON.stringify(payload));
   }
 
   /** The browser reports a failed connection; `final` means it will not retry. */

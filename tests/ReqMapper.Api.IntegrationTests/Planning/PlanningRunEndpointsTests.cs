@@ -172,6 +172,30 @@ public sealed class PlanningRunEndpointsTests(ReqMapperApiFactory factory) : ICl
     }
 
     [Fact]
+    public async Task Draft_text_is_sent_as_an_agent_text_event_between_the_progress_events()
+    {
+        GatedPlanningWorkflow workflow = new() { WritesDraftText = true };
+        using WebApplicationFactory<Program> host = HostWith(workflow);
+        using HttpClient client = host.CreateClient();
+        string projectId = await ProjectWithReadyDocumentAsync(client, "Stream draft text");
+        string runId = await StartRunAsync(client, projectId);
+
+        Task<IReadOnlyList<SseItem<string>>> reading = ReadRunItemsUntilClosedAsync(client, projectId, runId);
+        workflow.Release();
+        IReadOnlyList<SseItem<string>> items = await reading;
+
+        SseItem<string> text = items.Where(item => item.EventType == "agent-text").ShouldHaveSingleItem();
+        JsonElement line = JsonSerializer.Deserialize<JsonElement>(text.Data);
+        line.GetProperty("stage").GetString().ShouldBe("DesigningBlueprint");
+        line.GetProperty("agentName").GetString().ShouldBe("SolutionArchitect");
+        line.GetProperty("attempt").GetInt32().ShouldBe(1);
+        line.GetProperty("line").GetInt32().ShouldBe(2);
+        line.GetProperty("text").GetString().ShouldBe("Use PostgreSQL");
+        items.Where(item => item.EventType != "agent-text").ShouldAllBe(item => item.EventType == "progress");
+        items[^1].EventType.ShouldBe("progress");
+    }
+
+    [Fact]
     public async Task Opening_the_stream_of_a_finished_run_gives_its_state_and_ends()
     {
         GatedPlanningWorkflow workflow = new();
@@ -529,6 +553,22 @@ public sealed class PlanningRunEndpointsTests(ReqMapperApiFactory factory) : ICl
         WorkflowCheckpointRecord checkpoint = new("checkpoint-1", null, JsonSerializer.SerializeToElement(new { }), DateTimeOffset.UtcNow);
 
         await store.SaveAsync(new LibraryRunId(Guid.Parse(runId)), checkpoint, Cancellation);
+    }
+
+    private static async Task<IReadOnlyList<SseItem<string>>> ReadRunItemsUntilClosedAsync(
+        HttpClient client, string projectId, string runId)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+        timeout.CancelAfter(_runTimeout);
+        List<SseItem<string>> items = [];
+        await using Stream stream = await client.GetStreamAsync(Route($"{RunRoute(projectId, runId)}/events"), timeout.Token);
+
+        await foreach (SseItem<string> item in SseParser.Create(stream).EnumerateAsync(timeout.Token))
+        {
+            items.Add(item);
+        }
+
+        return items;
     }
 
     private static async Task<IReadOnlyList<JsonElement>> ReadRunEventsUntilClosedAsync(

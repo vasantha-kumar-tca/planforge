@@ -62,3 +62,7 @@ paused or failed under the previous topology could no longer resume or retry.
   `IChatClient`) cover the verifier and checker; an Application test proves a failed review stores
   nothing and leaves the version readable. devex-engineer adds `IAllocationReviewer` to the facade
   list in `.claude/rules/architecture.md` and `agent-framework.md`.
+
+## Amendment (2026-12-03): streamed explanation text
+
+The commentary POST stays request/response. The explanations being written stream on `GET .../plan-versions/{id}/commentary/events` (SSE, nothing stored, the client closes it when the POST settles). Suggestions appear only in the POST response, after the C# checker. Streamed text is a draft: the verified explanations replace it, and an error clears it. This narrows the "no SSE for commentary" alternative to text only; the review still adds no job and no queue. The user approved this amendment instead of a new ADR. Plan: [agent-text-streaming](../plans/agent-text-streaming.md).

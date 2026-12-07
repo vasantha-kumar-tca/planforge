@@ -7,6 +7,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { AgentDraftComponent } from '../agent-draft/agent-draft.component';
 import { Button } from '../../../../shared/ui/button/button';
 import { ProcessingStatus } from '../../../../shared/ui/processing-status/processing-status';
 import { ProgressBar } from '../../../../shared/ui/progress-bar/progress-bar';
@@ -28,7 +29,7 @@ const STREAM_TEXT: Readonly<Record<StreamState, string>> = {
  */
 @Component({
   selector: 'rm-planning-run-panel',
-  imports: [Button, ProcessingStatus, ProgressBar],
+  imports: [AgentDraftComponent, Button, ProcessingStatus, ProgressBar],
   templateUrl: './planning-run-panel.component.html',
   styleUrl: './planning-run-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,6 +37,8 @@ const STREAM_TEXT: Readonly<Record<StreamState, string>> = {
 export class PlanningRunPanelComponent {
   readonly run = input.required<PlanningRun>();
   readonly streamState = input<StreamState>('live');
+  /** The draft text of the running stage; shown inside the step, never as a result. */
+  readonly draftLines = input<readonly string[]>([]);
   readonly busy = input<PlanningBusy | null>(null);
   readonly error = input<string | null>(null);
   /** The API said this run cannot be resumed. */

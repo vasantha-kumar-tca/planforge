@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
@@ -63,8 +64,13 @@ internal sealed partial class ChunkEchoChatClient : IChatClient
         return new ChatResponse(new ChatMessage(ChatRole.Assistant, answer));
     }
 
-    public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("The library asks for whole responses.");
+    /// <summary>Streams the whole answer as one update: the steps that show draft text ask for a stream.</summary>
+    public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+        IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        ChatResponse response = await GetResponseAsync(messages, options, cancellationToken);
+        yield return new ChatResponseUpdate(ChatRole.Assistant, response.Text);
+    }
 
     public object? GetService(Type serviceType, object? serviceKey = null) => null;
 

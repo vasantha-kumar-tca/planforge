@@ -97,6 +97,11 @@ test('C5 checks link decoration at rest, hover and focus', () => {
   assert.equal(checkLinkDecoration({ links: { ...links, hover: { name: 'a', decoration: 'none' } } }).length, 1);
   assert.equal(checkLinkDecoration({ links: { ...links, focus: { name: 'a', decoration: 'none' } } }).length, 1);
   assert.deepEqual(checkLinkDecoration({ links: { rest: [], hover: null, focus: null } }), []);
+  const nav = { name: 'Projects', decoration: 'none', inSidebarNav: true };
+  assert.deepEqual(checkLinkDecoration({ links: { rest: [nav], hover: null, focus: null } }), []);
+  assert.deepEqual(checkLinkDecoration({ links: { rest: [{ ...nav, decoration: 'underline' }], hover: null, focus: null } }), []);
+  assert.equal(checkLinkDecoration({ links: { rest: [nav, { name: 'b', decoration: 'underline' }], hover: null, focus: null } }).length, 1);
+  assert.equal(checkLinkDecoration({ links: { rest: [{ name: 'b', decoration: 'none' }], hover: { name: 'b', decoration: 'none' }, focus: null } }).length, 1);
 });
 
 test('C6 wants name and tooltip on icon buttons', () => {

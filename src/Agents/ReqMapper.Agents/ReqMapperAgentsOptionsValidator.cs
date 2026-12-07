@@ -53,6 +53,11 @@ internal sealed class ReqMapperAgentsOptionsValidator(IServiceProviderIsService 
             failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.MaxQuoteCharacters)} must not be less than {nameof(options.MinQuoteCharacters)}.");
         }
 
+        if (options.StreamedTextInterval < TimeSpan.Zero)
+        {
+            failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.StreamedTextInterval)} must not be negative.");
+        }
+
         foreach (string agentName in options.PromptOverrides.Keys.Where(key => AgentCatalog.All.All(agent => agent.Name != key)))
         {
             failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.PromptOverrides)} names an unknown agent '{agentName}'.");

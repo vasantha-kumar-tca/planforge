@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { type PlanningRun } from '../models/planning.model';
+import { type AgentText, type PlanningRun } from '../models/planning.model';
+import { AGENT_TEXT_EVENT, parseAgentText } from './agent-text';
 import { EVENT_SOURCE_FACTORY, MAX_RECONNECT_FAILURES } from './document-events.service';
 
 /** The `readyState` of an event source the browser will not reconnect. */
@@ -9,9 +10,14 @@ const EVENT_SOURCE_CLOSED = 2;
 const PROGRESS_EVENT = 'progress';
 const ERROR_EVENT = 'error';
 
-/** What a run stream reports: the run as the API saved it, or that the connection dropped. */
+/**
+ * What a run stream reports: the run as the API saved it, a line of an agent's draft text, or that
+ * the connection dropped.
+ */
 export type PlanningStreamEvent =
-  { readonly kind: 'run'; readonly run: PlanningRun } | { readonly kind: 'reconnecting' };
+  | { readonly kind: 'run'; readonly run: PlanningRun }
+  | { readonly kind: 'agent-text'; readonly text: AgentText }
+  | { readonly kind: 'reconnecting' };
 
 /** The live stream could not be kept open, so the run may still be going. */
 export class PlanningStreamLostError extends Error {
@@ -68,6 +74,13 @@ export class PlanningEventsService {
         subscriber.next({ kind: 'run', run });
         if (run.status !== 'Running') {
           subscriber.complete();
+        }
+      });
+      source.addEventListener(AGENT_TEXT_EVENT, (message) => {
+        consecutiveFailures = 0;
+        const text = parseAgentText(message.data);
+        if (text !== null) {
+          subscriber.next({ kind: 'agent-text', text });
         }
       });
       source.addEventListener(ERROR_EVENT, () => {

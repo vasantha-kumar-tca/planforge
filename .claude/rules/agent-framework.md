@@ -58,7 +58,8 @@ ADR 0010 (endpoints and models), ADR 0014 (workflow, C# decides) and ADR 0015 (e
   (`StartAsync`, `ResumeWithBlueprintDecisionAsync`, `ResumeAfterInterruptionAsync`,
   `IAsyncEnumerable<PlanningUpdate> RetryFailedRunAsync(PlanningRunId runId,
   CancellationToken cancellationToken)`, and `int TopologyVersion { get; }`), `IReplanningService`, `ISkillAliasSuggester`,
-  `IWhatIfParser`. Application never sees MAF types: the facade maps MAF events to
+  `IWhatIfParser`, `IAllocationReviewer` (on-demand Resource Matcher review of a plan version:
+  explanations and checked pin suggestions). Application never sees MAF types: the facade maps MAF events to
   `PlanningUpdate` records.
   `IPlanAllocator` is the exception: pure and model-free, `Allocate(AllocationRequest)` returns an
   `AllocationResult` and throws `ArgumentException` on an invalid request (no outcome enum).

@@ -1,3 +1,4 @@
+using System.Net.ServerSentEvents;
 using Microsoft.AspNetCore.Http.HttpResults;
 using ReqMapper.Api.Endpoints.Projects;
 using ReqMapper.Api.Http;
@@ -18,6 +19,9 @@ internal static class PlanningRunEndpoints
 
     /// <summary>The name of the event on the stream; the frontend listens for it.</summary>
     private const string ProgressEventType = "progress";
+
+    /// <summary>The name of the event that carries a line of an agent's draft text; the frontend listens for it.</summary>
+    private const string AgentTextEventType = "agent-text";
 
     public static IEndpointRouteBuilder MapPlanningRunEndpoints(this IEndpointRouteBuilder app)
     {
@@ -65,16 +69,23 @@ internal static class PlanningRunEndpoints
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Errors.ToProblem();
     }
 
-    private static async Task<Results<ServerSentEventsResult<PlanningRunResponse>, ProblemHttpResult>> WatchRunAsync(
+    private static async Task<Results<ServerSentEventsResult<object>, ProblemHttpResult>> WatchRunAsync(
         Guid projectId, Guid runId, WatchPlanningRunHandler handler, CancellationToken cancellationToken)
     {
-        Result<IAsyncEnumerable<PlanningRunResponse>> result = await handler.HandleAsync(
+        Result<IAsyncEnumerable<PlanningRunEvent>> result = await handler.HandleAsync(
             new WatchPlanningRunQuery(projectId, runId), cancellationToken);
 
         return result.IsSuccess
-            ? TypedResults.ServerSentEvents(result.Value, ProgressEventType)
+            ? TypedResults.ServerSentEvents(result.Value.Select(ToSseItem))
             : result.Errors.ToProblem();
     }
+
+    private static SseItem<object> ToSseItem(PlanningRunEvent item) => item switch
+    {
+        PlanningRunSnapshot snapshot => new SseItem<object>(snapshot.Run, ProgressEventType),
+        PlanningAgentText text => new SseItem<object>(text.Text, AgentTextEventType),
+        _ => throw new InvalidOperationException($"Unknown planning event {item.GetType().Name}."),
+    };
 
     private static async Task<Results<Ok<RequirementsDigestResponse>, ProblemHttpResult>> GetEvidenceAsync(
         Guid projectId, Guid runId, GetPlanningRunEvidenceHandler handler, CancellationToken cancellationToken)

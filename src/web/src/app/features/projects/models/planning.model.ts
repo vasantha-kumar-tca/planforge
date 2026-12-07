@@ -42,6 +42,18 @@ export interface PlanningRun {
   readonly updatedAt: string;
 }
 
+/**
+ * `AgentTextResponse`: one line of an agent's draft text, as written so far. A line is replaced by
+ * its index, never appended to. `stage` is empty for the commentary stream.
+ */
+export interface AgentText {
+  readonly stage: string;
+  readonly agentName: string;
+  readonly attempt: number;
+  readonly line: number;
+  readonly text: string;
+}
+
 /** The body of the 202 answers to start, decision and retry. */
 export interface PlanningRunAccepted {
   readonly runId: string;

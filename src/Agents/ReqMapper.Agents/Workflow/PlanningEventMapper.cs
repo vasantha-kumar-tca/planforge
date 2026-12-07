@@ -12,6 +12,7 @@ internal static class PlanningEventMapper
     /// </summary>
     public static PlanningUpdate? Map(WorkflowEvent workflowEvent) => workflowEvent switch
     {
+        AgentTextEvent text => new AgentTextWritten(text.Stage, text.Update),
         PlanningProgressEvent progress => new StageProgressed(progress.Stage, progress.AgentName, progress.Done, progress.Total),
         WorkflowOutputEvent output when output.Is<RequirementsDigest>(out RequirementsDigest? digest) => new RequirementsAnalysed(digest),
         WorkflowOutputEvent output when output.Is<TechBlueprint>(out TechBlueprint? blueprint) => new BlueprintApproved(blueprint),

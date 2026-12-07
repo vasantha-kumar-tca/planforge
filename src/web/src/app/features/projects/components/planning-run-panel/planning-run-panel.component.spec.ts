@@ -10,6 +10,7 @@ interface Inputs {
   streamState?: StreamState;
   error?: string | null;
   notResumable?: boolean;
+  draftLines?: readonly string[];
 }
 
 describe('PlanningRunPanelComponent', () => {
@@ -34,6 +35,75 @@ describe('PlanningRunPanelComponent', () => {
       (candidate) => candidate.textContent.includes(label),
     );
   }
+
+  describe('draft text', () => {
+    it('shows the draft inside the running step, marked as a draft', async () => {
+      const fixture = await render({
+        run: planningRun({ stage: 'DecomposingTasks' }),
+        draftLines: ['Set up CI', 'Write the API'],
+      });
+
+      const step = root(fixture).querySelectorAll('li')[1];
+      expect(step.textContent).toContain('Breaking the work into tasks');
+      expect(step.querySelector('rm-agent-draft .label')?.textContent).toBe('Draft');
+      expect(step.querySelector('rm-agent-draft .text')?.textContent).toBe(
+        'Set up CI\nWrite the API',
+      );
+    });
+
+    it('shows it in the designing step too', async () => {
+      const fixture = await render({
+        run: planningRun({ stage: 'DesigningBlueprint' }),
+        draftLines: ['Angular for the front end'],
+      });
+
+      expect(root(fixture).querySelectorAll('li')[1].textContent).toContain('Angular for the');
+    });
+
+    it('shows an HTML payload as text, not as markup', async () => {
+      const fixture = await render({
+        run: planningRun({ stage: 'DecomposingTasks' }),
+        draftLines: ['<b>bold</b><img src=x>'],
+      });
+
+      expect(root(fixture).querySelector('rm-agent-draft b')).toBeNull();
+      expect(root(fixture).querySelector('img')).toBeNull();
+      expect(root(fixture).querySelector('rm-agent-draft .text')?.textContent).toBe(
+        '<b>bold</b><img src=x>',
+      );
+    });
+
+    it('keeps the draft out of every live region', async () => {
+      const fixture = await render({
+        run: planningRun({ stage: 'DecomposingTasks' }),
+        draftLines: ['Set up CI'],
+      });
+
+      const draft = requireElement(root(fixture), 'rm-agent-draft', HTMLElement);
+      expect(draft.closest('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+      expect(draft.querySelector('[aria-live]')).toBeNull();
+    });
+
+    it('shows no draft block without lines', async () => {
+      const fixture = await render({ run: planningRun({ stage: 'DecomposingTasks' }) });
+
+      expect(root(fixture).querySelector('rm-agent-draft .label')).toBeNull();
+    });
+
+    it('shows no draft once the run failed', async () => {
+      const fixture = await render({
+        run: planningRun({
+          status: 'Failed',
+          stage: 'DecomposingTasks',
+          failure: { code: 'ModelUnavailable', message: 'The model is not available.' },
+        }),
+        draftLines: [],
+      });
+
+      expect(root(fixture).querySelector('rm-agent-draft')).toBeNull();
+      expect(root(fixture).textContent).toContain('The model is not available.');
+    });
+  });
 
   describe('while running', () => {
     it('shows the analysis progress against the chunk total', async () => {

@@ -2,6 +2,7 @@ using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Agents.TaskDecomposer;
 using ReqMapper.Agents.Blueprint;
@@ -36,7 +37,8 @@ internal sealed class TaskDecomposerExecutor(
 
         RunContext run = await RunContexts.ReadAsync(context, cancellationToken);
         SkillVocabulary vocabulary = new(message.Blueprint, await pools.CreateAsync(cancellationToken));
-        DecompositionAttempt attempt = await TryDecomposeAsync(message, vocabulary, run.Policy, cancellationToken);
+        DecompositionAttempt attempt = await TryDecomposeAsync(
+            message, vocabulary, run.Policy, new WorkflowEventTextSink(context, PlanningStage.DecomposingTasks), cancellationToken);
 
         if (attempt.Tasks is not { } tasks)
         {
@@ -50,7 +52,7 @@ internal sealed class TaskDecomposerExecutor(
     }
 
     private async Task<DecompositionAttempt> TryDecomposeAsync(
-        TaskBreakdownRequest request, SkillVocabulary vocabulary, AllocationPolicy policy, CancellationToken cancellationToken)
+        TaskBreakdownRequest request, SkillVocabulary vocabulary, AllocationPolicy policy, IAgentTextSink textSink, CancellationToken cancellationToken)
     {
         IReadOnlyList<string> errors = [];
 
@@ -59,7 +61,7 @@ internal sealed class TaskDecomposerExecutor(
             AgentStepResult<PlanHierarchyProposal> result;
             try
             {
-                result = await step.ProposeAsync(client, request.Blueprint, request.Digest, vocabulary, policy, errors, cancellationToken);
+                result = await step.ProposeAsync(client, request.Blueprint, request.Digest, vocabulary, policy, errors, textSink, cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

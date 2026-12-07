@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ReqMapper.Api.Endpoints.Projects;
 using ReqMapper.Api.Http;
+using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Models.Plans;
 using ReqMapper.Application.Services.Plans;
 using ReqMapper.Domain.Results;
@@ -9,13 +10,16 @@ namespace ReqMapper.Api.Endpoints.Plans;
 
 /// <summary>
 /// The plan routes of a project: read its newest or a given plan version, change one task's estimate, pin or unpin a task, or
-/// apply a matcher suggestion (each makes a new version), and ask for the matcher's commentary on a version. The two
+/// apply a matcher suggestion (each makes a new version), ask for the matcher's commentary on a version, and watch the draft text it writes meanwhile. The two
 /// reads and the three edits take the optional filter query values
 /// (<c>q</c>, <c>assignee</c>, <c>layer</c>, <c>status</c>) and answer through it; the commentary is never filtered. No rules live here.
 /// </summary>
 internal static class PlanVersionEndpoints
 {
     private const string VersionsSegment = "plan-versions";
+
+    /// <summary>The name of the event that carries a line of the matcher's draft text; the frontend listens for it.</summary>
+    private const string AgentTextEventType = "agent-text";
 
     public static IEndpointRouteBuilder MapPlanVersionEndpoints(this IEndpointRouteBuilder app)
     {
@@ -28,6 +32,7 @@ internal static class PlanVersionEndpoints
         group.MapPost("/{versionId:guid}/pin-changes", ChangePinAsync).WithName("ChangeTaskPin");
         group.MapPost("/{versionId:guid}/suggestions/{suggestionId}/apply", ApplySuggestionAsync).WithName("ApplyAllocationSuggestion");
         group.MapPost("/{versionId:guid}/commentary", ReviewAsync).WithName("ReviewPlanVersion");
+        group.MapGet("/{versionId:guid}/commentary/events", WatchCommentaryTextAsync).WithName("WatchPlanCommentaryText");
 
         return app;
     }
@@ -112,5 +117,16 @@ internal static class PlanVersionEndpoints
         Result<PlanCommentaryResponse> result = await handler.HandleAsync(new ReviewPlanVersionCommand(projectId, versionId), cancellationToken);
 
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Errors.ToProblem();
+    }
+
+    private static async Task<Results<ServerSentEventsResult<AgentTextResponse>, ProblemHttpResult>> WatchCommentaryTextAsync(
+        Guid projectId, Guid versionId, WatchPlanCommentaryTextHandler handler, CancellationToken cancellationToken)
+    {
+        Result<IAsyncEnumerable<AgentTextResponse>> result = await handler.HandleAsync(
+            new WatchPlanCommentaryTextQuery(projectId, versionId), cancellationToken);
+
+        return result.IsSuccess
+            ? TypedResults.ServerSentEvents(result.Value, AgentTextEventType)
+            : result.Errors.ToProblem();
     }
 }

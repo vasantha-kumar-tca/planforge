@@ -21,7 +21,7 @@ public sealed class TaskDecomposerStepTests
         ArchitectChatClient model = new() { ReplyFor = _ => answer };
 
         AgentStepResult<PlanHierarchyProposal> result = await provider.GetRequiredService<TaskDecomposerStep>().ProposeAsync(
-            model, TaskBuilder.Blueprint, digest, TaskBuilder.Vocabulary, TaskBuilder.Policy, previousErrors ?? [], TestContext.Current.CancellationToken);
+            model, TaskBuilder.Blueprint, digest, TaskBuilder.Vocabulary, TaskBuilder.Policy, previousErrors ?? [], textSink: null, TestContext.Current.CancellationToken);
 
         return (model.Requests[0], result);
     }

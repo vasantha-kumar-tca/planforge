@@ -42,6 +42,26 @@ describe('AllocationCommentaryComponent', () => {
     document.body.replaceChildren();
   });
 
+  it('shows the draft explanations while the matcher writes, as text only', async () => {
+    const fixture = await render({
+      viewState: 'loading',
+      draftLines: ['T1 went to Ana', '<i>x</i>'],
+    });
+
+    expect(root(fixture).querySelector('rm-agent-draft .label')?.textContent).toBe('Draft');
+    expect(root(fixture).querySelector('rm-agent-draft .text')?.textContent).toBe(
+      'T1 went to Ana\n<i>x</i>',
+    );
+    expect(root(fixture).querySelector('i')).toBeNull();
+    expect(root(fixture).querySelector('[aria-live]')).toBeNull();
+  });
+
+  it('shows no draft once the answer is here', async () => {
+    const fixture = await render({ viewState: 'ready', draftLines: ['stale'] });
+
+    expect(root(fixture).querySelector('rm-agent-draft')).toBeNull();
+  });
+
   it('shows the running state while the matcher writes', async () => {
     const fixture = await render({ viewState: 'loading' });
 

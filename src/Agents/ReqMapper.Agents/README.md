@@ -70,13 +70,13 @@ ReqMapper's own host builds these clients from OpenAI-compatible endpoint config
 The host calls these; the Application layer never sees Agent Framework types.
 
 - `IPlanningWorkflow`: starts a planning run, resumes it after a blueprint decision or an
-  interruption, retries a failed run, and streams progress and warnings. Requirements analysis, the blueprint, the task breakdown and the allocation exist so far.
+  interruption, retries a failed run, and streams progress and warnings. It also streams `AgentTextWritten` drafts of the architect's and decomposer's readable fields (layer, technology, rationale, epic, story and task titles) while the model writes; a draft never changes the plan and the verified result replaces it. `ReqMapperAgentsOptions.StreamedTextInterval` sets how often a line is sent. Requirements analysis, the blueprint, the task breakdown and the allocation exist so far.
 - `IReplanningService` (planned): recomputes the allocation after a What-If change and streams the
   explanations and review.
 - `ISkillAliasSuggester`: proposes skill alias groups for the user to confirm and returns `AliasSuggestions`.
 - `ISkillHolderCounter`: counts the pool members who hold each skill, with each confirmed alias group counted as one skill.
 - `IPlanAllocator`: assigns tasks to pool members within capacity. It is pure C# with no model call, so the host can call it on demand (for example when a user edits an estimate). It throws `ArgumentException` for an invalid request, for example a task with a blank `StoryId`. After the capacity rule it names the owner of each story (`AllocationResult.StoryOwners`): the member with the most assigned hours in the story, then the one with more of its tasks, then the lowest member id. Owning a story uses no capacity, and a story with no assigned task has no owner.
-- `IAllocationReviewer`: reviews one plan version on demand. The Resource Matcher explains the allocation and suggests pins; C# re-runs every suggestion through the allocator, and only checked suggestions are returned. It is outside the planning workflow (ADR 0039).
+- `IAllocationReviewer`: reviews one plan version on demand. The Resource Matcher explains the allocation and suggests pins; C# re-runs every suggestion through the allocator, and only checked suggestions are returned. It is outside the planning workflow (ADR 0039). An optional `IAgentTextSink` receives the readable explanation text as the model writes it: a draft of whole lines so far, never suggestions, never stored.
 - `IWhatIfParser` (planned): turns a What-If sentence into a structured change set that C# then checks.
 
 ## Options

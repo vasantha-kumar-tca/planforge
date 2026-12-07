@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom, type Subscription } from 'rxjs';
 import { type PlanningRun, type PlanningStage } from '../models/planning.model';
+import { applyAgentText, type AgentDraft } from './agent-text';
 import { DocumentAnnouncer } from './document-announcer.store';
 import {
   classifyRetryError,
@@ -45,6 +46,8 @@ interface PlanningRunState {
   readonly error: string | null;
   readonly notResumable: boolean;
   readonly projectGone: boolean;
+  /** The draft text of the running stage; never a result, and gone once the stage is left. */
+  readonly draft: AgentDraft | null;
 }
 
 const INITIAL_STATE: PlanningRunState = {
@@ -55,6 +58,7 @@ const INITIAL_STATE: PlanningRunState = {
   error: null,
   notResumable: false,
   projectGone: false,
+  draft: null,
 };
 
 /**
@@ -82,6 +86,11 @@ export class PlanningRunStore {
   readonly notResumable = computed(() => this.state().notResumable);
   /** True when the last start failed because the project no longer exists. */
   readonly projectGone = computed(() => this.state().projectGone);
+  /** The draft lines of the stage the run is in now, or none. */
+  readonly draftLines = computed<readonly string[]>(() => {
+    const { run, draft } = this.state();
+    return run?.status === 'Running' && draft?.stage === run.stage ? draft.lines : [];
+  });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -204,6 +213,7 @@ export class PlanningRunStore {
     const sameRun = previous?.runId === run.runId;
     this.patch({
       run,
+      draft: this.draftAfter(run),
       loadStatus: 'loaded',
       notResumable: sameRun && run.status === 'Failed' && this.state().notResumable,
     });
@@ -224,15 +234,28 @@ export class PlanningRunStore {
           this.patch({ streamState: 'reconnecting' });
           return;
         }
+        if (event.kind === 'agent-text') {
+          this.state.update((current) => ({
+            ...current,
+            draft: applyAgentText(current.draft, event.text),
+          }));
+          return;
+        }
         const previous = this.state().run;
-        this.patch({ run: event.run, streamState: 'live' });
+        this.patch({ run: event.run, streamState: 'live', draft: this.draftAfter(event.run) });
         this.announceChange(previous, event.run);
       },
       error: () => {
-        this.patch({ streamState: 'lost' });
+        this.patch({ streamState: 'lost', draft: null });
         this.announcer.announce(PROGRESS_LOST_ANNOUNCEMENT);
       },
     });
+  }
+
+  /** A snapshot that leaves the stage, or ends or pauses the run, takes the draft with it. */
+  private draftAfter(run: PlanningRun): AgentDraft | null {
+    const { draft } = this.state();
+    return run.status === 'Running' && draft?.stage === run.stage ? draft : null;
   }
 
   private stopStream(): void {

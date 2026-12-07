@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Planning;
@@ -67,6 +68,23 @@ public sealed class RunPlanningJobHandlerTests
         _run.ChunkTotal.ShouldBe(4);
         await _runs.Received(3).SaveChangesAsync(Arg.Any<CancellationToken>());
         _published.Published.Select(run => run.ChunksAnalysed).ShouldBe([1, 2, 2]);
+    }
+
+    [Fact]
+    public async Task Draft_text_is_published_to_the_watchers_and_nothing_is_saved_for_it()
+    {
+        GivenUpdates(
+            new AgentTextWritten(PlanningStage.DecomposingTasks, new AgentTextUpdate("TaskDecomposer", 2, 3, "Set up CI")),
+            new BlueprintAwaitingReview(PlanningUpdates.Blueprint));
+
+        await RunAsync(PlanningJobKind.Start);
+
+        (DomainRunId runId, AgentTextResponse text) = _published.Texts.ShouldHaveSingleItem();
+        runId.ShouldBe(_run.Id);
+        text.ShouldBe(new AgentTextResponse("DecomposingTasks", "TaskDecomposer", 2, 3, "Set up CI"));
+        _published.Published.ShouldHaveSingleItem().Status.ShouldBe(nameof(PlanningRunStatus.AwaitingBlueprintReview));
+        _run.ChunksAnalysed.ShouldBe(0);
+        _runs.DidNotReceiveWithAnyArgs().AddDigest(default, default!);
     }
 
     [Fact]

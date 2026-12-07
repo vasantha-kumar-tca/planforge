@@ -1,7 +1,7 @@
 # UX spec: Planning run (start, live progress, blueprint review, retry, task plan)
 
 - **Status**: Approved (Gate 1) for Day 5a. Sections 5.1 to 5.7 were reviewed (ux-review APPROVE) before Day 5a; the Day 5a changes are marked "Day 5a". Revised after the Day 5a UX and code review: Start new run on the plan view, card layout below 960 px, hours-error focus, dependency labels, 404 copy, focus after approval, reload cue. Synced to the as-built Day 5a screens after the UX review (2026-12-02): "Based on version {n}.", hours text field with `inputmode="decimal"`, 400 fallback copy, "Level {n}+", people list stacked at every width, project-gone 404 named as `Projects.ProjectNotFound`.
-- **Plan**: backlog 4c, [day4-architect-checkpoint.md](../plans/day4-architect-checkpoint.md) §1, §3.2 (HTTP, SSE, Angular), §4 (statuses, failure and retry). The start route and `PlanningRunResponse` also come from [day4-workflow-analyst.md](../plans/day4-workflow-analyst.md) §3. Day 5a: [day5a-tasks-allocator.md](../plans/day5a-tasks-allocator.md) §3.2 (plan versions, `PlanReady`, new stages), §4.
+- **Plan**: backlog 4c, [day4-architect-checkpoint.md](../plans/day4-architect-checkpoint.md) §1, §3.2 (HTTP, SSE, Angular), §4 (statuses, failure and retry). The start route and `PlanningRunResponse` also come from [day4-workflow-analyst.md](../plans/day4-workflow-analyst.md) §3. Day 5a: [day5a-tasks-allocator.md](../plans/day5a-tasks-allocator.md) §3.2 (plan versions, `PlanReady`, new stages), §4. Day 5b: [day5b-matcher-suggestions.md](../plans/day5b-matcher-suggestions.md) §3.2 (pins, suggestions, commentary), §4, §7 (decided by the user).
 - **Module**: Guided Planning Wizard, checkpoint 1 (tech blueprint review) and checkpoint 2 (plan version 1; every estimate edit creates a new version). Sits on the project detail page of [projects.md](projects.md) §5.2.
 - **Design system**: [design-system.md](design-system.md). Reused: Panel, Button, Processing status, Progress bar, Dialog, Confirm dialog, Status message, Inline alert, Empty/loading/error states, Skill chip, Form field. New: *Origin tag chip* and *Potential gap badge* (outline existed; now detailed in §5.5), *Run panel*. No new colour value (see §7).
 
@@ -109,6 +109,15 @@ API messages are shown verbatim from ProblemDetails `detail` (ProblemDetails `er
 | Day 5a: Estimate value is not a plain decimal (digits with an optional decimal point; no sign, no exponent; client check, no request) | Message under the hours field "Enter a number of hours."; editor stays open with the typed value | Fix the value, **Save**; or **Cancel** |
 | Day 5a: Estimate network or 5xx | Inline alert "Could not save the estimate. Your value is still here. Try again."; editor stays open | **Save** again, or Cancel |
 | Day 5a: Start new run from the plan view (Plan ready) or an older approved run: `404`, `409`, `422`, network or 5xx | Same behaviour and copy as Start above: `404` "This project no longer exists." + Back to projects; `409` API message, then `GET /latest` reloads and shows the active run; `422` API message; network or 5xx "Could not start planning. Try again." In the plan view the alert (`role="alert"`) sits in the alert area above the table and is described by the button | as Start above; **Start new run** again |
+| Day 5b: `POST commentary` `503 Plans.CommentaryLlmUnavailable` | Commentary panel: "Explanations unavailable." + "The language model did not answer. The plan is complete without them." The plan stays usable | **Try again** |
+| Day 5b: `503 Plans.CommentaryLlmNotConfigured` | "Explanations unavailable." + "No language model is set up for the Resource Matcher. The plan is complete without them." | none needed; pins and estimates still work |
+| Day 5b: `503 Plans.CommentaryInvalid` (verifier rejected the answer) | "Explanations unavailable." + "The explanations did not match the plan, so none are shown." | **Try again** |
+| Day 5b: `POST commentary` network or other 5xx | "Explanations unavailable." + "Could not reach the ReqMapper API." | **Try again** |
+| Day 5b: `POST commentary` `404 Plans.VersionNotFound` | Nothing extra: the plan reloads `GET latest` silently and requests commentary for it | none |
+| Day 5b: Apply or pin `409 Plans.VersionStale`, or `404 Plans.VersionNotFound` / `Plans.SuggestionNotFound` | Alert (`role="alert"`) in the alert area "The plan changed before your change was saved. Nothing was applied. The latest version is shown."; the plan reloads (5a Reloading state); a pin dialog closes | Apply or pin again on the latest version |
+| Day 5b: Pin `400` (unknown task, person not in the pool, task not pinned) | Pin dialog: API `detail` under the Person field (fallback "This pin could not be saved."), dialog stays open. Unpin: same text as an alert in the alert area | Choose another person, or Cancel |
+| Day 5b: Apply or pin `404 Projects.ProjectNotFound` | As the 5a estimate row: "This project no longer exists. Your change was not saved." + Back to projects | **Back to projects** |
+| Day 5b: Apply or pin network or 5xx | Apply: alert "Could not apply the suggestion. Try again." Pin dialog: "Could not save the pin. Try again." in the dialog. Unpin: "Could not remove the pin. Try again." in the alert area | Same button again |
 
 ## 5. Screens
 
@@ -139,6 +148,9 @@ The section is a full-width **Planning** panel placed after the project header a
 | Day 5a: `plan-summary` | presentational, `features/projects/components/` | `number`, `createdAt`, `estimateChange` (`EstimateChange` or null), `totals` (`PlanTotals`), task titles for the change line (`tasks[].title`), `busy` (start in flight), `reloading` (plan reload in flight), `startError` | `startNewRequested` (the secondary **Start new run** button, §5.8) |
 | Day 5a: `task-breakdown` | presentational | tasks (`PlanTask[]`: `taskId`, `title`, `layer`, `skillName`, `minimumProficiency`, `estimatedHours`, `dependsOn`, `assignments`, `unassignedReason`), `maxTaskHours` (`policy.maxTaskHours`), `editingTaskId`, `saving`, `fieldError`, `focusTaskId`, `reloading` (plan reload in flight, §5.8), `versionNumber` (current plan `number`) | `editStarted` (taskId), `editCancelled`, `estimateSaved` (`{ taskId, estimatedHours }`) |
 | Day 5a: `utilisation-summary` | presentational | members (`MemberUtilisation[]`: `memberName`, `weeklyCapacity`, `leaveHours`, `availableHours`, `assignedHours`, `utilisationPercent`), `projectWeeks` | none |
+| Day 5b: `task-breakdown` (additions) | presentational | per task `pinnedMemberId`, `pinnedMemberName`, the two pin `unassignedReason` values; `changeBusy` (an apply or pin in flight) | `pinRequested` (taskId), `unpinRequested` (taskId) |
+| Day 5b: `pin-task-dialog` | presentational, `features/projects/components/` (uses `rm-dialog`, `rm-select-field`) | task (`taskId`, `title`, `pinnedMemberId`), people (`members[]`: `memberId`, `memberName`), `saving`, `error` | `pinSaved` (`{ taskId, memberId }`), `cancelled` |
+| Day 5b: `allocation-commentary` | presentational, `features/projects/components/` | `commentaryState` (`CommentaryViewState`), `unavailableCode` (the 503 `code`, or null for network), `commentary` (`PlanCommentary`: `explanations`, `suggestions`, `rejected`), task titles (`tasks[].taskId`, `title`, display lookup only), `applyingSuggestionId`, `changeBusy` | `applyRequested` (suggestionId), `retryRequested` |
 | `origin-tag`, `potential-gap-badge` | presentational, `shared/ui/` | `origin` (`OriginTag`); `potentialGap` (boolean) | none |
 | `rm-confirm-dialog`, `rm-processing-status`, `rm-progress-bar`, `rm-empty-state`, `rm-loading-state`, `rm-error-state`, `rm-status-message`, `rmButton` | existing, `shared/ui/` | as in design system | |
 
@@ -381,6 +393,77 @@ Edit mode on a row (one row at a time; the Hours cell is replaced):
 
 **Copy**: heading "Plan version {number}"; "Created {createdAt}"; "Based on version {basedOnVersionNumber}." (not for version 1); skill level "Level {minimumProficiency}+"; change line "Changed the estimate of "{title}" from {fromHours} h to {toHours} h."; totals "Estimated {estimatedHours} h", "Assigned {assignedHours} h", "Unassigned {unassignedHours} h ({unassignedTaskCount} tasks)"; notice "{unassignedTaskCount} tasks are unassigned. See the table." (singular "1 task is unassigned."); "Unassigned" with the reason text; "Split"; "Former member"; buttons **Edit**, **Save**, **Cancel**, busy **Saving…**; field hint "Enter hours above 0, up to {policy.maxTaskHours}."; conflict "The plan changed while you were editing. Your change was not saved. The latest version is shown."; save error "Could not save the estimate. Your value is still here. Try again."; section headings "Tasks" and "People and utilisation"; leave "Leave 0 h"; button **Start new run** (busy **Starting…**) with the hint "A new run analyses your documents again."; reload cue "Updating the plan…"; client error "Enter a number of hours."; 400 fallback (no field message, no `detail`) "Enter a valid number of hours."; project gone on save "This project no longer exists. Your change was not saved." with the link "Back to projects"; empty-tasks hint "Use Start new run above."; empty-people text "No people in the resource pool." + "Add people to the resource pool, then use Start new run." (the plan states in the Empty rows above use these strings).
 
+#### 5.8 Day 5b addendum: Resource Matcher explanations, suggestions and pins
+
+Day 5b replaces the "Out of scope: Resource Matcher" sentence above; everything else in §5.8 stays. The commentary panel sits between the alert area and **Tasks**, full width at every width.
+
+```
+| [alert area]                                                                     |
+| h4 Explanations and suggestions                                                  |
+|   (spinner) Explanations are being written…            (loading; plan usable)    |
+|   h5 Suggestions                                                                 |
+|   +----------------------------------------------------------------------------+ |
+|   | (check) Checked: fits capacity and skills                                  | |
+|   | Move T2 Payments API to Ben.                       (one line per pin)      | |
+|   | Asha 200 h → 176 h · Ben 120 h → 144 h             (hoursChanges)          | |
+|   | Assigns T5 Reporting, unassigned now.              (newlyAssignedTaskIds)  | |
+|   | "{reason}"  (Resource Matcher's words)                                     | |
+|   | Applying pins these tasks to these people.              [Apply suggestion] | |
+|   +----------------------------------------------------------------------------+ |
+|   h5 Why each task went where                                                    |
+|   T1 Login form → Asha: {text}                                                   |
+|   T3 Data migration → Unassigned: {text}                                         |
+|   > Suggestions that did not fit (2)        (details/summary, collapsed)         |
+|     Move T4 Search to Chen. Not used: Another task would become unassigned.     |
+| h4 Tasks ... Assigned to column, pinned row:                                     |
+| T2 | Payments API | ... | Ben 60 h  [pin] Pinned to Ben  | [Edit] [Change pin] [Unpin] |
+| T6 | Audit log    | ... | (!) Unassigned [pin] Pinned to Chen,  | [Edit] [Change pin] [Unpin] |
+|    |              |     | who does not have the skill at this level           |
+```
+
+**Commentary states** (`CommentaryViewState`; the plan, pins and estimates work in every state):
+
+| State | When | What is shown |
+|---|---|---|
+| Loading | `commentary.status` is `NotRequested`; the store calls `POST commentary` once per version, the first time that version is shown | `rm-loading-state` inline "Explanations are being written…"; no skeleton over the plan |
+| Ready | `200`, `status` `Ready` | suggestions, explanations, the collapsed rejected list |
+| Ready, no suggestions | `suggestions` empty | "No changes suggested for this version." in place of the suggestion list |
+| Unavailable | `503` or network (§4) | a warning icon (`rm-icon`, `--color-status-warning`) + text in `--color-text`, inside the panel (not `role="alert"`; `rm-status-message` has no warning look, so no new variant is added): "Explanations unavailable." + the §4 sentence for the `code`; **Try again** except for `CommentaryLlmNotConfigured` |
+| Retrying | Try again pressed | button busy "Trying again…", the message stays |
+
+A response for a version that is no longer on screen is dropped by the store. After Apply, a pin or an estimate edit the new version starts at Loading.
+
+**Suggestion item** (one per `suggestions[]` entry, API order; a list item with a divider, not a card in a card): status line with the success check icon + "Checked: fits capacity and skills" (`--color-success`, text carries it); one line per `pins[]` entry "Move {taskId} {title} to {memberName}." (title looked up from `tasks[]`; null name "Former member"); hours line per `hoursChanges[]` "{memberName} {fromHours} h → {toHours} h" (shown as given; arrow has the text alternative "to"); "Assigns {taskId} {title}, unassigned now." per `newlyAssignedTaskIds` entry; the `reason` as a quote labelled "Resource Matcher:"; the note "Applying pins these tasks to these people."; secondary `rmButton` **Apply suggestion**, accessible name "Apply suggestion {suggestionId}: {first pin line}". Busy: that button "Applying…", `aria-busy`; every other Apply, Pin, Change pin, Unpin, Edit and Start new run is `aria-disabled` while any change is in flight (`changeBusy`).
+
+**Explanations**: `explanations[]` in API order, a `ul`: "{taskId} {title} → {memberName}: {text}"; `memberId` null shows "Unassigned" instead of a name. Text is shown verbatim, never parsed.
+
+**Rejected list**: native `details`/`summary` "Suggestions that did not fit ({rejected.length})", closed by default, hidden when empty. Each entry: the pin lines as above (an unknown task shows its ID only; an unknown person "Unknown person"), then "Not used: {reason text}" with the info icon. No Apply. Reason text per `rejectionReason`:
+
+| `rejectionReason` | Text |
+|---|---|
+| `UnknownTask` | Names a task that is not in this plan. |
+| `UnknownMember` | Names a person who is not in the resource pool. |
+| `MemberNotQualified` | The person does not have the skill at the required level. |
+| `ExceedsAvailableHours` | The person does not have enough available hours. |
+| `WouldUnassignOtherTask` | Another task would become unassigned. |
+| `ConflictsWithUserPin` | It would move a task you pinned. |
+| `NoChange` | It would not change any assignment. |
+
+**Pins on task rows and cards**: a pinned task shows the pin icon + "Pinned to {pinnedMemberName}" ("Former member" if null) in the Assigned to cell, same chip shape as §5.5, neutral `--color-text-muted` border and `--color-text` text (no new token). The actions cell holds **Edit**, then **Pin** (unpinned) or **Change pin** and **Unpin** (pinned); all secondary `rmButton`, at least 24 by 24 px. Pin and Change pin open `pin-task-dialog`: title "Pin {taskId} {title}", `rm-select-field` "Person" listing `members[]` by `memberName` (current pin preselected), hint "The whole task goes to this person. If they lack the skill or hours, the task stays unassigned and says why.", buttons **Pin task** (busy "Pinning…") and **Cancel**. Unpin sends at once (no dialog; reversible by pinning again). Pin reasons, shown after the warning icon and **Unassigned** as in 5a:
+
+| `unassignedReason` | Text |
+|---|---|
+| `PinnedMemberNotQualified` | Pinned to {pinnedMemberName}, who does not have the skill at this level |
+| `PinnedMemberOverCapacity` | Pinned to {pinnedMemberName}, who does not have enough available hours |
+
+**Change line** (Day 5b versions, in `plan-summary` where the 5a estimate line sits; one line per `pinChanges` entry): from null "Pinned "{title}" to {toMemberName}."; to null "Removed the pin from "{title}"."; both set "Moved the pin of "{title}" to {toMemberName}." When `appliedSuggestionId` is set the lines are preceded by "Applied suggestion {appliedSuggestionId}."
+
+**Interactions**: Apply → `applyRequested(id)` → page `applySuggestion(id)` → `POST suggestions/{id}/apply` → `201` replaces the plan (as the 5a Saved state), then commentary Loading. Pin → dialog → Pin task → `pinSaved` → page `changePin(taskId, memberId)` → `201`. Unpin → `unpinRequested` → `changePin(taskId, null)`. Errors per §4.
+
+**Keyboard and focus**: Tab order inside the plan: Start new run → Try again (Unavailable only) → each suggestion's Apply → rejected `summary` (Enter/Space toggles) → task table (per row: Edit, Pin or Change pin, Unpin) → people. Accessible names: "Pin {taskId} {title}", "Change pin for {taskId} {title}", "Unpin {taskId} {title}". Dialog: initial focus the Person select; Escape or Cancel closes and returns focus to the button that opened it; a 400 or network error keeps the dialog open, focus on the select with the message linked by `aria-describedby`. After `201`: Apply → focus to the plan heading `h3` (the whole plan changed); pin or unpin → that task's first pin button in the new table (Change pin after pinning, Pin after unpinning), matched by `taskId`. `409`/`404` → as 5a (alert, reload, focus to the plan heading; error state if the reload fails). Polite live region (the existing `role="status"`): "Explanations ready. {suggestions.length} suggestions." or "No changes suggested."; "Explanations unavailable."; "Suggestion {id} applied. Now plan version {number}. Assignments were recalculated."; "{taskId} pinned to {name}. Now plan version {number}."; "Pin removed from {taskId}. Now plan version {number}." The Loading text is not announced.
+
+**Responsive**: suggestions, explanations and the rejected list are one column at every width. From 960 px Apply sits right-aligned on the note's line; below 960 px the pin badge and the Edit, Pin, Change pin, Unpin buttons sit in the task card's actions row (wrapping); below 600 px Apply and the card's buttons are full width, stacked. No sideways scroll at 320 px; long names and reasons wrap.
+
 ### 5.7 Failed run
 
 ```
@@ -421,6 +504,12 @@ The error icon and heading carry the failure; `--color-danger` repeats it. Retry
 - [ ] Day 5a estimate edit: the saved version and conflict reload are announced in the polite region; the 409 and network alerts are `role="alert"`.
 - [ ] Day 5a plan view: unassigned and error status shown by text or icon as well as colour; each person's bar has an accessible name and text values beside it; targets at least 24 by 24 px.
 - [ ] Day 5a plan view: templates and SCSS give the table from 960 px up and stacked cards below 960 px (no merged-column table), no sideways scroll at 320 px. Judged by `ux-review` from the code.
+- [ ] Day 5b commentary: Loading, Ready, Ready with no suggestions, Unavailable (each `code` and network, Try again except `CommentaryLlmNotConfigured`) and Retrying render with the §5.8 addendum copy; the tasks, pins and utilisation stay shown and usable in every state; `POST commentary` is sent once per version shown.
+- [ ] Day 5b suggestions: each shows the check icon and "Checked: fits capacity and skills", the pin lines, hours changes and newly assigned tasks as the API gives them, the reason and Apply; Apply busy, `201`, `409`, both `404`s, project-gone and network render the §4 copy; success and reload are announced.
+- [ ] Day 5b rejected list: closed `details` with the count, hidden when empty, each entry with "Not used:" and the reason text from the table; no Apply.
+- [ ] Day 5b pins: pinned rows and cards show the icon and "Pinned to {name}"; Pin, Change pin and Unpin have the specified accessible names; the dialog opens on the Person select, Escape returns focus to the opener; after `201` focus is on the task's pin button (pin, unpin) or the plan heading (apply); the two pin reasons show the icon, "Unassigned" and their text.
+- [ ] Day 5b: while an apply or pin is in flight, every other change button is `aria-disabled`; no hours, fit or qualification is computed in components (counting `suggestions` and `rejected` entries is the only derivation).
+- [ ] Day 5b: templates and SCSS give one-column commentary at every width, the pin controls in the card actions row below 960 px, full-width buttons below 600 px, no sideways scroll at 320 px. Judged by `ux-review` from the code.
 - [ ] Failed: `failure.message` shown; Retry only when `canRetry`; otherwise "This run cannot be resumed. Start a new run." and Start new run; Retry 409s handled.
 - [ ] Origin, gap and failure are shown by text or icon as well as colour; chips meet 4.5:1 text, 3:1 icon.
 - [ ] Every control is reachable and operable with the keyboard; focus after dialogs, Approve, Retry and Start is as specified; focus is visible and not obscured; targets at least 24 by 24 px.
@@ -447,3 +536,11 @@ The error icon and heading carry the failure; `--color-danger` repeats it. Retry
    - Version history and "reject" are not in the contract; not designed.
 9. **Out of scope**: Resource Matcher explanations and suggestions (Day 5b), dashboard (Day 6), leave entry (Day 7).
 10. **Tokens for frontend-dev**: define `--color-tag-mandated`, `--color-tag-preferred`, `--color-tag-pool-aligned`, `--color-tag-recommended`, `--color-status-gap` in `styles.scss` as aliases listed in §5.5 (no new hex; contrast inherited). New shared components: `origin-tag`, `potential-gap-badge`.
+11. **Day 5b decisions (user, final)**: commentary runs automatically once per version on first view; pins are whole-task only and suggestions never split; pinning to an unqualified person is allowed and shown with its reason; rejected suggestions are listed collapsed with their reason. No new token or shared component; `pin-task-dialog` and `allocation-commentary` are feature components.
+12. **Day 5b contract gaps** (the plan is not edited):
+    - `pinChanges[]` has `toMemberName` but no `fromMemberName`; the change line avoids the old name. Add it if "Moved the pin from Asha to Ben" is wanted.
+    - `rejected[].pins` is written `[ … ]`: assumed the same shape as `suggestions[].pins` with `memberName` null for an unknown person.
+    - Changing an existing pin is assumed to be one `POST pin-changes` with the new `memberId` (no unpin first). Confirm.
+    - The 503 `code` must reach the client as a ProblemDetails extension so the UI can pick the copy; `CommentaryLlmNotConfigured` hides Try again.
+    - `members[]` may hold `memberName` null (deleted person); the picker shows "Former member". Should such people be pinnable, or omitted by the API?
+    - No `qualifiedMemberIds`: the picker does not mark qualified people (decision 3 accepted that).

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { FakeEventSources } from '../testing/fake-event-source.testing';
-import { planningRun, RUN_ID } from '../testing/planning.testing';
+import { agentText, planningRun, RUN_ID } from '../testing/planning.testing';
 import { PROJECT_ID } from '../testing/projects.testing';
 import { DocumentAnnouncer } from './document-announcer.store';
 import { EVENT_SOURCE_FACTORY, MAX_RECONNECT_FAILURES } from './document-events.service';
@@ -96,6 +96,110 @@ describe('PlanningRunStore', () => {
       await loading;
 
       expect(store.loadStatus()).toBe('failed');
+    });
+  });
+
+  describe('draft text', () => {
+    const decomposing = (): ReturnType<typeof planningRun> =>
+      planningRun({ stage: 'DecomposingTasks' });
+
+    it('shows draft lines of the running stage, replaced by line', async () => {
+      await loadLatestWith(decomposing());
+
+      sources.last().emitAgentText(agentText({ line: 0, text: 'Set' }));
+      sources.last().emitAgentText(agentText({ line: 1, text: 'Write API' }));
+      sources.last().emitAgentText(agentText({ line: 0, text: 'Set up CI' }));
+
+      expect(store.draftLines()).toEqual(['Set up CI', 'Write API']);
+    });
+
+    it('starts the draft again on a higher attempt', async () => {
+      await loadLatestWith(decomposing());
+
+      sources.last().emitAgentText(agentText({ line: 1, text: 'old' }));
+      sources.last().emitAgentText(agentText({ attempt: 2, line: 0, text: 'new' }));
+
+      expect(store.draftLines()).toEqual(['new']);
+    });
+
+    it('does not show text twice when the same lines come again after a reconnect', async () => {
+      await loadLatestWith(decomposing());
+      sources.last().emitAgentText(agentText({ line: 0, text: 'A' }));
+      sources.last().emitAgentText(agentText({ line: 1, text: 'B' }));
+
+      sources.last().emitError();
+      sources.last().emitAgentText(agentText({ line: 0, text: 'A' }));
+      sources.last().emitAgentText(agentText({ line: 1, text: 'B' }));
+
+      expect(store.draftLines()).toEqual(['A', 'B']);
+    });
+
+    it('keeps the draft across snapshots of the same stage', async () => {
+      await loadLatestWith(decomposing());
+      sources.last().emitAgentText(agentText());
+
+      emit(planningRun({ stage: 'DecomposingTasks', chunksAnalysed: 4 }));
+
+      expect(store.draftLines()).toEqual(['Set up CI']);
+    });
+
+    it('clears the draft when a snapshot leaves the stage', async () => {
+      await loadLatestWith(decomposing());
+      sources.last().emitAgentText(agentText());
+
+      emit(planningRun({ stage: 'AllocatingCapacity' }));
+
+      expect(store.draftLines()).toEqual([]);
+    });
+
+    it('clears the draft when the run ends', async () => {
+      await loadLatestWith(decomposing());
+      sources.last().emitAgentText(agentText());
+
+      emit(planningRun({ stage: 'DecomposingTasks', status: 'Completed' }));
+
+      expect(store.draftLines()).toEqual([]);
+    });
+
+    it('clears the draft and leaves the failure to the inline error when the run fails', async () => {
+      await loadLatestWith(decomposing());
+      sources.last().emitAgentText(agentText());
+
+      emit(
+        planningRun({
+          stage: 'DecomposingTasks',
+          status: 'Failed',
+          failure: { code: 'ModelUnavailable', message: 'The model is not available.' },
+        }),
+      );
+
+      expect(store.draftLines()).toEqual([]);
+      expect(store.run()?.failure?.message).toBe('The model is not available.');
+    });
+
+    it('shows no draft of a stage the run is not in', async () => {
+      await loadLatestWith();
+
+      sources.last().emitAgentText(agentText());
+
+      expect(store.draftLines()).toEqual([]);
+    });
+
+    it('clears the draft when the stream is lost', async () => {
+      await loadLatestWith(decomposing());
+      sources.last().emitAgentText(agentText());
+
+      sources.last().emitError(true);
+
+      expect(store.draftLines()).toEqual([]);
+    });
+
+    it('announces nothing for draft text', async () => {
+      await loadLatestWith(decomposing());
+
+      sources.last().emitAgentText(agentText());
+
+      expect(announcer.message()).toBe('');
     });
   });
 

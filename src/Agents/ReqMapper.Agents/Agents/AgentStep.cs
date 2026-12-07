@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.AI;
+using ReqMapper.Agents.Abstractions.Streaming;
 
 namespace ReqMapper.Agents.Agents;
 
@@ -20,6 +21,18 @@ internal sealed record AgentStep<TOutput>(
 {
     /// <summary>The in-process tools the agent may call. Empty for agents that have none.</summary>
     public IReadOnlyList<AITool> Tools { get; init; } = [];
+
+    /// <summary>
+    /// The paths of the string properties of the answer to stream as draft text, for example <c>epics.title</c> (property
+    /// names from the root, array levels left out). Empty streams nothing.
+    /// </summary>
+    public IReadOnlyList<string> StreamedFields { get; init; } = [];
+
+    /// <summary>
+    /// Receives the draft text of <see cref="StreamedFields"/>. When it is <see langword="null"/> (or no field is named) the
+    /// runner asks for the whole answer and makes no streaming call.
+    /// </summary>
+    public IAgentTextSink? TextSink { get; init; }
 }
 
 /// <summary>What an agent step produced.</summary>

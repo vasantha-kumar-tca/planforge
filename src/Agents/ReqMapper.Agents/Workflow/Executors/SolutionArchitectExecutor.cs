@@ -2,6 +2,7 @@ using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Agents.SolutionArchitect;
 using ReqMapper.Agents.Blueprint;
@@ -34,7 +35,7 @@ internal sealed class SolutionArchitectExecutor(
         await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.DesigningBlueprint, AgentNames.SolutionArchitect, 0, StepCount), cancellationToken);
 
         PoolSkillIndex pool = await pools.CreateAsync(cancellationToken);
-        BlueprintAttempt attempt = await TryDesignAsync(message, pool, cancellationToken);
+        BlueprintAttempt attempt = await TryDesignAsync(message, pool, new WorkflowEventTextSink(context, PlanningStage.DesigningBlueprint), cancellationToken);
 
         if (attempt.Blueprint is not { } blueprint)
         {
@@ -48,7 +49,7 @@ internal sealed class SolutionArchitectExecutor(
         await context.SendMessageAsync(new BlueprintReviewRequest(blueprint), targetId: null, cancellationToken);
     }
 
-    private async Task<BlueprintAttempt> TryDesignAsync(RequirementsDigest digest, PoolSkillIndex pool, CancellationToken cancellationToken)
+    private async Task<BlueprintAttempt> TryDesignAsync(RequirementsDigest digest, PoolSkillIndex pool, IAgentTextSink textSink, CancellationToken cancellationToken)
     {
         IReadOnlyList<string> errors = [];
 
@@ -57,7 +58,7 @@ internal sealed class SolutionArchitectExecutor(
             AgentStepResult<BlueprintProposal> result;
             try
             {
-                result = await step.ProposeAsync(client, digest, pool, errors, cancellationToken);
+                result = await step.ProposeAsync(client, digest, pool, errors, textSink, cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

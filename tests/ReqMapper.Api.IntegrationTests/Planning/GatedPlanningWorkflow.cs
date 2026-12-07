@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Streaming;
 
 namespace ReqMapper.Api.IntegrationTests.Planning;
 
@@ -61,6 +62,9 @@ internal sealed class GatedPlanningWorkflow(PlanProposal? proposal = null) : IPl
     /// <summary>The decisions the workflow was given, in order.</summary>
     public List<BlueprintDecision> Decisions { get; } = [];
 
+    /// <summary>When set, the architect writes one line of draft text while it designs the blueprint.</summary>
+    public bool WritesDraftText { get; init; }
+
     public void Release() => _gate.TrySetResult();
 
     /// <summary>Makes the next pass of the run past the gate report this failure, once.</summary>
@@ -94,6 +98,11 @@ internal sealed class GatedPlanningWorkflow(PlanProposal? proposal = null) : IPl
         yield return new StageProgressed(PlanningStage.Analysing, "RequirementsAnalyst", 1, 1);
         yield return new RequirementsAnalysed(Digest);
         yield return new StageProgressed(PlanningStage.DesigningBlueprint, "SolutionArchitect", 0, 1);
+        if (WritesDraftText)
+        {
+            yield return new AgentTextWritten(PlanningStage.DesigningBlueprint, new AgentTextUpdate("SolutionArchitect", 1, 2, "Use PostgreSQL"));
+        }
+
         yield return new BlueprintAwaitingReview(Blueprint);
     }
 

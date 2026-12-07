@@ -4,6 +4,7 @@ using Microsoft.Extensions.AI;
 using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
+using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Agents.Allocation;
 using ReqMapper.Agents.Prompts;
 using ReqMapper.Agents.Tools;
@@ -22,8 +23,14 @@ internal sealed class ResourceMatcherStep(PromptLibrary prompts, AgentStepRunner
     private const string MembersBlockName = "members";
     private const string AllocationBlockName = "allocation";
 
-    /// <summary>Asks the model to explain the allocation and suggest pins. Client exceptions propagate to the caller, who owns them.</summary>
-    public Task<AgentStepResult<AllocationCommentary>> ReviewAsync(IChatClient client, AllocationReviewRequest request, CancellationToken cancellationToken)
+    /// <summary>
+    /// Only the explanation text streams. A suggestion (its reason or its pins) never does: C# has not checked it yet
+    /// (ADR 0014), and the path is exact, so no other property named <c>text</c> can match.
+    /// </summary>
+    private static readonly string[] _streamedFields = ["explanations.text"];
+
+    /// <summary>Asks the model to explain the allocation and suggest pins. Only explanation text goes to <paramref name="textSink"/>, which may be <see langword="null"/>. Client exceptions propagate to the caller, who owns them.</summary>
+    public Task<AgentStepResult<AllocationCommentary>> ReviewAsync(IChatClient client, AllocationReviewRequest request, IAgentTextSink? textSink, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(request);
@@ -36,6 +43,8 @@ internal sealed class ResourceMatcherStep(PromptLibrary prompts, AgentStepRunner
             AgentsJsonContext.Default.AllocationCommentary)
         {
             Tools = [CheckAllocationAdjustmentTool.Create(checker, request.Input, request.Allocation)],
+            StreamedFields = _streamedFields,
+            TextSink = textSink,
         };
 
         return runner.RunAsync(step, cancellationToken);
