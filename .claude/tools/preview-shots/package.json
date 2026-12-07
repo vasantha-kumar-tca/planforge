@@ -2,7 +2,7 @@
   "name": "preview-shots",
   "private": true,
   "type": "module",
-  "description": "Screenshots of the ux-designer's HTML previews (ADR 0034). Not part of the application.",
+  "description": "Screenshots of the architect's HTML previews (ADR 0034). Not part of the application.",
   "engines": {
     "node": ">=24"
   },

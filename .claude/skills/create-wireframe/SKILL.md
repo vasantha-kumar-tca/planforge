@@ -1,15 +1,9 @@
 ---
 name: create-wireframe
-description: UX-designer skill that specifies each screen in docs/ux/<feature>.md - ASCII wireframe, components, states, interactions, keyboard/focus order, UX copy, acceptance checklist. After design-user-flow.
-context: fork
-agent: ux-designer
+description: Use when specifying a screen in docs/ux (ASCII wireframe, components, states, keyboard order, copy, acceptance checklist).
 ---
 
 # Create a wireframe
-
-## Task
-
-$ARGUMENTS
 
 ## Steps
 
@@ -61,7 +55,7 @@ errors; what a live region announces.
 
 ## Acceptance checklist (section 6)
 
-Write each item so `ux-review` can check it from the templates and SCSS, or test-engineer from
+Write each item so `ux-review` can check it from the templates and SCSS, or a developer spec from
 the DOM:
 
 - [ ] `<screen>`: every state in its table renders with the specified copy.

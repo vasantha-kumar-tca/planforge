@@ -1,19 +1,13 @@
 ---
 name: ux-review
-description: UX-designer read-only review of built screens against their docs/ux spec, Nielsen heuristics and WCAG 2.2 AA. Returns a verdict with prioritised findings. Use at feature completion for UI work.
-context: fork
-agent: ux-designer
+description: Use when a review covers changed visual files (spec, Nielsen heuristics, WCAG 2.2 AA, layout audit result).
 ---
 
 Adapted from https://github.com/anthropics/knowledge-work-plugins@0f9465302d18cc503f46846404d270678dc2e971 (design/skills/design-critique/SKILL.md), Apache-2.0. Changed by ReqMapper: trimmed and restated for an enterprise Angular tool.
 
 # UX review
 
-## Task
-
-$ARGUMENTS
-
-Read-only: edit no file, including the spec; propose spec changes in the report.
+Run as part of a `Review:` when visual files changed. Read-only: edit no file, including the spec; propose spec changes in the report.
 
 ## Gather
 
@@ -22,8 +16,8 @@ Read the feature's spec in `docs/ux/`, `docs/ux/design-system.md`, and every cha
 `src/web/src/app/shared/`, plus `src/web/src/styles.scss`. Use the file list in your brief.
 
 You read code; you cannot render built screens. Judge layout per width from templates and SCSS
-(grid, flex, media queries) and say so. The test-engineer runs the browser layout audit
-(`audit-app.mjs`, checks C1-C12, ADR 0036); use its report from your brief and treat a failed check as a finding.
+(grid, flex, media queries) and say so. the developer runs the browser layout audit
+(`audit-app.mjs`, checks C1-C12, ADR 0036) and reports it under `Checks:`; use that result from your brief and treat a failed check as a finding.
 
 ## Check, in this order
 
@@ -47,11 +41,10 @@ HTML, CSS and form rules: `.claude/skills/ux-review/reference/web-interface-rule
 
 ## Output
 
+Fold this block into the `Review:` report (its `UX:` line); a UX must-fix blocks APPROVE.
+
 ```
-Outcome: APPROVE|CHANGES - <one line>
-Files: <files reviewed>
-Checks: <results>
-Open issues: <none, or the findings below>
+UX: APPROVE|CHANGES
 
 Must fix (blocks approval)
 1. path/file.component.html:42 — problem — user impact — suggested fix — owner agent
@@ -63,7 +56,7 @@ Nice to have
 ...
 
 Spec checklist: <each item pass/fail>
-Spec changes proposed: <none | list for the ux-designer to apply after the review>
+Spec changes proposed: <none | list for the architect to apply after the review>
 ```
 
 Must fix: an accessibility failure, a missing state, a broken keyboard path, or a deviation

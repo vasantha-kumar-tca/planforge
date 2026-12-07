@@ -1,15 +1,9 @@
 ---
 name: author-maf-skill
-description: Recipe for the ReqMapper Presentation add-on - MAF Agent Skill, 6-slide .pptx template, deterministic renderer, Presentation agent, tests. A runtime product skill, not a Claude Code skill.
-context: fork
-agent: ai-agent-engineer
+description: Use when changing the Presentation add-on (MAF Agent Skill, .pptx template, deterministic renderer, Presentation agent, tests).
 ---
 
 # Author the MAF Presentation skill
-
-## Task
-
-$ARGUMENTS
 
 Location: `src/Agents/ReqMapper.Agents.Presentation/`. Product code: an Agent Skill loaded by MAF at
 runtime. Check the MAF docs for how Agent Skills are packaged and loaded in the pinned version.

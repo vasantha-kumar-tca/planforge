@@ -3,7 +3,7 @@
 Supports [ADR 0014](../adr/0014-deterministic-planning-workflow-with-csharp-allocation.md).
 Evaluated 2026-11-27 with the `evaluate-dependency` checklist. **Nothing has been added to any
 project yet.** Microsoft Agent Framework is already the chosen agent framework
-([blueprint](../product/blueprint.md), [agent-framework rules](../../.claude/rules/agent-framework.md));
+([blueprint](../product/blueprint.md), [agents library rules](../../.claude/rules/agents-library.md));
 this note pins what the workflow design needs.
 
 ## Recommendation

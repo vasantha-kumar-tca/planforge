@@ -1,15 +1,9 @@
 ---
 name: test-agents-with-fake-llm
-description: Test-engineer recipe for testing MAF agents and the workflow without a model - scripted fake IChatClient, canned and hostile output, prompt/tool assertions, in-memory ports. Tests only.
-context: fork
-agent: test-engineer
+description: Use when testing agents or the workflow without a model (scripted fake IChatClient, hostile output, prompt and tool assertions).
 ---
 
 # Test agents with a fake LLM
-
-## Task
-
-$ARGUMENTS
 
 Location: `tests/ReqMapper.Agents.Tests/` (`Fakes/`, `<AgentName>/`, `Workflow/`).
 

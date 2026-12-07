@@ -1,6 +1,6 @@
 ---
 name: refine-backlog-item
-description: Scrum-master skill to turn a request into a backlog item - story, scope, Given/When/Then criteria, demo moment, open questions - before design or build starts.
+description: Use when a request needs a backlog item (story, scope, Given/When/Then criteria, demo moment, open questions).
 ---
 
 # Refine a backlog item
@@ -35,4 +35,4 @@ Rules:
   the user mandated them.
 - Split anything larger than about one roadmap day into several items, each demoable.
 - Check `docs/adr/` so criteria do not contradict accepted decisions.
-- Do not design the solution; that is the solution-architect's job.
+- Do not design the solution; that is the architect's job.

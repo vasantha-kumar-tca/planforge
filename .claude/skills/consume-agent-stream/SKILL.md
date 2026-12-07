@@ -1,15 +1,9 @@
 ---
 name: consume-agent-stream
-description: Frontend-dev recipe for live agent progress and streamed chat in Angular - consuming the API SSE stream, mapping events to store state, reconnect, cleanup, tests without a server.
-context: fork
-agent: frontend-dev
+description: Use when the UI shows live agent progress or streamed text (SSE stream, store mapping, reconnect, cleanup, tests).
 ---
 
 # Consume the agent progress stream
-
-## Task
-
-$ARGUMENTS
 
 The API streams `PlanningProgress` events (run ID, stage, agent name, message, percent) and
 What-If chat chunks as Server-Sent Events. Match the event names and payloads to the backend

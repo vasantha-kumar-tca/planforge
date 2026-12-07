@@ -31,8 +31,7 @@ Dependency direction: [docs/architecture.md](docs/architecture.md); `ReqMapper.A
 
 ## Commands
 
-Run from the repository root unless noted. One-time prerequisite (Docker Desktop required): run
-`docker compose up -d --wait` first; the database tests need that PostgreSQL server running.
+From the repository root unless noted. Database tests need PostgreSQL (Docker Desktop) running.
 
 ```
 docker compose up -d --wait                 # start PostgreSQL
@@ -65,42 +64,38 @@ SDK: .NET SDK 11 builds the `net10.0` target (pinned in `global.json`). Node 24,
    `docs/codebase-tour.md` if it adds a place a newcomer should look.
 7. **Ask instead of guessing** when a requirement is ambiguous or a decision belongs to the user.
 
-## How work is done here: a scrum team of agents
+## How work is done here: a lean agent team
 
-The main session runs as `scrum-master` (`"agent"` in `.claude/settings.json`): it delegates all work,
-no file-editing tools. Flow (`feature-workflow`): backlog item → plan + UX spec for UI
-(gate 1: user approval) → build → test → review (+ UX review) → docs → sprint review (gate 2) →
-commit when the user says so. Only the scrum-master starts agents. Each skill has one owner.
+The main session is `lead` (`.claude/settings.json`, ADR 0041); only it starts agents. It makes
+trivial edits (≤2 files, no logic) and sizes the rest with `feature-workflow`: plan + UX (gate 1)
+→ one developer brief per feature, covering all layers → `Review:` (≤2 `Re-check:`) → sprint
+review (gate 2) → commit when the user says so.
 
 | Agent (model) | Owns | Skills |
 |---|---|---|
-| `scrum-master` (Opus) | user contact, backlog, gates | refine-backlog-item, feature-workflow, sprint-review |
-| `solution-architect` (Opus) | design, plans, ADRs | design-feature-plan, write-adr, evaluate-dependency |
-| `ux-designer` (Opus; Sonnet for `UX re-check:`) | UX specs in `docs/ux/`; read-only UX review | design-user-flow, create-wireframe, define-design-system, ux-review, craft-visual-design |
-| `backend-dev` (Sonnet) | Domain, Application, Infrastructure, Api, `compose.yaml`, `docker/**` | add-domain-model, add-persistence, add-use-case, add-api-endpoint |
-| `ai-agent-engineer` (Sonnet) | `src/Agents/**`, prompts, tools, workflow, LLM provider | add-maf-agent, add-agent-tool, write-agent-prompt, configure-llm-provider, add-workflow-checkpoint, author-maf-skill |
-| `frontend-dev` (Sonnet) | `src/web/**` | add-angular-feature, build-ui-component, add-signal-store, consume-agent-stream |
-| `test-engineer` (Sonnet) | tests | write-backend-tests, write-frontend-tests, create-test-data-builders, test-agents-with-fake-llm |
-| `code-reviewer` (Opus; Sonnet for `Re-check:`) | read-only review | review-checklist, security-review, definition-of-done |
-| `docs-sync` (Haiku) | navigation docs | update-codebase-tour, update-adr-index |
+| `lead` (Sonnet) | user contact, backlog, gates, briefs, trivial edits | refine-backlog-item, feature-workflow, sprint-review |
+| `architect` (Opus, medium) | plans with UX, ADRs, packages, `docs/ux/`, previews | design-feature-plan, write-adr, evaluate-dependency, design-user-flow, create-wireframe, define-design-system, craft-visual-design |
+| `developer` (Sonnet) | `src/**`, `tests/**`, `compose.yaml`, `docker/**`, nav docs | add-domain-model, add-persistence, add-use-case, add-api-endpoint, add-maf-agent, add-agent-tool, write-agent-prompt, configure-llm-provider, add-workflow-checkpoint, author-maf-skill, write-backend-tests, create-test-data-builders, test-agents-with-fake-llm, add-angular-feature, build-ui-component, add-signal-store, consume-agent-stream, write-frontend-tests, update-codebase-tour |
+| `reviewer` (Opus, medium; Sonnet for one-layer `Review:`, `Re-check:`) | read-only review, security, DoD, coverage gaps, UX | review-checklist, security-review, ux-review |
 | `devex-engineer` (Sonnet) | `.claude/**`, Claude-workflow parts of CLAUDE.md | build-hook, author-agent-workflow, trim-context |
 
-Ask for Opus per call for hard workflow or checkpoint design. New skill: `.claude/skills/<name>/` with `context: fork` + `agent: <owner>`; add it
-to the owner's `skills:` and this table.
+Skills load on demand from each agent's `## Skills` table, never preloaded. New skill:
+`author-agent-workflow`. Main session: Sonnet; the lead advises `/clear` after each
+backlog item. Plan ≤15 KB, one revision after gate 1.
 
 ## Automatic checks (hooks)
 
-- After each edit the file is formatted (`dotnet format whitespace`, Prettier).
-- Secrets (`.env`, keys, `*.local.json`) cannot be edited by Claude.
-- The ux-designer's Bash is limited by a hook to the one preview screenshot command.
-- No automatic turn-end checks: dev and test agents run build, lint and tests themselves and report
-  them under `Checks:`; the scrum-master verifies those reports before review.
+- Each edit is formatted (`dotnet format whitespace`, Prettier); secrets (`.env`, keys,
+  `*.local.json`) cannot be edited by Claude.
+- The architect's Bash is limited by a hook to the one preview screenshot command.
+- No automatic turn-end checks: devs run build, lint and tests and report them under `Checks:`;
+  the lead verifies those reports before review.
 
 ## Reporting
 
-Subagents reply in at most 250 words (400 for `Review:`, `UX review:`), no filler:
+Subagents reply in at most 250 words (400 for `Review:`), no filler:
 `Outcome: DONE|BLOCKED|APPROVE|CHANGES - <line>`, then `Files:`, `Checks:`, `Open issues:`. The
-scrum-master sends a report in another format back once.
+lead sends a report in another format back once.
 
 ## Compact instructions
 

@@ -1,15 +1,9 @@
 ---
 name: design-feature-plan
-description: Solution-architect skill that produces the ReqMapper implementation plan for a backlog item - design per project, contracts, flow, tests, ordered work breakdown with an owner per step, risks, ADRs.
-context: fork
-agent: solution-architect
+description: Use when writing or revising the implementation plan for a backlog item (design, contracts, UX, tests, work breakdown, ADRs).
 ---
 
 # Design a feature plan
-
-## Task
-
-$ARGUMENTS
 
 ## Steps
 
@@ -47,29 +41,31 @@ Patterns used and why (e.g. Strategy for skill matching because ...).
 ## 4. Flow
 Numbered call sequence (or a Mermaid sequence diagram) for the main scenario and one failure.
 
-## 5. Tests
+## 5. UX (UI work only; or link docs/ux/<feature>.md)
+Flow and screen map (design-user-flow), ASCII wireframe per screen (create-wireframe), empty/
+loading/error/populated states, keyboard and focus order, WCAG 2.2 AA notes, UX copy, new tokens
+(define-design-system).
+
+## 6. Tests
 Behaviours to cover per test project, including edge cases.
 
-## 6. Work breakdown (ordered; each small enough to review alone)
-0. [ux-designer · design-user-flow/create-wireframe] docs/ux/<feature>.md  before Gate 1 (UI work only)
-1. [backend-dev · add-domain-model] ...
-2. [backend-dev · add-persistence] ...
-3. [ai-agent-engineer · add-agent-tool] ...
-4. [frontend-dev · add-angular-feature] ...  (parallel with 3: depends on contract §3 and the UX spec)
-5. [test-engineer · write-backend-tests] ...
+## 7. Work breakdown (ordered; grouped per owner, one brief each; each step ships its tests)
+1. [developer · add-domain-model] ...
+2. [developer · add-persistence] ...
+3. [developer · add-agent-tool] ...
+4. [developer · add-angular-feature] ...  (parallel with 1-3: depends on contract §3 and §5)
 
-## 7. Risks and open questions
+## 8. Risks and open questions
 
-## 8. ADRs written
+## 9. ADRs written
 - docs/adr/NNNN-....md (Proposed)
 ```
 
 ## Quality bar
 
 - Every acceptance criterion maps to at least one work item and one test.
-- Every step names exactly one owner agent and the skill it should use.
-- A feature with UI has a `ux-designer` step, and §3 lists the fields the screens need; gaps
-  found by ux-designer go back into §3.
+- Every step names the owner `developer` and the skill it should load. Keep the plan ≤15 KB.
+- A feature with UI has §5, and §3 lists every field the screens show.
 - No new project, package or cross-layer reference without an ADR.
 - No speculative abstractions: each interface has a reason (a port, a test seam, or more than
   one implementation now).

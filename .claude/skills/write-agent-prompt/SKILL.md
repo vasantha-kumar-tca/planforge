@@ -1,15 +1,9 @@
 ---
 name: write-agent-prompt
-description: Write or change a ReqMapper agent prompt - embedded markdown with role, inputs, tools, output schema, rules; safe handling of the untrusted document; tests that pin assembly.
-context: fork
-agent: ai-agent-engineer
+description: Use when writing or changing an embedded agent prompt (role, inputs, tools, output schema, untrusted document, tests).
 ---
 
 # Write an agent prompt
-
-## Task
-
-$ARGUMENTS
 
 Location: `src/Agents/ReqMapper.Agents/Prompts/<AgentName>.md` (embedded resource).
 

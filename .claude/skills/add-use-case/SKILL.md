@@ -1,15 +1,9 @@
 ---
 name: add-use-case
-description: Backend-dev recipe for a ReqMapper.Application use case - request record, response DTO, validator, handler returning Result, ports, mapping, DI registration, unit tests.
-context: fork
-agent: backend-dev
+description: Use when adding a ReqMapper.Application use case (request, response, validator, handler returning Result, ports, DI, unit tests).
 ---
 
 # Add a use case
-
-## Task
-
-$ARGUMENTS
 
 Layout (ADR 0038), e.g. feature `ResourcePool`, flat per category:
 

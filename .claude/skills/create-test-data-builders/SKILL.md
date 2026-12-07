@@ -1,15 +1,9 @@
 ---
 name: create-test-data-builders
-description: Test-engineer recipe for test data - C# builders and object mothers for domain, DTO and agent contracts, multi-skilled team fixtures, sample documents, TypeScript factories for specs.
-context: fork
-agent: test-engineer
+description: Use when adding C# test builders, object mothers, team fixtures or sample requirements documents.
 ---
 
 # Create test data builders
-
-## Task
-
-$ARGUMENTS
 
 ## C#: `tests/<Project>/TestData/`
 
@@ -39,18 +33,6 @@ internal sealed class TeamMemberBuilder
 
 Short markdown requirement documents for the showcase scenarios (mandated Go backend;
 unspecified stack; a requirement no one in the pool can do). Keep each under one page.
-
-## TypeScript: `src/web/src/app/features/<feature>/testing/`
-
-Factory functions with partial overrides:
-
-```ts
-export function aMember(overrides: Partial<TeamMember> = {}): TeamMember {
-  return { id: 'm-1', name: 'Asha Rao', weeklyHours: 40, skills: [...], ...overrides };
-}
-```
-
-Excluded from the production build by living only in spec imports.
 
 ## Rules
 

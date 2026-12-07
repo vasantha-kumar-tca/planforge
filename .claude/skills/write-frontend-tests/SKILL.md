@@ -1,19 +1,13 @@
 ---
 name: write-frontend-tests
-description: Test-engineer skill for Angular Vitest tests - find untested behaviour, write DOM-level component, store, HttpTestingController service specs and accessibility assertions. Specs only.
-context: fork
-agent: test-engineer
+description: Use when writing Vitest specs beyond a trivial case or running the browser layout audit.
 ---
 
 # Write frontend tests
 
-## Task
-
-$ARGUMENTS
-
 Run from `src/web`: `npm run test:ci`. Specs live next to the file under test.
 
-Layout audit (ADR 0036) when the brief asks: serve the app (`npm start`, bounded, stop it after), then
+Layout audit (ADR 0036) when the brief asks or visual files changed: serve the app (`npm start`, bounded, stop it after), then
 `node .claude/tools/preview-shots/audit-app.mjs [url] [--routes /projects,/skills]` (first
 `npm ci --prefix .claude/tools/preview-shots`). Exit 1 lists failed checks C1-C12; report them under `Checks:`.
 
@@ -42,14 +36,26 @@ it('flags a member above 100% utilisation as overloaded', async () => {
 });
 ```
 
-## 3. Rules
+## 3. Test data: `src/web/src/app/features/<feature>/testing/`
+
+Factory functions with partial overrides:
+
+```ts
+export function aMember(overrides: Partial<TeamMember> = {}): TeamMember {
+  return { id: 'm-1', name: 'Asha Rao', weeklyHours: 40, skills: [...], ...overrides };
+}
+```
+
+Excluded from the production build by living only in spec imports.
+
+## 4. Rules
 
 - Test what the user sees and does; never private members or internal signals.
 - Test data through small factory functions (`aMember({...})`) in a `testing/` folder of the
-  feature (see `create-test-data-builders`).
+  feature (§3).
 - No real HTTP, no arbitrary timeouts; use `fixture.whenStable()`.
 - Include at least one accessibility assertion per interactive component (role, label, or
   `aria-*` state).
-- Change specs and test helpers only; report production bugs instead of fixing them.
+- A spec that shows a production bug: fix the code, never weaken the spec.
 
-Report: specs added, gaps not covered, bugs found, results.
+Report under `Checks:`: spec results and the layout audit result when run.

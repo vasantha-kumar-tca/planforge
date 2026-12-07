@@ -1,6 +1,7 @@
 # 0025. Agents report their own checks; no workflow gate hooks
 
-- **Status**: Accepted
+- **Status**: Accepted; superseded in part by [ADR 0041](0041-lean-agent-team-and-on-demand-skills.md) (the scrum-master's duties
+  here now belong to the `lead`)
 - **Date**: 2026-11-28
 - **Supersedes in part**: [ADR 0022](0022-token-budget-workflow-for-the-agent-team.md). Parts 1
   (progress record and session digest), 2 (review gate) and 3 (SubagentStop checks) are replaced.
@@ -50,7 +51,7 @@ We remove the workflow gate hooks and keep only the two hooks that protect files
   are green. It passes `model: "sonnet"` and `effort: "low"` on every `Re-check:` call itself, and
   it applies the two-re-check cap. See
   [`feature-workflow` §5](../../.claude/skills/feature-workflow/SKILL.md) and
-  [`scrum-master`](../../.claude/agents/scrum-master.md).
+  [`lead`](../../.claude/agents/lead.md).
 - Session continuity after a usage-limit stop comes from `/clear` or a new session plus the
   working tree and git status, not from a progress digest.
 

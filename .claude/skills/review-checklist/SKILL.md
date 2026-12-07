@@ -1,15 +1,9 @@
 ---
 name: review-checklist
-description: Code-reviewer checklist and verdict format - correctness, architecture boundaries, SOLID, repository rules, tests, readability, docs - for a completed feature branch. Read-only.
-context: fork
-agent: code-reviewer
+description: "Use when running a Review: (correctness, boundaries, rules, test-coverage gaps, readability, docs, definition of done, verdict)."
 ---
 
 # Review checklist
-
-## Task
-
-$ARGUMENTS
 
 ## Gather
 
@@ -27,16 +21,19 @@ file in full and the code it calls. Read the backlog item and plan if they were 
 3. **Design**: SOLID; small cohesive classes and methods; no God classes, helpers, managers or
    service locators; patterns used for a reason and named; no speculative abstractions; no
    duplication.
-4. **Rules**: `csharp.md`, `angular.md`, `agent-framework.md`, `testing.md`, `no-shortcuts.md`.
+4. **Rules**: `csharp.md`, `angular.md`, `agents-*.md`, `app-layers.md`, `testing.md`, `no-shortcuts.md`.
    Any suppression, `any`, `!`, skipped test, magic value, debug output or commented-out code
    is a finding. `IgnoreQueryFilters` anywhere except `Persistence/Migrations/` and
    `IngestionRecoveryQueries.cs` and `PlanningRecoveryQueries.cs` is a must-fix: owner filters stay on (ADR 0012, ADR 0026).
-5. **Tests**: every new behaviour and edge case covered; names read as specifications; mocks
-   only at ports; no real LLM, network or clock.
+5. **Tests and coverage gaps**: list the behaviours that must hold (success paths, every
+   validation and business failure, boundaries such as exactly at capacity, zero, empty pool,
+   duplicate skills; for agent tools the invariants that prevent over-allocation) and compare with
+   the tests. Each missing behaviour is a finding for the dev. Names read as specifications;
+   mocks only at ports; no real LLM, network or clock.
 6. **Readability and docs**: domain names; a newcomer can follow the main flow; codebase tour,
    architecture doc and ADRs updated where needed.
 
-Then run `dotnet build ReqMapper.slnx` / `dotnet test --solution ReqMapper.slnx` and/or the
+Then run [the definition of done](reference/definition-of-done.md), and `dotnet build ReqMapper.slnx` / `dotnet test --solution ReqMapper.slnx` and/or the
 frontend checks for the changed side, and include the results.
 
 ## Output
@@ -56,7 +53,8 @@ Should fix
 Consider
 ...
 
-Security: <summary from security-review>
+Security: <summary from security-review, or not applicable>
+UX: <ux-review verdict when visual files changed, else not applicable>
 Definition of done: <each item pass/fail>
 ```
 

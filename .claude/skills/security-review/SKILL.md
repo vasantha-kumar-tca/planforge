@@ -1,15 +1,9 @@
 ---
 name: security-review
-description: Code-reviewer ReqMapper security review - secrets, input validation, prompt injection from uploaded documents, LLM output and tool-argument validation, upload/.pptx safety, data exposure. Read-only.
-context: fork
-agent: code-reviewer
+description: Use when a change touches secrets, input, uploads, prompts, LLM output or tool arguments, or data exposure.
 ---
 
 # Security review
-
-## Task
-
-$ARGUMENTS
 
 Review the changed code for each area. Report findings in the review's must-fix / should-fix
 lists with file, line and an exploit or failure scenario.

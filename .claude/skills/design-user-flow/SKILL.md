@@ -1,15 +1,9 @@
 ---
 name: design-user-flow
-description: UX-designer skill that starts a feature UX spec in docs/ux/<feature>.md - user role, jobs, journey and screen map (Mermaid), checkpoints, error paths. Use first for any UI feature.
-context: fork
-agent: ux-designer
+description: Use when a feature has UI and its docs/ux spec needs the user role, journey, screen map and error paths.
 ---
 
 # Design a user flow
-
-## Task
-
-$ARGUMENTS
 
 ## Steps
 

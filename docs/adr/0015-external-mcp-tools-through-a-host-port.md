@@ -14,7 +14,7 @@ official MCP C# SDK: `McpClient.ListToolsAsync()` returns `McpClientTool`s, whic
 `AIFunction`s ([MAF MCP tools](https://learn.microsoft.com/agent-framework/agents/tools/local-mcp-tools)).
 But an MCP server is a third party: its results can contain instructions, it can be slow or
 down, and every argument an agent sends leaves the machine. The library must stay
-host-independent and may not reference the MCP SDK ([agent-framework rules](../../.claude/rules/agent-framework.md)).
+host-independent and may not reference the MCP SDK ([agents-library rules](../../.claude/rules/agents-library.md)).
 The Requirements Analyst must stay tool-less (NFR-4).
 
 ## Decision

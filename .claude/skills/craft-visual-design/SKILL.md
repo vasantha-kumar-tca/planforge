@@ -1,17 +1,11 @@
 ---
 name: craft-visual-design
-description: Craft and verify visual design for HTML previews and visual directions (tokens, hierarchy, restraint, quality bar, screenshots). Use for any layout or visual work.
-context: fork
-agent: ux-designer
+description: Use when making or checking an HTML preview or visual direction (tokens, hierarchy, restraint, quality bar, screenshots).
 ---
 
 Adapted from https://github.com/anthropics/skills@e4bb5d960d87126ff3b3a8af1a104b7db67560ba (skills/frontend-design/SKILL.md), Apache-2.0. Changed by ReqMapper: trimmed and restated for an enterprise Angular tool.
 
 # Craft visual design
-
-## Task
-
-$ARGUMENTS
 
 ## Steps
 

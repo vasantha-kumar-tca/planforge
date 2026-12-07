@@ -1,15 +1,9 @@
 ---
 name: configure-llm-provider
-description: Host LLM setup in Infrastructure - OpenAI-compatible endpoints, named model profiles, per-agent fallback keyed IChatClient, checked-in config, startup probe. No provider-named code.
-context: fork
-agent: ai-agent-engineer
+description: Use when changing host LLM setup (OpenAI-compatible endpoints, model profiles, per-agent fallback IChatClient, startup probe).
 ---
 
 # Configure LLM endpoints and per-agent clients
-
-## Task
-
-$ARGUMENTS
 
 Location: `src/App/ReqMapper.Infrastructure/Ai/`. ADRs: 0003 (`IChatClient` is the only way to a
 model), 0010 (OpenAI-compatible endpoints, model per agent), 0015 (external-tool checks), 0030

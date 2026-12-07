@@ -1,6 +1,6 @@
-// Pure decision for the ux-designer's Bash guard: which command may run. No I/O, so it is unit-testable.
+// Pure decision for the architect's Bash guard: which command may run. No I/O, so it is unit-testable.
 
-/** The only command the ux-designer may run: render one preview HTML file to screenshots. */
+/** The only command the architect may run: render one preview HTML file to screenshots. */
 export const allowedCommandPattern =
   /^node \.claude\/tools\/preview-shots\/shoot\.mjs docs\/ux\/visual-directions\/[a-z0-9][a-z0-9-]*\.html$/;
 

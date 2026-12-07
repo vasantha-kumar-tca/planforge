@@ -1,15 +1,9 @@
 ---
 name: add-workflow-checkpoint
-description: Recipe for a step or human checkpoint in the ReqMapper planning workflow - MAF executors, verifiers, IPlanningCheckpointStore, RequestPort pause, failure/retry, PlanningUpdate events, tests.
-context: fork
-agent: ai-agent-engineer
+description: Use when adding a planning workflow step or human checkpoint (executors, verifiers, checkpoint store, retry, progress events, tests).
 ---
 
 # Add a workflow step or checkpoint
-
-## Task
-
-$ARGUMENTS
 
 Location: `src/Agents/ReqMapper.Agents/Workflow/`, executors in `Workflow/Executors/`. Contracts
 (message records, `PlanningUpdate`, facades, `IPlanningCheckpointStore`) in
@@ -46,23 +40,11 @@ Location: `src/Agents/ReqMapper.Agents/Workflow/`, executors in `Workflow/Execut
 - Validate human decisions like any input: a Mandated swap needs confirmation, a swapped
   technology is re-tagged by C#, an allocation change is re-run through `CapacityAllocator`.
 
-## Failure and retry ([plan §4.5](../../../docs/plans/agentic-architecture.md#45-failure-and-retry))
+## Failure, retry and progress events
 
-- Every expected failure (failed chunks after retry pass, invalid answer or task cycle after
-  repair) is a message to `RunFailure` carrying the failed step's input. It keeps it as
-  checkpointed state, yields `RunFailed`, waits on an internal `RequestPort<RetryOffer,
-  RetryAccepted>`.
-- `RetryFailedRunAsync` restores the latest checkpoint and answers the `RetryOffer`; `RunFailure`
-  re-sends the input with a fresh repair budget (map step: only the failed chunk positions).
-- After an unexpected exception there is no offer: re-run the latest checkpoint.
-- A process restart resumes Running runs (`ResumeAfterInterruptionAsync`), never Failed ones.
-
-## Progress events
-
-Each executor emits `PlanningProgressEvent` (custom `WorkflowEvent`) on entry and exit, mapped to
-`StageProgressed`. A step warning (e.g. failed external tool call) is `PlanningWarningEvent`,
-mapped to `StepWarning`. The host streams updates over SSE. Start an OpenTelemetry activity per
-step with agent name and stage.
+Expected failures go to `RunFailure` and wait on a `RetryOffer` port; progress and warnings are
+`PlanningProgressEvent`/`PlanningWarningEvent` mapped to `PlanningUpdate`. Rules:
+[reference/failure-and-progress.md](reference/failure-and-progress.md).
 
 ## Tests
 

@@ -1,15 +1,4 @@
----
-name: definition-of-done
-description: The ReqMapper definition-of-done checklist. Run before reporting a feature or significant change complete, and in code review. Each item passes or is reported to the user.
-context: fork
-agent: code-reviewer
----
-
 # Definition of done
-
-## Task
-
-$ARGUMENTS
 
 Check each item and report pass/fail with evidence (command output, file link).
 
@@ -46,8 +35,8 @@ Check each item and report pass/fail with evidence (command output, file link).
 - [ ] ADRs written for significant decisions and listed in `docs/adr/README.md`.
 - [ ] Public API in `src/Agents/**` has XML docs; package README updated if registration changed.
 - [ ] The feature can be demonstrated: sample data or a sample document exists if needed.
-- [ ] UI features match their UX spec in `docs/ux/` and `ux-review` approved (the
-      verdict comes in your brief; if it is missing, report this item as not verified).
+- [ ] UI features match their UX spec in `docs/ux/`; your `ux-review` pass has no must-fix
+      finding.
 
 ## Git
 

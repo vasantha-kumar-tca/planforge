@@ -1,15 +1,9 @@
 ---
 name: build-hook
-description: Build or change a Claude Code hook for ReqMapper under .claude/hooks (Node ESM, no LLM) with tests and a settings.json entry. Use for new hooks, hook refactors and hook fixes.
-context: fork
-agent: devex-engineer
+description: Use when building, refactoring or fixing a Claude Code hook under .claude/hooks (Node ESM, no LLM, tests, settings entry).
 ---
 
 # Build a hook
-
-## Task
-
-$ARGUMENTS
 
 ## Steps
 

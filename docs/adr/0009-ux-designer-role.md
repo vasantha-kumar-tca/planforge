@@ -1,6 +1,7 @@
 # 0009. A UX designer agent designs screens before they are built
 
-- **Status**: Proposed
+- **Status**: Superseded in part by [ADR 0041](0041-lean-agent-team-and-on-demand-skills.md) (the separate `ux-designer` agent is
+  replaced by `architect`; a UX design before UI work is built still stands)
 - **Date**: 2026-11-27
 
 ## Context
@@ -15,7 +16,7 @@ and checked before a feature is done, with Markdown deliverables and no HTML moc
 
 ## Decision
 
-- We add a `ux-designer` subagent ([agent file](../../.claude/agents/ux-designer.md), Opus). It
+- We add a `ux-designer` subagent ([agent file](../../.claude/agents/architect.md), Opus). It
   writes only under `docs/ux/`: one spec per feature (`docs/ux/<feature>.md`) and the
   design-system spec (`docs/ux/design-system.md`). Specs use Markdown, ASCII wireframes and
   Mermaid flows.

@@ -245,7 +245,7 @@ Read the domain first, then the library facade, then the request path.
 How the Claude agent team is run. Start with the agents and rules, then the few hooks that remain.
 
 - [Agent files](../.claude/agents/): one file per agent, with its model, tools and what it owns.
-- [Skills](../.claude/skills/): the step-by-step recipes each agent preloads.
+- [Skills](../.claude/skills/): the step-by-step recipes; each agent loads one on demand from the skill table in its file.
 - [Rules](../.claude/rules/): the coding and documentation standards, loaded for the files they cover.
 - [settings.json](../.claude/settings.json): which hooks run on which Claude Code events.
 - [guard-protected-files.mjs](../.claude/hooks/guard-protected-files.mjs): blocks edits to secrets, generated output and lock files.
@@ -253,7 +253,8 @@ How the Claude agent team is run. Start with the agents and rules, then the few 
 - [lib.mjs](../.claude/hooks/lib.mjs): shared helpers that read hook input and map paths to the repository.
 - [lib tests](../.claude/hooks/tests/lib.test.mjs): cover the shared hook helpers.
 - [workspace budget tests](../.claude/hooks/tests/workspace-budget.test.mjs): check the size of the agent, skill and rule files.
-- Checks: each dev and test agent runs the build, lint and tests itself and reports them under `Checks:`. There is no turn-end gate; the scrum-master verifies those reports before review.
+- Checks: each dev agent runs the build, lint and tests itself and reports them under `Checks:`. There is no turn-end gate; the lead verifies those reports before review.
 - [ADR 0022](adr/0022-token-budget-workflow-for-the-agent-team.md): why the agent team budgets its context and uses the devex-engineer; its hook parts are superseded.
 - [ADR 0025](adr/0025-agents-report-their-own-checks-instead-of-gate-hooks.md): why agents run and report their own checks, with no gate hooks.
+- [ADR 0041](adr/0041-lean-agent-team-and-on-demand-skills.md): why the team is five agents that load skills on demand, and how work is sized.
 - [Credit optimisation plan](plans/credit-optimisation.md): the historical plan behind ADR 0022, partly superseded by ADR 0025.

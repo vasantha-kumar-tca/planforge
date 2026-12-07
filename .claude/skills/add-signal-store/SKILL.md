@@ -1,15 +1,9 @@
 ---
 name: add-signal-store
-description: Frontend-dev recipe for a ReqMapper feature store on signals - private state, read-only signals, computed selectors, API-service methods, loading/error state, Vitest specs.
-context: fork
-agent: frontend-dev
+description: Use when adding or changing an Angular feature store on signals (state, read-only signals, computed, API calls, loading/error, specs).
 ---
 
 # Add a signal store
-
-## Task
-
-$ARGUMENTS
 
 Location: `features/<feature>/data-access/<feature>.store.ts`.
 

@@ -1,31 +1,18 @@
 ---
 name: add-maf-agent
-description: Recipe for an agent in the ReqMapper agents library (src/Agents) with Microsoft Agent Framework - contracts, prompt, tools, registration, workflow wiring, fake-IChatClient tests.
-context: fork
-agent: ai-agent-engineer
+description: Use when adding an agent to src/Agents with Microsoft Agent Framework (contracts, prompt, tools, registration, workflow wiring, tests).
 ---
 
 # Add an agent to the agents library
-
-## Task
-
-$ARGUMENTS
 
 Example: `ResourceMatcher`. Replace names. Check current MAF docs for any API you are unsure of.
 
 ## 1. Contracts: `ReqMapper.Agents.Abstractions`
 
-- Add the name to `AgentNames` and `AgentDescriptor(Name, RequiresToolCalling,
-  AcceptsExternalTools)` to `AgentCatalog.All`. `AcceptsExternalTools` stays false unless an ADR
-  says otherwise (ADR 0015).
-- Only records a facade, port, `PlanningUpdate` or `PlanProposal` exposes (directly or nested) go
-  here: public immutable records with XML docs, library contract types only, never host types.
-- The agent's LLM-shaped output is **internal**, in `ReqMapper.Agents/Agents/ResourceMatcher/`
-  (e.g. `AllocationCommentary`), registered in the internal source-generated
-  `JsonSerializerContext` so it serialises into checkpoints. Agents with external tools get
-  member IDs, never display names.
-- Host data needs a **port** interface (e.g. `IResourcePoolSource`) with minimum members,
-  documented; note in the package README that hosts must implement it.
+Name in `AgentNames`, descriptor in `AgentCatalog.All` (`AcceptsExternalTools` false unless an
+ADR says so); only facade/port-exposed records here; LLM-shaped output stays internal and in the
+`JsonSerializerContext`; host data through a documented port. Detail:
+[reference/contracts-and-agent.md](reference/contracts-and-agent.md).
 
 ## 2. Deterministic logic and tools
 
@@ -46,15 +33,10 @@ Example: `ResourceMatcher`. Replace names. Check current MAF docs for any API yo
 
 ## 4. The agent: `ReqMapper.Agents/Agents/ResourceMatcher/`
 
-- `ResourceMatcherAgent.cs` (`internal sealed`) builds the MAF agent from the keyed `IChatClient`,
-  prompt and tools, `ChatClientAgentOptions.Id` = the `AgentNames` constant (stable IDs keep
-  checkpoints resumable). Run through `Agents/AgentStepRunner`: structured output typed as
-  `AllocationCommentary`, schema validation, one repair attempt, progress and an OpenTelemetry
-  activity named after the agent. Still invalid after repair goes to `RunFailure`; the run can be
-  retried (`add-workflow-checkpoint`).
-- C# decides (ADR 0014): a verifier executor after the agent (`AllocationCommentaryVerifier`)
-  re-checks every invariant and drops or rejects what breaks them. The agent never changes a
-  number, tag or assignment.
+`internal sealed` agent from the keyed `IChatClient`, prompt and tools, `Id` = the `AgentNames`
+constant, run through `AgentStepRunner` (structured output, one repair, then `RunFailure`). A C#
+verifier executor re-checks every invariant (ADR 0014); the agent never changes a number, tag or
+assignment. Detail: [reference/contracts-and-agent.md](reference/contracts-and-agent.md).
 
 ## 5. Registration and workflow
 
@@ -68,6 +50,6 @@ prompt assembly, tool invocation, failure handling. No real LLM.
 
 ## 7. Host side and verify
 
-A new port needs an adapter in `src/App/ReqMapper.Infrastructure/Agents/` (ask `backend-dev` or
-do it if you own the step). `dotnet build ReqMapper.slnx` and `dotnet test --solution
+A new port needs an adapter in `src/App/ReqMapper.Infrastructure/Agents/` (you own it:
+add it in the same brief). `dotnet build ReqMapper.slnx` and `dotnet test --solution
 ReqMapper.slnx` green; update the package README if registration or ports changed.

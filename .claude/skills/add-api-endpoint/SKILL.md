@@ -1,15 +1,9 @@
 ---
 name: add-api-endpoint
-description: Recipe for a ReqMapper HTTP endpoint end to end - Application use case and DTOs, Infrastructure persistence if needed, minimal API endpoint, ProblemDetails mapping, unit and integration tests.
-context: fork
-agent: backend-dev
+description: Use when adding a minimal API endpoint end to end (use case, DTOs, persistence if needed, ProblemDetails mapping, tests).
 ---
 
 # Add an API endpoint
-
-## Task
-
-$ARGUMENTS
 
 Example used below: `GET /api/resources/{id}` in feature `ResourcePool`. Replace names.
 
@@ -45,26 +39,10 @@ response and mappings in `Models/ResourcePool/`.
 
 `src/App/ReqMapper.Api/Endpoints/ResourcePool/ResourcePoolEndpoints.cs`
 
-```csharp
-internal static class ResourcePoolEndpoints
-{
-    public static IEndpointRouteBuilder MapResourcePoolEndpoints(this IEndpointRouteBuilder app)
-    {
-        RouteGroupBuilder group = app.MapGroup("/api/resources").WithTags("Resource pool");
+One `internal static class <Feature>Endpoints` with `Map<Feature>Endpoints(this IEndpointRouteBuilder)`:
+a `MapGroup("/api/...")` with tags, one named route per handler method, each returning
+`result.ToProblem()`. Example: [reference/endpoint-example.md](reference/endpoint-example.md).
 
-        group.MapGet("/{id:guid}", GetResourceAsync).WithName("GetResource");
-
-        return app;
-    }
-
-    private static async Task<Results<Ok<ResourceResponse>, ProblemHttpResult>> GetResourceAsync(
-        Guid id, GetResourceHandler handler, CancellationToken cancellationToken)
-    {
-        Result<ResourceResponse> result = await handler.HandleAsync(new GetResourceQuery(id), cancellationToken);
-        return result.ToProblem();   // Http/ResultHttpMapping: ErrorType -> status, ProblemDetails
-    }
-}
-```
 
 - Typed results (`Results<...>`) so OpenAPI shows every status code.
 - No logic beyond binding, calling the handler, and mapping the result.

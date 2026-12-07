@@ -1,15 +1,9 @@
 ---
 name: evaluate-dependency
-description: Solution-architect skill to evaluate a NuGet or npm package before adoption - need, licence, maintenance, compatibility, footprint, fit for the agents library. Required for every new dependency.
-context: fork
-agent: solution-architect
+description: Use when a NuGet or npm package is proposed (need, licence, maintenance, compatibility, footprint, library fit).
 ---
 
 # Evaluate a dependency
-
-## Task
-
-$ARGUMENTS
 
 ## Questions to answer, with evidence (links)
 

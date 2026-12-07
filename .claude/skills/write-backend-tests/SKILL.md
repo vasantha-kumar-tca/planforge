@@ -1,15 +1,9 @@
 ---
 name: write-backend-tests
-description: Test-engineer skill for .NET tests - find untested behaviour from acceptance criteria and code, then write xUnit v3 unit, integration and architecture tests (Shouldly, NSubstitute). Tests only.
-context: fork
-agent: test-engineer
+description: Use when writing .NET tests beyond a trivial case (find untested behaviour; xUnit v3 unit, integration, architecture tests).
 ---
 
 # Write backend tests
-
-## Task
-
-$ARGUMENTS
 
 ## 1. Find the gaps
 
@@ -61,28 +55,16 @@ public sealed class AddTeamMemberHandlerTests
 
 ## 4. Tests that need PostgreSQL
 
-Start the server first: `docker compose up -d --wait`. Only two places need it:
-`ReqMapper.Infrastructure.Tests` (its database classes) and `ReqMapper.Api.IntegrationTests`
-(every class, because host start runs `DatabaseInitializer`). Domain, Application,
-Agents.Abstractions, Agents and Architecture tests, and every other Infrastructure test, are unit
-tests and never connect.
-
-Use `tests/ReqMapper.Testing.Database` (`TestPostgresServer`, `TestDatabase`):
-
-- One throwaway, empty database per test class (`reqmapper_test_<random>`), created at the start
-  and dropped at the end. Infrastructure fixtures call `MigrateAsync` once per class; in Api
-  tests the app's own `DatabaseInitializer` migrates, with `Persistence:ConnectionString` pointed
-  at the test database.
-- Each test creates its data under a fresh owner (`UserId`); no cleanup between tests.
-- A test of `DatabaseInitializer` creates its own `TestDatabase` per case.
-- Never `EnsureCreated` (tests must exercise the real migrations). Never skip, filter out or
-  weaken a database test; a stopped server must fail them all with the one clear message.
-- Server: `REQMAPPER_TEST_POSTGRES` when set, otherwise the dev compose server.
+Start the server first: `docker compose up -d --wait`. Only database classes in
+`ReqMapper.Infrastructure.Tests` and every `ReqMapper.Api.IntegrationTests` class connect. Rules
+(throwaway database per class, fresh owner per test, never `EnsureCreated`, never skip):
+[reference/postgres-tests.md](reference/postgres-tests.md).
 
 ## 5. Rules
 
-- Change tests and test helpers only. If a test exposes a production bug, leave it failing and
-  report it (test name, expected, actual) to the scrum-master.
+- A test that exposes a production bug: fix the code, never weaken the test. If the fix is out of
+  your brief's scope, leave the test failing and report it (test name, expected, actual) under
+  `Open issues:`.
 - No real network/LLM, no `Thread.Sleep`, no current time (use `FakeTimeProvider`), no shared
   mutable state.
 

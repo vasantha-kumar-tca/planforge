@@ -138,8 +138,9 @@ EF Core + PostgreSQL · Angular 22 (signals, standalone, zoneless) · xUnit v3 �
 
 Double-click `agent-board.cmd` to open the [Agent Board](tools/agent-board/README.md): watch the
 agent team (office, sprint board, group chat, standups, terminals, insights) and talk to the
-scrum-master from your browser.
+lead from your browser.
 
 This repository is set up for AI-assisted development with strict standards. See
 [CLAUDE.md](CLAUDE.md) for how Claude works here, and [ADR 0007](docs/adr/0007-claude-code-workspace.md)
+and [ADR 0041](docs/adr/0041-lean-agent-team-and-on-demand-skills.md)
 for why it is set up this way.

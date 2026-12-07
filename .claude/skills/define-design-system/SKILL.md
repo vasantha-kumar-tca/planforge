@@ -1,22 +1,16 @@
 ---
 name: define-design-system
-description: UX-designer skill that maintains docs/ux/design-system.md - tokens named after the CSS custom properties in src/web/src/styles.scss, and shared UI patterns. Specifies only; frontend-dev implements.
-context: fork
-agent: ux-designer
+description: Use when a design token or shared UI pattern is new or changes in docs/ux/design-system.md.
 ---
 
 # Define the design system
-
-## Task
-
-$ARGUMENTS
 
 ## Steps
 
 1. Read `docs/ux/design-system.md` (create it from the outline below if missing),
    `src/web/src/styles.scss` and `src/web/src/app/shared/`.
 2. Add or change only what the current feature needs. Keep one name per concept.
-3. Record which tokens and patterns are new or changed, so frontend-dev can implement them in
+3. Record which tokens and patterns are new or changed, so the developer can implement them in
    `src/styles.scss` and `shared/`. You never edit those files.
 
 ## Outline of `docs/ux/design-system.md`

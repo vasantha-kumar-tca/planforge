@@ -1,15 +1,9 @@
 ---
 name: build-ui-component
-description: Frontend-dev recipe for a presentational Angular component - signal inputs/outputs, OnPush, accessible markup, design tokens, display states, DOM-level Vitest spec. No services or HTTP.
-context: fork
-agent: frontend-dev
+description: Use when building a presentational Angular component (signal inputs/outputs, OnPush, accessible markup, tokens, DOM spec).
 ---
 
 # Build a UI component
-
-## Task
-
-$ARGUMENTS
 
 Generate: `npx ng generate component <features/x/components/name | shared/name>` from
 `src/web` (applies OnPush and SCSS).

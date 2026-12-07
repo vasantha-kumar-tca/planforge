@@ -383,7 +383,7 @@ The Api never calls agents: it queues planning jobs, and the planning worker sta
 the workflow through the `IRunPlanningJobHandler` inbound port (short on-demand calls go through facades, see above). **C# decides anything that must be correct**: hours, capacity, skill matching,
 tags, pool counts, risks, and the assignments themselves. The LLM proposes, explains and
 suggests, and C# checks every proposal before it is kept; some checks are also offered to
-agents as tools. See `.claude/rules/agent-framework.md`. Details: the
+agents as tools. See `.claude/rules/agents-workflow.md`. Details: the
 [agentic architecture plan](plans/agentic-architecture.md),
 [ADR 0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) and
 [ADR 0015](adr/0015-external-mcp-tools-through-a-host-port.md). A knowledge base of reference

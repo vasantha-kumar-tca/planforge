@@ -1,15 +1,9 @@
 ---
 name: add-agent-tool
-description: Recipe for a deterministic C# tool in the ReqMapper agents library - pure logic, thin AIFunction adapter, registration, exhaustive tests. Use whenever an agent needs something that must be correct.
-context: fork
-agent: ai-agent-engineer
+description: Use when an agent needs a deterministic C# tool (pure logic, thin AIFunction adapter, registration, exhaustive tests).
 ---
 
 # Add a deterministic agent tool
-
-## Task
-
-$ARGUMENTS
 
 The model proposes, C# computes and checks (ADR 0014). Logic lives in its area folder
 (`src/Agents/ReqMapper.Agents/Matching/`, `Allocation/`, `Tasks/`, `Risk/`); the thin

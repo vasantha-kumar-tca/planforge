@@ -1,110 +1,71 @@
 ---
 name: feature-workflow
-description: Scrum-master end-to-end delivery flow for a feature or any multi-file change - design, UX spec, approval, build, tests, review loop, docs, sprint review, commit proposal. Every step is delegated.
+description: "Use when work is more than a trivial edit: sizes it into a tier and runs briefs, gates and the review loop."
 ---
 
-# Feature workflow (scrum-master)
+# Feature workflow (lead)
 
-You orchestrate; specialists do every piece of work. You never write code, tests or docs.
-Every brief must stand alone (subagents do not see the conversation): goal, acceptance
-criteria, contracts, relevant files, prior results, the skill to use, what to report.
+Every brief stands alone (subagents do not see the conversation): goal, acceptance criteria,
+contracts, relevant files, prior results, the skill to load, what to report.
+
+**Fewer runs**: one brief per developer per feature, covering code + tests + nav docs. No
+separate test, docs or UX pass: UX is part of the architect's plan and UX review is part of the
+reviewer's `Review:`. Batch all findings into one send-back per developer.
 
 ## 1. Prepare
 
 - `git status`: the working tree must be clean; if not, ask the user how to proceed.
-- `git switch -c feat/<short-name>`.
-- Make sure a refined backlog item exists (`refine-backlog-item`), with acceptance criteria the
-  user agreed to.
+- `git switch -c <type>/<short-name>` (`.claude/rules/git.md`).
+- A refined backlog item with agreed acceptance criteria exists (`refine-backlog-item`).
 
-## 2. Design → `solution-architect`
+## 2. Size it
 
-- Brief: the backlog item, the blueprint section, constraints. Ask it to use
-  `design-feature-plan`, plus `evaluate-dependency` for any new package and `write-adr` for
-  significant decisions.
-- Check the plan: every acceptance criterion is covered; each work item names its owner.
-
-## 2b. UX design → `ux-designer` (features with UI only; skip for backend-only work)
-
-- Brief: the backlog item, the plan with its contracts, the blueprint module. Ask for
-  `design-user-flow`, then `create-wireframe`, plus `define-design-system` for new tokens or
-  patterns. Output: `docs/ux/<feature>.md`.
-- Contract gaps it reports go back to the solution-architect; update the plan, then the spec.
-
-## 2c. Gate 1 → user (all work)
-
-- **Show the user the plan summary** (design, contracts, work breakdown, ADRs, open
-  questions) and, for UI work, the UX spec (screen map, wireframes, states). Wait for approval.
-  No coding before approval.
-
-## 3. Build → dev subagents
-
-Follow the plan's work breakdown in order. Brief with plan section numbers ("do §4 step 2"), not
-pasted text. Plans stay <= 15 KB: to change one, ask the architect to "revise §N".
-
-| Work | Owner | Typical skills |
+| Tier | Test | Flow |
 |---|---|---|
-| Domain model | `backend-dev` | add-domain-model |
-| EF Core persistence | `backend-dev` | add-persistence |
-| Use cases | `backend-dev` | add-use-case |
-| HTTP endpoints | `backend-dev` | add-api-endpoint |
-| Agents, tools, prompts, workflow, LLM provider | `ai-agent-engineer` | add-maf-agent, add-agent-tool, write-agent-prompt, add-workflow-checkpoint, configure-llm-provider, author-maf-skill |
-| Angular (brief links the UX spec in `docs/ux/`) | `frontend-dev` | add-angular-feature, build-ui-component, add-signal-store, consume-agent-stream |
-| UX questions during the build | `ux-designer` | create-wireframe, define-design-system |
+| Workflow (`.claude/**`, CLAUDE.md workflow parts) | no product code | `devex-engineer` brief → `Review:` (sonnet; opus if cross-cutting) → ≤2 `Re-check:` → gate 2. |
+| Trivial | ≤2 files, no logic (typo, config value, doc line, one-line fix) | You edit it; no review. |
+| Small fix | no contract change, no new file a newcomer should find | One developer brief → `Re-check:`-style pass (sonnet, low) on the diff → gate 2. |
+| One-layer feature | one layer (backend or frontend), no contract change | Developer brief → `Review:` (sonnet) → ≤2 `Re-check:` → gate 2. |
+| Cross-layer or UI feature | backend + frontend, any UI flow/layout change, a contract (DTO, route, port) change, or a new package/project | §3 plan → gate 1 → §4 build → §5 review → gate 2. |
 
-Independent steps against an agreed contract (e.g. backend and frontend) may run in parallel.
-Dev agents fix their own red checks before returning; a report with red checks goes straight
-back. After each step: read the report and `git diff --stat` only. Do not re-read files the
-report covers. Resolve conflicts or assumptions with the architect or the user before continuing.
-No checkpoint or WIP commits: commit once, at the end, when the user says so.
+A one-layer change that alters a contract moves up a tier: the architect revises or writes the
+plan first. Unsure between tiers: pick the higher one.
 
-## 4. Test → `test-engineer`
+## 3. Plan → `architect` (cross-layer/UI)
 
-Run it after the last build step. Brief: the
-plan's test section, the acceptance criteria, the changed files, and for UI work the UX spec's
-acceptance checklist. Production bugs it reports go to the owning dev agent; then re-run it
-after that fix.
+- Brief: backlog item, blueprint section, constraints. Ask it to load `design-feature-plan`
+  (the plan includes the UX section for UI work), plus `evaluate-dependency` for a new package
+  and `write-adr` for significant decisions.
+- **Model**: a new plan or a cross-layer redesign runs on Opus (agent default). A revision that
+  only fixes review findings or makes a small scope change goes to the same agent with
+  `model: "sonnet"`.
+- Check: every acceptance criterion is covered; each step names `developer`. The plan must be
+  ≤15 KB (`wc -c`); if larger, send it back once to be trimmed.
+- **Gate 1**: show the user the plan summary (design, contracts, work breakdown, UX flow and
+  wireframes, ADRs, open questions). No coding before approval. Allow ONE revision round after
+  gate-1 feedback; beyond that the user decides.
 
-Small fix (no plan) whose dev agent shipped tests for it: skip test-engineer.
+## 4. Build → `developer`
 
-## 5. Review loop → `code-reviewer` (feature complete: all build steps done, none BLOCKED)
+- One brief per developer, covering all its plan steps ("do §7 steps 1-4"), by section number,
+  not pasted text. Backend and frontend briefs run in parallel once the contract (plan §3) is
+  agreed.
+- Read each report and `git diff --stat` only. Red `Checks:` go straight back. Assumptions or
+  conflicts go to the architect ("revise §N") or the user before continuing.
+- No checkpoint or WIP commits.
 
-No hook enforces these preconditions: check them yourself before each brief.
+## 5. Review → `reviewer`
 
-1. Brief starts `Review:` (full review, Opus), then: backlog item, plan, branch; ask for
-   `review-checklist`, `security-review`, `definition-of-done`. Only once the build is
-   complete, the last build is not BLOCKED, test-engineer ran after the last build (plan exists;
-   exempt only when every build step since the last `Review:` is devex-engineer's) and the
-   `Checks:` lines of the dev and test reports are green (verify them; no hook runs checks).
-   `Re-check:` needs a prior `Review:` on the branch.
-2. **Must fix**: send each to its owner. **Should fix**: fix unless there is a reason not to;
-   record skipped ones for the user.
-3. Brief starts `Re-check:` with a `Findings to re-check:` section listing the findings
-   (file:line). Pass `model: "sonnet"` and `effort: "low"` on every `Re-check:` Agent call (no
-   hook does it). It covers only those findings, one verdict each. No definition-of-done re-check. Repeat from step 2 until APPROVE.
-4. Cap: after 2 re-checks, or for a 2nd `Review:`, stop looping:
-   show the user the open findings and let them decide.
-5. **UI features**: also run `ux-designer` with a `UX review:` brief (spec, changed `src/web`
-   files), in parallel with `Review:`. Must-fix UX findings go to `frontend-dev`; then
-   `UX re-check:` with a `Findings to re-check:` section. Same cap. Spec changes it proposes go
-   to `ux-designer` afterwards.
+Follow [reference/review-loop.md](reference/review-loop.md): one `Review:`, at most 2
+`Re-check:`, then the user decides.
 
-## 6. Document → doc owners
+## 6. Close
 
-Each human doc is written once, in full, by its owner: ADRs and plans by `solution-architect`,
-UX specs by `ux-designer`, navigation docs by `docs-sync`. No "terse draft, then expand" step.
-Brief `docs-sync` with added/moved/removed files, new ADRs and new UX specs; it runs
-`update-codebase-tour` and `update-adr-index`.
-
-## 7. Close
-
-- Confirm checks are green (no blocking message), the reviewer approved (the last `Re-check:` or
-  `Review:` verdict is APPROVE), and, for UI work, the UX verdict is APPROVE.
-- **Gate 2: `sprint-review`** for the user: what was delivered, how to see it, review outcome,
-  skipped findings, follow-ups.
-- Propose a Conventional Commit message. Commit only when the user says so.
+- Checks green, last reviewer verdict APPROVE.
+- **Gate 2**: `sprint-review`. Propose a Conventional Commit message; commit only when the user
+  says so.
 
 ## Sessions
 
-- After a usage-limit stop, check `git status` and `git diff --stat`, then re-brief the interrupted step.
-- After a usage-limit stop and between features, advise the user to `/clear` or start a new
-  session rather than `--resume`/`--continue`.
+After a usage-limit stop: `git status`, `git diff --stat`, then re-brief the interrupted step.
+After each backlog item advise `/clear` or a new session, not `--resume`/`--continue`.

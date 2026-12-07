@@ -2,7 +2,8 @@
 
 - **Status**: Superseded in part by [ADR 0022](0022-token-budget-workflow-for-the-agent-team.md);
   Hooks section superseded in part by [ADR 0025](0025-agents-report-their-own-checks-instead-of-gate-hooks.md)
-  (the Stop hook is removed; the PreToolUse guard and PostToolUse formatter still stand)
+  (the Stop hook is removed; the PreToolUse guard and PostToolUse formatter still stand);
+  team and skills parts superseded in part by [ADR 0041](0041-lean-agent-team-and-on-demand-skills.md) (now five agents, skills loaded on demand)
 - **Date**: 2026-11-26
 
 ## Context

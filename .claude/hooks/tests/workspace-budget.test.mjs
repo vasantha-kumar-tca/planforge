@@ -1,4 +1,5 @@
-// Size and ownership budgets for always-loaded Claude context (plan: credit-optimisation C2-C6, AC6, AC10).
+// Size and ownership budgets for always-loaded Claude context (plan: credit-optimisation C2-C6, AC6, AC10;
+// ADR 0041: lean team, skills loaded on demand from each agent's skill table).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -81,10 +82,18 @@ const rules = fs
   .filter((file) => file.endsWith('.md'))
   .map((file) => {
     const text = read('.claude', 'rules', file);
-    return { file, size: bytes(text), scoped: /^---\n(?:[\s\S]*?\n)?paths:/.test(text) };
+    return { file, text, size: bytes(text), lines: text.split('\n').length, scoped: /^---\n(?:[\s\S]*?\n)?paths:/.test(text) };
   });
 
 const agentByName = (name) => agents.find((agent) => agent.data.name === name);
+const unquote = (value) => value.replace(/^(["'])(.*)\1$/, '$2');
+
+// Skill names in an agent body's "## Skills" table: rows like "| `name` | when |".
+function skillTable(body) {
+  const match = /(?:^|\n)## Skills\n([\s\S]*?)(?=\n## |$(?![\s\S]))/.exec(body);
+  if (!match) return [];
+  return [...match[1].matchAll(/^\| `([a-z0-9-]+)` \|/gm)].map((row) => row[1]);
+}
 const ruleSize = (file) => rules.find((rule) => rule.file === file).size;
 
 test('parseFrontmatter reads nested mappings under hooks', () => {
@@ -102,9 +111,16 @@ test('parseFrontmatter reads scalars and lists', () => {
   assert.equal(body, 'body');
 });
 
-test('C3: CLAUDE.md is at most 7 KB and has Reporting and Compact instructions', () => {
+test('skillTable reads skill names from the Skills section only', () => {
+  const body = '## Skills\n\nLoad a skill only when the task matches; never preload.\n\n| Skill | Load when |\n|---|---|\n| `a-b` | x |\n| `c` | y |\n\n## Other\n| `d` | z |';
+  assert.deepEqual(skillTable(body), ['a-b', 'c']);
+  assert.deepEqual(skillTable('no table'), []);
+});
+
+test('C3: CLAUDE.md is at most 7 KB and 110 lines and has Reporting and Compact instructions', () => {
   const text = read('CLAUDE.md');
   assert.ok(bytes(text) <= 7 * KB, `CLAUDE.md is ${bytes(text)} bytes`);
+  assert.ok(text.split('\n').length <= 110, `CLAUDE.md is ${text.split('\n').length} lines`);
   assert.match(text, /^## Reporting$/m);
   assert.match(text, /^## Compact instructions$/m);
   assert.equal((text.match(/^\| Agent \(model\)/gm) ?? []).length, 1, 'one team table');
@@ -120,6 +136,20 @@ test('C2: global rules are small and architecture.md is path-scoped', () => {
   for (const glob of ['src/**', 'tests/**', 'docs/architecture.md', 'docs/adr/**', 'docs/plans/**', 'Directory.Packages.props', '*.slnx']) {
     assert.ok(architecture.includes(`- "${glob}"`), `architecture.md paths include ${glob}`);
   }
+});
+
+test('ADR 0041: every rule is under 200 lines and the split topic rules are path-scoped', () => {
+  for (const rule of rules) {
+    assert.ok(rule.lines < 200, `${rule.file} is ${rule.lines} lines`);
+  }
+  assert.ok(!rules.some((rule) => rule.file === 'agent-framework.md'), 'agent-framework.md was split');
+  for (const file of ['agents-library.md', 'agents-contracts.md', 'agents-workflow.md', 'external-tools.md', 'llm-endpoints.md', 'app-layers.md']) {
+    const rule = rules.find((candidate) => candidate.file === file);
+    assert.ok(rule, `${file} exists`);
+    assert.ok(rule.scoped, `${file} has paths:`);
+  }
+  const agentsLibrary = read('.claude', 'rules', 'agents-library.md');
+  assert.ok(agentsLibrary.includes('- "src/Agents/**"'), 'agents-library.md loads for src/Agents/**');
 });
 
 test('C1: no agent file starts by reading CLAUDE.md or whole rule files', () => {
@@ -143,20 +173,27 @@ test('C5: SKILL.md is at most 8 KB and the LLM provider detail is on demand', ()
   }
 });
 
-test('C5: an agent file plus its preloaded skills is at most 20 KB', () => {
+test('ADR 0041: no agent preloads skills and each agent file is at most 5 KB', () => {
   for (const agent of agents) {
-    const preloaded = Array.isArray(agent.data.skills) ? agent.data.skills : [];
-    const total = preloaded.reduce((sum, name) => sum + skills.find((skill) => skill.dir === name).size, agent.size);
-    assert.ok(total <= 20 * KB, `${agent.file} loads ${total} bytes`);
+    assert.equal(agent.data.skills, undefined, `${agent.file}: no skills: key`);
+    assert.ok(agent.size <= 5 * KB, `${agent.file} is ${agent.size} bytes`);
   }
 });
 
-test('C6: descriptions fit (agent <= 300 chars, skill <= 200)', () => {
+test('ADR 0041: SKILL.md bodies are at most 4 KB (detail goes to reference/)', () => {
+  for (const skill of skills) {
+    assert.ok(skill.size <= 4 * KB, `${skill.dir} is ${skill.size} bytes`);
+  }
+});
+
+test('C6: descriptions fit (agent <= 300 chars, skill <= 160 and starts with "Use when")', () => {
   for (const agent of agents) {
     assert.ok(agent.data.description.length <= 300, `${agent.file}: ${agent.data.description.length}`);
   }
   for (const skill of skills) {
-    assert.ok(skill.data.description.length <= 200, `${skill.dir}: ${skill.data.description.length}`);
+    const description = unquote(skill.data.description);
+    assert.ok(description.length <= 160, `${skill.dir}: ${description.length}`);
+    assert.match(description, /^Use when /, skill.dir);
   }
 });
 
@@ -171,51 +208,61 @@ test('C8: generated and bulky files are denied for Read', () => {
   }
 });
 
-test('every skill has exactly one owner, and the owner preloads it', () => {
-  const owners = new Map();
+// Skills that may be listed by more than one agent (none today: the developer owns update-codebase-tour).
+const sharedSkills = new Set();
+
+test('ADR 0041: skills load inline on demand, each in some agent skill table, each table entry exists', () => {
+  const listedBy = new Map();
   for (const agent of agents) {
-    for (const name of Array.isArray(agent.data.skills) ? agent.data.skills : []) {
-      owners.set(name, [...(owners.get(name) ?? []), agent.data.name]);
+    assert.match(agent.body, /Load a skill only when the task matches; never preload\./, agent.file);
+    for (const name of skillTable(agent.body)) {
+      assert.ok(skills.some((skill) => skill.dir === name), `${agent.file}: skill ${name} exists`);
+      listedBy.set(name, [...(listedBy.get(name) ?? []), agent.data.name]);
     }
+    if (skillTable(agent.body).length > 0) assert.match(agent.data.tools, /\bSkill\b/, `${agent.file}: tools include Skill`);
   }
   for (const skill of skills) {
     assert.equal(skill.data.name, skill.dir, `${skill.dir}: name matches folder`);
-    const listedBy = owners.get(skill.dir) ?? [];
-    assert.equal(listedBy.length, 1, `${skill.dir}: listed by ${listedBy.join(', ') || 'nobody'}`);
-    if (listedBy[0] === 'scrum-master') continue; // main-session skills run in the main thread, not a fork
-    assert.equal(skill.data.agent, listedBy[0], `${skill.dir}: agent matches its owner`);
-    assert.equal(skill.data.context, 'fork', `${skill.dir}: context fork`);
-  }
-  for (const name of owners.keys()) {
-    assert.ok(skills.some((skill) => skill.dir === name), `preloaded skill ${name} exists`);
+    assert.equal(skill.data.context, undefined, `${skill.dir}: no context: fork`);
+    assert.equal(skill.data.agent, undefined, `${skill.dir}: no agent:`);
+    const owners = listedBy.get(skill.dir) ?? [];
+    const allowed = sharedSkills.has(skill.dir) ? 2 : 1;
+    assert.ok(owners.length >= 1 && owners.length <= allowed, `${skill.dir}: listed by ${owners.join(', ') || 'nobody'}`);
   }
 });
 
-test('the CLAUDE.md team table matches the agent files (model, skills)', () => {
+test('the CLAUDE.md team table matches the agent files (model, skill tables) and names one owner per skill', () => {
   const rows = read('CLAUDE.md').split('\n').filter((line) => /^\| `[a-z-]+` \(/.test(line));
   assert.equal(rows.length, agents.length, 'one row per agent');
+  const owned = [];
   for (const row of rows) {
     const [, name, model, skillCell] = /^\| `([a-z-]+)` \(([A-Za-z]+)[^|]*\|[^|]*\| ([^|]*)\|$/.exec(row);
     const agent = agentByName(name);
     assert.ok(agent, `agent ${name} exists`);
     assert.equal(agent.data.model, model.toLowerCase(), `${name}: model column`);
+    const cell = skillCell.split(',').map((entry) => entry.trim()).filter((entry) => entry !== '');
+    owned.push(...cell);
     assert.deepEqual(
-      skillCell.split(',').map((entry) => entry.trim()),
-      agent.data.skills,
-      `${name}: skills column`,
+      skillTable(agent.body).filter((skill) => cell.includes(skill)),
+      cell,
+      `${name}: skills column lists skills from its table, in table order`,
     );
+    for (const skill of skillTable(agent.body).filter((entry) => !cell.includes(entry))) {
+      assert.ok(sharedSkills.has(skill), `${name}: ${skill} is in its table but not its CLAUDE.md row`);
+    }
   }
+  assert.deepEqual([...owned].sort(), skills.map((skill) => skill.dir).sort(), 'every skill has exactly one owner row');
 });
 
 test('AC10: every agent file has a no-filler rule', () => {
   for (const agent of agents) {
-    if (agent.data.name === 'scrum-master') continue;
+    if (agent.data.name === 'lead') continue;
     assert.match(agent.body, /No preamble, no restating the brief, no closing recap\. Verdict and facts first\./, agent.file);
   }
 });
 
-test('AC10: scrum-master has a Communication section of at most 600 chars with the no-filler rule', () => {
-  const body = agentByName('scrum-master').body;
+test('AC10: lead has a Communication section of at most 600 chars with the no-filler rule', () => {
+  const body = agentByName('lead').body;
   const match = /(?:^|\n)## Communication\n([\s\S]*?)(?=\n## |$(?![\s\S]))/.exec(body);
   assert.ok(match, 'Communication section exists');
   const section = match[1].trim();
@@ -227,16 +274,11 @@ test('AC10: scrum-master has a Communication section of at most 600 chars with t
 
 test('AC10 and user decisions: models and effort', () => {
   const expected = {
-    'scrum-master': { model: 'opus' },
-    'solution-architect': { model: 'opus' },
-    'code-reviewer': { model: 'opus' },
-    'ux-designer': { model: 'opus' },
-    'ai-agent-engineer': { model: 'sonnet' },
-    'backend-dev': { model: 'sonnet' },
-    'frontend-dev': { model: 'sonnet' },
+    lead: { model: 'sonnet' },
+    architect: { model: 'opus', effort: 'medium' },
+    reviewer: { model: 'opus', effort: 'medium' },
+    developer: { model: 'sonnet' },
     'devex-engineer': { model: 'sonnet' },
-    'test-engineer': { model: 'sonnet', effort: 'low' },
-    'docs-sync': { model: 'haiku', effort: 'low' },
   };
   assert.deepEqual(agents.map((agent) => agent.data.name).sort(), Object.keys(expected).sort());
   for (const [name, want] of Object.entries(expected)) {
@@ -246,8 +288,10 @@ test('AC10 and user decisions: models and effort', () => {
   }
 });
 
-test('AC11: settings set autoCompactWindow to 180000', () => {
-  assert.equal(JSON.parse(read('.claude', 'settings.json')).autoCompactWindow, 180000);
+test('AC11: settings set autoCompactWindow to 180000 and the main session model to plain sonnet', () => {
+  const settings = JSON.parse(read('.claude', 'settings.json'));
+  assert.equal(settings.autoCompactWindow, 180000);
+  assert.equal(settings.model, 'sonnet');
 });
 
 test('AC10: settings never set CLAUDE_CODE_EFFORT_LEVEL', () => {
@@ -301,8 +345,17 @@ test('frontmatter is valid YAML-like key/values with the required keys', () => {
   }
 });
 
-test('ux-designer has Bash only together with the preview-shots guard hook', () => {
-  const { data } = agentByName('ux-designer');
+test('ADR 0041: only lead can start agents, and settings run lead as the main session', () => {
+  for (const agent of agents) {
+    if (agent.data.name === 'lead') continue;
+    assert.doesNotMatch(agent.data.tools, /\bAgent\b/, agent.file);
+  }
+  assert.match(agentByName('lead').data.tools, /^Agent\(architect, developer, reviewer, devex-engineer\)/);
+  assert.equal(JSON.parse(read('.claude', 'settings.json')).agent, 'lead');
+});
+
+test('architect has Bash only together with the preview-shots guard hook', () => {
+  const { data } = agentByName('architect');
   assert.match(data.tools, /\bBash\b/);
   const entry = data.hooks.PreToolUse.find((candidate) => /\bBash\b/.test(candidate.matcher));
   assert.ok(entry, 'PreToolUse entry matching Bash');

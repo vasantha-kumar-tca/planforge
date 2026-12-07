@@ -1,6 +1,6 @@
 ---
 name: sprint-review
-description: Scrum-master skill to report a finished or stopped backlog item - outcome per acceptance criterion, how to see it, verdict, checks, skipped findings, decisions, follow-ups. Honest and brief.
+description: Use when reporting a finished or stopped backlog item (outcome per criterion, how to see it, checks, follow-ups).
 ---
 
 # Sprint review

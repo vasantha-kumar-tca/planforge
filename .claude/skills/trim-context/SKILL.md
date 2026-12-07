@@ -1,15 +1,9 @@
 ---
 name: trim-context
-description: Cut always-loaded Claude context (CLAUDE.md, rules, agent files, preloaded skills, reports) without losing rules. Use for filler passes and size-budget fixes under .claude.
-context: fork
-agent: devex-engineer
+description: Use when cutting always-loaded Claude context or fixing a size budget under .claude without losing rules.
 ---
 
 # Trim context
-
-## Task
-
-$ARGUMENTS
 
 ## Steps
 
@@ -30,6 +24,6 @@ $ARGUMENTS
 
 - Terse wording: imperative, short sentences, no emphasis padding.
 - Briefs and rules stay complete; only padding goes.
-- Do not change workflow semantics. That needs an ADR from the solution-architect.
+- Do not change workflow semantics. That needs an ADR from the architect.
 - Human docs under `docs/` are out of scope unless the brief names the file.
 - Report before/after sizes per file, verdict first, no recap.

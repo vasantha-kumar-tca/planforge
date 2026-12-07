@@ -1,15 +1,9 @@
 ---
 name: add-domain-model
-description: Backend-dev recipe for ReqMapper.Domain types - entities, value objects, enums, invariants in constructors and methods, domain errors, exhaustive unit tests. Pure C#.
-context: fork
-agent: backend-dev
+description: Use when adding or changing a ReqMapper.Domain entity, value object, enum or invariant, with exhaustive unit tests.
 ---
 
 # Add a domain model
-
-## Task
-
-$ARGUMENTS
 
 Example: `TeamMember` with skills and weekly capacity. Location:
 `src/App/ReqMapper.Domain/<Feature>/` (e.g. `ResourcePool/`).

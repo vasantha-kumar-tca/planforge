@@ -1,7 +1,8 @@
 # 0022. A token-budget workflow for the Claude agent team
 
 - **Status**: Superseded in part by [ADR 0025](0025-agents-report-their-own-checks-instead-of-gate-hooks.md)
-  (parts 1, 2 and 3, the hooks, are replaced; parts 4, 5 and 6 still stand)
+  (parts 1, 2 and 3, the hooks, are replaced); parts 4 and 6 superseded in part by
+  [ADR 0041](0041-lean-agent-team-and-on-demand-skills.md) (no skill preloading, no `docs-sync`); part 5 still stands
 - **Date**: 2026-11-28
 - **Supersedes in part**: [ADR 0007](0007-claude-code-workspace.md). Two parts are replaced: "the
   architecture, no-shortcuts and git rules always apply" (architecture becomes path-scoped), and

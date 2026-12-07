@@ -11,9 +11,9 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0004 | [Testing stack](0004-testing-stack.md) | Accepted |
 | 0005 | [Minimal APIs with explicit use cases, no mediator](0005-minimal-apis-and-explicit-use-cases.md) | Superseded in part by 0038 |
 | 0006 | [Strict build, central package versions, and SDK choice](0006-strict-build-and-sdk.md) | Accepted |
-| 0007 | [Claude Code workspace: rules, subagents, skills and hooks](0007-claude-code-workspace.md) | Superseded in part by 0022 and 0025 (hooks) |
+| 0007 | [Claude Code workspace: rules, subagents, skills and hooks](0007-claude-code-workspace.md) | Superseded in part by 0022, 0025 (hooks) and 0041 (team, skills) |
 | 0008 | [Agent board as a workspace-neutral developer tool](0008-workspace-neutral-agent-board.md) | Accepted |
-| 0009 | [A UX designer agent designs screens before they are built](0009-ux-designer-role.md) | Proposed |
+| 0009 | [A UX designer agent designs screens before they are built](0009-ux-designer-role.md) | Superseded in part by 0041 (ux-designer agent) |
 | 0010 | [OpenAI-compatible endpoints, with a model chosen per agent](0010-openai-compatible-endpoints-with-per-agent-models.md) (supersedes 0003 in part) | Accepted; superseded in part by 0030 |
 | 0011 | [Large-document ingestion pipeline](0011-large-document-ingestion-pipeline.md) | Accepted; superseded in part by 0014 (port shape) and 0019 (job state store) |
 | 0012 | [Single user in v1, with an ownership seam for many users later](0012-single-user-v1-with-ownership-seam.md) | Accepted |
@@ -26,10 +26,10 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0019 | [PostgreSQL on localhost for the app database, with a shared local test server](0019-postgresql-on-localhost-for-the-app-database.md) (supersedes 0011 in part) | Accepted |
 | 0020 | [EF Core migration files are treated as generated code](0020-ef-core-migrations-are-generated-code.md) (extends 0006) | Accepted |
 | 0021 | [The Api may use the Domain's Result types, and nothing else from the Domain](0021-api-may-use-the-domain-result-types.md) (extends 0001, 0005) | Accepted |
-| 0022 | [A token-budget workflow for the Claude agent team](0022-token-budget-workflow-for-the-agent-team.md) (supersedes 0007 in part) | Accepted; superseded in part by 0025 (hooks) |
+| 0022 | [A token-budget workflow for the Claude agent team](0022-token-budget-workflow-for-the-agent-team.md) (supersedes 0007 in part) | Accepted; superseded in part by 0025 (hooks) and 0041 (parts 4, 6) |
 | 0023 | [Application calls on-demand library facades inside the request](0023-application-calls-on-demand-library-facades.md) (extends 0002, 0013, 0014, 0017) | Accepted |
 | 0024 | [Changes to confirmed alias groups are serialised per owner](0024-serialise-confirmed-alias-group-changes-per-owner.md) (extends 0013, 0019) | Accepted |
-| 0025 | [Agents report their own checks; no workflow gate hooks](0025-agents-report-their-own-checks-instead-of-gate-hooks.md) (supersedes 0022 and 0007 in part) | Accepted |
+| 0025 | [Agents report their own checks; no workflow gate hooks](0025-agents-report-their-own-checks-instead-of-gate-hooks.md) (supersedes 0022 and 0007 in part) | Accepted; superseded in part by 0041 (role names) |
 | 0026 | [Ingestion job state lives on the document row, with one cross-owner recovery query](0026-ingestion-job-state-on-the-document-row.md) (extends 0011, 0012, 0019) | Accepted |
 | 0027 | [Run the whole app from Docker Compose for demos, behind a same-origin nginx proxy](0027-run-the-whole-app-from-docker-compose-for-demos.md) (extends 0017, 0019) | Accepted |
 | 0028 | [Self-hosted web fonts come from Fontsource npm packages](0028-self-hosted-web-fonts-from-fontsource-packages.md) (extends 0027) | Accepted |
@@ -45,3 +45,4 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0038 | [An Application.Contracts project, and Application grouped by category, then feature](0038-application-contracts-project-and-category-feature-layout.md) (supersedes 0001 and 0005 in part) | Accepted |
 | 0039 | [The Resource Matcher reviews each plan version on demand, outside the planning workflow](0039-resource-matcher-reviews-each-plan-version-on-demand.md) (extends 0014, 0023) | Accepted |
 | 0040 | [The plan hierarchy is checked in C#, with story owners and roll-ups derived from the allocation](0040-plan-hierarchy-checked-in-csharp-with-derived-owners-and-rollups.md) (extends 0014) | Accepted |
+| 0041 | [A lean agent team that loads skills on demand](0041-lean-agent-team-and-on-demand-skills.md) (supersedes 0007, 0009, 0022 and 0025 in part) | Accepted |
