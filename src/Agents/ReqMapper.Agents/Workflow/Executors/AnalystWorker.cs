@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
+using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Agents.RequirementsAnalyst;
@@ -13,6 +15,7 @@ namespace ReqMapper.Agents.Workflow.Executors;
 /// unusable after repair becomes a <see cref="ChunkFailure"/> instead of failing the worker.
 /// </summary>
 internal sealed class AnalystWorker(
+    ActivityContext traceParent,
     int slot,
     IChatClient client,
     RequirementsAnalystStep step,
@@ -23,6 +26,8 @@ internal sealed class AnalystWorker(
 
     public override async ValueTask HandleAsync(ChunkSlice message, IWorkflowContext context, CancellationToken cancellationToken)
     {
+        using Activity? stage = AgentTelemetry.StartStage(PlanningStage.Analysing, AgentNames.RequirementsAnalyst, Id, traceParent);
+
         List<ChunkFindings> findings = [];
         List<ChunkFailure> failures = [];
 

@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Agents.AI.Workflows;
 using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Agents;
 
 namespace ReqMapper.Agents.Workflow.Executors;
 
@@ -14,7 +16,7 @@ namespace ReqMapper.Agents.Workflow.Executors;
 /// The state is saved and restored through the checkpoint hooks, so a restart continues after the last finished round.
 /// A round that read no chunk while some are still missing ends the run as failed: the loop is bounded.
 /// </remarks>
-internal sealed class EvidenceCollector(int parallelism) : Executor<ChunkEvidence>(PlanningTopology.CollectorId)
+internal sealed class EvidenceCollector(ActivityContext traceParent, int parallelism) : Executor<ChunkEvidence>(PlanningTopology.CollectorId)
 {
     private const string StateKey = "collector";
 
@@ -28,6 +30,8 @@ internal sealed class EvidenceCollector(int parallelism) : Executor<ChunkEvidenc
 
     public override async ValueTask HandleAsync(ChunkEvidence message, IWorkflowContext context, CancellationToken cancellationToken)
     {
+        using Activity? stage = AgentTelemetry.StartStage(PlanningStage.Analysing, AgentNames.RequirementsAnalyst, Id, traceParent);
+
         Absorb(message);
         RunContext run = await RunContexts.ReadAsync(context, cancellationToken);
         await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.Analysing, AgentNames.RequirementsAnalyst, _state.Findings.Count, run.TotalChunks), cancellationToken);

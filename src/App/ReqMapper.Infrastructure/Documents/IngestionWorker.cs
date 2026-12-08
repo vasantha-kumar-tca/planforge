@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -6,6 +7,7 @@ using ReqMapper.Application.Contracts.Handlers.Documents;
 using ReqMapper.Application.Contracts.Models.Documents;
 using ReqMapper.Domain.Results;
 using ReqMapper.Infrastructure.Ownership;
+using ReqMapper.Infrastructure.Telemetry;
 
 namespace ReqMapper.Infrastructure.Documents;
 
@@ -33,20 +35,23 @@ public sealed partial class IngestionWorker(
     private async Task RunAsync(IngestionJob job, CancellationToken stoppingToken)
     {
         using ActiveIngestionRun run = activeJobs.Begin(job.DocumentId, stoppingToken);
+        using Activity? span = AppTelemetry.StartIngestion(job.DocumentId.Value);
 
         try
         {
-            await ProcessAsync(job, run.Token);
+            await ProcessAsync(job, span, run.Token);
         }
         catch (OperationCanceledException) when (run.Token.IsCancellationRequested)
         {
             // Deleted while running, or the host is stopping: either way there is nothing left to record.
             LogStopped(logger, job.DocumentId.Value);
+            AppTelemetry.RecordOutcome(span, JobOutcome.Stopped);
         }
         catch (DbUpdateConcurrencyException exception) when (!stoppingToken.IsCancellationRequested)
         {
             // A queued document deleted just as its job started: the row vanished under the save. Not a fault.
             LogRowChangedUnderneath(logger, exception, job.DocumentId.Value);
+            AppTelemetry.RecordOutcome(span, JobOutcome.Stopped);
             await FailAsync(job, stoppingToken);
         }
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
@@ -54,11 +59,12 @@ public sealed partial class IngestionWorker(
             // Top-level boundary of the worker: one bad document must not end the queue. This includes an
             // OperationCanceledException that is not ours (for example an HTTP or database timeout).
             LogUnexpectedFailure(logger, exception, job.DocumentId.Value);
+            AppTelemetry.RecordOutcome(span, JobOutcome.Failed, exception.GetType().Name);
             await FailAsync(job, stoppingToken);
         }
     }
 
-    private async Task ProcessAsync(IngestionJob job, CancellationToken cancellationToken)
+    private async Task ProcessAsync(IngestionJob job, Activity? span, CancellationToken cancellationToken)
     {
         await using AsyncServiceScope scope = StartScopeFor(job);
         var handler = scope.ServiceProvider.GetRequiredService<IProcessRequirementsDocumentHandler>();
@@ -67,6 +73,11 @@ public sealed partial class IngestionWorker(
         if (result.IsFailure)
         {
             LogNotProcessed(logger, job.DocumentId.Value, result.Errors[0].Code);
+            AppTelemetry.RecordOutcome(span, JobOutcome.NotRun, result.Errors[0].Code);
+        }
+        else
+        {
+            AppTelemetry.RecordOutcome(span, JobOutcome.Handled);
         }
     }
 

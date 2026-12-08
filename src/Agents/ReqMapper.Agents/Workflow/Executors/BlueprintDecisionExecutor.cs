@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using Microsoft.Agents.AI.Workflows;
 using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Blueprint;
 
 namespace ReqMapper.Agents.Workflow.Executors;
@@ -11,7 +13,7 @@ namespace ReqMapper.Agents.Workflow.Executors;
 /// approval. The approved blueprint is yielded as output and, with the digest, handed to the Task Decomposer; a decision that
 /// does not fit ends the run with <see cref="FailureCode.BlueprintInvalid"/>.
 /// </summary>
-internal sealed class BlueprintDecisionExecutor(PoolSkillIndexFactory pools)
+internal sealed class BlueprintDecisionExecutor(ActivityContext traceParent, PoolSkillIndexFactory pools)
     : Executor<BlueprintDecision>(PlanningTopology.DecisionId)
 {
     private const int StepCount = 1;
@@ -21,6 +23,8 @@ internal sealed class BlueprintDecisionExecutor(PoolSkillIndexFactory pools)
 
     public override async ValueTask HandleAsync(BlueprintDecision message, IWorkflowContext context, CancellationToken cancellationToken)
     {
+        using Activity? stage = AgentTelemetry.StartStage(PlanningStage.ApplyingDecision, AgentNames.SolutionArchitect, Id, traceParent);
+
         await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.ApplyingDecision, AgentNames.SolutionArchitect, 0, StepCount), cancellationToken);
 
         TechBlueprint proposed = await context.ReadStateAsync<TechBlueprint>(

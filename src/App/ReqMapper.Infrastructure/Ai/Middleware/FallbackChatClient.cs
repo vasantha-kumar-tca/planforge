@@ -28,6 +28,7 @@ internal sealed class FallbackChatClient(
     public const string ProfileTag = "reqmapper.llm.profile";
     public const string EndpointTag = "reqmapper.llm.endpoint";
     public const string ModelTag = "reqmapper.llm.model";
+    public const string ChainTag = "reqmapper.llm.chain";
 
     private int MaxAttempts => maxBlankRetriesPerEndpoint + 1;
 
@@ -185,6 +186,7 @@ internal sealed class FallbackChatClient(
 
     private void TagAnsweringEndpoint(LlmChainEntry entry, int attempt)
     {
+        Activity.Current?.SetTag(ChainTag, agentName);
         Activity.Current?.SetTag(ProfileTag, entry.ProfileName);
         Activity.Current?.SetTag(EndpointTag, entry.EndpointName);
         Activity.Current?.SetTag(ModelTag, entry.Model);

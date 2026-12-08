@@ -51,6 +51,7 @@ update to `DependencyRuleTests`, in the same change.
 | Application.Contracts packages | No package references. No EF Core, Npgsql, ASP.NET Core or Microsoft.Extensions.AI provider packages or types (ADR 0038); the architecture tests enforce it. |
 | `Npgsql*` / `Npgsql.EntityFrameworkCore.PostgreSQL` (PostgreSQL provider) | Only Infrastructure references the provider. `Microsoft.EntityFrameworkCore.Design` goes in the Api with `PrivateAssets="all"`. The Api uses no EF Core types. `DependencyRuleTests` enforces it in the step 5 rework (ADR 0019). |
 | `PdfPig`, `DocumentFormat.OpenXml*` (document text extraction) | Referenced only by Infrastructure (and test projects, e.g. `tests/ReqMapper.Testing.Documents`); production code lives in `Infrastructure/Documents/`. No other assembly uses `UglyToad.PdfPig*` or `DocumentFormat.OpenXml*` types; `DependencyRuleTests` enforces it (ADR 0011). |
+| `OpenTelemetry*` (`Extensions.Hosting`, `Exporter.OpenTelemetryProtocol`) | Referenced only by `ReqMapper.Api`; no other assembly uses `OpenTelemetry*` types. Libraries (Agents, Application, Infrastructure) emit spans with the built-in `System.Diagnostics.ActivitySource`. `DependencyRuleTests` enforces it (ADR 0048). |
 
 Abstractions references `Microsoft.Extensions.AI.Abstractions` (for `AIFunction`), and no MAF.
 These three rules are owed to `DependencyRuleTests`: the test update lands with the first code

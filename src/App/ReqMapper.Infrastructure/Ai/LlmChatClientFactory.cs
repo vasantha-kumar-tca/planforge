@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReqMapper.Infrastructure.Ai.Middleware;
 using ReqMapper.Infrastructure.Ai.Options;
+using ReqMapper.Infrastructure.Telemetry;
 
 namespace ReqMapper.Infrastructure.Ai;
 
@@ -30,7 +31,10 @@ internal sealed class LlmChatClientFactory(
             loggerFactory.CreateLogger<FallbackChatClient>());
 
         return new ChatClientBuilder(fallback)
-            .UseOpenTelemetry(loggerFactory)
+            .UseOpenTelemetry(
+                loggerFactory,
+                AppTelemetry.LlmSourceName,
+                client => client.EnableSensitiveData = false)
             .UseLogging(loggerFactory)
             .Build();
     }

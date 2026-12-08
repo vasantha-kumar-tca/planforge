@@ -25,15 +25,22 @@ Prerequisites: .NET SDK 11 (builds the `net10.0` target, pinned in `global.json`
 runtime, Node 24, Docker Desktop.
 
 ```
-docker compose up -d --wait                      # once: PostgreSQL on 127.0.0.1:5432
+docker compose up -d --wait                      # once: PostgreSQL on 127.0.0.1:5432 and the trace dashboard
 dotnet build ReqMapper.slnx
 dotnet test --solution ReqMapper.slnx
-dotnet run --project src/App/ReqMapper.Api       # http://localhost:5080
+dotnet run --project src/App/ReqMapper.Api       # http://localhost:5080; traces in http://127.0.0.1:18888
 
 cd src/web
 npm install
 npm start                                        # http://localhost:4200
 ```
+
+### Trace dashboard
+
+`docker compose up -d --wait` also starts the Aspire dashboard at http://127.0.0.1:18888
+([ADR 0048](docs/adr/0048-traces-export-over-otlp-to-a-standalone-aspire-dashboard.md)). With `dotnet run` in Development, and in the Docker demo,
+the API sends it one trace per planning run: stages, agent steps, model calls with tokens, external tool calls, and document intake with page counts.
+Open **Traces** and filter on `reqmapper.run.id`. Without the dashboard the app runs the same; change the ports with `REQMAPPER_DASHBOARD_PORT` and `REQMAPPER_OTLP_PORT`.
 
 ### Run the whole app in Docker (demo)
 
@@ -60,7 +67,7 @@ Open http://localhost:8080. The sample team is already in the Resource Pool.
 
 The `app` profile also starts a [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) proxy
 ([ADR 0029](docs/adr/0029-litellm-proxy-in-the-app-compose-profile.md)). You enter provider keys and models once
-in its admin UI, and the app uses a virtual key. Plain `docker compose up -d --wait` still starts only PostgreSQL.
+in its admin UI, and the app uses a virtual key. Plain `docker compose up -d --wait` still starts only PostgreSQL and the trace dashboard.
 
 1. Copy [docs/setup/litellm.env.example](docs/setup/litellm.env.example) to `.env.litellm` (git-ignored).
 2. Generate two keys with the commands in that file and fill in `LITELLM_MASTER_KEY` (`sk-` plus at least 32 characters) and `LITELLM_SALT_KEY` (at least 32 characters). Short keys such as `sk-1234` are rejected.

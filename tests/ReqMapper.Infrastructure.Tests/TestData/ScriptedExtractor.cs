@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Microsoft.EntityFrameworkCore;
 using ReqMapper.Application.Contracts.Models.Documents;
 using ReqMapper.Application.Contracts.Services.Documents;
 using ReqMapper.Domain.Results;
@@ -7,7 +8,7 @@ namespace ReqMapper.Infrastructure.Tests.TestData;
 
 /// <summary>
 /// An extractor for the test-only extension <c>.scripted</c>, so a test can make ingestion hang or
-/// throw at a known moment. The file content is the script: <see cref="ThrowScript"/> throws, <see cref="ForeignCancellationScript"/> throws a cancellation that is not the job's,
+/// throw at a known moment. The file content is the script: <see cref="ThrowScript"/> throws, <see cref="ForeignCancellationScript"/> throws a cancellation that is not the job's, <see cref="ConcurrencyScript"/> throws a concurrency conflict,
 /// anything else waits until the job is stopped. Real extractors never see this extension.
 /// </summary>
 internal sealed class ScriptedExtractor : IDocumentTextExtractor
@@ -16,6 +17,7 @@ internal sealed class ScriptedExtractor : IDocumentTextExtractor
     public const string ThrowScript = "throw";
     public const string BlockScript = "block";
     public const string ForeignCancellationScript = "foreign-cancel";
+    public const string ConcurrencyScript = "concurrency";
 
     private readonly TaskCompletionSource _blocked = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -44,6 +46,12 @@ internal sealed class ScriptedExtractor : IDocumentTextExtractor
         if (script == ThrowScript)
         {
             throw new InvalidOperationException("The scripted extractor failed on purpose.");
+        }
+
+        if (script == ConcurrencyScript)
+        {
+            // Like a document deleted under the save: the row the job updates is gone.
+            throw new DbUpdateConcurrencyException("The row vanished under the save.");
         }
 
         if (script == ForeignCancellationScript)

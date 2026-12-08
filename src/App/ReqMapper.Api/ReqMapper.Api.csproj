@@ -12,6 +12,9 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <!-- Tracing export (ADR 0048): the only place an OpenTelemetry package is referenced. Libraries emit spans with the BCL ActivitySource. -->
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <!-- Design-time only: `dotnet ef` uses the Api as its startup project. No EF type is used in the Api. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
   </ItemGroup>

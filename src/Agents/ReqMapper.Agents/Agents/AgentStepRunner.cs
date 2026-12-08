@@ -31,12 +31,23 @@ internal sealed partial class AgentStepRunner(
     ILoggerFactory loggerFactory,
     ILogger<AgentStepRunner> logger)
 {
+    /// <summary>A fixed description for a failed span: the real problem can quote the model's answer.</summary>
+    private const string UnusableAnswerDescription = "Unusable answer";
+
+    private enum StepOutcome
+    {
+        Valid,
+        Repaired,
+        Unusable,
+    }
+
     public async Task<AgentStepResult<TOutput>> RunAsync<TOutput>(AgentStep<TOutput> step, CancellationToken cancellationToken)
         where TOutput : class
     {
         ArgumentNullException.ThrowIfNull(step);
 
         using Activity? activity = AgentTelemetry.Source.StartActivity(step.AgentName);
+        activity?.SetTag("gen_ai.agent.name", step.AgentName);
 
         await using ExternalToolSet externalToolSet = await GetExternalToolsAsync(step.AgentName, cancellationToken);
         ExternalToolCallLedger ledger = new(options.Value.ExternalTools.MaxCallsPerStep, step.FirstCallNumber);
@@ -54,6 +65,8 @@ internal sealed partial class AgentStepRunner(
             (TOutput? output, problem) = Read(response.Text, step);
             if (output is not null)
             {
+                RecordOutcome(activity, attempt + 1, attempt == 0 ? StepOutcome.Valid : StepOutcome.Repaired);
+
                 return Finish(new AgentStepResult<TOutput>(output, Problem: null), step, externalToolSet, ledger);
             }
 
@@ -62,8 +75,16 @@ internal sealed partial class AgentStepRunner(
             conversation.Add(new ChatMessage(ChatRole.User, RepairRequest(problem)));
         }
 
-        activity?.SetStatus(ActivityStatusCode.Error, problem);
+        RecordOutcome(activity, options.Value.MaxRepairAttempts + 1, StepOutcome.Unusable);
+        activity?.SetStatus(ActivityStatusCode.Error, UnusableAnswerDescription);
         return Finish(new AgentStepResult<TOutput>(Output: null, problem), step, externalToolSet, ledger);
+    }
+
+    /// <summary>Tags the span with the attempts used and how the step ended; never with the model's text.</summary>
+    private static void RecordOutcome(Activity? activity, int attempts, StepOutcome outcome)
+    {
+        activity?.SetTag("reqmapper.attempts", attempts);
+        activity?.SetTag("reqmapper.step.outcome", outcome.ToString());
     }
 
     private static AgentStepResult<TOutput> Finish<TOutput>(AgentStepResult<TOutput> result, AgentStep<TOutput> step, ExternalToolSet set, ExternalToolCallLedger ledger)

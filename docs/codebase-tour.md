@@ -19,14 +19,15 @@ Read in this order. Each entry is one place worth opening, with why.
 
 ### Running it in Docker
 
-- [compose.yaml](../compose.yaml): starts PostgreSQL alone by default; the `app` profile adds the API and web containers.
+- [compose.yaml](../compose.yaml): starts PostgreSQL and the trace dashboard by default; the `app` profile adds the API and web containers.
 - [API Dockerfile](../src/App/ReqMapper.Api/Dockerfile): builds the API image that the `app` profile runs.
 - [Web Dockerfile](../src/web/Dockerfile): builds the Angular app and serves it from an nginx image.
 - [nginx template](../src/web/nginx/default.conf.template): the web server settings the web container starts with.
 - [LiteLLM setup script](../docker/litellm/setup.sh): the one-shot job that checks the LiteLLM keys and creates its database role before the proxy starts.
 - [README LiteLLM section](../README.md#litellm-proxy): how to fill in the LiteLLM settings and point the app at the proxy.
 - [Docker smoke test](../tests/Docker/Invoke-DockerSmokeTest.ps1): starts the demo stack and checks it answers; run it after changing a Dockerfile, the template or `compose.yaml`.
-- Decisions: [ADR 0027](adr/0027-run-the-whole-app-from-docker-compose-for-demos.md) explains why the whole app can run from compose; [ADR 0029](adr/0029-litellm-proxy-in-the-app-compose-profile.md) explains the LiteLLM proxy in the `app` profile.
+- Trace dashboard: plain `docker compose up -d --wait` also starts the Aspire dashboard at http://127.0.0.1:18888; the API sends it spans over OTLP (see [Tracing a planning run](architecture.md#tracing-a-planning-run)).
+- Decisions: [ADR 0048](adr/0048-traces-export-over-otlp-to-a-standalone-aspire-dashboard.md) explains the dashboard and the OTLP export; [ADR 0027](adr/0027-run-the-whole-app-from-docker-compose-for-demos.md) explains why the whole app can run from compose; [ADR 0029](adr/0029-litellm-proxy-in-the-app-compose-profile.md) explains the LiteLLM proxy in the `app` profile.
 
 ### The LLM provider
 
@@ -204,7 +205,9 @@ evidence. Read the domain first, then the use cases, then the worker and the end
 - [what-if.store.ts](../src/web/src/app/features/projects/data-access/what-if.store.ts), [WhatIfFlow](../src/web/src/app/features/projects/pages/plan-tab-page/what-if-flow.ts) and the [what-if-dialog component](../src/web/src/app/features/projects/components/what-if-dialog/what-if-dialog.component.ts) with its [preview](../src/web/src/app/features/projects/components/what-if-preview/what-if-preview.component.ts) and [question](../src/web/src/app/features/projects/components/what-if-question/what-if-question.component.ts) components: the chat on the plan tab; the log lives in the browser only.
 - Decision: [ADR 0044](adr/0044-what-if-changes-parsed-by-a-facade-checked-and-applied-in-csharp.md) explains why changes are parsed by a facade and checked and applied in C#; the [day 7b plan](plans/day7b-what-if-chat.md) has the contracts.
 - Decisions and plans: [ADR 0039](adr/0039-resource-matcher-reviews-each-plan-version-on-demand.md) explains why the matcher reviews each version on demand; the [day 5b matcher suggestions plan](plans/day5b-matcher-suggestions.md) describes the pins and suggestions.
-- [Demo requirements](../samples/requirements/README.md): a synthetic PDF with an implicit Azure mandate on page 2, to try the analyst on.
+- [Demo requirements](../samples/requirements/README.md): three synthetic PDFs (a 3-page library spec with an implicit Azure mandate on page 2, a 151-page council portal with one mandate sentence on page 6, and a payments spec with a Go ledger nobody on the team can build), each with a scenario to try.
+- [generate-samples.cs](../samples/requirements/generate-samples.cs), [sources/](../samples/requirements/sources) and [SampleDocumentRenderer.cs](../tests/ReqMapper.Testing.Documents/Samples/SampleDocumentRenderer.cs): the PDFs are rendered from Markdown sources by a small generator; a test fails when a committed PDF no longer matches its source (ADR 0049).
+- [SampleScenarioTests.cs](../tests/ReqMapper.Api.IntegrationTests/Planning/SampleScenarioTests.cs): plans each sample end to end with a fake model, checks the progress stream, the evidence page, the Go skill gap and that no span holds document text.
 - Decisions and plans: [ADR 0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md), [ADR 0032](adr/0032-evidence-cites-the-section-where-the-quote-starts.md), [ADR 0040](adr/0040-plan-hierarchy-checked-in-csharp-with-derived-owners-and-rollups.md), the [plan hierarchy plan](plans/plan-hierarchy.md), the [day 4 workflow analyst plan](plans/day4-workflow-analyst.md), the [day 4 architect checkpoint plan](plans/day4-architect-checkpoint.md) and its [planning run UX spec](ux/planning-run.md).
 
 ## 6. Skill aliases

@@ -15,7 +15,9 @@
 param(
     [int] $PostgresPort = 5434,
     [int] $WebPort = 8081,
-    [int] $LiteLlmPort = 4001
+    [int] $LiteLlmPort = 4001,
+    [int] $DashboardPort = 18890,
+    [int] $OtlpPort = 4319
 )
 
 Set-StrictMode -Version Latest
@@ -170,6 +172,11 @@ $previousPostgresPort = $env:REQMAPPER_POSTGRES_PORT
 $previousWebPort = $env:REQMAPPER_WEB_PORT
 $previousLiteLlmPort = $env:REQMAPPER_LITELLM_PORT
 $previousLiteLlmEnvFile = $env:REQMAPPER_LITELLM_ENV_FILE
+$previousDashboardPort = $env:REQMAPPER_DASHBOARD_PORT
+$previousOtlpPort = $env:REQMAPPER_OTLP_PORT
+$dashboardUrl = "http://127.0.0.1:$DashboardPort"
+$env:REQMAPPER_DASHBOARD_PORT = "$DashboardPort"
+$env:REQMAPPER_OTLP_PORT = "$OtlpPort"
 $env:REQMAPPER_POSTGRES_PORT = "$PostgresPort"
 $env:REQMAPPER_WEB_PORT = "$WebPort"
 $env:REQMAPPER_LITELLM_PORT = "$LiteLlmPort"
@@ -183,11 +190,11 @@ try {
         Compose --profile app config --quiet
     }
 
-    Invoke-Check '2. plain compose lists only postgres; the app profile adds api, web and the LiteLLM services' {
-        $plain = @(Compose config --services)
-        Assert-That (($plain -join ',') -eq 'postgres') "Plain services: $($plain -join ', ')"
+    Invoke-Check '2. plain compose lists postgres and the trace dashboard; the app profile adds api, web and the LiteLLM services' {
+        $plain = @(Compose config --services | Sort-Object)
+        Assert-That (($plain -join ',') -eq 'aspire-dashboard,postgres')"Plain services: $($plain -join ', ')"
         $withApp = @(Compose --profile app config --services | Sort-Object)
-        Assert-That (($withApp -join ',') -eq 'api,litellm,litellm-setup,postgres,web') "App services: $($withApp -join ', ')"
+        Assert-That (($withApp -join ',') -eq 'api,aspire-dashboard,litellm,litellm-setup,postgres,web') "App services: $($withApp -join ', ')"
     }
 
     Invoke-Check 'L5a. an existing volume gets a marker table before LiteLLM is ever started' {
@@ -215,6 +222,13 @@ try {
 
     Invoke-Check '3. up --build --wait succeeds (health checks)' {
         Compose --profile app up -d --build --wait
+    }
+
+    Invoke-Check 'T1. the trace dashboard is up with no setup (A1) and the api is told where to send spans' {
+        $ui = Invoke-Curl @('--location', "$dashboardUrl/")
+        Assert-That ($ui.Status -eq 200) "GET dashboard returned $($ui.Status)"
+        $endpoint = (Compose --profile app exec -T api printenv Telemetry__OtlpEndpoint | Out-String).Trim()
+        Assert-That ($endpoint -eq 'http://aspire-dashboard:18889') "api Telemetry__OtlpEndpoint is '$endpoint'"
     }
 
     Invoke-Check 'L1. LiteLLM is healthy and its admin UI is reachable' {
@@ -363,7 +377,10 @@ finally {
     $env:REQMAPPER_WEB_PORT = $previousWebPort
     $env:REQMAPPER_LITELLM_PORT = $previousLiteLlmPort
     $env:REQMAPPER_LITELLM_ENV_FILE = $previousLiteLlmEnvFile
+    $env:REQMAPPER_DASHBOARD_PORT = $previousDashboardPort
+    $env:REQMAPPER_OTLP_PORT = $previousOtlpPort
 }
 
 $results | Format-Table -AutoSize -Wrap
+$results | Where-Object Result -eq 'FAIL' | ForEach-Object { Write-Host "FAILED: $($_.Check) -> $($_.Detail)" }
 if ($results | Where-Object Result -eq 'FAIL') { exit 1 }

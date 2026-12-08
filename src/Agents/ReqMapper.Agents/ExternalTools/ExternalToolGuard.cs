@@ -63,6 +63,7 @@ internal sealed partial class ExternalToolGuard : DelegatingAIFunction
         using Activity? activity = AgentTelemetry.Source.StartActivity("reqmapper.external_tool.call");
         activity?.SetTag("external_tool.source", _tool.SourceName);
         activity?.SetTag("external_tool.name", _tool.Function.Name);
+        activity?.SetTag("external_tool.argument_length", arguments.Sum(argument => argument.Value?.ToString()?.Length ?? 0));
 
         int callNumber = _ledger.NextCallNumber();
         ArgumentProblem? problem = ExternalToolArgumentCheck.FindProblem(arguments, _tool.AllowedUrlHosts, _limits.MaxArgumentCharacters)

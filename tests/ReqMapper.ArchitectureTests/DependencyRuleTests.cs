@@ -13,6 +13,7 @@ public sealed class DependencyRuleTests
     private const string ResultsNamespace = "ReqMapper.Domain.Results";
     private const string AgentFrameworkNamespace = "Microsoft.Agents.AI";
     private const string McpNamespace = "ModelContextProtocol";
+    private const string OpenTelemetryNamespace = "OpenTelemetry";
 
     // The document text extraction packages and their namespaces: ADR 0011 allows them in Infrastructure only.
     private static readonly string[] _documentPackagePrefixes = ["PdfPig", "DocumentFormat.OpenXml"];
@@ -356,6 +357,48 @@ public sealed class DependencyRuleTests
                 .ToArray();
 
             references.ShouldBeEmpty($"{assembly.GetName().Name} must not reference ModelContextProtocol.");
+        }
+    }
+
+    [Fact]
+    public void OpenTelemetry_packages_are_referenced_only_by_the_Api()
+    {
+        string[] offenders = Directory.EnumerateFiles(Path.Combine(RepositoryRoot(), "src"), "*.csproj", SearchOption.AllDirectories)
+            .Where(project => Path.GetFileNameWithoutExtension(project) != "ReqMapper.Api")
+            .Where(project => XDocument.Load(project).Descendants("PackageReference")
+                .Select(reference => (string?)reference.Attribute("Include"))
+                .Any(package => package is not null && package.StartsWith(OpenTelemetryNamespace, StringComparison.Ordinal)))
+            .Select(Path.GetFileName)
+            .OfType<string>()
+            .ToArray();
+
+        offenders.ShouldBeEmpty("Only ReqMapper.Api may reference OpenTelemetry* packages; libraries emit spans with System.Diagnostics.ActivitySource (ADR 0048).");
+    }
+
+    [Fact]
+    public void The_Api_references_the_OpenTelemetry_exporter_and_hosting_packages()
+    {
+        string project = Path.Combine(RepositoryRoot(), "src", "App", "ReqMapper.Api", "ReqMapper.Api.csproj");
+
+        string?[] packages = XDocument.Load(project).Descendants("PackageReference")
+            .Select(reference => (string?)reference.Attribute("Include"))
+            .ToArray();
+
+        packages.ShouldContain("OpenTelemetry.Extensions.Hosting");
+        packages.ShouldContain("OpenTelemetry.Exporter.OpenTelemetryProtocol");
+    }
+
+    [Fact]
+    public void No_assembly_but_the_Api_uses_an_OpenTelemetry_type()
+    {
+        foreach (Assembly assembly in Layers.All.Where(assembly => assembly != Layers.Api))
+        {
+            NetArchTest.Rules.TestResult result = NetArchTest.Rules.Types.InAssembly(assembly)
+                .ShouldNot()
+                .HaveDependencyOn(OpenTelemetryNamespace)
+                .GetResult();
+
+            result.IsSuccessful.ShouldBeTrue(Describe(assembly, result));
         }
     }
 

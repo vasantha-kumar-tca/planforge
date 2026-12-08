@@ -79,6 +79,18 @@ The host calls these; the Application layer never sees Agent Framework types.
 - `IRiskReviewer`: explains the gaps and risks C# found in one plan version (`IPlanRiskAnalyzer` finds them; it is pure and model-free). The Gap & Risk Reviewer writes a sentence per finding and chooses Hire or Upskill for an unassignable task from candidates C# supplies; anything C# cannot verify is dropped. With no findings it makes no model call. An optional `IAgentTextSink` receives the draft text (ADR 0042).
 - `IWhatIfParser`: turns a What-If sentence into a structured change set (`WhatIfParse`) from the roster and task names the host sends. It proposes only; the host resolves people, checks capacity and applies changes in C# (ADR 0044). An unusable reply is an outcome, never an exception.
 
+## Tracing
+
+The library creates activities and never exports them. The host listens to the source named by `ReqMapperAgentsTelemetry.ActivitySourceName` (`ReqMapper.Agents`), for example with OpenTelemetry's `AddSource`. With no listener nothing is created and nothing changes.
+
+| Span | Tags |
+|---|---|
+| `reqmapper.workflow.stage` (one per executor run) | `reqmapper.stage`, `reqmapper.executor`, `gen_ai.agent.name` (when the stage has an agent) |
+| `<AgentName>` (one per agent step) | `gen_ai.agent.name`, `reqmapper.attempts`, `reqmapper.step.outcome` (`Valid`, `Repaired`, `Unusable`) |
+| `reqmapper.external_tool.call` | `external_tool.source`, `external_tool.name`, `external_tool.argument_length`, `external_tool.outcome` |
+
+Spans carry ids, names, enums and numbers only: never document text, prompts, tool arguments or model answers, and a failed span has a fixed description. Spans nest under the activity that is current when the host starts or resumes a run, so a host that starts one span per job gets one trace per run. The model calls themselves (`chat` spans, with the model in `gen_ai.response.model`) come from the host's `IChatClient` pipeline. The ReqMapper host also tags them `reqmapper.llm.model`, `reqmapper.llm.profile`, `reqmapper.llm.endpoint` and `reqmapper.llm.chain`; the chain is the model chain's name: the agent's name when it has its own `Llm:Agents` route, otherwise `Default`. The agent itself is named on the agent step span above.
+
 ## Options
 
 The library options, `ReqMapperAgentsOptions`, bind to the `ReqMapperAgents` configuration

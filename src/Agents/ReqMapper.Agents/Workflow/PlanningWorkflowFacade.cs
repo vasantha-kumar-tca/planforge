@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
@@ -101,7 +102,7 @@ internal sealed partial class PlanningWorkflowFacade(
             yield break;
         }
 
-        ValueTask<StreamingRun> Open() => open(factory.Create(parallelism, analyst, architect, decomposer), cancellationToken);
+        ValueTask<StreamingRun> Open() => open(factory.Create(parallelism, analyst, architect, decomposer, Activity.Current?.Context ?? default), cancellationToken);
 
         await foreach (PlanningUpdate update in GuardedAsync(PlanningRunStream.RunAsync(Open, answer, cancellationToken), cancellationToken))
         {

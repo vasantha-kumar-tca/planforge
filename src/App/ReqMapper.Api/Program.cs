@@ -1,4 +1,5 @@
 using ReqMapper.Api;
+using ReqMapper.Api.Telemetry;
 using ReqMapper.Application;
 using ReqMapper.Infrastructure;
 using ReqMapper.Infrastructure.Ai;
@@ -9,7 +10,8 @@ builder.Services
     .AddApplication()
     .AddInfrastructure(builder.Configuration)
     .AddReqMapperLlm(builder.Configuration)
-    .AddApi();
+    .AddApi()
+    .AddReqMapperTelemetry(builder.Configuration);
 
 var app = builder.Build();
 

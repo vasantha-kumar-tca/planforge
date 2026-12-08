@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using Microsoft.Agents.AI.Workflows;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Agents;
 
 namespace ReqMapper.Agents.Workflow.Executors;
 
@@ -11,7 +13,7 @@ namespace ReqMapper.Agents.Workflow.Executors;
 /// <remarks>
 /// The failure is saved in the checkpoint, so a retry in a new process still knows what to send again.
 /// </remarks>
-internal sealed class RunFailure() : Executor(PlanningTopology.FailureId)
+internal sealed class RunFailure(ActivityContext traceParent) : Executor(PlanningTopology.FailureId)
 {
     private const string StateKey = "failure";
 
@@ -40,6 +42,8 @@ internal sealed class RunFailure() : Executor(PlanningTopology.FailureId)
 
     private async ValueTask OfferRetryAsync(RunFailureRequest message, IWorkflowContext context, CancellationToken cancellationToken)
     {
+        using Activity? stage = AgentTelemetry.StartStage(message.Stage, agentName: null, Id, traceParent);
+
         _pending = message;
         await context.SendMessageAsync(new RetryOffer(message.Stage, message.Code, message.Message), targetId: null, cancellationToken);
     }
@@ -47,6 +51,7 @@ internal sealed class RunFailure() : Executor(PlanningTopology.FailureId)
     private async ValueTask RetryAsync(RetryAccepted message, IWorkflowContext context, CancellationToken cancellationToken)
     {
         RunFailureRequest failure = _pending ?? throw new InvalidOperationException("There is no failure to retry.");
+        using Activity? stage = AgentTelemetry.StartStage(failure.Stage, agentName: null, Id, traceParent);
 
         object again = failure.TaskInput is { } taskInput
             ? taskInput

@@ -1,6 +1,9 @@
+using System.Diagnostics;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.Options;
+using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Agents;
 
 namespace ReqMapper.Agents.Workflow.Executors;
 
@@ -8,7 +11,7 @@ namespace ReqMapper.Agents.Workflow.Executors;
 /// Reads the next batch of chunks (K workers times the batch size, or a retry list) and deals it out to the
 /// workers, one slice each. Every worker gets a slice, empty or not, so the barrier always completes.
 /// </summary>
-internal sealed class ChunkBatcher(IRequirementsDocumentSource source, int parallelism, IOptions<ReqMapperAgentsOptions> options)
+internal sealed class ChunkBatcher(ActivityContext traceParent, IRequirementsDocumentSource source, int parallelism, IOptions<ReqMapperAgentsOptions> options)
     : Executor<ChunkBatchRequest>(PlanningTopology.BatcherId)
 {
     protected override ProtocolBuilder ConfigureProtocol(ProtocolBuilder protocolBuilder) =>
@@ -16,6 +19,8 @@ internal sealed class ChunkBatcher(IRequirementsDocumentSource source, int paral
 
     public override async ValueTask HandleAsync(ChunkBatchRequest message, IWorkflowContext context, CancellationToken cancellationToken)
     {
+        using Activity? stage = AgentTelemetry.StartStage(PlanningStage.Analysing, AgentNames.RequirementsAnalyst, Id, traceParent);
+
         IReadOnlyList<RequirementsChunk> chunks = message.RetryChunks.Count > 0
             ? message.RetryChunks
             : await ReadBatchAsync(message.After, context, cancellationToken);

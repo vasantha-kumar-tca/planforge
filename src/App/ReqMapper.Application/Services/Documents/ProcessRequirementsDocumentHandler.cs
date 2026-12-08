@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using ReqMapper.Application.Contracts.Handlers.Documents;
 using ReqMapper.Application.Contracts.Models.Documents;
@@ -42,13 +43,20 @@ public sealed class ProcessRequirementsDocumentHandler(
             return Result.Success();
         }
 
-        Result checking = await AdvanceAsync(document, document.BeginChecking(Now), null, cancellationToken);
-        if (checking.IsFailure)
+        Result<IDocumentTextExtractor> extractor;
+        using (Activity? checkingSpan = IngestionTelemetry.StartChecking())
         {
-            return checking;
+            Result checking = await AdvanceAsync(document, document.BeginChecking(Now), null, cancellationToken);
+            if (checking.IsFailure)
+            {
+                IngestionTelemetry.Fail(checkingSpan, checking.Errors[0]);
+                return checking;
+            }
+
+            extractor = await ChooseExtractorAsync(document, cancellationToken);
+            TagChecked(checkingSpan, extractor);
         }
 
-        Result<IDocumentTextExtractor> extractor = await ChooseExtractorAsync(document, cancellationToken);
         if (extractor.IsFailure)
         {
             return await FailAsync(document, extractor.Errors[0], cancellationToken);
@@ -74,6 +82,17 @@ public sealed class ProcessRequirementsDocumentHandler(
             : await AdvanceAsync(document, document.Complete(chunkCount.Value, Now), null, cancellationToken);
     }
 
+    private static void TagChecked(Activity? span, Result<IDocumentTextExtractor> extractor)
+    {
+        if (extractor.IsFailure)
+        {
+            IngestionTelemetry.Fail(span, extractor.Errors[0]);
+            return;
+        }
+
+        IngestionTelemetry.TagFormat(span, extractor.Value.Format);
+    }
+
     private DateTimeOffset Now => timeProvider.GetUtcNow();
 
     private async Task<Result<IDocumentTextExtractor>> ChooseExtractorAsync(
@@ -97,26 +116,41 @@ public sealed class ProcessRequirementsDocumentHandler(
         var writer = new ChunkWriter(chunkStore, document, policy.MaxChunksPerDocument);
         var chunker = new StructureAwareChunker(chunkingSettings);
 
-        Result read = await ReadPartsAsync(document, extractor, chunker, writer, cancellationToken);
+        Result read = await ReadWithSpanAsync(document, extractor, chunker, writer, cancellationToken);
         if (read.IsFailure)
         {
             return Result.Failure<int>(read.Errors);
         }
 
+        using Activity? chunkingSpan = IngestionTelemetry.StartChunking();
         Result chunking = await AdvanceAsync(document, document.BeginChunking(Now), null, cancellationToken);
-        if (chunking.IsFailure)
-        {
-            return Result.Failure<int>(chunking.Errors);
-        }
-
-        Result rest = await AddAsync(writer, chunker.Finish(), document.Id, cancellationToken);
+        Result rest = chunking.IsFailure ? chunking : await AddAsync(writer, chunker.Finish(), document.Id, cancellationToken);
         if (rest.IsFailure)
         {
+            IngestionTelemetry.Fail(chunkingSpan, rest.Errors[0]);
             return Result.Failure<int>(rest.Errors);
         }
 
         await writer.FlushAsync(cancellationToken);
+        IngestionTelemetry.TagChunkCount(chunkingSpan, writer.Count);
         return Result.Success(writer.Count);
+    }
+
+    private async Task<Result> ReadWithSpanAsync(
+        RequirementsDocument document,
+        IDocumentTextExtractor extractor,
+        StructureAwareChunker chunker,
+        ChunkWriter writer,
+        CancellationToken cancellationToken)
+    {
+        using Activity? extractingSpan = IngestionTelemetry.StartExtracting();
+        Result read = await ReadPartsAsync(document, extractor, chunker, writer, extractingSpan, cancellationToken);
+        if (read.IsFailure)
+        {
+            IngestionTelemetry.Fail(extractingSpan, read.Errors[0]);
+        }
+
+        return read;
     }
 
     private async Task<Result> ReadPartsAsync(
@@ -124,10 +158,15 @@ public sealed class ProcessRequirementsDocumentHandler(
         IDocumentTextExtractor extractor,
         StructureAwareChunker chunker,
         ChunkWriter writer,
+        Activity? extractingSpan,
         CancellationToken cancellationToken)
     {
         await using Stream content = fileStore.OpenRead(document.Id);
         int publishedPercent = FirstPercent;
+        int pagesRead = 0;
+        int slidesRead = 0;
+        int? lastPage = null;
+        int? lastSlide = null;
 
         await foreach (Result<ExtractedPart> result in extractor.ExtractAsync(content, cancellationToken))
         {
@@ -140,7 +179,11 @@ public sealed class ProcessRequirementsDocumentHandler(
             {
                 publishedPercent = percent;
                 publisher.Publish(new DocumentProgress(document.Id, document.Status, percent, null, null));
+                IngestionTelemetry.RecordProgress(extractingSpan, percent, result.Value.PageNumber);
             }
+
+            pagesRead += CountNew(result.Value.PageNumber, ref lastPage);
+            slidesRead += CountNew(result.Value.SlideNumber, ref lastSlide);
 
             Result added = await AddAsync(writer, chunker.Add(result.Value), document.Id, cancellationToken);
             if (added.IsFailure)
@@ -149,7 +192,20 @@ public sealed class ProcessRequirementsDocumentHandler(
             }
         }
 
+        IngestionTelemetry.TagExtracted(extractingSpan, pagesRead, slidesRead, writer.Count);
         return Result.Success();
+    }
+
+    /// <summary>One when the part starts a page or slide not seen before; a page that comes in several parts counts once.</summary>
+    private static int CountNew(int? number, ref int? last)
+    {
+        if (number is null || number == last)
+        {
+            return 0;
+        }
+
+        last = number;
+        return 1;
     }
 
     private async Task<Result> AddAsync(

@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using Microsoft.Agents.AI.Workflows;
 using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Agents;
 
 namespace ReqMapper.Agents.Workflow.Executors;
 
@@ -9,7 +11,7 @@ namespace ReqMapper.Agents.Workflow.Executors;
 /// The last step: reads the pool's availability and lets <see cref="IPlanAllocator"/> assign the verified tasks within
 /// capacity. No model is involved. The plan, with the pool and policy it used, is the run's final output.
 /// </summary>
-internal sealed class CapacityAllocatorExecutor(IPlanAllocator allocator, IResourcePoolSource pool)
+internal sealed class CapacityAllocatorExecutor(ActivityContext traceParent, IPlanAllocator allocator, IResourcePoolSource pool)
     : Executor<TaskBreakdown>(PlanningTopology.AllocatorId)
 {
     private const int StepCount = 1;
@@ -19,6 +21,8 @@ internal sealed class CapacityAllocatorExecutor(IPlanAllocator allocator, IResou
 
     public override async ValueTask HandleAsync(TaskBreakdown message, IWorkflowContext context, CancellationToken cancellationToken)
     {
+        using Activity? stage = AgentTelemetry.StartStage(PlanningStage.AllocatingCapacity, agentName: null, Id, traceParent);
+
         await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.AllocatingCapacity, agentName: null, 0, StepCount), cancellationToken);
 
         RunContext run = await RunContexts.ReadAsync(context, cancellationToken);

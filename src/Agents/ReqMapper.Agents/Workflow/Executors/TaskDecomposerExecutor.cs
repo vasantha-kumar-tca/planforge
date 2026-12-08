@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 using ReqMapper.Agents.Abstractions;
@@ -17,6 +18,7 @@ namespace ReqMapper.Agents.Workflow.Executors;
 /// fresh repair round.
 /// </summary>
 internal sealed class TaskDecomposerExecutor(
+    ActivityContext traceParent,
     IChatClient client,
     TaskDecomposerStep step,
     PoolSkillIndexFactory pools) : Executor<TaskBreakdownRequest>(PlanningTopology.DecomposerId)
@@ -33,6 +35,8 @@ internal sealed class TaskDecomposerExecutor(
 
     public override async ValueTask HandleAsync(TaskBreakdownRequest message, IWorkflowContext context, CancellationToken cancellationToken)
     {
+        using Activity? stage = AgentTelemetry.StartStage(PlanningStage.DecomposingTasks, AgentNames.TaskDecomposer, Id, traceParent);
+
         await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.DecomposingTasks, AgentNames.TaskDecomposer, 0, StepCount), cancellationToken);
 
         RunContext run = await RunContexts.ReadAsync(context, cancellationToken);

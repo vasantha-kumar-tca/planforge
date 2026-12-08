@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
@@ -38,24 +39,24 @@ internal sealed class PlanningWorkflowFactory(
     PoolSkillIndexFactory pools,
     IOptions<ReqMapperAgentsOptions> options)
 {
-    public MafWorkflow Create(int parallelism, IChatClient analystClient, IChatClient architectClient, IChatClient decomposerClient)
+    public MafWorkflow Create(int parallelism, IChatClient analystClient, IChatClient architectClient, IChatClient decomposerClient, ActivityContext traceParent)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(parallelism, ReqMapperAgentsOptions.MinMapParallelism);
         ArgumentNullException.ThrowIfNull(analystClient);
         ArgumentNullException.ThrowIfNull(architectClient);
         ArgumentNullException.ThrowIfNull(decomposerClient);
 
-        PlanningStart start = new(source);
-        ChunkBatcher batcher = new(source, parallelism, options);
-        List<ExecutorBinding> workers = [.. Enumerable.Range(0, parallelism).Select(slot => (ExecutorBinding)new AnalystWorker(slot, analystClient, step, verifier))];
-        EvidenceCollector collector = new(parallelism);
-        EvidenceReducerExecutor reduceStep = new(reducer);
-        SolutionArchitectExecutor architect = new(architectClient, architectStep, pools);
+        PlanningStart start = new(traceParent, source);
+        ChunkBatcher batcher = new(traceParent, source, parallelism, options);
+        List<ExecutorBinding> workers = [.. Enumerable.Range(0, parallelism).Select(slot => (ExecutorBinding)new AnalystWorker(traceParent, slot, analystClient, step, verifier))];
+        EvidenceCollector collector = new(traceParent, parallelism);
+        EvidenceReducerExecutor reduceStep = new(traceParent, reducer);
+        SolutionArchitectExecutor architect = new(traceParent, architectClient, architectStep, pools);
         ExecutorBinding reviewPort = RequestPort.Create<BlueprintReviewRequest, BlueprintDecision>(PlanningTopology.ReviewPortId);
-        BlueprintDecisionExecutor decision = new(pools);
-        TaskDecomposerExecutor decomposer = new(decomposerClient, decomposerStep, pools);
-        CapacityAllocatorExecutor allocatorStep = new(allocator, pool);
-        RunFailure failure = new();
+        BlueprintDecisionExecutor decision = new(traceParent, pools);
+        TaskDecomposerExecutor decomposer = new(traceParent, decomposerClient, decomposerStep, pools);
+        CapacityAllocatorExecutor allocatorStep = new(traceParent, allocator, pool);
+        RunFailure failure = new(traceParent);
         ExecutorBinding retryPort = RequestPort.Create<RetryOffer, RetryAccepted>(PlanningTopology.RetryPortId);
 
         return new WorkflowBuilder(start)

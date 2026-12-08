@@ -52,3 +52,5 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0045 | [Themed dropdowns are built on Angular Aria and the CDK overlay](0045-themed-dropdowns-on-angular-aria-and-cdk-overlay.md) | Accepted |
 | 0046 | [External tools open one MCP session per agent step and report unavailable sources](0046-external-tools-open-one-mcp-session-per-agent-step.md) (supersedes 0015 in part) | Accepted |
 | 0047 | [External tool calls stream live, and their usage is stored with the blueprint and risk review](0047-external-tool-calls-stream-live-and-usage-is-stored-with-results.md) (extends 0015, 0046) | Accepted |
+| 0048 | [Traces export over OTLP to a standalone Aspire dashboard](0048-traces-export-over-otlp-to-a-standalone-aspire-dashboard.md) (extends 0003, 0010, 0015) | Accepted |
+| 0049 | [Sample PDFs are generated from checked-in sources](0049-sample-pdfs-are-generated-from-checked-in-sources.md) | Accepted |

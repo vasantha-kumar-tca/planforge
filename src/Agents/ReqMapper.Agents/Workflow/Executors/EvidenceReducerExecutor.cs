@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using Microsoft.Agents.AI.Workflows;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Analysis;
 
 namespace ReqMapper.Agents.Workflow.Executors;
@@ -8,13 +10,15 @@ namespace ReqMapper.Agents.Workflow.Executors;
 /// The last step of the analysis: C# merges all verified findings into the digest, yields it as output and hands it on to
 /// the Solution Architect. The digest is also kept in the shared state, for the Task Decomposer after the approval.
 /// </summary>
-internal sealed class EvidenceReducerExecutor(EvidenceReducer reducer) : Executor<AnalysisComplete>(PlanningTopology.ReducerId)
+internal sealed class EvidenceReducerExecutor(ActivityContext traceParent, EvidenceReducer reducer) : Executor<AnalysisComplete>(PlanningTopology.ReducerId)
 {
     protected override ProtocolBuilder ConfigureProtocol(ProtocolBuilder protocolBuilder) =>
         base.ConfigureProtocol(protocolBuilder).YieldsOutput<RequirementsDigest>().SendsMessage<RequirementsDigest>();
 
     public override async ValueTask HandleAsync(AnalysisComplete message, IWorkflowContext context, CancellationToken cancellationToken)
     {
+        using Activity? stage = AgentTelemetry.StartStage(PlanningStage.Analysing, agentName: null, Id, traceParent);
+
         RequirementsDigest digest = reducer.Reduce(message.Findings);
         await context.QueueStateUpdateAsync(PlanningTopology.DigestKey, digest, PlanningTopology.SharedStateScope, cancellationToken);
         await context.YieldOutputAsync(digest, cancellationToken);

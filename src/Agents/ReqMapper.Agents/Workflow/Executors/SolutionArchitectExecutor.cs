@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 using ReqMapper.Agents.Abstractions;
@@ -17,6 +18,7 @@ namespace ReqMapper.Agents.Workflow.Executors;
 /// so a retry runs only this step.
 /// </summary>
 internal sealed class SolutionArchitectExecutor(
+    ActivityContext traceParent,
     IChatClient client,
     SolutionArchitectStep step,
     PoolSkillIndexFactory pools) : Executor<RequirementsDigest>(PlanningTopology.ArchitectId)
@@ -33,6 +35,8 @@ internal sealed class SolutionArchitectExecutor(
 
     public override async ValueTask HandleAsync(RequirementsDigest message, IWorkflowContext context, CancellationToken cancellationToken)
     {
+        using Activity? stage = AgentTelemetry.StartStage(PlanningStage.DesigningBlueprint, AgentNames.SolutionArchitect, Id, traceParent);
+
         await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.DesigningBlueprint, AgentNames.SolutionArchitect, 0, StepCount), cancellationToken);
 
         PoolSkillIndex pool = await pools.CreateAsync(cancellationToken);

@@ -513,6 +513,26 @@ stateDiagram-v2
     Failed --> Running: user retries from the latest checkpoint
 ```
 
+## Tracing a planning run
+
+One planning run is one trace, so a demo can show where the time and the tokens went. The trace ID comes from the run's ID
+(`PlanningTraceContext`), so the resume after the blueprint review lands in the same trace; the workflow executors take the parent
+context explicitly because the Agent Framework does not flow `Activity.Current` across a resume ([ADR 0048](adr/0048-traces-export-over-otlp-to-a-standalone-aspire-dashboard.md)).
+
+```
+planning job (ReqMapper.Jobs)
+  stage span (analyse, design blueprint, decompose, allocate, ...)   ReqMapper.Agents
+    agent step span (carries the agent name)
+      LLM call span "chat" (model, duration, tokens, chain)            ReqMapper.Llm
+      external tool call span
+document ingestion (job span ReqMapper.Jobs; stage spans ReqMapper.Ingestion): checking, extracting, chunking, with page and chunk counts
+```
+
+- Only the API exports spans (OpenTelemetry packages, OTLP/gRPC). The libraries only create `ActivitySource`s, so they stay independent of the host.
+- Leave `Telemetry:OtlpEndpoint` empty and nothing is exported; a dashboard that is down never stops a run.
+- The `reqmapper.llm.chain` tag on an LLM call span is the model chain's name (the agent's name when it has its own `Llm:Agents` route, otherwise `Default`). The agent name itself sits on the agent step span.
+- Spans carry counts, names, models and durations. They never carry document text, prompts, keys or full model answers; `SampleScenarioTests` checks it.
+
 ## Cross-cutting decisions
 
 | Concern | Decision | ADR |

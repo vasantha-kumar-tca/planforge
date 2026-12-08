@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -5,6 +6,7 @@ using ReqMapper.Application.Contracts.Handlers.Planning;
 using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Domain.Results;
 using ReqMapper.Infrastructure.Ownership;
+using ReqMapper.Infrastructure.Telemetry;
 
 namespace ReqMapper.Infrastructure.Planning;
 
@@ -30,6 +32,8 @@ public sealed partial class PlanningJobWorker(
 
     private async Task RunAsync(PlanningJob job, CancellationToken stoppingToken)
     {
+        using Activity? span = AppTelemetry.StartPlanningJob(job.RunId.Value, job.Kind.ToString());
+
         try
         {
             await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
@@ -40,18 +44,25 @@ public sealed partial class PlanningJobWorker(
             if (result.IsFailure)
             {
                 LogNotRun(logger, job.RunId.Value, result.Errors[0].Code);
+                AppTelemetry.RecordOutcome(span, JobOutcome.NotRun, result.Errors[0].Code);
+            }
+            else
+            {
+                AppTelemetry.RecordOutcome(span, JobOutcome.Handled);
             }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             // The host is stopping: the run keeps its checkpoint and startup recovery resumes it.
             LogStopped(logger, job.RunId.Value);
+            AppTelemetry.RecordOutcome(span, JobOutcome.Stopped);
         }
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
         {
             // Top-level boundary of the worker: the handler already tried to fail the run, and a job that
             // still throws (for example a database outage) must not end the queue. Recovery picks the run up.
             LogUnexpectedFailure(logger, exception, job.RunId.Value);
+            AppTelemetry.RecordOutcome(span, JobOutcome.Failed, exception.GetType().Name);
         }
     }
 

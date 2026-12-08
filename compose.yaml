@@ -1,5 +1,5 @@
 # Local PostgreSQL for development and for the database tests (ADR 0019), and the whole app for demos (ADR 0027).
-# Dev and tests, PostgreSQL only:   docker compose up -d --wait
+# Dev and tests, PostgreSQL and the trace dashboard: docker compose up -d --wait   (traces: http://127.0.0.1:18888, ADR 0048)
 # Whole app at http://localhost:8080: docker compose --profile app up -d --build --wait
 name: reqmapper
 services:
@@ -21,7 +21,22 @@ services:
       timeout: 3s
       retries: 15
       start_period: 5s
-  # Everything below runs only with --profile app, so plain `docker compose up` still starts PostgreSQL alone.
+  # Trace viewer (ADR 0048): plain `docker compose up` starts it so a demo needs no setup. The API sends spans to its OTLP/gRPC
+  # port; the Development setting Telemetry:OtlpEndpoint points the dev API at the same port on the host.
+  # mcr.microsoft.com/aspire/dashboard:17.0.0 (Aspire 17.0, newest 17.0.x on 2026-12-08); digest of the multi-arch index read from MCR
+  # on 2026-12-08 (docs/dependencies/opentelemetry-and-aspire-dashboard.md). Upgrades repeat the check.
+  # No healthcheck: the image has no shell or curl, so `--wait` returns once the container runs; the API never waits for it.
+  aspire-dashboard:
+    image: mcr.microsoft.com/aspire/dashboard:17.0.0@sha256:69b9b095610997cc2b5a3c265acd5c9f8d6b6b5040ef8cfdccc8a66efff0252d
+    environment:
+      # No login token, acceptable only because both ports are published on loopback. Spans hold no document text or keys.
+      ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+      ASPIRE_DASHBOARD_TELEMETRY_OPTOUT: "true"
+    ports:
+      # Loopback only: the traces are never reachable from the network.
+      - "127.0.0.1:${REQMAPPER_DASHBOARD_PORT:-18888}:18888"
+      - "127.0.0.1:${REQMAPPER_OTLP_PORT:-4317}:18889"
+  # Everything below runs only with --profile app, so plain `docker compose up` still starts PostgreSQL and the dashboard alone.
   # LiteLLM proxy (ADR 0029): provider keys and models are entered once in its admin UI at http://localhost:4000/ui.
   # Keys come from .env.litellm (copy docs/setup/litellm.env.example); REQMAPPER_LITELLM_ENV_FILE points elsewhere.
   # required: false, so a missing file is reported by litellm-setup as a missing key, and plain `up` never needs it.
@@ -101,6 +116,8 @@ services:
       Ingestion__DataFolder: /app/data
       # Inside the compose network the proxy is reached by service name (ADR 0030).
       Llm__Endpoints__LiteLlm__BaseUrl: http://litellm:4000/v1
+      # Spans go to the dashboard by service name. The api does not depend on it: a stopped dashboard is never an error.
+      Telemetry__OtlpEndpoint: http://aspire-dashboard:18889
     # The one language model secret, the LiteLLM virtual key (ADR 0030): copy docs/setup/llm.env.example to .env.llm.
     env_file:
       - path: .env.llm
