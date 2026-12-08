@@ -122,8 +122,11 @@ the log (`<ol role="log" aria-label="Rebalance conversation">`, newest last, scr
   h" (placeholders tagged), and `impact.newlyUnassignedTasks[]` as "⚠ {taskId} {title}:
   {reason copy}", or "Newly unassigned: none".
 - `hasUnrecognisedText`: note "Part of your message did not describe a change and was ignored."
-- No changes at all (AC8): no card, reply "I found no change I can make in that message. Try
-  for example: “Rahul is on leave for two weeks”." No Apply.
+  Shown only when at least one change was found.
+- No changes at all (AC8): no card, reply "That message does not describe a change to this plan,
+  so nothing was changed. Here you can rebalance the team: leave, weekly hours, adding or removing
+  a person, or pinning a task to someone. For example: “Rahul is on leave for two weeks”." No
+  Apply, and no unrecognised-text note.
 - Buttons: **Discard** always (secondary); **Apply as version {basedOnVersionNumber + 1}**
   (primary) only when `canApply`. Only the newest card has buttons; older cards show a text
   state: "Discarded", "Replaced by a newer preview", "Applied as version {n}" or "Out of date:

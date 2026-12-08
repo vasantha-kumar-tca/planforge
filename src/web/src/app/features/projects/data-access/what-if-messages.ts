@@ -6,7 +6,7 @@ export const WHAT_IF_INTRO =
 export const WHAT_IF_EMPTY_TEXT = 'No changes yet. Describe one below.';
 export const WHAT_IF_READING_LABEL = 'Reading your message…';
 export const WHAT_IF_NO_CHANGES_TEXT =
-  'I found no change I can make in that message. Try for example: “Rahul is on leave for two weeks”.';
+  'That message does not describe a change to this plan, so nothing was changed. Here you can rebalance the team: leave, weekly hours, adding or removing a person, or pinning a task to someone. For example: “Rahul is on leave for two weeks”.';
 export const WHAT_IF_UNRECOGNISED_NOTE =
   'Part of your message did not describe a change and was ignored.';
 export const WHAT_IF_FIELD_ERROR = 'Write a change, up to 500 characters.';

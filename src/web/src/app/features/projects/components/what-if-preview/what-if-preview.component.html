@@ -29,7 +29,7 @@
   </ul>
 }
 
-@if (preview().hasUnrecognisedText) {
+@if (preview().hasUnrecognisedText && rows().length > 0) {
   <p class="unrecognised">{{ unrecognisedNote }}</p>
 }
 

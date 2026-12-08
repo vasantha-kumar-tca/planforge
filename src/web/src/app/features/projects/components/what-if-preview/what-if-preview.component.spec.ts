@@ -150,7 +150,14 @@ describe('WhatIfPreviewComponent', () => {
   it('says so when no change was found', async () => {
     await show(preview({ changes: [], canApply: false, impact: null }));
 
-    expect(text()).toContain('I found no change I can make');
+    expect(text()).toContain('That message does not describe a change to this plan');
+  });
+
+  it('does not add the "part of your message" note when no change was found', async () => {
+    await show(preview({ changes: [], canApply: false, impact: null, hasUnrecognisedText: true }));
+
+    expect(text()).toContain('That message does not describe a change to this plan');
+    expect(text()).not.toContain('Part of your message');
   });
 
   it.each([
