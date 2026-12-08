@@ -86,12 +86,96 @@ export function checkStickySurfaces(s) {
   });
 }
 
-/** C4: the children of a row have centre lines within 1 px of each other. */
+const tinyPx = 1;
+const isTiny = (box) => box.width <= tinyPx && box.height <= tinyPx;
+
+/** A visually hidden box (sr-only style): at most 1x1 px and clipped by overflow or clip-path. */
+export function isVisuallyHidden({ width, height, overflowX, overflowY, clipPath }) {
+  const clipped = overflowX === 'hidden' || overflowY === 'hidden' || (clipPath !== undefined && clipPath !== 'none');
+  return isTiny({ width, height }) && clipped;
+}
+
+/** Cells of a row from a plain tree of { display, visible, rect: { top, bottom, width, height }, children }. */
+export function flattenCells(children) {
+  return children.flatMap((child) => {
+    if (child.display === 'contents') return flattenCells(child.children ?? []);
+    if (!child.visible || isTiny(child.rect)) return [];
+    return [{ top: child.rect.top, bottom: child.rect.bottom }];
+  });
+}
+
+/** Turns the in-page rawRows into the rows C4 judges: drops rows that are or sit in a hidden box, flattens cells. */
+export function prepareSnapshot(snapshot) {
+  const { rawRows = [], ...rest } = snapshot;
+  const rows = rawRows
+    .filter((row) => !row.chain.some(isVisuallyHidden))
+    .map(({ chain, children, ...row }) => ({ ...row, cells: flattenCells(children) }));
+  return { ...rest, rows };
+}
+
+const centreOf = (box) => (box.top + box.bottom) / 2;
+const gridDisplays = ['grid', 'inline-grid'];
+
+/** Free space shift of the tracks inside the content box; null for an align-content value the audit does not model. */
+function trackShift(row, freeSpace) {
+  switch (row.alignContent) {
+    case 'normal':
+    case 'start':
+    case 'stretch':
+      return 0;
+    case 'center':
+      return freeSpace / 2;
+    case 'end':
+      return freeSpace;
+    default:
+      return null;
+  }
+}
+
+/** Vertical bands of a grid row's lines, or null when the row is judged as one line. */
+function lineBands(row) {
+  const tracks = row.tracks ?? [];
+  if (!gridDisplays.includes(row.display) || tracks.length < 2) return null;
+  const gap = row.rowGap ?? 0;
+  const used = tracks.reduce((sum, size) => sum + size, 0) + gap * (tracks.length - 1);
+  const shift = trackShift(row, row.contentHeight - used);
+  if (shift === null) return null;
+  let top = row.contentTop + shift;
+  return tracks.map((size) => {
+    const band = { top, bottom: top + size };
+    top += size + gap;
+    return band;
+  });
+}
+
+function checkLines(row, bands) {
+  return row.cells.flatMap((cell) => {
+    const hit = bands.flatMap((band, index) => (Math.min(cell.bottom, band.bottom) - Math.max(cell.top, band.top) > centreTolerancePx ? [index] : []));
+    if (hit.length === 0) return [`${row.name}: child overlaps no line`];
+    const first = hit[0];
+    const last = hit[hit.length - 1];
+    const offset = Math.abs(centreOf(cell) - (bands[first].top + bands[last].bottom) / 2);
+    const label = first === last ? `line ${first + 1}` : `lines ${first + 1}-${last + 1}`;
+    return offset > centreTolerancePx ? [`${row.name}: ${label}: child centre is ${offset.toFixed(1)} px off the line centre`] : [];
+  });
+}
+
+function checkOneLine(row) {
+  if (row.cells.length < 2) return [];
+  const centres = row.cells.map(centreOf);
+  const spread = Math.max(...centres) - Math.min(...centres);
+  return spread > centreTolerancePx ? [`${row.name}: child centres differ by ${spread.toFixed(1)} px`] : [];
+}
+
+/**
+ * C4: the cells of a row are centred within 1 px. A one-line row compares its cells with each other;
+ * a multi-line grid row (ADR 0050) compares each cell with the centre of the line (or lines) it sits on.
+ * Cells are [{ top, bottom }]; a row is { name, cells, display, contentTop, contentHeight, tracks, rowGap, alignContent }.
+ */
 export function checkRowCentres(s) {
   return s.rows.flatMap((row) => {
-    if (row.centres.length < 2) return [];
-    const spread = Math.max(...row.centres) - Math.min(...row.centres);
-    return spread > centreTolerancePx ? [`${row.name}: child centres differ by ${spread.toFixed(1)} px`] : [];
+    const bands = lineBands(row);
+    return bands ? checkLines(row, bands) : checkOneLine(row);
   });
 }
 

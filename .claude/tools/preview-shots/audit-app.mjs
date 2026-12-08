@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { auditRoutes, fixtureFor, routeKindFor, scenarioFor } from './audit-fixtures.mjs';
 import { selectScrollRoot } from './plan.mjs';
-import { colorSchemes, formatReport, hasFailures, parseArgs, runChecks, wcagTags, widths } from './audit-checks.mjs';
+import { colorSchemes, formatReport, hasFailures, parseArgs, prepareSnapshot, runChecks, wcagTags, widths } from './audit-checks.mjs';
 
 const toolDir = path.dirname(fileURLToPath(import.meta.url));
 const LaunchTimeoutMs = 30_000;
@@ -69,7 +69,8 @@ function withTimeout(promise, ms, label) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-// Runs in the page: reads everything the pure checks need into a plain snapshot.
+// Runs in the page: reads plain numbers only. The row decisions (hidden rows, cell flattening) are pure
+// functions in audit-checks.mjs, applied in Node by prepareSnapshot after page.evaluate returns.
 function collectSnapshot() {
   const visible = (el) => {
     const style = getComputedStyle(el);
@@ -104,14 +105,43 @@ function collectSnapshot() {
       background: getComputedStyle(el).backgroundColor,
       backdropFilter: getComputedStyle(el).backdropFilter,
     }));
+  const sizeOf = (el) => {
+    const rect = el.getBoundingClientRect();
+    return { top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height };
+  };
+  const hiddenChain = (el) => {
+    const chain = [];
+    for (let node = el; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      chain.push({ ...sizeOf(node), overflowX: style.overflowX, overflowY: style.overflowY, clipPath: style.clipPath });
+    }
+    return chain;
+  };
+  const childTree = (parent) =>
+    [...parent.children].map((child) => {
+      const display = getComputedStyle(child).display;
+      return { display, visible: visible(child), rect: sizeOf(child), children: display === 'contents' ? childTree(child) : [] };
+    });
+  const pixels = (value) => value.trim().split(/\s+/).filter((token) => /^-?[\d.]+px$/.test(token)).map(parseFloat);
+  const rowSnapshot = (row) => {
+    const style = getComputedStyle(row);
+    const rect = row.getBoundingClientRect();
+    const edge = (...names) => names.reduce((sum, name) => sum + (parseFloat(style[name]) || 0), 0);
+    const top = edge('borderTopWidth', 'paddingTop');
+    return {
+      name: describe(row),
+      chain: hiddenChain(row),
+      children: childTree(row),
+      display: style.display,
+      contentTop: rect.top + top,
+      contentHeight: rect.height - top - edge('borderBottomWidth', 'paddingBottom'),
+      tracks: pixels(style.gridTemplateRows),
+      rowGap: parseFloat(style.rowGap) || 0,
+      alignContent: style.alignContent,
+    };
+  };
   const rowElements = all.filter((el) => el.matches('tr, [role="row"], [data-row]'));
-  const rows = rowElements.map((row) => ({
-    name: describe(row),
-    centres: [...row.children]
-      .filter(visible)
-      .map((child) => child.getBoundingClientRect())
-      .map((rect) => rect.top + rect.height / 2),
-  }));
+  const rows = rowElements.map(rowSnapshot);
   const links = all.filter((el) => el.matches('a[href]'));
   const iconButtons = all
     .filter((el) => el.matches('button, [role="button"]') && !(el.textContent || '').trim())
@@ -150,7 +180,7 @@ function collectSnapshot() {
         cellRoles: [...row.children].map((cell) => cell.getAttribute('role') || (cell.tagName === 'TH' && cell.scope !== 'row' ? 'columnheader' : 'cell')),
       })),
     stickies,
-    rows,
+    rawRows: rows,
     links: { rest: links.map((el) => ({ name: describe(el), decoration: decorationOf(el), inSidebarNav: Boolean(el.closest('rm-sidebar-nav')) })), hover: null, focus: null },
     iconButtons,
     detailsCount: document.querySelectorAll('details, summary').length,
@@ -238,7 +268,7 @@ try {
           const page = await context.newPage();
           await page.goto(`${args.baseUrl}${route.path}`, { waitUntil: 'load', timeout: LoadTimeoutMs });
           await settle(page);
-          const snapshot = await page.evaluate(collectSnapshot);
+          const snapshot = prepareSnapshot(await page.evaluate(collectSnapshot));
           snapshot.scrollRoot = selectScrollRoot(snapshot).box;
           if (width > 320) {
             await probeLinkStates(page, snapshot);
