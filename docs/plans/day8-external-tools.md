@@ -36,6 +36,8 @@ decision): the settings page's server status (FR-18 last sentence); the probe ca
   logs only, caches status). Registered only when `Servers` is non-empty. `Warnings` is an owned
   JSON column + migration.
 - **Api**: only `appsettings.Development.json` gets the MicrosoftLearn server (user decision).
+  Update 2026-12-08: the user later enabled it in Production too (`appsettings.Production.json`,
+  same block). Base settings and the "Testing" environment still configure no server.
 - **src/web**: `warnings`, `references`, `run-warnings`, "Sources" in `choice-details`, links
   under risk narratives.
 
