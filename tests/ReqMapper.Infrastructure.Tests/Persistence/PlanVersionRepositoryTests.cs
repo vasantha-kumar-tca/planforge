@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using ReqMapper.Agents.Abstractions.Allocation;
+using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.Risk;
@@ -402,6 +403,43 @@ public sealed class PlanVersionRepositoryTests(PostgresDatabaseFixture database)
 
         JsonSerializer.Serialize(loaded.RiskReview).ShouldBe(JsonSerializer.Serialize(review));
         loaded.Content.RiskPolicy.ShouldBe(new RiskPolicy(90m, 4));
+    }
+
+    [Fact]
+    public async Task The_external_tool_usage_of_a_risk_review_is_read_back()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        var usage = new ExternalToolUsage("GapRiskReviewer", [new ExternalSourceUsage("Learn", 3, 1, 1, false)]);
+        var review = new RiskReview([new RiskNarrative("R1", "Grow Asha.", null, null)]) { ExternalTools = usage };
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            new PlanVersionRepository(context).Add(version, Content(), review);
+            await context.SaveChangesAsync(ct);
+        }
+
+        RiskReview? loaded = (await FindAsync(project.Id, version.Id, ct)).RiskReview;
+
+        JsonSerializer.Serialize(loaded.ShouldNotBeNull().ExternalTools).ShouldBe(JsonSerializer.Serialize(usage));
+    }
+
+    [Fact]
+    public async Task A_risk_review_stored_before_external_tool_usage_existed_reads_back_without_usage()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        var review = new RiskReview([new RiskNarrative("R1", "Grow Asha.", null, null)]);
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            new PlanVersionRepository(context).Add(version, Content(), review);
+            await context.SaveChangesAsync(ct);
+        }
+
+        RiskReview? loaded = (await FindAsync(project.Id, version.Id, ct)).RiskReview;
+
+        loaded.ShouldNotBeNull().ExternalTools.ShouldBeNull();
     }
 
     [Fact]

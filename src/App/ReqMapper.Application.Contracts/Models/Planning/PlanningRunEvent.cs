@@ -2,7 +2,7 @@ using ReqMapper.Domain.Planning;
 
 namespace ReqMapper.Application.Contracts.Models.Planning;
 
-/// <summary>What a watcher of a planning run receives: a saved state of the run, or a line of an agent's draft text.</summary>
+/// <summary>What a watcher of a planning run receives: a saved state of the run, a line of an agent's draft text, or an external tool call.</summary>
 public abstract record PlanningRunEvent
 {
     /// <summary>The run the event belongs to.</summary>
@@ -19,4 +19,10 @@ public sealed record PlanningRunSnapshot(PlanningRunResponse Run) : PlanningRunE
 public sealed record PlanningAgentText(PlanningRunId Id, AgentTextResponse Text) : PlanningRunEvent
 {
     public override PlanningRunId RunId => Id;
+}
+
+/// <summary>An external tool call an agent makes while a stage works. It is shown live and never saved.</summary>
+public sealed record PlanningExternalCall(ExternalCallResponse Call) : PlanningRunEvent
+{
+    public override PlanningRunId RunId => new(Call.RunId);
 }

@@ -43,7 +43,41 @@ public sealed class PlanRisksBuilderTests
 
         OverloadedRiskResponse risk = Build(findings, review).Overloaded.ShouldHaveSingleItem();
 
-        risk.References.ShouldBe([new ExternalReferenceResponse("MicrosoftLearn", "Capacity planning", "https://learn.microsoft.com/azure/capacity")]);
+        risk.References.ShouldBe([new ExternalReferenceResponse("MicrosoftLearn", "Microsoft Learn", "Capacity planning", "https://learn.microsoft.com/azure/capacity")]);
+    }
+
+    [Fact]
+    public void The_usage_of_the_review_is_mapped_with_display_names_and_a_page_cited_twice_is_listed_once()
+    {
+        RiskFindings findings = new([], [new OverloadFinding("R1", _asha, 244m, 256m), new OverloadFinding("R2", _bo, 250m, 256m)], [], []);
+        ExternalReference reference = new("MicrosoftLearn", "Capacity planning", new Uri("https://learn.microsoft.com/azure/capacity"));
+        RiskReview review = new(
+        [
+            new RiskNarrative("R1", "Asha is nearly full.", null, null) { ExternalReferences = [reference] },
+            new RiskNarrative("R2", "Bo is nearly full.", null, null) { ExternalReferences = [reference] },
+        ])
+        {
+            ExternalTools = new ExternalToolUsage("GapRiskReviewer", [new ExternalSourceUsage("MicrosoftLearn", 3, 1, 0, false)]),
+        };
+
+        PlanRisksResponse response = Build(findings, review);
+
+        ExternalToolUsageResponse usage = response.ExternalTools.ShouldNotBeNull();
+        usage.AgentName.ShouldBe("GapRiskReviewer");
+        usage.AgentDisplayName.ShouldBe("Gap & Risk Reviewer");
+        usage.Sources.ShouldBe([new ExternalSourceUsageResponse("MicrosoftLearn", "Microsoft Learn", 3, 1, 0, false)]);
+        response.CitedPages.ShouldBe([new ExternalReferenceResponse("MicrosoftLearn", "Microsoft Learn", "Capacity planning", "https://learn.microsoft.com/azure/capacity")]);
+    }
+
+    [Fact]
+    public void A_review_stored_without_usage_has_none_and_lists_no_pages()
+    {
+        RiskFindings findings = new([], [new OverloadFinding("R1", _asha, 244m, 256m)], [], []);
+
+        PlanRisksResponse response = Build(findings, new RiskReview([new RiskNarrative("R1", "Asha is nearly full.", null, null)]));
+
+        response.ExternalTools.ShouldBeNull();
+        response.CitedPages.ShouldBeEmpty();
     }
 
     [Fact]

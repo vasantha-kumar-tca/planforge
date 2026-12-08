@@ -1,0 +1,57 @@
+<section class="card" aria-labelledby="llm-endpoints-heading">
+  <h2 id="llm-endpoints-heading" class="heading" tabindex="-1">Language model endpoints</h2>
+
+  @if (loading()) {
+    <rm-loading-state label="Loading language model endpoints…" />
+  } @else if (failed()) {
+    <rm-error-state
+      [headingLevel]="3"
+      heading="Could not load the language model status."
+      message="The ReqMapper API did not respond. Check that it is running, then try again."
+      (retry)="retry.emit()"
+    />
+  } @else {
+    @let current = status();
+    @if (current === null || current.endpoints.length === 0) {
+      <rm-empty-state
+        [headingLevel]="3"
+        heading="No language model endpoints"
+        message="No language model endpoint is configured yet."
+      />
+    } @else {
+      <div class="table-scroll" role="region" aria-labelledby="llm-endpoints-heading" tabindex="0">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Profile</th>
+              <th scope="col">Endpoint</th>
+              <th scope="col">Model</th>
+              <th scope="col">Status</th>
+              <th scope="col">Checked</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (endpoint of current.endpoints; track endpoint.profile) {
+              <tr>
+                <th scope="row">{{ endpoint.profile }}</th>
+                <td>{{ endpoint.endpoint }}</td>
+                <td>{{ endpoint.model }}</td>
+                <td>
+                  <rm-status-chip [label]="label[endpoint.status]" [tone]="tone[endpoint.status]" />
+                  @if (endpoint.reason !== null) {
+                    <span class="reason">{{ endpoint.reason }}</span>
+                  }
+                </td>
+                <td>
+                  @if (endpoint.checkedAt !== null) {
+                    {{ endpoint.checkedAt | date: 'd MMM, HH:mm' }}
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

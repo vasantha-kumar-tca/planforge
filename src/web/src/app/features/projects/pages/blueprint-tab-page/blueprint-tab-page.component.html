@@ -68,6 +68,7 @@
             [run]="run"
             [streamState]="planning.streamState()"
             [draftLines]="planning.draftLines()"
+            [externalCalls]="planning.externalCalls()"
             [busy]="planning.busy()"
             [error]="planning.error()"
             [notResumable]="planning.notResumable()"
@@ -90,6 +91,10 @@
               tasks.
             </p>
           }
+          <rm-external-tools-summary
+            [usage]="loaded.externalTools"
+            [citedPages]="loaded.citedPages"
+          />
           <rm-blueprint-table
             [choices]="loaded.choices"
             [reviewed]="blueprint.reviewedLayers()"

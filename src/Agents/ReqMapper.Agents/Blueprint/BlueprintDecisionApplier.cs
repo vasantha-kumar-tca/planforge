@@ -43,7 +43,7 @@ internal static class BlueprintDecisionApplier
             choices[index] = Swap(choices[index], swap, pool);
         }
 
-        return new DecisionOutcome(new TechBlueprint(choices), Problem: null);
+        return new DecisionOutcome(new TechBlueprint(choices) { ExternalTools = proposed.ExternalTools }, Problem: null);
     }
 
     private static string? Check(ChoiceSwap swap, TechChoice? current, HashSet<string> swapped, string layer)

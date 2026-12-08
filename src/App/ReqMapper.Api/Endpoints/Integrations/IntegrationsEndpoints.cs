@@ -12,10 +12,14 @@ internal static class IntegrationsEndpoints
         RouteGroupBuilder group = app.MapGroup("/api/integrations").WithTags("Integrations");
 
         group.MapGet("/llm-endpoints", GetLlmEndpointStatus).WithName("GetLlmEndpointStatus");
+        group.MapGet("/external-tools", GetExternalToolsStatus).WithName("GetExternalToolsStatus");
 
         return app;
     }
 
     private static Ok<LlmEndpointStatusResponse> GetLlmEndpointStatus(GetLlmEndpointStatusHandler handler) =>
+        TypedResults.Ok(handler.Handle());
+
+    private static Ok<ExternalToolsStatusResponse> GetExternalToolsStatus(GetExternalToolsStatusHandler handler) =>
         TypedResults.Ok(handler.Handle());
 }

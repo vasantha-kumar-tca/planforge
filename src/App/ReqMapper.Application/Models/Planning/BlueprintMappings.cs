@@ -16,11 +16,15 @@ internal static class BlueprintMappings
     {
         TechBlueprint shown = stored.Approved ?? stored.Proposed;
 
+        List<BlueprintChoiceResponse> choices = [.. InReviewOrder(shown.Choices).Select(ToResponse)];
+
         return new BlueprintResponse(
             runId.Value,
             stored.Approved is null ? AwaitingStatus : ApprovedStatus,
             stored.ApprovedAt,
-            [.. InReviewOrder(shown.Choices).Select(ToResponse)]);
+            choices,
+            shown.ExternalTools.ToResponse(),
+            choices.Select(choice => choice.References).Distinct());
     }
 
     // Mandated first, then Preferred, then the rest; the layer breaks ties, so the order never depends on a database (FR-9).

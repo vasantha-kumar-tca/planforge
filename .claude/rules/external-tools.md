@@ -8,8 +8,6 @@ paths:
   - "tests/ReqMapper.Infrastructure.Tests/Agents/**"
 ---
 
-The `ExternalTools` and `tests/.../ExternalTools` paths are for planned code; they do not exist yet.
-
 # External tools (MCP, ADR 0015)
 
 ## Library: `ExternalTools/ExternalToolGuard`
@@ -23,7 +21,8 @@ The `ExternalTools` and `tests/.../ExternalTools` paths are for planned code; th
   case-insensitive; an empty list rejects every URL);
 - returns results in a delimited block marked as external;
 - turns a failure or timeout into a tool error result and records it in the step's
-  `ExternalToolCallLedger`, so the run continues; the guard itself emits nothing;
+  `ExternalToolCallLedger`, so the run continues;
+- reports each call through `ExternalCallReporter` to the optional `IExternalToolCallSink`;
 - lets caller cancellation propagate;
 - logs and traces each call (full arguments only at Debug level).
 

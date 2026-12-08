@@ -45,13 +45,13 @@ public sealed class PlanRisksEndpointsTests(ReqMapperApiFactory factory) : IClas
     public async Task Asking_for_the_review_of_a_version_that_has_none_returns_200_and_stores_it()
     {
         IRiskReviewer reviewer = Substitute.For<IRiskReviewer>();
-        reviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>()).Returns(new RiskReviewResult(RiskReviewOutcome.LlmUnavailable, null));
+        reviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<IExternalToolCallSink?>(), Arg.Any<CancellationToken>()).Returns(new RiskReviewResult(RiskReviewOutcome.LlmUnavailable, null));
         using WebApplicationFactory<Program> host = HostWithReviewer(new GatedPlanningWorkflow(), reviewer);
         using HttpClient client = host.CreateClient();
         string projectId = await PlannedProjectAsync(client, host, "Reviewed on demand");
         string versionId = (await LatestAsync(client, projectId)).RequiredString("versionId");
         (await LatestAsync(client, projectId)).GetProperty("risks").GetProperty("reviewStatus").GetString().ShouldBe("NotRequested");
-        reviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>()).Returns(call => Task.FromResult(HireFor(call.Arg<RiskReviewRequest>())));
+        reviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<IExternalToolCallSink?>(), Arg.Any<CancellationToken>()).Returns(call => Task.FromResult(HireFor(call.Arg<RiskReviewRequest>())));
 
         HttpResponseMessage response = await ReviewAsync(client, projectId, versionId);
         JsonElement risks = await ReadAsync(response);
@@ -69,7 +69,7 @@ public sealed class PlanRisksEndpointsTests(ReqMapperApiFactory factory) : IClas
     public async Task A_reviewer_that_cannot_answer_returns_503_with_a_code_and_the_plan_still_loads(RiskReviewOutcome outcome, string code)
     {
         IRiskReviewer reviewer = Substitute.For<IRiskReviewer>();
-        reviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>()).Returns(new RiskReviewResult(outcome, null));
+        reviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<IExternalToolCallSink?>(), Arg.Any<CancellationToken>()).Returns(new RiskReviewResult(outcome, null));
         using WebApplicationFactory<Program> host = HostWithReviewer(new GatedPlanningWorkflow(), reviewer);
         using HttpClient client = host.CreateClient();
         string projectId = await PlannedProjectAsync(client, host, $"Unavailable {outcome}");
@@ -107,7 +107,7 @@ public sealed class PlanRisksEndpointsTests(ReqMapperApiFactory factory) : IClas
         risks.GetProperty("reviewStatus").GetString().ShouldBe("Ready");
         risks.GetProperty("unassignable").GetArrayLength().ShouldBe(0);
         risks.GetProperty("overloaded").GetArrayLength().ShouldBe(0);
-        await reviewer.DidNotReceive().ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>());
+        await reviewer.DidNotReceive().ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<IExternalToolCallSink?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public sealed class PlanRisksEndpointsTests(ReqMapperApiFactory factory) : IClas
     private static IRiskReviewer HireForEveryUnassignedTask()
     {
         IRiskReviewer reviewer = Substitute.For<IRiskReviewer>();
-        reviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>())
+        reviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<IExternalToolCallSink?>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(HireFor(call.Arg<RiskReviewRequest>())));
         return reviewer;
     }

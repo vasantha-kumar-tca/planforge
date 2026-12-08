@@ -57,6 +57,16 @@ public sealed class ReviewPlanRisksHandlerTests
     }
 
     [Fact]
+    public async Task An_on_demand_review_shows_no_live_text_or_external_calls()
+    {
+        GivenReview(new RiskReviewResult(RiskReviewOutcome.Completed, _review));
+
+        await ReviewAsync();
+
+        await _reviewer.Received(1).ReviewAsync(Arg.Any<RiskReviewRequest>(), null, null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task A_review_made_without_its_external_tools_is_stored_and_only_logged()
     {
         GivenReview(new RiskReviewResult(RiskReviewOutcome.Completed, _review) { ExternalToolsUnavailable = true });
@@ -111,7 +121,7 @@ public sealed class ReviewPlanRisksHandlerTests
         Result<PlanRisksResponse> result = await ReviewAsync();
 
         result.Value.Overloaded.ShouldHaveSingleItem().Narrative.ShouldBe("Asha is nearly full.");
-        await _reviewer.DidNotReceive().ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>());
+        await _reviewer.DidNotReceive().ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<IExternalToolCallSink?>(), Arg.Any<CancellationToken>());
         await AnyStore(_plans.DidNotReceive());
     }
 
@@ -124,7 +134,7 @@ public sealed class ReviewPlanRisksHandlerTests
 
         result.Value.ReviewStatus.ShouldBe("Ready");
         result.Value.Summary.ShouldBe(new RiskSummaryResponse(0, 0, 0, 0));
-        await _reviewer.DidNotReceive().ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>());
+        await _reviewer.DidNotReceive().ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<IExternalToolCallSink?>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -173,7 +183,7 @@ public sealed class ReviewPlanRisksHandlerTests
         _analyzer.Analyse(Arg.Any<RiskAnalysisRequest>()).Returns(findings);
 
     private void GivenReview(RiskReviewResult result) =>
-        _reviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>()).Returns(result);
+        _reviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<IExternalToolCallSink?>(), Arg.Any<CancellationToken>()).Returns(result);
 
     private Task<Result<PlanRisksResponse>> ReviewAsync() =>
         _handler.HandleAsync(new ReviewPlanRisksCommand(_stored.Version.ProjectId.Value, _stored.Version.Id.Value), TestContext.Current.CancellationToken);

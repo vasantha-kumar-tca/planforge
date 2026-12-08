@@ -4,11 +4,12 @@ namespace ReqMapper.Agents.ExternalTools;
 /// What the external tools did during one agent step: the call budget and a record of each call. One ledger per step,
 /// shared by every guard of the step. Tool calls may run at the same time, so it is thread safe.
 /// </summary>
-internal sealed class ExternalToolCallLedger(int maxCalls)
+internal sealed class ExternalToolCallLedger(int maxCalls, int firstCallNumber = 1)
 {
     private readonly Lock _lock = new();
     private readonly List<ExternalToolCallRecord> _calls = [];
     private int _started;
+    private int _numbered = firstCallNumber - 1;
 
     /// <summary>Takes one call from the budget. Returns <see langword="false"/> when the budget is used up.</summary>
     public bool TryStartCall()
@@ -25,6 +26,9 @@ internal sealed class ExternalToolCallLedger(int maxCalls)
             return true;
         }
     }
+
+    /// <summary>Gives the next call number of the step, from the first number given (1 by default). Every call gets one, refused ones too.</summary>
+    public int NextCallNumber() => Interlocked.Increment(ref _numbered);
 
     /// <summary>Adds a record. A refused call is recorded too, but it does not use the budget.</summary>
     public void Record(ExternalToolCallRecord call)

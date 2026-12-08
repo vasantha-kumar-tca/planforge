@@ -13,7 +13,8 @@ import { ProcessingStatus } from '../../../../shared/ui/processing-status/proces
 import { ProgressBar } from '../../../../shared/ui/progress-bar/progress-bar';
 import { NOT_RESUMABLE_MESSAGE } from '../../data-access/planning-messages';
 import { type PlanningBusy, type StreamState } from '../../data-access/planning-run.store';
-import { type PlanningRun } from '../../models/planning.model';
+import { type ExternalCall, type PlanningRun } from '../../models/planning.model';
+import { ExternalCallLinesComponent } from '../external-call-lines/external-call-lines.component';
 import { RunWarningsComponent } from '../run-warnings/run-warnings.component';
 
 const COUNTING_PARTS_TEXT = 'Counting the document parts…';
@@ -30,7 +31,14 @@ const STREAM_TEXT: Readonly<Record<StreamState, string>> = {
  */
 @Component({
   selector: 'rm-planning-run-panel',
-  imports: [AgentDraftComponent, Button, ProcessingStatus, ProgressBar, RunWarningsComponent],
+  imports: [
+    AgentDraftComponent,
+    Button,
+    ExternalCallLinesComponent,
+    ProcessingStatus,
+    ProgressBar,
+    RunWarningsComponent,
+  ],
   templateUrl: './planning-run-panel.component.html',
   styleUrl: './planning-run-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +48,8 @@ export class PlanningRunPanelComponent {
   readonly streamState = input<StreamState>('live');
   /** The draft text of the running stage; shown inside the step, never as a result. */
   readonly draftLines = input<readonly string[]>([]);
+  /** The external calls of the running stage; shown under that stage's draft. */
+  readonly externalCalls = input<readonly ExternalCall[]>([]);
   readonly busy = input<PlanningBusy | null>(null);
   readonly error = input<string | null>(null);
   /** The API said this run cannot be resumed. */

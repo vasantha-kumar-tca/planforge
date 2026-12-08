@@ -1,6 +1,6 @@
 import { type EventSourceLike } from '../data-access/document-events.service';
 import { type DocumentProgressEvent } from '../models/document.model';
-import { type AgentText } from '../models/planning.model';
+import { type AgentText, type ExternalCall } from '../models/planning.model';
 
 const CLOSED = 2;
 
@@ -32,6 +32,11 @@ export class FakeEventSource implements EventSourceLike {
   /** An `agent-text` event; a string is sent as it is, to test malformed data. */
   emitAgentText(payload: AgentText | string): void {
     this.dispatch('agent-text', typeof payload === 'string' ? payload : JSON.stringify(payload));
+  }
+
+  /** An `external-call` event; a string is sent as it is, to test malformed data. */
+  emitExternalCall(payload: ExternalCall | string): void {
+    this.dispatch('external-call', typeof payload === 'string' ? payload : JSON.stringify(payload));
   }
 
   /** The browser reports a failed connection; `final` means it will not retry. */

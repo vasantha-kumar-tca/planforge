@@ -1,8 +1,8 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
 import { type StreamState } from '../../data-access/planning-run.store';
-import { type PlanningRun } from '../../models/planning.model';
-import { planningRun, planningWarning } from '../../testing/planning.testing';
+import { type ExternalCall, type PlanningRun } from '../../models/planning.model';
+import { externalCall, planningRun, planningWarning } from '../../testing/planning.testing';
 import { PlanningRunPanelComponent } from './planning-run-panel.component';
 
 interface Inputs {
@@ -11,6 +11,7 @@ interface Inputs {
   error?: string | null;
   notResumable?: boolean;
   draftLines?: readonly string[];
+  externalCalls?: readonly ExternalCall[];
 }
 
 describe('PlanningRunPanelComponent', () => {
@@ -35,6 +36,24 @@ describe('PlanningRunPanelComponent', () => {
       (candidate) => candidate.textContent.includes(label),
     );
   }
+
+  describe('external calls', () => {
+    it('lists the calls inside the running step', async () => {
+      const fixture = await render({
+        run: planningRun({ stage: 'DesigningBlueprint' }),
+        externalCalls: [externalCall({ status: 'Done' })],
+      });
+
+      const step = root(fixture).querySelectorAll('li')[1];
+      expect(step.querySelector('rm-external-call-lines h4')?.textContent).toBe('External calls');
+    });
+
+    it('draws no list when the stage made no calls', async () => {
+      const fixture = await render({ run: planningRun({ stage: 'DesigningBlueprint' }) });
+
+      expect(root(fixture).querySelector('rm-external-call-lines ul')).toBeNull();
+    });
+  });
 
   describe('draft text', () => {
     it('shows the draft inside the running step, marked as a draft', async () => {

@@ -33,7 +33,7 @@ public sealed class RiskReviewerTests
         AgentServices.Build(client, configureServices: configureServices).GetRequiredService<IRiskReviewer>();
 
     private static Task<RiskReviewResult> Review(IRiskReviewer reviewer, RiskReviewRequest? request = null) =>
-        reviewer.ReviewAsync(request ?? DemoPlan.Request, textSink: null, TestContext.Current.CancellationToken);
+        reviewer.ReviewAsync(request ?? DemoPlan.Request, textSink: null, callSink: null, TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task A_hire_recommendation_for_a_task_nobody_holds_is_kept()
@@ -126,7 +126,7 @@ public sealed class RiskReviewerTests
         await cancelled.CancelAsync();
         IRiskReviewer reviewer = ReviewerFor(ScriptedChatClient.Replying(FullAnswer()));
 
-        await Should.ThrowAsync<OperationCanceledException>(() => reviewer.ReviewAsync(DemoPlan.Request, textSink: null, cancelled.Token));
+        await Should.ThrowAsync<OperationCanceledException>(() => reviewer.ReviewAsync(DemoPlan.Request, textSink: null, callSink: null, cancelled.Token));
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public sealed class RiskReviewerTests
         RecordingTextSink sink = new();
         ScriptedChatClient client = ScriptedChatClient.Replying(FullAnswer());
 
-        await ReviewerFor(client).ReviewAsync(DemoPlan.Request, sink, TestContext.Current.CancellationToken);
+        await ReviewerFor(client).ReviewAsync(DemoPlan.Request, sink, callSink: null, TestContext.Current.CancellationToken);
 
         sink.Updates.ShouldBeEmpty();
     }

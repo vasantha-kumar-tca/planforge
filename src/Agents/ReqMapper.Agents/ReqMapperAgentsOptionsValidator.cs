@@ -98,5 +98,10 @@ internal sealed class ReqMapperAgentsOptionsValidator(IServiceProviderIsService 
         {
             failures.Add($"{section}:{nameof(limits.MaxResultCharacters)} must be at least 1.");
         }
+
+        if (limits.MaxDisplayTargetLength < 2)
+        {
+            failures.Add($"{section}:{nameof(limits.MaxDisplayTargetLength)} must be at least 2.");
+        }
     }
 }

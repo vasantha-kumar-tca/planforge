@@ -1,6 +1,8 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
@@ -315,6 +317,26 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
         Describe(stored.Proposed).ShouldBe(Describe(PlanningData.Blueprint));
         stored.Approved.ShouldBeNull();
         stored.ApprovedAt.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task The_external_tool_usage_of_a_proposed_blueprint_is_read_back_and_an_old_blueprint_has_none()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        PlanningRun run = await SaveRunWithProposedBlueprintAsync(ct);
+        var usage = new ExternalToolUsage("SolutionArchitect", [new ExternalSourceUsage("Learn", 2, 0, 0, false)]);
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            var repository = Repository(context);
+            await repository.StoreProposedBlueprintAsync(run.Id, new TechBlueprint(PlanningData.Blueprint.Choices) { ExternalTools = usage }, ct);
+            await repository.SaveChangesAsync(ct);
+        }
+
+        await using ReqMapperDbContext reading = database.CreateContext(_owner);
+        StoredBlueprint stored = (await Repository(reading).FindBlueprintAsync(run.Id, ct)).ShouldNotBeNull();
+
+        JsonSerializer.Serialize(stored.Proposed.ExternalTools).ShouldBe(JsonSerializer.Serialize(usage));
+        PlanningData.Blueprint.ExternalTools.ShouldBeNull();
     }
 
     [Fact]

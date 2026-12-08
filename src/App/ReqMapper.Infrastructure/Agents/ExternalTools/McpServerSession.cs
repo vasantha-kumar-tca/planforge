@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+using ReqMapper.Application.Contracts.Models.Integrations;
 
 namespace ReqMapper.Infrastructure.Agents.ExternalTools;
 
@@ -20,13 +21,20 @@ internal sealed class McpServerSession : IAsyncDisposable
         IsAvailable = true;
     }
 
-    private McpServerSession()
+    private McpServerSession(ExternalToolFailureKind failureKind)
     {
         Tools = [];
+        FailureKind = failureKind;
     }
 
-    /// <summary>The session of a server that could not be reached.</summary>
-    public static McpServerSession Unavailable { get; } = new();
+    /// <summary>The session of a server that could not be reached for no known reason.</summary>
+    public static McpServerSession Unavailable { get; } = new(ExternalToolFailureKind.Other);
+
+    /// <summary>Why the server could not be reached, or null when it could.</summary>
+    public ExternalToolFailureKind? FailureKind { get; }
+
+    /// <summary>The session of a server that could not be reached, with the kind of failure.</summary>
+    public static McpServerSession UnavailableBecause(ExternalToolFailureKind failureKind) => new(failureKind);
 
     public bool IsAvailable { get; }
 

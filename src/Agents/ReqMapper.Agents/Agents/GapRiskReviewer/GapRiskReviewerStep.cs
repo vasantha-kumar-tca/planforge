@@ -26,7 +26,7 @@ internal sealed class GapRiskReviewerStep(PromptLibrary prompts, AgentStepRunner
     private static readonly string[] _streamedFields = ["narratives.text"];
 
     /// <summary>Asks the model to explain the findings and choose Hire or Upskill. Client exceptions propagate to the caller, who owns them.</summary>
-    public Task<AgentStepResult<RiskReviewProposal>> ReviewAsync(IChatClient client, RiskReviewRequest request, IAgentTextSink? textSink, CancellationToken cancellationToken)
+    public Task<AgentStepResult<RiskReviewProposal>> ReviewAsync(IChatClient client, RiskReviewRequest request, IAgentTextSink? textSink, IExternalToolCallSink? callSink, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(request);
@@ -40,6 +40,7 @@ internal sealed class GapRiskReviewerStep(PromptLibrary prompts, AgentStepRunner
         {
             StreamedFields = _streamedFields,
             TextSink = textSink,
+            CallSink = callSink,
         };
 
         return runner.RunAsync(step, cancellationToken);

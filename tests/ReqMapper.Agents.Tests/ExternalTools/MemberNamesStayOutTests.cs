@@ -42,7 +42,7 @@ public sealed class MemberNamesStayOutTests
         ScriptedChatClient client = ScriptedChatClient.Replying("""{"narratives":[]}""");
         using ServiceProvider provider = AgentServices.Build(client);
 
-        await provider.GetRequiredService<IRiskReviewer>().ReviewAsync(RiskBuilder.DemoPlan.Request, textSink: null, TestContext.Current.CancellationToken);
+        await provider.GetRequiredService<IRiskReviewer>().ReviewAsync(RiskBuilder.DemoPlan.Request, textSink: null, callSink: null, TestContext.Current.CancellationToken);
 
         string user = client.Requests.ShouldHaveSingleItem().UserTexts.ShouldHaveSingleItem();
         foreach (string name in new[] { "Rahul", "Tomas", "Priya", "Sofia", "Mei" })

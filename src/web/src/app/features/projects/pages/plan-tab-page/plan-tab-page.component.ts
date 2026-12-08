@@ -39,6 +39,7 @@ import { WhatIfDialogComponent } from '../../components/what-if-dialog/what-if-d
 import { PlanVersionsDialogComponent } from '../../components/plan-versions-dialog/plan-versions-dialog.component';
 import { ReadOnlyVersionBannerComponent } from '../../components/read-only-version-banner/read-only-version-banner.component';
 import { PlanSummaryComponent } from '../../components/plan-summary/plan-summary.component';
+import { ExternalToolsSummaryComponent } from '../../components/external-tools-summary/external-tools-summary.component';
 import { RunWarningsComponent } from '../../components/run-warnings/run-warnings.component';
 import {
   CHARTS_LOADING_LABEL,
@@ -80,6 +81,7 @@ const SKELETON_ROWS = 6;
 @Component({
   selector: 'rm-plan-tab-page',
   imports: [
+    ExternalToolsSummaryComponent,
     ActionBar,
     AllocationCommentaryComponent,
     Button,
@@ -284,9 +286,8 @@ export class PlanTabPageComponent implements ProjectTabPage {
     });
     this.focus.whenRendered(() => {
       // The scroll root belongs to the shared view layout, which exposes it only by this attribute.
-      this.host.nativeElement
-        .querySelector<HTMLElement>('[data-scroll-root]')
-        ?.scrollTo({ top: 0 });
+      const scrollRoot = this.host.nativeElement.querySelector<HTMLElement>('[data-scroll-root]');
+      scrollRoot?.scrollTo({ top: 0 });
     });
   }
 

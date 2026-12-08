@@ -1,0 +1,30 @@
+@if (usage(); as found) {
+  <section class="summary" aria-labelledby="external-sources-heading">
+    <h3 id="external-sources-heading" class="heading">External sources</h3>
+    <ul class="sources">
+      @for (source of found.sources; track source.sourceName) {
+        <li class="source" [class.unavailable]="source.unavailable">
+          @if (source.unavailable) {
+            <rm-icon class="icon" name="warning" />
+            <span
+              >{{ found.agentDisplayName }} · {{ source.sourceDisplayName }}: source
+              unavailable</span
+            >
+          } @else {
+            <span
+              >{{ found.agentDisplayName }} · {{ source.sourceDisplayName }}:
+              {{ source.calls }} calls, {{ source.refused }} refused,
+              {{ source.failed }} failed</span
+            >
+          }
+        </li>
+      }
+    </ul>
+    @if (citedPages().length > 0) {
+      <p class="cited">Pages cited: {{ citedPages().length }}</p>
+      <rm-source-links [references]="citedPages()" />
+    } @else {
+      <p class="cited">No pages cited.</p>
+    }
+  </section>
+}

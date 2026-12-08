@@ -20,6 +20,7 @@ export const REFRESH_FAILED_MESSAGE = 'Could not get the status. Try again.';
 
 export const ANALYSING_ANNOUNCEMENT = 'Analysing documents.';
 export const DESIGNING_ANNOUNCEMENT = 'Designing the technology blueprint.';
+export const EXTERNAL_CALL_REFUSED_ANNOUNCEMENT = 'External call refused.';
 export const BLUEPRINT_READY_ANNOUNCEMENT = 'The blueprint is ready for your review.';
 export const DECOMPOSING_ANNOUNCEMENT = 'Breaking the work into tasks.';
 export const ALLOCATING_ANNOUNCEMENT = 'Assigning people within capacity.';

@@ -26,6 +26,16 @@ public sealed class BlueprintDecisionApplierTests
         Apply().Blueprint.ShouldNotBeNull().Choices.ShouldBe(_proposed.Choices);
     }
 
+
+    [Fact]
+    public void An_approved_blueprint_keeps_the_external_tool_usage_of_the_proposal()
+    {
+        ExternalToolUsage usage = new("SolutionArchitect", [new ExternalSourceUsage("MicrosoftLearn", 2, 0, 0, false)]);
+        TechBlueprint proposed = new(_proposed.Choices) { ExternalTools = usage };
+
+        BlueprintDecisionApplier.Apply(proposed, new BlueprintDecision([new ChoiceSwap("Database", "SQL Server", "SQL Server", false)]), _pool)
+            .Blueprint.ShouldNotBeNull().ExternalTools.ShouldBe(usage);
+    }
     [Fact]
     public void A_swap_of_an_open_choice_is_recounted_retagged_and_remembers_what_it_replaced()
     {

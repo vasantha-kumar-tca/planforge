@@ -16,6 +16,7 @@ using ReqMapper.Application.Contracts.Repositories.Plans;
 using ReqMapper.Application.Contracts.Repositories.Projects;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
 using ReqMapper.Application.Contracts.Repositories.SkillAliases;
+using ReqMapper.Application.Contracts.Services.Integrations;
 using ReqMapper.Application.Contracts.Services.Documents;
 using ReqMapper.Application.Contracts.Services.Ownership;
 using ReqMapper.Application.Contracts.Services.Planning;
@@ -63,15 +64,20 @@ public static class DependencyInjection
     // library so this adapter, not the library's Null Object, answers for IExternalToolSource.
     private static IServiceCollection AddExternalTools(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddOptions<ExternalToolsOptions>()
+            .BindConfiguration(ExternalToolsOptions.SectionName);
+
+        // The status page always has a reader; with no server it answers NotConfigured.
+        services.AddSingleton<ExternalToolsProbeResults>();
+        services.AddSingleton<IExternalToolsStatusReader>(provider => provider.GetRequiredService<ExternalToolsProbeResults>());
+
         bool configured = configuration.GetSection($"{ExternalToolsOptions.SectionName}:{nameof(ExternalToolsOptions.Servers)}").GetChildren().Any();
         if (!configured)
         {
             return services;
         }
 
-        services.AddOptions<ExternalToolsOptions>()
-            .BindConfiguration(ExternalToolsOptions.SectionName)
-            .ValidateOnStart();
+        services.AddOptions<ExternalToolsOptions>().ValidateOnStart();
         services.AddSingleton<IValidateOptions<ExternalToolsOptions>, ExternalToolsOptionsValidator>();
 
         services.AddSingleton<IMcpServerCatalog, McpServerCatalog>();

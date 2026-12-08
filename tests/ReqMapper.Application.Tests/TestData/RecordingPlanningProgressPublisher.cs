@@ -11,7 +11,11 @@ internal sealed class RecordingPlanningProgressPublisher : IPlanningProgressPubl
 
     public List<(PlanningRunId RunId, AgentTextResponse Text)> Texts { get; } = [];
 
+    public List<ExternalCallResponse> Calls { get; } = [];
+
     public void Publish(PlanningRunResponse run) => Published.Add(run);
 
     public void PublishAgentText(PlanningRunId id, AgentTextResponse text) => Texts.Add((id, text));
+
+    public void PublishExternalCall(ExternalCallResponse externalCall) => Calls.Add(externalCall);
 }

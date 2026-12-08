@@ -22,4 +22,6 @@ public sealed class PlanningProgressHub : IPlanningProgressPublisher, IPlanningP
     public void Publish(PlanningRunResponse run) => _hub.Publish(new PlanningRunSnapshot(run));
 
     public void PublishAgentText(PlanningRunId id, AgentTextResponse text) => _hub.Publish(new PlanningAgentText(id, text));
+
+    public void PublishExternalCall(ExternalCallResponse externalCall) => _hub.Publish(new PlanningExternalCall(externalCall));
 }

@@ -65,6 +65,9 @@ internal sealed class GatedPlanningWorkflow(PlanProposal? proposal = null) : IPl
     /// <summary>When set, the architect writes one line of draft text while it designs the blueprint.</summary>
     public bool WritesDraftText { get; init; }
 
+    /// <summary>When set, the architect makes one external call while it designs the blueprint, shown as a running line and then done.</summary>
+    public bool MakesExternalCall { get; init; }
+
     public void Release() => _gate.TrySetResult();
 
     /// <summary>Makes the next pass of the run past the gate report this failure, once.</summary>
@@ -101,6 +104,12 @@ internal sealed class GatedPlanningWorkflow(PlanProposal? proposal = null) : IPl
         if (WritesDraftText)
         {
             yield return new AgentTextWritten(PlanningStage.DesigningBlueprint, new AgentTextUpdate("SolutionArchitect", 1, 2, "Use PostgreSQL"));
+        }
+
+        if (MakesExternalCall)
+        {
+            yield return new ExternalToolCalled(PlanningStage.DesigningBlueprint, new ExternalToolCallUpdate("SolutionArchitect", "Learn", "Learn_microsoft_docs_search", 1, ExternalCallStatus.Running, null, "azure queue storage"));
+            yield return new ExternalToolCalled(PlanningStage.DesigningBlueprint, new ExternalToolCallUpdate("SolutionArchitect", "Learn", "Learn_microsoft_docs_search", 1, ExternalCallStatus.Done, null, "azure queue storage"));
         }
 
         yield return new BlueprintAwaitingReview(Blueprint);

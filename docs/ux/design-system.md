@@ -744,6 +744,23 @@ and documents ([projects.md §5.2](projects.md#52-project-detail-projectsproject
   visually hidden label ("Skills").
 - **Implementation**: `shared/ui/skill-chip/`. **Changed**: shape, size, edge, badge.
 
+### External source badge
+
+- **Purpose**: marks a link or fact that came from an external source (an MCP server such as
+  Microsoft Learn), so users can tell it from the model's own knowledge. Draft (Gate 1),
+  [External tools visibility](external-tools-visibility.md#54-external-source-badge-shared-inside-source-links).
+- **Anatomy**: the Skill chip's shape: `--radius-sm`, `--color-surface-muted` fill, 1 px
+  `--color-border` edge, `--font-size-xs`, `--line-height-tight`, minimum height 24 px, padding
+  `--space-half --space-2`. Text "External · {sourceDisplayName}" in `--color-text-muted`
+  (5.9:1 / 6.3:1 on `--color-surface-muted`). No colour carries meaning; the word "External"
+  does.
+- **Accessible text**: the badge is `aria-hidden="true"`; the link it belongs to carries
+  ", external source: {sourceDisplayName}" in visually hidden text, so it is announced once.
+- **States**: display only, not focusable, no hover.
+- **Rules**: sits after the link text on the same line and wraps with it; never truncated.
+  The source name comes from the API (`sourceDisplayName`), never a literal.
+- **Implementation**: `shared/ui/external-source-badge/`, used by `source-links`.
+
 ### Dialog
 
 - **Purpose**: a short, focused task over the current page (add or edit a record) without
@@ -1059,4 +1076,5 @@ Named now so the visual direction can show it. Band names, colours and field nam
 | 2026-12-08 | Soft focus for text fields (user request): new token `--shadow-focus-field`; inputs, selects and textareas (not checkbox, radio, range, file, color, buttons) show a `--color-focus-ring` border and a blurred glow on focus instead of the outline; forced-colours row added; other controls keep the ring. | [Design system](design-system.md) |
 | 2026-12-08 | Draft (Gate 1, user request): *Select field* becomes a themed select-only combobox; new *Combobox field* (pick or type); new pattern *Option list*; new size token `--size-option-list-max-height` (20 rem); the soft focus selector gains `[role='combobox']`; three forced-colours rows. No new colour values (reuses `--color-row-hover`, `--color-row-selected`, `--color-divider`, `--shadow-dialog`). | [Themed dropdowns](../plans/themed-dropdowns.md) |
 | 2026-12-08 | Draft (Gate 1, user report): *Number field* is left-aligned (was right-aligned), content-width (`chars` input, `ch`-based width) and gains a − / + stepper inside its right edge (`tabindex="-1"`, ArrowUp/ArrowDown in the field, `role="spinbutton"`); `type="number"` is banned app-wide. New size token `--size-stepper-button` (1.75 rem); *Icon* gains `minus` and `plus` (Lucide); one forced-colours row. No new colour values. | [Number fields](../plans/number-fields.md) |
+| 2026-12-08 | Draft (Gate 1): new pattern *External source badge* (Skill chip shape, muted text, `aria-hidden` with hidden link text); *Icon* gains `nav-settings`, `ban` and `clock` (Lucide `settings`, `ban`, `clock`); app shell gains the "Settings" nav link after "Skills". No new tokens. | [External tools visibility](external-tools-visibility.md) |
 | 2026-11-30 | Draft (Gate 1): new pattern *Fit-to-screen panel* (`shared/ui/fit-panel/`); fit-to-screen media query `(min-width: 1024px) and (min-height: 640px)` with `$breakpoint-fit-height`; new size tokens `--size-fit-content-min` and `--size-sticky-head-offset`; App shell gains the "Skills" link and a fit-mode grid; Data table gains a sticky header inside a fit panel. No new colours. | [Skills](skills.md), [Resource pool](resource-pool.md), [Projects](projects.md) |

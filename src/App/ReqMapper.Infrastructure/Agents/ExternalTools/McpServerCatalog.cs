@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Client;
+using ReqMapper.Application.Contracts.Models.Integrations;
 
 namespace ReqMapper.Infrastructure.Agents.ExternalTools;
 
@@ -41,8 +42,32 @@ internal sealed class McpServerCatalog(
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             ExternalToolsLog.ServerUnavailable(_logger, serverName, exception.GetType().Name);
-            return McpServerSession.Unavailable;
+            return McpServerSession.UnavailableBecause(Classify(exception, timeout.IsCancellationRequested));
         }
+    }
+
+    // A category for the status page, never the exception text. Looks through wrapping exceptions for the cause.
+    private static ExternalToolFailureKind Classify(Exception exception, bool timedOut)
+    {
+        if (timedOut)
+        {
+            return ExternalToolFailureKind.Timeout;
+        }
+
+        for (Exception? cause = exception; cause is not null; cause = cause.InnerException)
+        {
+            switch (cause)
+            {
+                case HttpRequestException { StatusCode: not null }:
+                    return ExternalToolFailureKind.HttpError;
+                case System.Net.Sockets.SocketException:
+                    return ExternalToolFailureKind.Refused;
+                case TimeoutException:
+                    return ExternalToolFailureKind.Timeout;
+            }
+        }
+
+        return ExternalToolFailureKind.Other;
     }
 
     private async Task<McpServerSession> OpenAsync(string serverName, ExternalToolServerOptions server, CancellationToken cancellationToken)

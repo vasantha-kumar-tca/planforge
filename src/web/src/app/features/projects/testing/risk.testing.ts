@@ -12,6 +12,8 @@ export function noRisks(versionId = VERSION_ID): PlanRisks {
     overloaded: [],
     busFactor: [],
     bottlenecks: [],
+    externalTools: null,
+    citedPages: [],
   };
 }
 

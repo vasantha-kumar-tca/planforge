@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { type AgentText, type PlanningRun } from '../models/planning.model';
+import { type AgentText, type ExternalCall, type PlanningRun } from '../models/planning.model';
 import { AGENT_TEXT_EVENT, parseAgentText } from './agent-text';
+import { EXTERNAL_CALL_EVENT, parseExternalCall } from './external-call';
 import { EVENT_SOURCE_FACTORY, MAX_RECONNECT_FAILURES } from './document-events.service';
 
 /** The `readyState` of an event source the browser will not reconnect. */
@@ -11,12 +12,13 @@ const PROGRESS_EVENT = 'progress';
 const ERROR_EVENT = 'error';
 
 /**
- * What a run stream reports: the run as the API saved it, a line of an agent's draft text, or that
- * the connection dropped.
+ * What a run stream reports: the run as the API saved it, a line of an agent's draft text, a call an
+ * agent makes to an external tool, or that the connection dropped.
  */
 export type PlanningStreamEvent =
   | { readonly kind: 'run'; readonly run: PlanningRun }
   | { readonly kind: 'agent-text'; readonly text: AgentText }
+  | { readonly kind: 'external-call'; readonly call: ExternalCall }
   | { readonly kind: 'reconnecting' };
 
 /** The live stream could not be kept open, so the run may still be going. */
@@ -81,6 +83,13 @@ export class PlanningEventsService {
         const text = parseAgentText(message.data);
         if (text !== null) {
           subscriber.next({ kind: 'agent-text', text });
+        }
+      });
+      source.addEventListener(EXTERNAL_CALL_EVENT, (message) => {
+        consecutiveFailures = 0;
+        const call = parseExternalCall(message.data);
+        if (call !== null) {
+          subscriber.next({ kind: 'external-call', call });
         }
       });
       source.addEventListener(ERROR_EVENT, () => {

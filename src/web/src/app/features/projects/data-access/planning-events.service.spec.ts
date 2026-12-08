@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { FakeEventSources } from '../testing/fake-event-source.testing';
-import { agentText, planningRun } from '../testing/planning.testing';
+import { agentText, externalCall, planningRun } from '../testing/planning.testing';
 import { EVENT_SOURCE_FACTORY, MAX_RECONNECT_FAILURES } from './document-events.service';
 import {
   PlanningEventsService,
@@ -69,6 +69,23 @@ describe('PlanningEventsService', () => {
       expect(sources.last().closed).toBe(true);
     },
   );
+
+  it('passes an external call on without ending the stream', () => {
+    watch();
+
+    sources.last().emitExternalCall(externalCall());
+
+    expect(received).toEqual([{ kind: 'external-call', call: externalCall() }]);
+    expect(completed).toBe(false);
+  });
+
+  it('ignores an external call it cannot read', () => {
+    watch();
+
+    sources.last().emitExternalCall('{"callNumber":"x"}');
+
+    expect(received).toEqual([]);
+  });
 
   it('passes agent text on without ending the stream', () => {
     watch();

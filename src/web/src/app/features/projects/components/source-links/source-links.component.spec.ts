@@ -39,6 +39,16 @@ describe('SourceLinksComponent', () => {
     const link = root.querySelector('a');
     expect(link?.getAttribute('target')).toBe('_blank');
     expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(link?.querySelector('.visually-hidden')?.textContent).toBe(' (opens in a new tab)');
+    expect(link?.querySelector('.visually-hidden')?.textContent).toBe(
+      ', external source: Microsoft Learn (opens in a new tab)',
+    );
+  });
+
+  it('marks each page with an External badge naming its source, hidden from assistive technology', async () => {
+    const root = await render([externalReference()]);
+
+    const badge = root.querySelector('rm-external-source-badge');
+    expect(badge?.textContent).toBe('External · Microsoft Learn');
+    expect(badge?.getAttribute('aria-hidden')).toBe('true');
   });
 });

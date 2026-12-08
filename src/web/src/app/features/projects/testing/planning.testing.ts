@@ -8,7 +8,9 @@ import {
 } from '../models/plan.model';
 import {
   type AgentText,
+  type ExternalCall,
   type ExternalReference,
+  type ExternalToolUsage,
   type PlanningRun,
   type PlanningWarning,
   type TechBlueprint,
@@ -254,6 +256,8 @@ export function blueprint(
     status: 'AwaitingBlueprintReview',
     approvedAt: null,
     choices,
+    externalTools: null,
+    citedPages: [],
     ...overrides,
   };
 }
@@ -261,8 +265,45 @@ export function blueprint(
 export function externalReference(overrides: Partial<ExternalReference> = {}): ExternalReference {
   return {
     sourceName: 'MicrosoftLearn',
+    sourceDisplayName: 'Microsoft Learn',
     title: 'Overview of ASP.NET Core',
     url: 'https://learn.microsoft.com/aspnet/core/introduction-to-aspnet-core',
+    ...overrides,
+  };
+}
+
+export function externalToolUsage(overrides: Partial<ExternalToolUsage> = {}): ExternalToolUsage {
+  return {
+    agentName: 'SolutionArchitect',
+    agentDisplayName: 'Solution Architect',
+    sources: [
+      {
+        sourceName: 'MicrosoftLearn',
+        sourceDisplayName: 'Microsoft Learn',
+        calls: 3,
+        refused: 1,
+        failed: 0,
+        unavailable: false,
+      },
+    ],
+    ...overrides,
+  };
+}
+
+export function externalCall(overrides: Partial<ExternalCall> = {}): ExternalCall {
+  return {
+    runId: RUN_ID,
+    stage: 'DesigningBlueprint',
+    agentName: 'SolutionArchitect',
+    agentDisplayName: 'Solution Architect',
+    sourceName: 'MicrosoftLearn',
+    sourceDisplayName: 'Microsoft Learn',
+    toolName: 'microsoft_docs_search',
+    toolKind: 'Search',
+    callNumber: 1,
+    status: 'Running',
+    refusal: null,
+    target: 'Azure Service Bus',
     ...overrides,
   };
 }

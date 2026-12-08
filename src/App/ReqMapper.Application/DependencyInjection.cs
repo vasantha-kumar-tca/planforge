@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<DeleteTeamMemberHandler>();
         services.AddScoped<GetTeamMemberRulesHandler>();
         services.AddScoped<GetLlmEndpointStatusHandler>();
+        services.AddScoped<GetExternalToolsStatusHandler>();
 
         services.AddScoped<ListProjectsHandler>();
         services.AddScoped<GetProjectHandler>();

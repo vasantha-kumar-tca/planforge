@@ -2,6 +2,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ReqMapper.Agents.Abstractions.ExternalTools;
+using ReqMapper.Application.Contracts.Models.Integrations;
+using ReqMapper.Application.Contracts.Services.Integrations;
 using ReqMapper.Infrastructure.Agents.ExternalTools;
 
 namespace ReqMapper.Infrastructure.Tests.Agents.ExternalTools;
@@ -27,6 +29,20 @@ public sealed class ExternalToolsRegistrationTests
         ImplementationOf<IExternalToolSource>(services).ShouldNotBe(typeof(McpExternalToolSource));
         ImplementationOf<IMcpServerCatalog>(services).ShouldBeNull();
         services.ShouldNotContain(descriptor => descriptor.ImplementationType == typeof(ExternalToolsStartupProbe));
+    }
+
+    [Fact]
+    public void Without_servers_the_status_reader_still_answers_not_configured()
+    {
+        IConfiguration configuration = new ConfigurationBuilder().Build();
+        ServiceCollection services = Register(configuration);
+        services.AddSingleton(configuration);
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        ExternalToolsSnapshot snapshot = provider.GetRequiredService<IExternalToolsStatusReader>().Read();
+
+        snapshot.State.ShouldBe(ExternalToolsProbeState.NotConfigured);
+        snapshot.Servers.ShouldBeEmpty();
     }
 
     [Fact]

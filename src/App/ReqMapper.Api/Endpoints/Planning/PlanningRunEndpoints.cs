@@ -23,6 +23,9 @@ internal static class PlanningRunEndpoints
     /// <summary>The name of the event that carries a line of an agent's draft text; the frontend listens for it.</summary>
     private const string AgentTextEventType = "agent-text";
 
+    /// <summary>The name of the event that carries a live line about an external tool call; the frontend listens for it.</summary>
+    private const string ExternalCallEventType = "external-call";
+
     public static IEndpointRouteBuilder MapPlanningRunEndpoints(this IEndpointRouteBuilder app)
     {
         RouteGroupBuilder group = app.MapGroup($"{ProjectEndpoints.ProjectsRoute}/{{projectId:guid}}/planning-runs")
@@ -84,6 +87,7 @@ internal static class PlanningRunEndpoints
     {
         PlanningRunSnapshot snapshot => new SseItem<object>(snapshot.Run, ProgressEventType),
         PlanningAgentText text => new SseItem<object>(text.Text, AgentTextEventType),
+        PlanningExternalCall call => new SseItem<object>(call.Call, ExternalCallEventType),
         _ => throw new InvalidOperationException($"Unknown planning event {item.GetType().Name}."),
     };
 

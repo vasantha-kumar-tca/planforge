@@ -39,7 +39,7 @@ internal sealed partial class AgentStepRunner(
         using Activity? activity = AgentTelemetry.Source.StartActivity(step.AgentName);
 
         await using ExternalToolSet externalToolSet = await GetExternalToolsAsync(step.AgentName, cancellationToken);
-        ExternalToolCallLedger ledger = new(options.Value.ExternalTools.MaxCallsPerStep);
+        ExternalToolCallLedger ledger = new(options.Value.ExternalTools.MaxCallsPerStep, step.FirstCallNumber);
         ChatClientAgent agent = CreateAgent(step, [.. step.Tools, .. Guard(externalToolSet, step, ledger)]);
         AgentRunOptions runOptions = new() { ResponseFormat = ResponseFormatFor(step) };
         List<ChatMessage> conversation = [new ChatMessage(ChatRole.User, step.UserMessage)];
@@ -54,7 +54,7 @@ internal sealed partial class AgentStepRunner(
             (TOutput? output, problem) = Read(response.Text, step);
             if (output is not null)
             {
-                return new AgentStepResult<TOutput>(output, Problem: null) { ExternalCalls = ledger.Calls, ExternalToolsUnavailable = Unavailable(externalToolSet, ledger) };
+                return Finish(new AgentStepResult<TOutput>(output, Problem: null), step, externalToolSet, ledger);
             }
 
             LogUnusableAnswer(step.AgentName, attempt, problem);
@@ -63,8 +63,17 @@ internal sealed partial class AgentStepRunner(
         }
 
         activity?.SetStatus(ActivityStatusCode.Error, problem);
-        return new AgentStepResult<TOutput>(Output: null, problem) { ExternalCalls = ledger.Calls, ExternalToolsUnavailable = Unavailable(externalToolSet, ledger) };
+        return Finish(new AgentStepResult<TOutput>(Output: null, problem), step, externalToolSet, ledger);
     }
+
+    private static AgentStepResult<TOutput> Finish<TOutput>(AgentStepResult<TOutput> result, AgentStep<TOutput> step, ExternalToolSet set, ExternalToolCallLedger ledger)
+        where TOutput : class =>
+        result with
+        {
+            ExternalCalls = ledger.Calls,
+            ExternalToolsUnavailable = Unavailable(set, ledger),
+            Usage = ExternalToolUsageBuilder.Build(step.AgentName, set, ledger.Calls),
+        };
 
     /// <summary>Asks the host for external tools only when the agent may have them; any other agent never reaches the source.</summary>
     private Task<ExternalToolSet> GetExternalToolsAsync(string agentName, CancellationToken cancellationToken) =>
@@ -77,7 +86,8 @@ internal sealed partial class AgentStepRunner(
         where TOutput : class
     {
         ILogger guardLogger = loggerFactory.CreateLogger<ExternalToolGuard>();
-        List<ExternalToolGuard> guards = [.. set.Tools.Select(tool => new ExternalToolGuard(tool, ledger, options.Value.ExternalTools, time, guardLogger))];
+        ExternalCallReporter reporter = new(step.CallSink, guardLogger);
+        List<ExternalToolGuard> guards = [.. set.Tools.Select(tool => new ExternalToolGuard(tool, step.AgentName, ledger, reporter, options.Value.ExternalTools, time, guardLogger))];
 
         string[] names = [.. step.Tools.Select(tool => tool.Name), .. guards.Select(guard => guard.Name)];
         string? clash = names.GroupBy(name => name, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1)?.Key;

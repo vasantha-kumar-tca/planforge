@@ -197,6 +197,37 @@ public sealed class PlanningRunEndpointsTests(ReqMapperApiFactory factory) : ICl
     }
 
     [Fact]
+    public async Task An_external_call_is_sent_as_an_external_call_event_with_only_safe_fields()
+    {
+        GatedPlanningWorkflow workflow = new() { MakesExternalCall = true };
+        using WebApplicationFactory<Program> host = HostWith(workflow);
+        using HttpClient client = host.CreateClient();
+        string projectId = await ProjectWithReadyDocumentAsync(client, "Stream external calls");
+        string runId = await StartRunAsync(client, projectId);
+
+        Task<IReadOnlyList<SseItem<string>>> reading = ReadRunItemsUntilClosedAsync(client, projectId, runId);
+        workflow.Release();
+        IReadOnlyList<SseItem<string>> items = await reading;
+
+        List<JsonElement> calls = [.. items.Where(item => item.EventType == "external-call").Select(item => JsonSerializer.Deserialize<JsonElement>(item.Data))];
+        calls.Select(call => call.GetProperty("status").GetString()).ShouldBe(["Running", "Done"]);
+        JsonElement first = calls[0];
+        first.GetProperty("runId").GetString().ShouldBe(runId);
+        first.GetProperty("stage").GetString().ShouldBe("DesigningBlueprint");
+        first.GetProperty("agentDisplayName").GetString().ShouldBe("Solution Architect");
+        first.GetProperty("sourceDisplayName").GetString().ShouldBe("Learn");
+        first.GetProperty("toolKind").GetString().ShouldBe("Search");
+        first.GetProperty("callNumber").GetInt32().ShouldBe(1);
+        first.GetProperty("target").GetString().ShouldBe("azure queue storage");
+        foreach (JsonElement call in calls)
+        {
+            (call.GetProperty("target").GetString() ?? string.Empty).Length.ShouldBeLessThanOrEqualTo(80);
+            call.GetRawText().ShouldNotContain("?");
+            call.EnumerateObject().Select(property => property.Name).ShouldNotContain(name => name.Contains("key", StringComparison.OrdinalIgnoreCase) || name.Contains("header", StringComparison.OrdinalIgnoreCase) || name.Contains("result", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    [Fact]
     public async Task Opening_the_stream_of_a_finished_run_gives_its_state_and_ends()
     {
         GatedPlanningWorkflow workflow = new();

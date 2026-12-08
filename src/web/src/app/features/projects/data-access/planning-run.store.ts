@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom, type Subscription } from 'rxjs';
-import { type PlanningRun, type PlanningStage } from '../models/planning.model';
+import { type ExternalCall, type PlanningRun, type PlanningStage } from '../models/planning.model';
 import { applyAgentText, type AgentDraft } from './agent-text';
+import { applyExternalCall } from './external-call';
 import { DocumentAnnouncer } from './document-announcer.store';
 import {
   classifyRetryError,
@@ -18,6 +19,7 @@ import {
   BLUEPRINT_READY_ANNOUNCEMENT,
   DECOMPOSING_ANNOUNCEMENT,
   DESIGNING_ANNOUNCEMENT,
+  EXTERNAL_CALL_REFUSED_ANNOUNCEMENT,
   PLAN_READY_ANNOUNCEMENT,
   PROGRESS_LOST_ANNOUNCEMENT,
   REVIEWING_RISKS_ANNOUNCEMENT,
@@ -50,6 +52,8 @@ interface PlanningRunState {
   readonly projectGone: boolean;
   /** The draft text of the running stage; never a result, and gone once the stage is left. */
   readonly draft: AgentDraft | null;
+  /** The external calls of the running stage, shown live and never saved; gone with the stage. */
+  readonly externalCalls: readonly ExternalCall[];
 }
 
 const INITIAL_STATE: PlanningRunState = {
@@ -61,6 +65,7 @@ const INITIAL_STATE: PlanningRunState = {
   notResumable: false,
   projectGone: false,
   draft: null,
+  externalCalls: [],
 };
 
 /**
@@ -92,6 +97,14 @@ export class PlanningRunStore {
   readonly draftLines = computed<readonly string[]>(() => {
     const { run, draft } = this.state();
     return run?.status === 'Running' && draft?.stage === run.stage ? draft.lines : [];
+  });
+
+  /** The external calls of the stage the run is in now, or none. */
+  readonly externalCalls = computed<readonly ExternalCall[]>(() => {
+    const { run, externalCalls } = this.state();
+    return run?.status === 'Running'
+      ? externalCalls.filter((call) => call.stage === run.stage)
+      : [];
   });
 
   constructor() {
@@ -216,6 +229,7 @@ export class PlanningRunStore {
     this.patch({
       run,
       draft: this.draftAfter(run),
+      externalCalls: this.callsAfter(run),
       loadStatus: 'loaded',
       notResumable: sameRun && run.status === 'Failed' && this.state().notResumable,
     });
@@ -243,12 +257,21 @@ export class PlanningRunStore {
           }));
           return;
         }
+        if (event.kind === 'external-call') {
+          this.showExternalCall(event.call);
+          return;
+        }
         const previous = this.state().run;
-        this.patch({ run: event.run, streamState: 'live', draft: this.draftAfter(event.run) });
+        this.patch({
+          run: event.run,
+          streamState: 'live',
+          draft: this.draftAfter(event.run),
+          externalCalls: this.callsAfter(event.run),
+        });
         this.announceChange(previous, event.run);
       },
       error: () => {
-        this.patch({ streamState: 'lost', draft: null });
+        this.patch({ streamState: 'lost', draft: null, externalCalls: [] });
         this.announcer.announce(PROGRESS_LOST_ANNOUNCEMENT);
       },
     });
@@ -258,6 +281,30 @@ export class PlanningRunStore {
   private draftAfter(run: PlanningRun): AgentDraft | null {
     const { draft } = this.state();
     return run.status === 'Running' && draft?.stage === run.stage ? draft : null;
+  }
+
+  /** Like the draft, the calls of a stage go when the run leaves it, ends or pauses. */
+  private callsAfter(run: PlanningRun): readonly ExternalCall[] {
+    return run.status === 'Running'
+      ? this.state().externalCalls.filter((call) => call.stage === run.stage)
+      : [];
+  }
+
+  /** Says a refused call once, when it first becomes refused: the exception, not every lookup. */
+  private showExternalCall(call: ExternalCall): void {
+    const wasRefused = this.state().externalCalls.some(
+      (known) =>
+        known.agentName === call.agentName &&
+        known.callNumber === call.callNumber &&
+        known.status === 'Refused',
+    );
+    this.state.update((current) => ({
+      ...current,
+      externalCalls: applyExternalCall(current.externalCalls, call),
+    }));
+    if (call.status === 'Refused' && !wasRefused) {
+      this.announcer.announce(EXTERNAL_CALL_REFUSED_ANNOUNCEMENT);
+    }
   }
 
   private stopStream(): void {

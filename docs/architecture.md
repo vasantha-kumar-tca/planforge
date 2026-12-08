@@ -330,7 +330,7 @@ sequenceDiagram
     Api-->>Web: 202 Accepted (run ID)
     Planner->>Wf: StartAsync (owner scope)
     Wf-->>Planner: PlanningUpdate stream
-    Planner-->>Web: Progress events via Api SSE (stages, chunks done / total, step warnings) and agent-text events (draft text of a step, never stored)
+    Planner-->>Web: Progress events via Api SSE (stages, chunks done / total, step warnings) agent-text events (draft text of a step, never stored) and external-call events (which external tool an agent called, never stored)
     loop Each chunk of each ready document
         Wf->>LLM: Chunk as delimited data, no tools
         LLM-->>Wf: Evidence with quotes
@@ -528,7 +528,7 @@ stateDiagram-v2
 | Plan hierarchy | Epic → story → task in the plan JSON; the LLM proposes, C# validates, derives story owners and computes roll-ups, filters and chart series | [0040](adr/0040-plan-hierarchy-checked-in-csharp-with-derived-owners-and-rollups.md) |
 | Resource Matcher | On-demand review per plan version behind `IAllocationReviewer`, outside the workflow; C# verifies every explanation and suggestion | [0039](adr/0039-resource-matcher-reviews-each-plan-version-on-demand.md) |
 | Gaps and risks | Findings computed on read by a pure analyzer; the Gap & Risk Reviewer explains them behind `IRiskReviewer`, stored once per version | [0042](adr/0042-gap-risk-findings-on-read-and-reviewer-facade.md) |
-| External tools | MCP owned by the host, supplied through `IExternalToolSource`; Microsoft Learn, HTTP only, two agents | [0015](adr/0015-external-mcp-tools-through-a-host-port.md) |
+| External tools | MCP owned by the host, supplied through `IExternalToolSource`; Microsoft Learn, HTTP only, two agents; calls stream live and a usage summary is stored with results | [0015](adr/0015-external-mcp-tools-through-a-host-port.md), [0047](adr/0047-external-tool-calls-stream-live-and-usage-is-stored-with-results.md) |
 | Application boundary | Ports and boundary records in `ReqMapper.Application.Contracts`; Infrastructure never references Application; hosted services call six inbound `Handlers/` ports; both projects laid out by category, then feature | [0038](adr/0038-application-contracts-project-and-category-feature-layout.md) |
 | HTTP API | Minimal APIs, one explicit endpoint group per feature; no mediator library | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md) |
 | On-demand library calls | Use cases call Abstractions facades inside the request; facades return an outcome enum, mapped to a `Result` | [0023](adr/0023-application-calls-on-demand-library-facades.md) |

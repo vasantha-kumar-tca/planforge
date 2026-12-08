@@ -46,8 +46,44 @@ public sealed class GetPlanningRunBlueprintHandlerTests
 
         Result<BlueprintResponse> result = await HandleAsync(run.Id.Value);
 
-        result.Value.Choices[0].References.ShouldBe([new ExternalReferenceResponse("MicrosoftLearn", "Azure SQL overview", "https://learn.microsoft.com/azure/azure-sql")]);
+        result.Value.Choices[0].References.ShouldBe([new ExternalReferenceResponse("MicrosoftLearn", "Microsoft Learn", "Azure SQL overview", "https://learn.microsoft.com/azure/azure-sql")]);
         result.Value.Choices[1].References.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task The_usage_is_mapped_and_a_page_two_choices_cite_is_listed_once()
+    {
+        PlanningRun run = Given(PlanningRunBuilder.AwaitingReview(_projectId));
+        ExternalReference reference = new("MicrosoftLearn", "Azure SQL overview", new Uri("https://learn.microsoft.com/azure/azure-sql"));
+        TechBlueprint proposed = new(
+        [
+            PlanningUpdates.Choice("Database", "Azure SQL", "Azure SQL", OriginTag.Mandated) with { ExternalReferences = [reference] },
+            PlanningUpdates.Choice("Backend", "Azure Functions", "Azure Functions", OriginTag.Preferred) with { ExternalReferences = [reference] },
+        ])
+        {
+            ExternalTools = new ExternalToolUsage("SolutionArchitect", [new ExternalSourceUsage("MicrosoftLearn", 2, 0, 1, false)]),
+        };
+        _runs.FindBlueprintAsync(run.Id, Arg.Any<CancellationToken>()).Returns(new StoredBlueprint(proposed, null, null));
+
+        Result<BlueprintResponse> result = await HandleAsync(run.Id.Value);
+
+        ExternalToolUsageResponse usage = result.Value.ExternalTools.ShouldNotBeNull();
+        usage.AgentName.ShouldBe("SolutionArchitect");
+        usage.AgentDisplayName.ShouldBe("Solution Architect");
+        usage.Sources.ShouldBe([new ExternalSourceUsageResponse("MicrosoftLearn", "Microsoft Learn", 2, 0, 1, false)]);
+        result.Value.CitedPages.ShouldHaveSingleItem().Url.ShouldBe("https://learn.microsoft.com/azure/azure-sql");
+    }
+
+    [Fact]
+    public async Task A_blueprint_stored_without_usage_has_none_and_lists_no_pages()
+    {
+        PlanningRun run = Given(PlanningRunBuilder.AwaitingReview(_projectId));
+        _runs.FindBlueprintAsync(run.Id, Arg.Any<CancellationToken>()).Returns(new StoredBlueprint(PlanningUpdates.Blueprint, null, null));
+
+        Result<BlueprintResponse> result = await HandleAsync(run.Id.Value);
+
+        result.Value.ExternalTools.ShouldBeNull();
+        result.Value.CitedPages.ShouldBeEmpty();
     }
 
     [Fact]

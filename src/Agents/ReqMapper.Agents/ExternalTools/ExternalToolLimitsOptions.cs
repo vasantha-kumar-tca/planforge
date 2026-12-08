@@ -20,4 +20,7 @@ public sealed class ExternalToolLimitsOptions
 
     /// <summary>The most characters of a tool result the model sees; a longer result is cut. The default is 8000.</summary>
     public int MaxResultCharacters { get; set; } = 8000;
+
+    /// <summary>The most characters of the target shown for a call, such as a search phrase; a longer one is cut with an ellipsis. The default is 80.</summary>
+    public int MaxDisplayTargetLength { get; set; } = 80;
 }

@@ -5,7 +5,6 @@ using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Agents.GapRiskReviewer;
-using ReqMapper.Agents.ExternalTools;
 
 namespace ReqMapper.Agents.Risk;
 
@@ -32,7 +31,7 @@ public sealed partial class RiskReviewer : IRiskReviewer
     /// A model failure, including an endpoint timeout (a <see cref="TaskCanceledException"/> the caller did not ask for),
     /// is <see cref="RiskReviewOutcome.LlmUnavailable"/>. Only the caller's own cancellation propagates.
     /// </remarks>
-    public async Task<RiskReviewResult> ReviewAsync(RiskReviewRequest request, IAgentTextSink? textSink, CancellationToken cancellationToken)
+    public async Task<RiskReviewResult> ReviewAsync(RiskReviewRequest request, IAgentTextSink? textSink, IExternalToolCallSink? callSink, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -50,7 +49,7 @@ public sealed partial class RiskReviewer : IRiskReviewer
         AgentStepResult<RiskReviewProposal> result;
         try
         {
-            result = await _step.ReviewAsync(client, request, textSink, cancellationToken);
+            result = await _step.ReviewAsync(client, request, textSink, callSink, cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -58,13 +57,13 @@ public sealed partial class RiskReviewer : IRiskReviewer
             return Failed(RiskReviewOutcome.LlmUnavailable);
         }
 
-        RiskReviewResult reviewed = result.Output is { } proposal ? Verify(proposal, request, result.ExternalCalls) : Failed(RiskReviewOutcome.InvalidModelResponse);
+        RiskReviewResult reviewed = result.Output is { } proposal ? Verify(proposal, request, result) : Failed(RiskReviewOutcome.InvalidModelResponse);
         return reviewed with { ExternalToolsUnavailable = result.ExternalToolsUnavailable };
     }
 
-    private RiskReviewResult Verify(RiskReviewProposal proposal, RiskReviewRequest request, IReadOnlyList<ExternalToolCallRecord> externalCalls)
+    private RiskReviewResult Verify(RiskReviewProposal proposal, RiskReviewRequest request, AgentStepResult<RiskReviewProposal> step)
     {
-        IReadOnlyList<RiskNarrative> narratives = RiskReviewVerifier.Verify(proposal.Narratives, request, externalCalls);
+        IReadOnlyList<RiskNarrative> narratives = RiskReviewVerifier.Verify(proposal.Narratives, request, step.ExternalCalls);
         if (narratives.Count < proposal.Narratives.Count)
         {
             LogNarrativesDropped(proposal.Narratives.Count - narratives.Count);
@@ -72,7 +71,7 @@ public sealed partial class RiskReviewer : IRiskReviewer
 
         return narratives.Count == 0
             ? Failed(RiskReviewOutcome.InvalidModelResponse)
-            : new RiskReviewResult(RiskReviewOutcome.Completed, new RiskReview(narratives));
+            : new RiskReviewResult(RiskReviewOutcome.Completed, new RiskReview(narratives) { ExternalTools = step.Usage });
     }
 
     private static RiskReviewResult Failed(RiskReviewOutcome outcome) => new(outcome, null);

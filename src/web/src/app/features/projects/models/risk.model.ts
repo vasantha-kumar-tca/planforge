@@ -1,5 +1,5 @@
 import { type UnassignedReason } from './plan.model';
-import { type ExternalReference } from './planning.model';
+import { type ExternalReference, type ExternalToolUsage } from './planning.model';
 
 /** What the reviewer chose for an unassignable task, and C# checked. */
 export type RiskRecommendation = 'Hire' | 'Upskill';
@@ -100,6 +100,9 @@ export interface PlanRisks {
   readonly overloaded: readonly OverloadedFinding[];
   readonly busFactor: readonly BusFactorFinding[];
   readonly bottlenecks: readonly BottleneckFinding[];
+  /** What the reviewer did with external tools; null when nothing was recorded. */
+  readonly externalTools: ExternalToolUsage | null;
+  readonly citedPages: readonly ExternalReference[];
 }
 
 /** What the gaps and risks region is doing: waiting for explanations, showing them, or without them. */

@@ -26,6 +26,7 @@ describe('AppShell', () => {
           { path: 'projects', component: StubPage },
           { path: 'resource-pool', component: StubPage },
           { path: 'skills', component: StubPage },
+          { path: 'settings', component: StubPage },
         ]),
       ],
     });

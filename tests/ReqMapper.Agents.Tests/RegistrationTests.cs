@@ -148,6 +148,18 @@ public sealed class RegistrationTests
         Should.Throw<OptionsValidationException>(() => OptionsOf(services)).Message.ShouldContain("ExternalTools");
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Startup_fails_when_the_display_target_length_is_too_small_to_show_anything(int length)
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.Configure<ReqMapperAgentsOptions>(options => options.ExternalTools.MaxDisplayTargetLength = length);
+        services.AddReqMapperAgents();
+
+        Should.Throw<OptionsValidationException>(() => OptionsOf(services)).Message.ShouldContain(nameof(ExternalToolLimitsOptions.MaxDisplayTargetLength));
+    }
+
     [Fact]
     public void The_external_tool_limits_default_to_the_values_of_the_design()
     {
@@ -160,6 +172,7 @@ public sealed class RegistrationTests
         limits.MaxArgumentCharacters.ShouldBe(500);
         limits.MaxResultCharacters.ShouldBe(8000);
         limits.CallTimeout.ShouldBe(TimeSpan.FromSeconds(20));
+        limits.MaxDisplayTargetLength.ShouldBe(80);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.Globalization;
+using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Agents.SolutionArchitect;
@@ -29,8 +30,10 @@ internal static class BlueprintVerifier
     /// <param name="digest">The requirements digest the evidence is checked against.</param>
     /// <param name="pool">The pool skill index the skill names are checked against.</param>
     /// <param name="externalCalls">The external tool calls of the step that wrote <paramref name="proposal"/>; a cited page is kept only if one of them returned it. <see langword="null"/> for none.</param>
+    /// <param name="usage">What the external tools did while the proposal was made; set on the blueprint. <see langword="null"/> for none.</param>
     public static BlueprintVerification Verify(
-        BlueprintProposal proposal, RequirementsDigest digest, PoolSkillIndex pool, IReadOnlyList<ExternalToolCallRecord>? externalCalls = null)
+        BlueprintProposal proposal, RequirementsDigest digest, PoolSkillIndex pool, IReadOnlyList<ExternalToolCallRecord>? externalCalls = null,
+        ExternalToolUsage? usage = null)
     {
         ArgumentNullException.ThrowIfNull(proposal);
         ArgumentNullException.ThrowIfNull(digest);
@@ -61,7 +64,7 @@ internal static class BlueprintVerifier
 
         return errors.Count > 0
             ? new BlueprintVerification(Blueprint: null, errors)
-            : new BlueprintVerification(new TechBlueprint(choices), []);
+            : new BlueprintVerification(new TechBlueprint(choices) { ExternalTools = usage }, []);
     }
 
     private static void CheckCount(BlueprintProposal proposal, List<string> errors)

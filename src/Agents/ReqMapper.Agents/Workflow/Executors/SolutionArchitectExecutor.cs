@@ -1,6 +1,7 @@
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 using ReqMapper.Agents.Abstractions;
+using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Agents.Agents;
@@ -35,7 +36,12 @@ internal sealed class SolutionArchitectExecutor(
         await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.DesigningBlueprint, AgentNames.SolutionArchitect, 0, StepCount), cancellationToken);
 
         PoolSkillIndex pool = await pools.CreateAsync(cancellationToken);
-        BlueprintAttempt attempt = await TryDesignAsync(message, pool, new WorkflowEventTextSink(context, PlanningStage.DesigningBlueprint), cancellationToken);
+        BlueprintAttempt attempt = await TryDesignAsync(
+            message,
+            pool,
+            new WorkflowEventTextSink(context, PlanningStage.DesigningBlueprint),
+            new WorkflowEventCallSink(context, PlanningStage.DesigningBlueprint),
+            cancellationToken);
 
         // One warning for the whole step, however many rounds it took, and also when the step failed.
         if (attempt.ExternalToolsUnavailable)
@@ -55,17 +61,20 @@ internal sealed class SolutionArchitectExecutor(
         await context.SendMessageAsync(new BlueprintReviewRequest(blueprint), targetId: null, cancellationToken);
     }
 
-    private async Task<BlueprintAttempt> TryDesignAsync(RequirementsDigest digest, PoolSkillIndex pool, IAgentTextSink textSink, CancellationToken cancellationToken)
+    private async Task<BlueprintAttempt> TryDesignAsync(
+        RequirementsDigest digest, PoolSkillIndex pool, IAgentTextSink textSink, IExternalToolCallSink callSink, CancellationToken cancellationToken)
     {
         IReadOnlyList<string> errors = [];
         bool externalToolsUnavailable = false;
+        ExternalToolUsage? usage = null;
+        int callsSoFar = 0;
 
         for (int round = 0; round < MaxRounds; round++)
         {
             AgentStepResult<BlueprintProposal> result;
             try
             {
-                result = await step.ProposeAsync(client, digest, pool, errors, textSink, cancellationToken);
+                result = await step.ProposeAsync(client, digest, pool, errors, textSink, callSink, callsSoFar + 1, cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -73,14 +82,16 @@ internal sealed class SolutionArchitectExecutor(
                 return BlueprintAttempt.Unavailable($"The model call failed: {exception.GetType().Name}.") with { ExternalToolsUnavailable = externalToolsUnavailable };
             }
 
+            callsSoFar += result.ExternalCalls.Count;
             externalToolsUnavailable |= result.ExternalToolsUnavailable;
+            usage = Sum(usage, result.Usage);
             if (result.Output is not { } proposal)
             {
                 errors = [result.Problem ?? "The answer was unusable."];
                 continue;
             }
 
-            BlueprintVerification verification = BlueprintVerifier.Verify(proposal, digest, pool, result.ExternalCalls);
+            BlueprintVerification verification = BlueprintVerifier.Verify(proposal, digest, pool, result.ExternalCalls, usage);
             if (verification.Blueprint is { } blueprint)
             {
                 return BlueprintAttempt.Success(blueprint) with { ExternalToolsUnavailable = externalToolsUnavailable };
@@ -91,6 +102,10 @@ internal sealed class SolutionArchitectExecutor(
 
         return BlueprintAttempt.Invalid("The Solution Architect gave no usable blueprint.") with { ExternalToolsUnavailable = externalToolsUnavailable };
     }
+
+    /// <summary>Adds the usage of one round to that of the rounds before it.</summary>
+    private static ExternalToolUsage? Sum(ExternalToolUsage? total, ExternalToolUsage? round) =>
+        total is null ? round : round is null ? total : total.Add(round);
 
     private sealed record BlueprintAttempt(TechBlueprint? Blueprint, FailureCode Code, string Message)
     {

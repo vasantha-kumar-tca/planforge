@@ -13,6 +13,7 @@ internal static class PlanningEventMapper
     public static PlanningUpdate? Map(WorkflowEvent workflowEvent) => workflowEvent switch
     {
         AgentTextEvent text => new AgentTextWritten(text.Stage, text.Update),
+        PlanningExternalCallEvent call => new ExternalToolCalled(call.Stage, call.Update),
         PlanningProgressEvent progress => new StageProgressed(progress.Stage, progress.AgentName, progress.Done, progress.Total),
         PlanningWarningEvent warning => new StepWarning(warning.Stage, warning.AgentName, warning.Code),
         WorkflowOutputEvent output when output.Is<RequirementsDigest>(out RequirementsDigest? digest) => new RequirementsAnalysed(digest),

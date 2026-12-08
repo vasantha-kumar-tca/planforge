@@ -2,8 +2,12 @@
   @for (reference of references(); track reference.url) {
     <li class="link">
       <a [href]="reference.url" target="_blank" rel="noopener noreferrer"
-        >{{ reference.title }}<span class="visually-hidden"> (opens in a new tab)</span></a
+        >{{ reference.title
+        }}<span class="visually-hidden"
+          >, external source: {{ reference.sourceDisplayName }} (opens in a new tab)</span
+        ></a
       >
+      <rm-external-source-badge class="badge" [source]="reference.sourceDisplayName" />
     </li>
   }
 </ul>

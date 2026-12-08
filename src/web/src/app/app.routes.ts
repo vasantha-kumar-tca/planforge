@@ -18,6 +18,11 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'settings',
+    loadChildren: () =>
+      import('./features/settings/settings.routes').then((module) => module.SETTINGS_ROUTES),
+  },
+  {
     path: 'projects',
     loadChildren: () =>
       import('./features/projects/projects.routes').then((module) => module.PROJECTS_ROUTES),

@@ -4,6 +4,7 @@ using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Agents.Tests.TestDoubles;
 
 namespace ReqMapper.Agents.Tests.Workflow;
@@ -231,6 +232,69 @@ public sealed class ArchitectWorkflowTests
 
         updates.OfType<StepWarning>().ShouldHaveSingleItem();
         updates[^1].ShouldBeOfType<RunFailed>();
+    }
+
+    private static FakeExternalToolSource LearnSource() =>
+        new([new ExternalTool("MicrosoftLearn", AIFunctionFactory.Create((string query) => $"Guide for {query}", "docs_search", "Searches the docs."), [])]);
+
+    [Fact]
+    public async Task An_external_call_is_streamed_as_running_then_done_and_the_blueprint_carries_the_usage()
+    {
+        ArchitectChatClient architect = new() { ToolToCall = "MicrosoftLearn_docs_search" };
+
+        List<PlanningUpdate> updates = await StartAsync(new InMemoryCheckpointStore(), new AnalystChatClient(), architect, externalTools: LearnSource());
+
+        List<ExternalToolCalled> calls = [.. updates.OfType<ExternalToolCalled>()];
+        calls.Select(call => call.Update.Status).ShouldBe([ExternalCallStatus.Running, ExternalCallStatus.Done]);
+        calls.ShouldAllBe(call => call.Stage == PlanningStage.DesigningBlueprint && call.Update.AgentName == AgentNames.SolutionArchitect);
+        calls[0].Update.Target.ShouldBe("azure hosting");
+        ExternalToolUsage usage = updates[^1].ShouldBeOfType<BlueprintAwaitingReview>().Blueprint.ExternalTools.ShouldNotBeNull();
+        usage.Sources.ShouldBe([new ExternalSourceUsage("MicrosoftLearn", 1, 0, 0, false)]);
+    }
+
+    [Fact]
+    public async Task The_usage_of_a_repair_round_is_added_to_the_first_round()
+    {
+        const string Invented = """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"x","evidenceIds":[99],"externalReferences":[]}]}""";
+        ArchitectChatClient fixing = new() { ToolToCall = "MicrosoftLearn_docs_search", ReplyFor = call => call <= 2 ? Invented : null };
+
+        List<PlanningUpdate> updates = await StartAsync(new InMemoryCheckpointStore(), new AnalystChatClient(), fixing, externalTools: LearnSource());
+
+        ExternalToolUsage usage = updates[^1].ShouldBeOfType<BlueprintAwaitingReview>().Blueprint.ExternalTools.ShouldNotBeNull();
+        usage.Sources.ShouldHaveSingleItem().Calls.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task The_calls_of_a_repair_round_continue_the_numbers_of_the_first_round()
+    {
+        const string Invented = """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"x","evidenceIds":[99],"externalReferences":[]}]}""";
+        ArchitectChatClient fixing = new() { ToolToCall = "MicrosoftLearn_docs_search", ReplyFor = call => call <= 2 ? Invented : null };
+
+        List<PlanningUpdate> updates = await StartAsync(new InMemoryCheckpointStore(), new AnalystChatClient(), fixing, externalTools: LearnSource());
+
+        List<ExternalToolCallUpdate> calls = [.. updates.OfType<ExternalToolCalled>().Select(call => call.Update)];
+        calls.Where(call => call.Status == ExternalCallStatus.Running).Select(call => call.CallNumber).ShouldBe([1, 2]);
+        calls.Where(call => call.Status == ExternalCallStatus.Done).Select(call => call.CallNumber).ShouldBe([1, 2]);
+    }
+
+    [Fact]
+    public async Task The_usage_survives_the_checkpoint_and_the_approval()
+    {
+        InMemoryCheckpointStore store = new();
+        await StartAsync(store, new AnalystChatClient(), new ArchitectChatClient { ToolToCall = "MicrosoftLearn_docs_search" }, externalTools: LearnSource());
+
+        List<PlanningUpdate> approved = await ResumeWith(store, new AnalystChatClient(), new ArchitectChatClient(), new BlueprintDecision([]));
+
+        approved.OfType<BlueprintApproved>().ShouldHaveSingleItem().Blueprint.ExternalTools.ShouldNotBeNull().Sources.ShouldHaveSingleItem().Calls.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_run_without_external_tools_has_no_calls_and_no_usage()
+    {
+        List<PlanningUpdate> updates = await StartAsync(new InMemoryCheckpointStore(), new AnalystChatClient(), new ArchitectChatClient());
+
+        updates.OfType<ExternalToolCalled>().ShouldBeEmpty();
+        updates[^1].ShouldBeOfType<BlueprintAwaitingReview>().Blueprint.ExternalTools.ShouldBeNull();
     }
 
     [Fact]

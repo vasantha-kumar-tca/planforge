@@ -31,15 +31,31 @@ public static class PlanRisksBuilder
         Dictionary<string, RiskNarrative> narratives = MatchingNarratives(review, findings);
         bool ready = review is not null || findings.IsEmpty;
 
+        List<UnassignableRiskResponse> unassignable = [.. findings.Unassignable.Select(finding => ViewUnassignable(finding, tasks, narratives, names))];
+        List<OverloadedRiskResponse> overloaded = [.. findings.Overloaded.Select(finding => ViewOverloaded(finding, narratives, names))];
+        List<BusFactorRiskResponse> busFactor = [.. findings.BusFactor.Select(finding => ViewBusFactor(finding, tasks, narratives, names))];
+        List<BottleneckRiskResponse> bottlenecks = [.. findings.Bottlenecks.Select(finding => ViewBottleneck(finding, tasks, narratives, names))];
+
+        List<IReadOnlyList<ExternalReferenceResponse>> shown =
+        [
+            .. unassignable.Select(risk => risk.References),
+            .. overloaded.Select(risk => risk.References),
+            .. busFactor.Select(risk => risk.References),
+            .. bottlenecks.Select(risk => risk.References),
+        ];
+        IReadOnlyList<ExternalReferenceResponse> citedPages = shown.Distinct();
+
         return new PlanRisksResponse(
             versionId,
             (ready ? PlanRisksStatus.Ready : PlanRisksStatus.NotRequested).ToString(),
             new RiskPolicyResponse(policy.OverloadThresholdPercent, policy.BottleneckMinimumDependants),
             new RiskSummaryResponse(findings.Unassignable.Count, findings.Overloaded.Count, findings.BusFactor.Count, findings.Bottlenecks.Count),
-            [.. findings.Unassignable.Select(finding => ViewUnassignable(finding, tasks, narratives, names))],
-            [.. findings.Overloaded.Select(finding => ViewOverloaded(finding, narratives, names))],
-            [.. findings.BusFactor.Select(finding => ViewBusFactor(finding, tasks, narratives, names))],
-            [.. findings.Bottlenecks.Select(finding => ViewBottleneck(finding, tasks, narratives, names))]);
+            unassignable,
+            overloaded,
+            busFactor,
+            bottlenecks,
+            review?.ExternalTools.ToResponse(),
+            citedPages);
     }
 
     // Findings are worked out again on every read, so a stored narrative can meet a finding that is not the one it

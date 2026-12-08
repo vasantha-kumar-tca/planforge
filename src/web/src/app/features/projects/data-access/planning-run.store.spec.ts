@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { FakeEventSources } from '../testing/fake-event-source.testing';
-import { agentText, planningRun, RUN_ID } from '../testing/planning.testing';
+import { agentText, externalCall, planningRun, RUN_ID } from '../testing/planning.testing';
 import { PROJECT_ID } from '../testing/projects.testing';
 import { DocumentAnnouncer } from './document-announcer.store';
 import { EVENT_SOURCE_FACTORY, MAX_RECONNECT_FAILURES } from './document-events.service';
@@ -96,6 +96,73 @@ describe('PlanningRunStore', () => {
       await loading;
 
       expect(store.loadStatus()).toBe('failed');
+    });
+  });
+
+  describe('external calls', () => {
+    const designing = (): ReturnType<typeof planningRun> =>
+      planningRun({ stage: 'DesigningBlueprint' });
+
+    it('replaces a call in place when its status changes', async () => {
+      await loadLatestWith(designing());
+
+      sources.last().emitExternalCall(externalCall({ callNumber: 1 }));
+      sources.last().emitExternalCall(externalCall({ callNumber: 2, target: 'Redis' }));
+      sources.last().emitExternalCall(externalCall({ callNumber: 1, status: 'Done' }));
+
+      expect(store.externalCalls().map((call) => [call.callNumber, call.status])).toEqual([
+        [1, 'Done'],
+        [2, 'Running'],
+      ]);
+    });
+
+    it('ignores a malformed call', async () => {
+      await loadLatestWith(designing());
+
+      sources.last().emitExternalCall('not json');
+
+      expect(store.externalCalls()).toEqual([]);
+    });
+
+    it('keeps the calls across snapshots of the same stage', async () => {
+      await loadLatestWith(designing());
+      sources.last().emitExternalCall(externalCall());
+
+      emit(designing());
+
+      expect(store.externalCalls()).toHaveLength(1);
+    });
+
+    it('drops the calls when a snapshot leaves the stage', async () => {
+      await loadLatestWith(designing());
+      sources.last().emitExternalCall(externalCall());
+
+      emit(planningRun({ stage: 'DecomposingTasks' }));
+
+      expect(store.externalCalls()).toEqual([]);
+    });
+
+    it('drops the calls when the run waits for the user', async () => {
+      await loadLatestWith(designing());
+      sources.last().emitExternalCall(externalCall());
+
+      emit(planningRun({ stage: 'DesigningBlueprint', status: 'AwaitingBlueprintReview' }));
+
+      expect(store.externalCalls()).toEqual([]);
+    });
+
+    it('announces a refused call once and no other status', async () => {
+      await loadLatestWith(designing());
+      announcer.clear();
+
+      sources.last().emitExternalCall(externalCall({ callNumber: 1, status: 'Done' }));
+      expect(announcer.message()).toBe('');
+
+      const refused = externalCall({ callNumber: 2, status: 'Refused', refusal: 'UrlNotAllowed' });
+      sources.last().emitExternalCall(refused);
+      sources.last().emitExternalCall(refused);
+
+      expect(announcer.message()).toBe('External call refused.');
     });
   });
 

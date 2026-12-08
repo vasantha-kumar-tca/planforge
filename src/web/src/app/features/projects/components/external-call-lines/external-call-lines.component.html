@@ -1,0 +1,13 @@
+@if (calls().length > 0) {
+  <section class="calls" aria-labelledby="external-calls-heading">
+    <h4 id="external-calls-heading" class="label">External calls</h4>
+    <ul class="list">
+      @for (call of calls(); track call.agentName + call.callNumber) {
+        <li class="call" [class.refused]="call.status === 'Refused'">
+          <rm-icon class="icon" [name]="icon(call)" />
+          <span>{{ text(call) }}</span>
+        </li>
+      }
+    </ul>
+  </section>
+}

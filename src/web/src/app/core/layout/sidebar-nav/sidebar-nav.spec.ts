@@ -18,6 +18,7 @@ describe('SidebarNav', () => {
           { path: 'projects', children: [] },
           { path: 'resource-pool', children: [] },
           { path: 'skills', children: [] },
+          { path: 'settings', children: [] },
         ]),
       ],
     });
@@ -34,7 +35,7 @@ describe('SidebarNav', () => {
     document.body.replaceChildren();
   });
 
-  it('labels the navigation "Main" and lists Projects, Resource pool and Skills', async () => {
+  it('labels the navigation "Main" and lists Projects, Resource pool, Skills and Settings', async () => {
     await render('full');
 
     const links = Array.from(root.querySelectorAll('nav a'));
@@ -44,11 +45,13 @@ describe('SidebarNav', () => {
       'Projects',
       'Resource pool',
       'Skills',
+      'Settings',
     ]);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/projects',
       '/resource-pool',
       '/skills',
+      '/settings',
     ]);
   });
 

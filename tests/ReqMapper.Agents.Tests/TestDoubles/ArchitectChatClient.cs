@@ -24,14 +24,42 @@ internal sealed class ArchitectChatClient : IChatClient
 
     /// <summary>Throws on every call when set, like a client whose fallback chain is exhausted.</summary>
     public Exception? Failure { get; init; }
+
+    /// <summary>When set, the model first asks to call this tool with a query, and answers once a tool result is in the conversation.</summary>
+    public string? ToolToCall { get; init; }
+
     public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, Answer(messages, options, cancellationToken))));
+        Task.FromResult(new ChatResponse(Reply(messages, options, cancellationToken)));
+
+    private ChatMessage Reply(IEnumerable<ChatMessage> messages, ChatOptions? options, CancellationToken cancellationToken)
+    {
+        List<ChatMessage> list = [.. messages];
+        if (ToolToCall is not null && !list.Any(message => message.Contents.OfType<FunctionResultContent>().Any()))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Requests.Add(new ChatRequest(list, options));
+
+            return new ChatMessage(
+                ChatRole.Assistant,
+                [new FunctionCallContent(Guid.NewGuid().ToString("N"), ToolToCall, new Dictionary<string, object?> { ["query"] = "azure hosting" })]);
+        }
+
+        return new ChatMessage(ChatRole.Assistant, Answer(list, options, cancellationToken));
+    }
 
     /// <summary>Streams the same answer in small pieces, as a real model would, so a chunk can end anywhere in the JSON.</summary>
     public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
         IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        string answer = Answer(messages, options, cancellationToken);
+        ChatMessage reply = Reply(messages, options, cancellationToken);
+        if (reply.Contents.OfType<FunctionCallContent>().Any())
+        {
+            yield return new ChatResponseUpdate(ChatRole.Assistant, [.. reply.Contents]);
+
+            yield break;
+        }
+
+        string answer = reply.Text;
         for (int start = 0; start < answer.Length; start += ChunkSize)
         {
             await Task.Yield();

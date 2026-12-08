@@ -47,7 +47,28 @@ public sealed class ExternalToolAgentStepTests
                 }
             });
 
-        return await provider.GetRequiredService<IRiskReviewer>().ReviewAsync(RiskBuilder.DemoPlan.Request, textSink: null, Token);
+        return await provider.GetRequiredService<IRiskReviewer>().ReviewAsync(RiskBuilder.DemoPlan.Request, textSink: null, callSink: null, Token);
+    }
+
+    [Fact]
+    public async Task The_review_carries_the_usage_of_the_calls_the_step_made()
+    {
+        FakeExternalToolSource source = new([SearchTool(query => $"Guide for {query}: {Returned}")]);
+        ScriptedChatClient client = new ScriptedChatClient().CallTool("MicrosoftLearn_docs_search", "azure").Reply(Answer(string.Empty));
+
+        RiskReviewResult result = await ReviewAsync(client, source);
+
+        ExternalToolUsage usage = result.Review.ShouldNotBeNull().ExternalTools.ShouldNotBeNull();
+        usage.AgentName.ShouldBe(AgentNames.GapRiskReviewer);
+        usage.Sources.ShouldBe([new ExternalSourceUsage("MicrosoftLearn", 1, 0, 0, false)]);
+    }
+
+    [Fact]
+    public async Task A_review_without_an_external_source_has_no_usage()
+    {
+        RiskReviewResult result = await ReviewAsync(ScriptedChatClient.Replying(Answer(string.Empty)), source: null);
+
+        result.Review.ShouldNotBeNull().ExternalTools.ShouldBeNull();
     }
 
     [Fact]

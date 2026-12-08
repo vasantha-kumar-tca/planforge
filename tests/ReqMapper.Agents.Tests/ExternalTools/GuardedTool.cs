@@ -3,6 +3,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using ReqMapper.Agents.Abstractions.ExternalTools;
+using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Agents.ExternalTools;
 
 namespace ReqMapper.Agents.Tests.ExternalTools;
@@ -11,29 +12,31 @@ namespace ReqMapper.Agents.Tests.ExternalTools;
 internal sealed class GuardedTool
 {
     public const string Host = "learn.microsoft.com";
+    public const string AgentName = "SolutionArchitect";
 
     private readonly CountingFunction _function;
 
-    public GuardedTool(Func<string, CancellationToken, Task<string>> inner, ExternalToolLimitsOptions? limits = null, string toolName = "docs_search", string sourceName = "MicrosoftLearn")
-        : this(new CountingFunction(toolName, async (query, cancellationToken) => (object?)await inner(query, cancellationToken)), limits, sourceName)
+    public GuardedTool(Func<string, CancellationToken, Task<string>> inner, ExternalToolLimitsOptions? limits = null, string toolName = "docs_search", string sourceName = "MicrosoftLearn", IExternalToolCallSink? sink = null)
+        : this(new CountingFunction(toolName, async (query, cancellationToken) => (object?)await inner(query, cancellationToken)), limits, sourceName, sink)
     {
     }
 
     public GuardedTool(JsonElement result)
-        : this(new CountingFunction("docs_search", (_, _) => Task.FromResult<object?>(result)), limits: null, "MicrosoftLearn")
+        : this(new CountingFunction("docs_search", (_, _) => Task.FromResult<object?>(result)), limits: null, "MicrosoftLearn", sink: null)
     {
     }
 
-    private GuardedTool(CountingFunction function, ExternalToolLimitsOptions? limits, string sourceName)
+    private GuardedTool(CountingFunction function, ExternalToolLimitsOptions? limits, string sourceName, IExternalToolCallSink? sink)
     {
         _function = function;
         Limits = limits ?? new ExternalToolLimitsOptions();
         Ledger = new ExternalToolCallLedger(Limits.MaxCallsPerStep);
-        Guard = new ExternalToolGuard(new ExternalTool(sourceName, function, [Host]), Ledger, Limits, Time, NullLogger.Instance);
+        Guard = new ExternalToolGuard(
+            new ExternalTool(sourceName, function, [Host]), AgentName, Ledger, new ExternalCallReporter(sink, NullLogger.Instance), Limits, Time, NullLogger.Instance);
     }
 
-    public static GuardedTool Replying(string result, ExternalToolLimitsOptions? limits = null) =>
-        new((_, _) => Task.FromResult(result), limits);
+    public static GuardedTool Replying(string result, ExternalToolLimitsOptions? limits = null, IExternalToolCallSink? sink = null) =>
+        new((_, _) => Task.FromResult(result), limits, sink: sink);
 
     public ExternalToolLimitsOptions Limits { get; }
 

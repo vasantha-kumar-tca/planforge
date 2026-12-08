@@ -8,6 +8,7 @@ using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Application.Contracts.Repositories.Plans;
 using ReqMapper.Application.Contracts.Repositories.Projects;
+using ReqMapper.Application.Helpers.ExternalTools;
 using ReqMapper.Application.Helpers.Planning;
 using ReqMapper.Application.Helpers.Plans;
 using ReqMapper.Domain.Planning;
@@ -163,6 +164,7 @@ public sealed class RunPlanningJobHandler(
         BlueprintApproved approval => SaveApprovedBlueprintAsync(run, approval.Blueprint, cancellationToken),
         RunFailed failed => FailRunAsync(run, failed, cancellationToken),
         AgentTextWritten text => PublishAgentText(run, text),
+        ExternalToolCalled call => PublishExternalCall(run, call),
         StepWarning warning => RecordWarningAsync(run, ToRunStage(warning.Stage), ToRunWarningCode(warning.Code), cancellationToken),
         _ => throw new InvalidOperationException($"Unknown planning update {update.GetType().Name}."),
     };
@@ -172,6 +174,13 @@ public sealed class RunPlanningJobHandler(
     {
         AgentTextUpdate line = written.Update;
         presenter.PublishAgentText(run.Id, new AgentTextResponse(written.Stage.ToString(), line.AgentName, line.Attempt, line.Line, line.Text));
+        return Task.FromResult(Result.Success());
+    }
+
+    // A live line about an external tool call: shown to the watchers and never saved.
+    private Task<Result> PublishExternalCall(PlanningRun run, ExternalToolCalled called)
+    {
+        presenter.PublishExternalCall(ExternalCallMappings.ToResponse(run.Id, ToRunStage(called.Stage).ToString(), called.Update));
         return Task.FromResult(Result.Success());
     }
 
@@ -290,8 +299,9 @@ public sealed class RunPlanningJobHandler(
     // The review only explains what C# found, so the plan is saved whatever the reviewer does; cancellation still propagates.
     private async Task<RiskReviewResult> ReviewRisksAsync(PlanningRun run, PlanContent content, RiskFindings findings, CancellationToken cancellationToken)
     {
-        var sink = new PlanningRunTextSink(presenter, run.Id, PlanningRunStage.ReviewingRisks);
-        RiskReviewResult result = await riskReviewer.ReviewAsync(PlanRiskFinder.ReviewRequestFor(content, findings), sink, cancellationToken);
+        var textSink = new PlanningRunTextSink(presenter, run.Id, PlanningRunStage.ReviewingRisks);
+        var callSink = new PlanningRunCallSink(presenter, run.Id, PlanningRunStage.ReviewingRisks);
+        RiskReviewResult result = await riskReviewer.ReviewAsync(PlanRiskFinder.ReviewRequestFor(content, findings), textSink, callSink, cancellationToken);
         if (result.Outcome != RiskReviewOutcome.Completed)
         {
             PlanningLog.RiskReviewSkipped(logger, run.Id.Value, result.Outcome.ToString());

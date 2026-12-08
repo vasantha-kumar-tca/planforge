@@ -44,7 +44,7 @@ public sealed class ReviewPlanRisksHandler(
         }
 
         RiskReviewResult result = await reviewer.ReviewAsync(
-            PlanRiskFinder.ReviewRequestFor(content, findings), textSink: null, cancellationToken);
+            PlanRiskFinder.ReviewRequestFor(content, findings), textSink: null, callSink: null, cancellationToken);
         if (result.ExternalToolsUnavailable)
         {
             PlanVersionLog.RiskReviewWithoutExternalTools(logger, stored.Version.Id.Value);

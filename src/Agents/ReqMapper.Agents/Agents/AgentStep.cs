@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.AI;
+using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Agents.ExternalTools;
 
@@ -34,6 +35,15 @@ internal sealed record AgentStep<TOutput>(
     /// runner asks for the whole answer and makes no streaming call.
     /// </summary>
     public IAgentTextSink? TextSink { get; init; }
+
+    /// <summary>Receives one report per external tool call of the step, for display. When it is <see langword="null"/> nothing is reported.</summary>
+    public IExternalToolCallSink? CallSink { get; init; }
+
+    /// <summary>
+    /// The number of the step's first external call. A caller that runs the same agent step again (a repair round) continues after
+    /// the calls of the rounds before, so a call number stays unique for the agent within the stage.
+    /// </summary>
+    public int FirstCallNumber { get; init; } = 1;
 }
 
 /// <summary>What an agent step produced.</summary>
@@ -48,6 +58,9 @@ internal sealed record AgentStepResult<TOutput>(TOutput? Output, string? Problem
 
     /// <summary>Whether a configured external source was unreachable or any external call failed, so the agent worked without it.</summary>
     public bool ExternalToolsUnavailable { get; init; }
+
+    /// <summary>What the external tools did in the step, counted from the ledger. <see langword="null"/> when the agent got no tools and no source was unavailable.</summary>
+    public ExternalToolUsage? Usage { get; init; }
 
     public bool Succeeded => Output is not null;
 }

@@ -1,0 +1,62 @@
+<section class="card" aria-labelledby="external-tools-heading">
+  <h2 id="external-tools-heading" class="heading" tabindex="-1">External tools</h2>
+
+  @if (loading()) {
+    <rm-loading-state label="Loading external tools…" />
+  } @else if (failed()) {
+    <rm-error-state
+      [headingLevel]="3"
+      heading="Could not load the external tools status."
+      message="The ReqMapper API did not respond. Check that it is running, then try again."
+      (retry)="retry.emit()"
+    />
+  } @else {
+    @let current = status();
+    @if (current === null || current.servers.length === 0) {
+      <rm-empty-state
+        [headingLevel]="3"
+        heading="No external tools"
+        message="No external tools are configured. Agents use only their own knowledge."
+      />
+    } @else {
+      @for (server of current.servers; track server.name) {
+        <section class="server" [attr.aria-labelledby]="'external-server-' + server.name">
+          <header class="server-head">
+            <h3 [id]="'external-server-' + server.name" class="server-name">
+              {{ server.displayName }}
+            </h3>
+            <span class="switch">{{ server.isOn ? 'On' : 'Off' }}</span>
+            <rm-status-chip [label]="label[server.status]" [tone]="tone[server.status]" />
+            @if (server.checkedAt !== null) {
+              <span class="muted">Checked {{ server.checkedAt | date: 'd MMM, HH:mm' }}</span>
+            }
+          </header>
+          <p class="muted host">{{ server.host }}</p>
+          @if (server.reason !== null) {
+            <p class="muted">{{ server.reason }}</p>
+          }
+          @if (server.agents.length > 0) {
+            <dl class="grants">
+              <div class="grants-head" aria-hidden="true">
+                <span>Agent</span>
+                <span>Allowed tools</span>
+              </div>
+              @for (grant of server.agents; track grant.agentName) {
+                <div class="grant">
+                  <dt>{{ grant.agentDisplayName }}</dt>
+                  <dd>{{ grant.tools.join(', ') }}</dd>
+                </div>
+              }
+            </dl>
+          }
+          @if (server.missingTools.length > 0) {
+            <p class="missing">
+              <rm-icon name="warning" />
+              <span>Not offered by the server: {{ server.missingTools.join(', ') }}</span>
+            </p>
+          }
+        </section>
+      }
+    }
+  }
+</section>

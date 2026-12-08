@@ -1,0 +1,23 @@
+<rm-view>
+  <header rmViewHeader class="header">
+    <h1 class="title">Settings</h1>
+    <p class="intro">How ReqMapper reaches language models and external sources.</p>
+  </header>
+
+  <div class="page">
+    <div class="visually-hidden" role="status">{{ announcement() }}</div>
+
+    <rm-llm-endpoints-card
+      [status]="store.llmStatus()"
+      [loading]="isLlmLoading()"
+      [failed]="store.llmLoadStatus() === 'failed'"
+      (retry)="retryLlm()"
+    />
+    <rm-external-tools-card
+      [status]="store.externalTools()"
+      [loading]="isExternalToolsLoading()"
+      [failed]="store.externalToolsLoadStatus() === 'failed'"
+      (retry)="retryExternalTools()"
+    />
+  </div>
+</rm-view>

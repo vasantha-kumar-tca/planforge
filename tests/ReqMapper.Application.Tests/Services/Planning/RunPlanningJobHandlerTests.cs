@@ -284,7 +284,7 @@ public sealed class RunPlanningJobHandlerTests
 
         await RunAsync(PlanningJobKind.BlueprintDecision, new BlueprintDecision([]));
 
-        await _riskReviewer.DidNotReceive().ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>());
+        await _riskReviewer.DidNotReceive().ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<IExternalToolCallSink?>(), Arg.Any<CancellationToken>());
         _published.Published.Select(run => run.Stage).ShouldNotContain(nameof(PlanningRunStage.ReviewingRisks));
         _plans.Received(1).Add(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>(), null);
     }
@@ -320,7 +320,7 @@ public sealed class RunPlanningJobHandlerTests
         Result result = await RunAsync(PlanningJobKind.BlueprintDecision, new BlueprintDecision([]));
 
         result.Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.Conflict);
-        await _riskReviewer.DidNotReceive().ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>());
+        await _riskReviewer.DidNotReceive().ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<IExternalToolCallSink?>(), Arg.Any<CancellationToken>());
         _plans.DidNotReceive().Add(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>(), Arg.Any<RiskReview?>());
         await _runs.DidNotReceiveWithAnyArgs().SaveFinishedRunAsync(default, TestContext.Current.CancellationToken);
     }
@@ -330,7 +330,7 @@ public sealed class RunPlanningJobHandlerTests
     {
         GivenFindings();
         using var stopping = new CancellationTokenSource();
-        _riskReviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>())
+        _riskReviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<IExternalToolCallSink?>(), Arg.Any<CancellationToken>())
             .Returns(
                 async call =>
                 {
@@ -357,10 +357,54 @@ public sealed class RunPlanningJobHandlerTests
     }
 
     [Fact]
+    public async Task An_external_call_is_published_to_the_watchers_and_nothing_is_saved_for_it()
+    {
+        GivenUpdates(
+            new ExternalToolCalled(
+                PlanningStage.DesigningBlueprint,
+                new ExternalToolCallUpdate("SolutionArchitect", "MicrosoftLearn", "MicrosoftLearn_docs_search", 1, ExternalCallStatus.Running, null, "azure hosting")),
+            new BlueprintAwaitingReview(PlanningUpdates.Blueprint));
+
+        await RunAsync(PlanningJobKind.Start);
+
+        ExternalCallResponse call = _published.Calls.ShouldHaveSingleItem();
+        call.RunId.ShouldBe(_run.Id.Value);
+        call.ShouldBe(new ExternalCallResponse(
+            _run.Id.Value, "DesigningBlueprint", "SolutionArchitect", "Solution Architect", "MicrosoftLearn", "Microsoft Learn",
+            "MicrosoftLearn_docs_search", ExternalToolKind.Search, 1, "Running", null, "azure hosting"));
+        _published.Published.ShouldHaveSingleItem().Status.ShouldBe(nameof(PlanningRunStatus.AwaitingBlueprintReview));
+        _runs.DidNotReceiveWithAnyArgs().AddDigest(default, default!);
+    }
+
+    [Fact]
+    public async Task The_reviewers_external_calls_are_published_to_the_run()
+    {
+        GivenFindings();
+        _riskReviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<IExternalToolCallSink?>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                await call.ArgAt<IExternalToolCallSink>(2).CallReportedAsync(
+                    new ExternalToolCallUpdate("GapRiskReviewer", "MicrosoftLearn", "MicrosoftLearn_docs_fetch", 2, ExternalCallStatus.Refused, ExternalCallRefusal.UrlNotAllowed, "example.com"),
+                    TestContext.Current.CancellationToken);
+                return new RiskReviewResult(RiskReviewOutcome.Completed, new RiskReview([]));
+            });
+        GivenDecisionStream(new BlueprintApproved(PlanningUpdates.Blueprint), new PlanProposed(PlanningUpdates.Proposal));
+
+        await RunAsync(PlanningJobKind.BlueprintDecision, new BlueprintDecision([]));
+
+        ExternalCallResponse call = _published.Calls.ShouldHaveSingleItem();
+        call.Stage.ShouldBe(nameof(PlanningRunStage.ReviewingRisks));
+        call.AgentDisplayName.ShouldBe("Gap & Risk Reviewer");
+        call.ToolKind.ShouldBe(ExternalToolKind.Fetch);
+        call.Refusal.ShouldBe("UrlNotAllowed");
+        call.Target.ShouldBe("example.com");
+    }
+
+    [Fact]
     public async Task The_reviewers_draft_text_is_published_to_the_run()
     {
         GivenFindings();
-        _riskReviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>())
+        _riskReviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<IExternalToolCallSink?>(), Arg.Any<CancellationToken>())
             .Returns(async call =>
             {
                 await call.ArgAt<IAgentTextSink>(1).WriteAsync(new AgentTextUpdate("GapRiskReviewer", 1, 1, "Asha is nearly full."), TestContext.Current.CancellationToken);
@@ -577,7 +621,7 @@ public sealed class RunPlanningJobHandlerTests
     private void GivenFindings() => _analyzer.Analyse(Arg.Any<RiskAnalysisRequest>()).Returns(OverloadedFindings());
 
     private void GivenRiskReview(RiskReviewResult result) =>
-        _riskReviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<CancellationToken>()).Returns(result);
+        _riskReviewer.ReviewAsync(Arg.Any<RiskReviewRequest>(), Arg.Any<IAgentTextSink?>(), Arg.Any<IExternalToolCallSink?>(), Arg.Any<CancellationToken>()).Returns(result);
 
     private void GivenDecisionStream(params PlanningUpdate[] updates) =>
         _workflow.ResumeWithBlueprintDecisionAsync(Arg.Any<ResumePlanning>(), Arg.Any<BlueprintDecision>(), Arg.Any<CancellationToken>())

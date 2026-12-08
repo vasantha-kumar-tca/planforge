@@ -1,0 +1,38 @@
+:host {
+  display: block;
+}
+
+.calls {
+  margin-top: var(--space-2);
+}
+
+.label {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.call {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-icon-gap);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.icon {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.refused .icon {
+  color: var(--color-status-warning);
+}

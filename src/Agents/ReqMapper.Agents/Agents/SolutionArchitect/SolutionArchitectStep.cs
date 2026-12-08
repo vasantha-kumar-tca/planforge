@@ -25,7 +25,8 @@ internal sealed class SolutionArchitectStep(PromptLibrary prompts, AgentStepRunn
 
     /// <summary>
     /// Asks the model for a blueprint. <paramref name="previousErrors"/> is empty on the first round; on the repair round
-    /// it lists what the verifier found wrong. <paramref name="textSink"/> receives the draft text, or is <see langword="null"/> for none.
+    /// it lists what the verifier found wrong. <paramref name="textSink"/> receives the draft text, and <paramref name="callSink"/> one report per external tool call; each is <see langword="null"/> for none.
+    /// <paramref name="firstCallNumber"/> numbers the first external call of the round: 1, or after the calls of the rounds before.
     /// Client exceptions propagate to the caller, who owns them.
     /// </summary>
     public Task<AgentStepResult<BlueprintProposal>> ProposeAsync(
@@ -34,6 +35,8 @@ internal sealed class SolutionArchitectStep(PromptLibrary prompts, AgentStepRunn
         PoolSkillIndex pool,
         IReadOnlyList<string> previousErrors,
         IAgentTextSink? textSink,
+        IExternalToolCallSink? callSink,
+        int firstCallNumber,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(client);
@@ -51,6 +54,8 @@ internal sealed class SolutionArchitectStep(PromptLibrary prompts, AgentStepRunn
             Tools = [ListPoolSkillsTool.Create(pool), CountSkillHoldersTool.Create(pool)],
             StreamedFields = _streamedFields,
             TextSink = textSink,
+            CallSink = callSink,
+            FirstCallNumber = firstCallNumber,
         };
 
         return runner.RunAsync(step, cancellationToken);

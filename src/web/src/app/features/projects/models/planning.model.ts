@@ -34,8 +34,53 @@ export interface PlanningFailure {
 /** A documentation page a tool returned in the same agent step that cited it. */
 export interface ExternalReference {
   readonly sourceName: string;
+  readonly sourceDisplayName: string;
   readonly title: string;
   readonly url: string;
+}
+
+/** What one agent did with one external source in its step; counted by the server, never read from model text. */
+export interface ExternalSourceUsage {
+  readonly sourceName: string;
+  readonly sourceDisplayName: string;
+  readonly calls: number;
+  readonly refused: number;
+  readonly failed: number;
+  readonly unavailable: boolean;
+}
+
+/** What one agent did with external tools in its step. */
+export interface ExternalToolUsage {
+  readonly agentName: string;
+  readonly agentDisplayName: string;
+  readonly sources: readonly ExternalSourceUsage[];
+}
+
+export type ExternalCallStatus = 'Running' | 'Done' | 'Refused' | 'Failed' | 'TimedOut';
+
+export type ExternalCallRefusal =
+  'UrlNotAllowed' | 'BudgetUsedUp' | 'ArgumentTooLong' | 'HiddenCharacter' | 'UnsupportedArgument';
+
+export type ExternalToolKind = 'Search' | 'Fetch' | 'Other';
+
+/**
+ * `ExternalCallResponse`: one call an agent makes to an external tool, shown live and never stored.
+ * A call reports Running and then Done, Failed or TimedOut, or only Refused; the line with the same
+ * agent and call number is replaced. `target` is a short cleaned search phrase or page path.
+ */
+export interface ExternalCall {
+  readonly runId: string;
+  readonly stage: string;
+  readonly agentName: string;
+  readonly agentDisplayName: string;
+  readonly sourceName: string;
+  readonly sourceDisplayName: string;
+  readonly toolName: string;
+  readonly toolKind: ExternalToolKind;
+  readonly callNumber: number;
+  readonly status: ExternalCallStatus;
+  readonly refusal: ExternalCallRefusal | null;
+  readonly target: string | null;
 }
 
 /** A limitation of a finished step; `message` is the sentence to show. */
@@ -110,6 +155,9 @@ export interface TechBlueprint {
   readonly status: 'AwaitingBlueprintReview' | 'BlueprintApproved';
   readonly approvedAt: string | null;
   readonly choices: readonly TechChoice[];
+  /** What the Solution Architect did with external tools; null when nothing was recorded. */
+  readonly externalTools: ExternalToolUsage | null;
+  readonly citedPages: readonly ExternalReference[];
 }
 
 export interface ChoiceSwap {

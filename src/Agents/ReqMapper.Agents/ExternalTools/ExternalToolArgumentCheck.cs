@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
+using ReqMapper.Agents.Abstractions.Streaming;
 
 namespace ReqMapper.Agents.ExternalTools;
 
@@ -13,26 +14,26 @@ internal static partial class ExternalToolArgumentCheck
 {
     private const char NoBreakSpace = ' ';
 
-    /// <summary>Returns why the call must be refused, or <see langword="null"/> when the arguments are acceptable.</summary>
-    public static string? FindProblem(AIFunctionArguments arguments, IReadOnlyList<string> allowedHosts, int maxCharacters)
+    /// <summary>Returns why the call must be refused, with its category, or <see langword="null"/> when the arguments are acceptable.</summary>
+    public static ArgumentProblem? FindProblem(AIFunctionArguments arguments, IReadOnlyList<string> allowedHosts, int maxCharacters)
     {
         List<string> strings = [];
         foreach (KeyValuePair<string, object?> argument in arguments)
         {
             if (!TryCollect(argument.Value, strings))
             {
-                return "An argument has a type that cannot be checked.";
+                return new ArgumentProblem(ExternalCallRefusal.UnsupportedArgument, "An argument has a type that cannot be checked.");
             }
         }
 
         if (strings.Sum(text => text.Length) > maxCharacters)
         {
-            return $"The arguments are longer than {maxCharacters} characters.";
+            return new ArgumentProblem(ExternalCallRefusal.ArgumentTooLong, $"The arguments are longer than {maxCharacters} characters.");
         }
 
         foreach (string text in strings)
         {
-            string? problem = FindStringProblem(text, allowedHosts);
+            ArgumentProblem? problem = FindStringProblem(text, allowedHosts);
             if (problem is not null)
             {
                 return problem;
@@ -54,10 +55,10 @@ internal static partial class ExternalToolArgumentCheck
     /// <c>x:/</c> (for example <c>C:/temp</c>), <c>http:</c> and the like, is refused, and so is a <c>//</c> inside a URL
     /// path, and so is a multi-line phrase. Text without a marker, such as <c>asp.net: core</c>, passes.
     /// </summary>
-    private static string? FindStringProblem(string text, IReadOnlyList<string> allowedHosts)
+    private static ArgumentProblem? FindStringProblem(string text, IReadOnlyList<string> allowedHosts)
     {
         return text.Any(IsHiddenCharacter)
-            ? "An argument contains a hidden or line-break character."
+            ? new ArgumentProblem(ExternalCallRefusal.HiddenCharacter, "An argument contains a hidden or line-break character.")
             : FindMarkerProblem(text, allowedHosts);
     }
 
@@ -66,17 +67,17 @@ internal static partial class ExternalToolArgumentCheck
         || character == NoBreakSpace
         || char.GetUnicodeCategory(character) is UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
 
-    private static string? FindMarkerProblem(string text, IReadOnlyList<string> allowedHosts)
+    private static ArgumentProblem? FindMarkerProblem(string text, IReadOnlyList<string> allowedHosts)
     {
         string normalised = text.Replace('\\', '/');
         foreach (Match marker in LinkMarker().Matches(normalised))
         {
             Group schemeGroup = marker.Groups["scheme"];
             string scheme = schemeGroup.Success ? schemeGroup.Value : Uri.UriSchemeHttps;
-            string problem = FindCandidateProblem($"{scheme}://{marker.Groups["rest"].Value}", allowedHosts);
-            if (problem.Length > 0)
+            string message = FindCandidateProblem($"{scheme}://{marker.Groups["rest"].Value}", allowedHosts);
+            if (message.Length > 0)
             {
-                return problem;
+                return new ArgumentProblem(ExternalCallRefusal.UrlNotAllowed, message);
             }
         }
 
@@ -171,3 +172,8 @@ internal static partial class ExternalToolArgumentCheck
         }
     }
 }
+
+/// <summary>Why the arguments of an external tool call were refused.</summary>
+/// <param name="Category">The kind of problem, for display and counting.</param>
+/// <param name="Message">What the model is told. It may name a host; it never reaches the display.</param>
+internal sealed record ArgumentProblem(ExternalCallRefusal Category, string Message);

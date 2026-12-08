@@ -115,6 +115,7 @@
 
   @if (showsCommentary()) {
     @if (risks.risks(); as found) {
+      <rm-external-tools-summary [usage]="found.externalTools" [citedPages]="found.citedPages" />
       <rm-risk-findings-list
         [layout]="isMediumOrWider() ? 'region' : 'row'"
         [risks]="found"
@@ -185,6 +186,7 @@
             [run]="run"
             [streamState]="planning.streamState()"
             [draftLines]="planning.draftLines()"
+            [externalCalls]="planning.externalCalls()"
             [busy]="planning.busy()"
             [error]="planning.error()"
             [notResumable]="planning.notResumable()"

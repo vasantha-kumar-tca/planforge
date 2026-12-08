@@ -19,10 +19,11 @@ const NAV_LINKS: readonly NavLink[] = [
   { label: 'Projects', shortLabel: 'Projects', path: '/projects', icon: 'nav-projects' },
   { label: 'Resource pool', shortLabel: 'Pool', path: '/resource-pool', icon: 'nav-pool' },
   { label: 'Skills', shortLabel: 'Skills', path: '/skills', icon: 'nav-skills' },
+  { label: 'Settings', shortLabel: 'Settings', path: '/settings', icon: 'nav-settings' },
 ];
 
 /**
- * The product mark and the three main destinations, as one list that the shell places in the
+ * The product mark and the main destinations, as one list that the shell places in the
  * sidebar, the rail or the drawer. It owns no state: the shell decides the variant and what the
  * collapse button and the close button do.
  */

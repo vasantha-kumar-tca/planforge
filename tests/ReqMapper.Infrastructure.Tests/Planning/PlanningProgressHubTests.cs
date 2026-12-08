@@ -95,6 +95,21 @@ public sealed class PlanningProgressHubTests
         (await ReadAllAsync(subscription)).ShouldHaveSingleItem().ShouldBeOfType<PlanningRunSnapshot>();
     }
 
+    [Fact]
+    public async Task A_call_line_reaches_the_watcher_of_its_run_and_never_ends_the_stream()
+    {
+        var id = new PlanningRunId(_runGuid);
+        await using ProgressSubscription<PlanningRunEvent> subscription = _hub.Subscribe(id);
+        var call = new ExternalCallResponse(_runGuid, "DesigningBlueprint", "SolutionArchitect", "Solution Architect", "Learn", "Microsoft Learn", "learn_search", ExternalToolKind.Search, 1, "Running", null, "azure queues");
+
+        _hub.PublishExternalCall(call);
+        _hub.Publish(Run(nameof(PlanningRunStatus.Failed)));
+
+        List<PlanningRunEvent> received = await ReadAllAsync(subscription);
+        received.Select(item => item.GetType()).ShouldBe([typeof(PlanningExternalCall), typeof(PlanningRunSnapshot)]);
+        received[0].ShouldBe(new PlanningExternalCall(call));
+    }
+
     private PlanningRunResponse Run(string status, int analysed = 0, Guid? runId = null) =>
         new(runId ?? _runGuid, Guid.NewGuid(), status, "Analysing", analysed, 10, null, false, _now, _now, []);
 
