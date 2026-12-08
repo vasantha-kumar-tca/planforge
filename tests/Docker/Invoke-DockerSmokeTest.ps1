@@ -231,6 +231,28 @@ try {
         Assert-That ($endpoint -eq 'http://aspire-dashboard:18889') "api Telemetry__OtlpEndpoint is '$endpoint'"
     }
 
+    Invoke-Check 'T2. a stopped trace dashboard never breaks the api, and starting only the api starts it again' {
+        Compose --profile app stop aspire-dashboard
+        Wait-ServiceHealthy 'api'
+        $members = Invoke-Curl @("$baseUrl/api/resource-pool/members")
+        Assert-That ($members.Status -eq 200) "With the dashboard stopped, members returned $($members.Status)"
+
+        Compose --profile app up -d --wait api
+        $containerId = docker compose -p $projectName -f (Join-Path $repositoryRoot 'compose.yaml') --profile app ps -q aspire-dashboard
+        Assert-That ([bool]$containerId) 'No running aspire-dashboard container after starting only the api'
+        $running = docker inspect --format '{{.State.Running}}' $containerId
+        Assert-That ($running -eq 'true') "aspire-dashboard running state is '$running'"
+        $answered = $false
+        $deadline = (Get-Date).AddSeconds($healthTimeoutSeconds)
+        while (-not $answered -and (Get-Date) -lt $deadline) {
+            # --location follows the dashboard's redirect to its start page; a refused connection while it starts is retried.
+            $ui = curl.exe --silent --location --output NUL --write-out '%{http_code}' "$dashboardUrl/"
+            $answered = $ui -eq '200'
+            if (-not $answered) { Start-Sleep -Seconds 2 }
+        }
+        Assert-That $answered "The dashboard at $dashboardUrl did not answer 200 within $healthTimeoutSeconds seconds"
+    }
+
     Invoke-Check 'L1. LiteLLM is healthy and its admin UI is reachable' {
         Wait-ServiceHealthy 'litellm'
         $ui = Invoke-LiteLlm '/ui'

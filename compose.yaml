@@ -25,7 +25,7 @@ services:
   # port; the Development setting Telemetry:OtlpEndpoint points the dev API at the same port on the host.
   # mcr.microsoft.com/aspire/dashboard:17.0.0 (Aspire 17.0, newest 17.0.x on 2026-12-08); digest of the multi-arch index read from MCR
   # on 2026-12-08 (docs/dependencies/opentelemetry-and-aspire-dashboard.md). Upgrades repeat the check.
-  # No healthcheck: the image has no shell or curl, so `--wait` returns once the container runs; the API never waits for it.
+  # No healthcheck: the image has no shell or curl, so `--wait` returns once the container runs; the API starts it but never waits for it to be healthy.
   aspire-dashboard:
     image: mcr.microsoft.com/aspire/dashboard:17.0.0@sha256:69b9b095610997cc2b5a3c265acd5c9f8d6b6b5040ef8cfdccc8a66efff0252d
     environment:
@@ -106,6 +106,11 @@ services:
       # So the one-time endpoint probe (ADR 0010) sees a running proxy.
       litellm:
         condition: service_healthy
+      # Started with the api, so `up api` or `up web` also brings up traces. Not required and only "started": a missing or
+      # stopped dashboard is a warning, never an error (ADR 0048).
+      aspire-dashboard:
+        condition: service_started
+        required: false
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: "8080"
@@ -116,7 +121,7 @@ services:
       Ingestion__DataFolder: /app/data
       # Inside the compose network the proxy is reached by service name (ADR 0030).
       Llm__Endpoints__LiteLlm__BaseUrl: http://litellm:4000/v1
-      # Spans go to the dashboard by service name. The api does not depend on it: a stopped dashboard is never an error.
+      # Spans go to the dashboard by service name. The api only starts it (depends_on above): a stopped dashboard is never an error.
       Telemetry__OtlpEndpoint: http://aspire-dashboard:18889
     # The one language model secret, the LiteLLM virtual key (ADR 0030): copy docs/setup/llm.env.example to .env.llm.
     env_file:
