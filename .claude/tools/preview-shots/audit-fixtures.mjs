@@ -1,6 +1,7 @@
 // Deterministic API answers for the layout audit (ADR 0036). Shapes mirror the DTO interfaces in
 // src/web/src/app/features/**/models; update them in the same change as a model.
-// Pure data, no I/O: `fixtureFor` maps a request to { status, body } or null.
+// Pure data, no I/O: `fixtureFor` maps a request (and a scenario) to { status, body } or null.
+// A scenario is { run: 'review' | 'planReady' | 'running', stage }: what state the planning run is in.
 
 export const projectId = '11111111-1111-4111-8111-111111111111';
 export const runId = '22222222-2222-4222-8222-222222222222';
@@ -49,18 +50,76 @@ const projectRules = {
   maxChunksPerDocument: 200,
 };
 
-const run = {
-  runId,
-  projectId,
-  status: 'AwaitingBlueprintReview',
-  stage: 'DesigningBlueprint',
-  chunksAnalysed: 42,
-  chunkTotal: 42,
-  failure: null,
-  canRetry: false,
-  createdAt: timestamp,
-  updatedAt: timestamp,
+const blueprintStage = 'DesigningBlueprint';
+const planStage = 'ReviewingRisks';
+const reviewScenario = { run: 'review', stage: blueprintStage };
+
+const runStates = {
+  review: { status: 'AwaitingBlueprintReview', stage: blueprintStage },
+  planReady: { status: 'PlanReady', stage: planStage },
 };
+
+function runFor(scenario) {
+  const state = scenario.run === 'running' ? { status: 'Running', stage: scenario.stage } : runStates[scenario.run];
+  return {
+    runId,
+    projectId,
+    ...state,
+    chunksAnalysed: 42,
+    chunkTotal: 42,
+    failure: null,
+    canRetry: false,
+    warnings: [],
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+}
+
+const longPath = 'azure/architecture/patterns/competing-consumers-with-a-very-long-pattern-name/implementation-considerations';
+const references = [
+  {
+    sourceName: 'MicrosoftLearn',
+    sourceDisplayName: 'Microsoft Learn',
+    title: 'Competing Consumers pattern: enable multiple concurrent consumers to process messages received on the same messaging channel',
+    url: `https://learn.microsoft.com/${longPath}`,
+  },
+  {
+    sourceName: 'MicrosoftLearn',
+    sourceDisplayName: 'Microsoft Learn',
+    title: 'Overview of ASP.NET Core',
+    url: 'https://learn.microsoft.com/aspnet/core/introduction-to-aspnet-core',
+  },
+];
+
+const usage = (agentName, agentDisplayName) => ({
+  agentName,
+  agentDisplayName,
+  sources: [
+    { sourceName: 'MicrosoftLearn', sourceDisplayName: 'Microsoft Learn', calls: 6, refused: 1, failed: 0, unavailable: false },
+  ],
+});
+
+/** The live calls of the running state: every status and refusal wording, with a long target. */
+function externalCalls(agentName, agentDisplayName, stage) {
+  const base = {
+    runId,
+    stage,
+    agentName,
+    agentDisplayName,
+    sourceName: 'MicrosoftLearn',
+    sourceDisplayName: 'Microsoft Learn',
+    refusal: null,
+  };
+  const search = { toolName: 'microsoft_docs_search', toolKind: 'Search' };
+  const fetch = { toolName: 'microsoft_docs_fetch', toolKind: 'Fetch' };
+  return [
+    { ...base, ...search, callNumber: 1, status: 'Done', target: 'Azure Service Bus queues, topics and competing consumers for high volume onboarding events' },
+    { ...base, ...fetch, callNumber: 2, status: 'Running', target: `learn.microsoft.com/${longPath}` },
+    { ...base, ...fetch, callNumber: 3, status: 'Refused', refusal: 'UrlNotAllowed', target: 'unlisted-host.example.com/a/very/long/path/that/is/not/allowed/by/the/allow-list' },
+    { ...base, ...search, callNumber: 4, status: 'Failed', target: 'PostgreSQL logical replication' },
+    { ...base, ...search, callNumber: 5, status: 'TimedOut', target: 'Angular signals' },
+  ];
+}
 
 const origins = ['Mandated', 'Preferred', 'PoolAligned', 'Recommended'];
 const layers = ['Frontend', 'Backend', 'Database', 'Messaging', 'Hosting', 'Testing', 'Security', 'Observability'];
@@ -88,6 +147,7 @@ export function blueprintChoices() {
       ],
       replaces:
         i === 7 ? { technology: 'Previous choice', origin: 'Recommended', mandatedSwapConfirmed: false } : null,
+      references: i % 6 === 0 ? [references[0]] : [],
     };
   });
 }
@@ -97,6 +157,8 @@ const blueprint = {
   status: 'AwaitingBlueprintReview',
   approvedAt: null,
   choices: blueprintChoices(),
+  externalTools: usage('SolutionArchitect', 'Solution Architect'),
+  citedPages: references,
 };
 
 const memberSkills = [
@@ -144,47 +206,348 @@ const poolSkills = {
   ],
 };
 
-const sse = (event) => ({ status: 200, contentType: 'text/event-stream', body: `event: progress\ndata: ${JSON.stringify(event)}\n\n` });
+// `retry` keeps the browser from reconnecting after the canned stream ends, so lines stay on screen.
+const sseRetryMs = 3_600_000;
+const sseEvent = (name, data) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
+const sse = (...events) => ({
+  status: 200,
+  contentType: 'text/event-stream',
+  body: `retry: ${sseRetryMs}\n\n${events.map(([name, data]) => sseEvent(name, data)).join('')}`,
+});
+
+/** The run stream: the saved state, then (running only) the external calls of the stage. */
+function runEvents(scenario) {
+  const events = [['progress', runFor(scenario)]];
+  if (scenario.run === 'running') {
+    const [agentName, agentDisplayName] =
+      scenario.stage === planStage ? ['RiskReviewer', 'Risk reviewer'] : ['SolutionArchitect', 'Solution Architect'];
+    events.push(...externalCalls(agentName, agentDisplayName, scenario.stage).map((call) => ['external-call', call]));
+  }
+  return sse(...events);
+}
+
+const sum = (values) => values.reduce((total, value) => total + value, 0);
+const round1 = (value) => Math.round(value * 10) / 10;
+const assignedHours = (task) => sum(task.assignments.map((assignment) => assignment.hours));
+
+function task(taskId, title, layer, skillName, storyId, estimatedHours, assignee, dependsOn = []) {
+  return {
+    taskId,
+    title,
+    layer,
+    skillName,
+    minimumProficiency: 3,
+    estimatedHours,
+    dependsOn,
+    assignments: assignee ? [{ memberId: assignee.id, memberName: assignee.name, hours: estimatedHours }] : [],
+    unassignedReason: assignee ? null : 'NoQualifiedMember',
+    pinnedMemberId: null,
+    pinnedMemberName: null,
+    storyId,
+    epicId: 'E1',
+    status: assignee ? 'Assigned' : 'SkillGap',
+  };
+}
+
+const planTasks = [
+  task('T1', 'Build the onboarding form', 'Frontend', 'Angular', 'S1.1', 16, members[0]),
+  task('T2', 'Expose the onboarding API', 'Backend', '.NET', 'S1.1', 24, members[1], ['T1']),
+  task('T3', 'Model the customer tables', 'Database', 'PostgreSQL', 'S1.2', 8, members[1]),
+  task('T4', 'Provision the Kubernetes cluster', 'Hosting', 'Kubernetes', 'S1.2', 12, null, ['T3']),
+];
+
+function rollup(tasks) {
+  const hoursOf = (status) => sum(tasks.filter((t) => t.status === status).map((t) => t.estimatedHours));
+  return {
+    taskCount: tasks.length,
+    estimatedHours: sum(tasks.map((t) => t.estimatedHours)),
+    assignedHours: sum(tasks.map(assignedHours)),
+    unassignedHours: hoursOf('Unassigned'),
+    skillGapHours: hoursOf('SkillGap'),
+    unassignedTaskCount: tasks.filter((t) => t.status === 'Unassigned').length,
+    skillGapTaskCount: tasks.filter((t) => t.status === 'SkillGap').length,
+  };
+}
+
+const peopleOf = (tasks) =>
+  members
+    .map((member) => {
+      const own = tasks.filter((t) => t.assignments.some((a) => a.memberId === member.id));
+      return { memberId: member.id, memberName: member.name, assignedHours: sum(own.map(assignedHours)), ownedStoryCount: own.length ? 1 : 0 };
+    })
+    .filter((person) => person.assignedHours > 0);
+
+const storyNode = (storyId, title) => {
+  const tasks = planTasks.filter((t) => t.storyId === storyId);
+  const people = peopleOf(tasks);
+  const owner = people[0];
+  return {
+    storyId,
+    title,
+    description: null,
+    isContext: false,
+    owner: owner ? { memberId: owner.memberId, memberName: owner.memberName, storyHours: owner.assignedHours } : null,
+    rollup: rollup(tasks),
+    people,
+    taskIds: tasks.map((t) => t.taskId),
+  };
+};
+
+const hoursSplit = (key, label, tasks) => {
+  const r = rollup(tasks);
+  return { key, label, assignedHours: r.assignedHours, unassignedHours: r.unassignedHours, skillGapHours: r.skillGapHours, totalHours: r.estimatedHours };
+};
+const splitBy = (field) =>
+  [...new Set(planTasks.map((t) => t[field]))].map((value) => hoursSplit(value, value, planTasks.filter((t) => t[field] === value)));
+
+const planTotals = {
+  epicCount: 1,
+  storyCount: 2,
+  ...rollup(planTasks),
+};
+
+const unassignableFinding = {
+  findingId: 'U1',
+  taskId: 'T4',
+  taskTitle: 'Provision the Kubernetes cluster',
+  skillName: 'Kubernetes',
+  minimumProficiency: 3,
+  unassignedReason: 'NoQualifiedMember',
+  recommendation: 'Hire',
+  nearestMember: null,
+  narrative: 'Nobody in the pool holds Kubernetes at the level this task needs, so a hire closes the gap fastest.',
+  references: [references[0]],
+};
+
+const planRisks = {
+  versionId: '66666666-6666-4666-8666-666666666666',
+  reviewStatus: 'Ready',
+  policy: { overloadThresholdPercent: 100, bottleneckMinimumDependants: 3 },
+  summary: { unassignableCount: 1, overloadedCount: 0, busFactorCount: 0, bottleneckCount: 0 },
+  unassignable: [unassignableFinding],
+  overloaded: [],
+  busFactor: [],
+  bottlenecks: [],
+  externalTools: usage('RiskReviewer', 'Risk reviewer'),
+  citedPages: references,
+};
+
+const memberLoad = members.map((member) => {
+  const assigned = sum(planTasks.flatMap((t) => t.assignments.filter((a) => a.memberId === member.id)).map((a) => a.hours));
+  const available = member.weeklyCapacityHours * projectDetail.durationWeeks;
+  return {
+    memberId: member.id,
+    memberName: member.name,
+    weeklyCapacity: member.weeklyCapacityHours,
+    leaveHours: 0,
+    availableHours: available,
+    assignedHours: assigned,
+    utilisationPercent: round1((assigned / available) * 100),
+  };
+});
+
+const planVersion = {
+  versionId: planRisks.versionId,
+  number: 1,
+  runId,
+  createdAt: timestamp,
+  projectWeeks: projectDetail.durationWeeks,
+  basedOnVersionId: null,
+  basedOnVersionNumber: null,
+  isCurrent: true,
+  origin: 'PlanningRun',
+  restoredFromVersionNumber: null,
+  estimateChange: null,
+  pinChanges: null,
+  appliedSuggestionId: null,
+  policy: { capacityCeiling: 0.85, minimumSplitHours: 4, maxTaskHours: 40 },
+  tasks: planTasks,
+  members: memberLoad,
+  totals: planTotals,
+  epics: [
+    {
+      epicId: 'E1',
+      title: 'Customer onboarding',
+      description: null,
+      isContext: false,
+      rollup: rollup(planTasks),
+      people: peopleOf(planTasks),
+      stories: [storyNode('S1.1', 'Capture customer details'), storyNode('S1.2', 'Run the platform')],
+    },
+  ],
+  filter: { q: null, assignee: null, layer: null, status: null, matchedTaskCount: planTasks.length },
+  filterOptions: {
+    people: members.map((member) => ({ memberId: member.id, memberName: member.name })),
+    layers: [...new Set(planTasks.map((t) => t.layer))],
+  },
+  charts: {
+    hoursByEpic: [hoursSplit('E1', 'Customer onboarding', planTasks)],
+    peopleLoad: peopleOf(planTasks).map((person) => {
+      const load = memberLoad.find((m) => m.memberId === person.memberId);
+      return {
+        memberId: person.memberId,
+        memberName: person.memberName,
+        assignedHours: person.assignedHours,
+        availableHours: load.availableHours,
+        utilisationPercent: load.utilisationPercent,
+      };
+    }),
+    hoursByLayer: splitBy('layer'),
+    hoursBySkill: splitBy('skillName'),
+  },
+  commentary: {
+    versionId: planRisks.versionId,
+    status: 'Ready',
+    explanations: planTasks.map((t) => ({
+      taskId: t.taskId,
+      memberId: t.assignments[0]?.memberId ?? null,
+      memberName: t.assignments[0]?.memberName ?? null,
+      text: t.assignments.length ? 'Holds the skill and has the capacity.' : 'Nobody in the pool holds this skill.',
+      skillGroupingHint: null,
+    })),
+    suggestions: [],
+    rejected: [],
+  },
+  risks: planRisks,
+  placeholders: [],
+};
+
+const versionSummary = {
+  versionId: planVersion.versionId,
+  number: 1,
+  createdAt: timestamp,
+  origin: 'PlanningRun',
+  isCurrent: true,
+  basedOnVersionNumber: null,
+  restoredFromVersionNumber: null,
+  estimateChange: null,
+  pinChangeCount: 0,
+  appliedSuggestionId: null,
+  whatIfChanges: [],
+};
+
+const settingsLlm = {
+  probe: 'Completed',
+  endpoints: [
+    {
+      profile: 'Default',
+      endpoint: 'http://localhost:4000/v1',
+      model: 'claude-sonnet-4-5',
+      status: 'Reachable',
+      failureKind: null,
+      httpStatusCode: 200,
+      reason: null,
+      checkedAt: timestamp,
+      durationMilliseconds: 412,
+    },
+    {
+      profile: 'Reasoning with a longer profile name',
+      endpoint: 'https://llm-gateway.internal.example.com/openai/deployments/reasoning/v1',
+      model: 'gpt-5-reasoning-2026-05-preview-with-a-long-model-name',
+      status: 'Unreachable',
+      failureKind: 'Timeout',
+      httpStatusCode: null,
+      reason: 'The endpoint did not answer in time.',
+      checkedAt: timestamp,
+      durationMilliseconds: 10_000,
+    },
+  ],
+};
+
+const learnTools = ['microsoft_docs_search', 'microsoft_docs_fetch'];
+const settingsExternalTools = {
+  probe: 'Completed',
+  servers: [
+    {
+      name: 'MicrosoftLearn',
+      displayName: 'Microsoft Learn',
+      host: 'learn.microsoft.com',
+      isOn: true,
+      status: 'Reachable',
+      reason: null,
+      checkedAt: timestamp,
+      agents: [
+        { agentName: 'SolutionArchitect', agentDisplayName: 'Solution Architect', tools: learnTools },
+        { agentName: 'RiskReviewer', agentDisplayName: 'Risk reviewer', tools: [learnTools[0]] },
+      ],
+      missingTools: [],
+    },
+    {
+      name: 'InternalDocs',
+      displayName: 'Internal engineering documentation portal',
+      host: 'docs.engineering.internal.example.com',
+      isOn: false,
+      status: 'Pending',
+      reason: null,
+      checkedAt: null,
+      agents: [],
+      missingTools: [],
+    },
+  ],
+};
 
 const idPattern = '[0-9a-f-]{36}';
+const projectUrl = `^/api/projects/${idPattern}`;
 const routes = [
   ['GET', '^/api/projects$', () => [projectSummary]],
   ['GET', '^/api/projects/rules$', () => projectRules],
-  ['GET', `^/api/projects/${idPattern}$`, () => projectDetail],
-  ['GET', `^/api/projects/${idPattern}/documents/${idPattern}$`, () => document],
+  ['GET', `${projectUrl}$`, () => projectDetail],
+  ['GET', `${projectUrl}/documents/${idPattern}$`, () => document],
   [
     'GET',
-    `^/api/projects/${idPattern}/documents/${idPattern}/events$`,
-    () =>
-      sse({ documentId, status: 'Ready', percent: null, chunkCount: document.chunkCount, failure: null }),
+    `${projectUrl}/documents/${idPattern}/events$`,
+    () => sse(['progress', { documentId, status: 'Ready', percent: null, chunkCount: document.chunkCount, failure: null }]),
   ],
-  ['GET', `^/api/projects/${idPattern}/planning-runs/latest$`, () => run],
-  ['GET', `^/api/projects/${idPattern}/planning-runs/${idPattern}$`, () => run],
-  ['GET', `^/api/projects/${idPattern}/planning-runs/${idPattern}/blueprint$`, () => blueprint],
-  ['GET', `^/api/projects/${idPattern}/planning-runs/${idPattern}/events$`, () => sse(run)],
+  ['GET', `${projectUrl}/planning-runs/latest$`, (scenario) => runFor(scenario)],
+  ['GET', `${projectUrl}/planning-runs/${idPattern}$`, (scenario) => runFor(scenario)],
+  ['GET', `${projectUrl}/planning-runs/${idPattern}/blueprint$`, () => blueprint],
+  ['GET', `${projectUrl}/planning-runs/${idPattern}/events$`, (scenario) => runEvents(scenario)],
+  ['GET', `${projectUrl}/plan-versions$`, () => ({ versions: [versionSummary] })],
+  ['GET', `${projectUrl}/plan-versions/latest$`, () => planVersion],
+  ['GET', `${projectUrl}/plan-versions/${idPattern}$`, () => planVersion],
   ['GET', '^/api/resource-pool/members$', () => members],
   ['GET', '^/api/resource-pool/member-rules$', () => memberRules],
   ['GET', '^/api/resource-pool/skills$', () => poolSkills],
   ['GET', '^/api/resource-pool/skill-alias-groups$', () => aliasGroups],
+  ['GET', '^/api/integrations/llm-endpoints$', () => settingsLlm],
+  ['GET', '^/api/integrations/external-tools$', () => settingsExternalTools],
 ].map(([method, pattern, answer]) => ({ method, pattern: new RegExp(pattern), answer }));
 
 /** The canned answer for a request, or null when no fixture covers it. */
-export function fixtureFor(method, pathname) {
+export function fixtureFor(method, pathname, scenario = reviewScenario) {
   const route = routes.find((candidate) => candidate.method === method && candidate.pattern.test(pathname));
   if (!route) return null;
-  const answer = route.answer();
+  const answer = route.answer(scenario);
   return answer.contentType
     ? answer
     : { status: 200, contentType: 'application/json', body: JSON.stringify(answer) };
 }
 
-/** The routes the audit visits. `kind: 'blueprint'` adds C2. Routes the app does not have yet fail C1 and the others. */
+/**
+ * The routes the audit visits. `kind: 'blueprint'` adds C2. `run` is the planning run state of Pass A;
+ * `runningStage` the stage of the run in Pass B (AUDIT_RUNNING=1). Routes the app does not have yet fail C1 and the others.
+ */
 export const auditRoutes = [
   { path: '/projects', kind: 'page' },
   { path: `/projects/${projectId}`, kind: 'page' },
   { path: `/projects/${projectId}/documents`, kind: 'page' },
   { path: `/projects/${projectId}/blueprint`, kind: 'blueprint' },
-  { path: `/projects/${projectId}/plan`, kind: 'page' },
+  { path: `/projects/${projectId}/plan`, kind: 'page', run: 'planReady', runningStage: planStage },
   { path: '/resource-pool', kind: 'page' },
   { path: '/skills', kind: 'page' },
+  { path: '/settings', kind: 'page' },
 ];
+
+/** The scenario a route is audited in: Pass A shows the finished state, Pass B (running) the live run. */
+export function scenarioFor(route, running) {
+  if (running) return { run: 'running', stage: route.runningStage ?? blueprintStage };
+  return { run: route.run ?? 'review', stage: blueprintStage };
+}
+
+/**
+ * C2 needs the 30-row Blueprint table, which the run panel replaces while the run is running.
+ * So in Pass B the blueprint route is audited as a plain page; Pass A keeps C2 at full strength.
+ */
+export function routeKindFor(route, running) {
+  return running && route.kind === 'blueprint' ? 'page' : route.kind;
+}

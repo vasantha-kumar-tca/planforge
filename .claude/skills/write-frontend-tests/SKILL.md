@@ -10,6 +10,7 @@ Run from `src/web`: `npm run test:ci`. Specs live next to the file under test.
 Layout audit (ADR 0036) when the brief asks or visual files changed: serve the app (`npm start`, bounded, stop it after), then
 `node .claude/tools/preview-shots/audit-app.mjs [url] [--routes /projects,/skills]` (first
 `npm ci --prefix .claude/tools/preview-shots`). Exit 1 lists failed checks C1-C12; report them under `Checks:`.
+Pass B (running state; C2 skipped on the blueprint route): `AUDIT_RUNNING=1 node .claude/tools/preview-shots/audit-app.mjs <baseUrl>`.
 
 ## 1. Find the gaps
 

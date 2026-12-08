@@ -1,13 +1,14 @@
 // Layout audit of the running Angular app in a real browser (ADR 0036). The app is served by you
 // (`npm start` in src/web, or any build on a URL); /api/** is answered from audit-fixtures.mjs.
 // Usage: node .claude/tools/preview-shots/audit-app.mjs [baseUrl=http://localhost:4200] [--routes /projects,/skills]
+// AUDIT_RUNNING=1 audits Pass B: the planning run is running and shows its live external calls.
 // Exit 0 = all checks pass, 1 = violations, 2 = could not run (usage, app unreachable, no browser).
 // Uses the installed Edge, else Chrome, through playwright-core. Never downloads a browser.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { auditRoutes, fixtureFor } from './audit-fixtures.mjs';
+import { auditRoutes, fixtureFor, routeKindFor, scenarioFor } from './audit-fixtures.mjs';
 import { selectScrollRoot } from './plan.mjs';
 import { colorSchemes, formatReport, hasFailures, parseArgs, runChecks, wcagTags, widths } from './audit-checks.mjs';
 
@@ -18,6 +19,7 @@ const LoadTimeoutMs = 20_000;
 const SettleTimeoutMs = 5_000;
 const AxeTimeoutMs = 60_000;
 const SettleMs = 400;
+const running = process.env.AUDIT_RUNNING === '1';
 const channels = ['msedge', 'chrome'];
 const viewportHeights = { 320: 700, 390: 844, 1280: 800, 1920: 1080, 2560: 1440 };
 
@@ -227,7 +229,7 @@ try {
             (url) => url.origin === args.baseUrl && url.pathname.startsWith('/api/'),
             (request) => {
               const url = new URL(request.request().url());
-              const fixture = fixtureFor(request.request().method(), url.pathname);
+              const fixture = fixtureFor(request.request().method(), url.pathname, scenarioFor(route, running));
               if (fixture) return request.fulfill(fixture);
               unmatchedApi.add(`${request.request().method()} ${url.pathname}`);
               return request.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
@@ -242,8 +244,8 @@ try {
             await probeLinkStates(page, snapshot);
             snapshot.axeViolations = await runAxe(page);
           }
-          await page.screenshot({ path: path.join(outDir, `${route.path.replaceAll('/', '_')}-${width}-${scheme}.png`) });
-          const results = runChecks(snapshot, width, route.kind);
+          await page.screenshot({ path: path.join(outDir, `${route.path.replaceAll('/', '_')}${running ? '-running' : ''}-${width}-${scheme}.png`) });
+          const results = runChecks(snapshot, width, routeKindFor(route, running));
           pages.push({ route: route.path, width, scheme, results });
         } catch (error) {
           pages.push({

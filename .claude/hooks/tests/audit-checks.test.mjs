@@ -20,7 +20,7 @@ import {
   parseArgs,
   runChecks,
 } from '../../tools/preview-shots/audit-checks.mjs';
-import { auditRoutes, blueprintChoices, fixtureFor, projectId, runId } from '../../tools/preview-shots/audit-fixtures.mjs';
+import { auditRoutes, blueprintChoices, fixtureFor, projectId, routeKindFor, runId, scenarioFor } from '../../tools/preview-shots/audit-fixtures.mjs';
 
 const box = (over = {}) => ({ scrollHeight: 100, clientHeight: 100, scrollWidth: 100, clientWidth: 100, ...over });
 const clean = () => ({
@@ -222,4 +222,39 @@ test('audit routes are unique and include exactly one blueprint route', () => {
   const paths = auditRoutes.map((route) => route.path);
   assert.equal(new Set(paths).size, paths.length);
   assert.equal(auditRoutes.filter((route) => route.kind === 'blueprint').length, 1);
+});
+
+test('fixtures: settings, plan version and running run are answered', () => {
+  const base = `/api/projects/${projectId}`;
+  const body = (pathname, scenario) => JSON.parse(fixtureFor('GET', pathname, scenario).body);
+  const llm = body('/api/integrations/llm-endpoints');
+  assert.ok(llm.endpoints.length >= 1);
+  const tools = body('/api/integrations/external-tools');
+  assert.ok(tools.servers.some((server) => server.isOn && server.host));
+  const blueprint = body(`${base}/planning-runs/${runId}/blueprint`);
+  assert.ok(blueprint.externalTools.sources[0].calls > 0 && blueprint.citedPages.length > 0);
+  const plan = body(`${base}/plan-versions/latest`);
+  assert.ok(plan.risks.externalTools.sources[0].calls > 0 && plan.risks.citedPages[0].sourceDisplayName === 'Microsoft Learn');
+  assert.equal(body(`${base}/plan-versions`).versions[0].versionId, plan.versionId);
+  const running = scenarioFor(auditRoutes.find((route) => route.path.endsWith('/plan')), true);
+  assert.deepEqual(running, { run: 'running', stage: 'ReviewingRisks' });
+  assert.equal(body(`${base}/planning-runs/latest`, running).status, 'Running');
+  const events = fixtureFor('GET', `${base}/planning-runs/${runId}/events`, running).body;
+  assert.match(events, /event: external-call/);
+  assert.match(events, /"stage":"ReviewingRisks"/);
+});
+
+test('C2 stays on for the blueprint route in Pass A and is dropped in Pass B, when the run panel replaces the table', () => {
+  const blueprint = auditRoutes.find((route) => route.kind === 'blueprint');
+  assert.equal(routeKindFor(blueprint, false), 'blueprint');
+  assert.equal(routeKindFor(blueprint, true), 'page');
+  assert.ok(applicableChecks(2560, routeKindFor(blueprint, false)).includes('C2'));
+  assert.ok(!applicableChecks(2560, routeKindFor(blueprint, true)).includes('C2'));
+  assert.equal(routeKindFor(auditRoutes[0], true), 'page');
+});
+
+test('audit routes include /settings and a plan route in the planReady state', () => {
+  assert.ok(auditRoutes.some((route) => route.path === '/settings'));
+  assert.equal(scenarioFor(auditRoutes.find((route) => route.path.endsWith('/plan')), false).run, 'planReady');
+  assert.equal(scenarioFor(auditRoutes[0], false).run, 'review');
 });
