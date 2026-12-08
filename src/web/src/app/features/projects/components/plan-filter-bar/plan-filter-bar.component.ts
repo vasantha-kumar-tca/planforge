@@ -16,10 +16,6 @@ import { Button } from '../../../../shared/ui/button/button';
 import { Dialog } from '../../../../shared/ui/dialog/dialog';
 import { Icon } from '../../../../shared/ui/icon/icon';
 import { WIDE_PANEL_QUERY, matchesMedia } from '../../../../shared/ui/media-query';
-import {
-  OverflowMenu,
-  type OverflowMenuItem,
-} from '../../../../shared/ui/overflow-menu/overflow-menu';
 import { SelectField, type SelectOption } from '../../../../shared/ui/select-field/select-field';
 import { TextField } from '../../../../shared/ui/text-field/text-field';
 import { nextUniqueId } from '../../../../shared/ui/unique-id';
@@ -40,10 +36,6 @@ const STATUS_BY_VALUE: Readonly<Partial<Record<string, PlanTaskStatus>>> = {
   unassigned: 'Unassigned',
   skillGap: 'SkillGap',
 };
-const VIEW_ACTIONS: readonly OverflowMenuItem[] = [
-  { id: 'expand', label: 'Expand all' },
-  { id: 'collapse', label: 'Collapse all' },
-];
 
 function statusValueOf(status: PlanTaskStatus | undefined): string {
   return status === undefined
@@ -52,14 +44,13 @@ function statusValueOf(status: PlanTaskStatus | undefined): string {
 }
 
 /**
- * The filters of the Plan tab: search, assignee, layer and status, with "Clear filters" and the
- * expand and collapse actions. It holds only what the user is typing and reports the query it
- * wants; the page asks the API. From 1200px the fields sit in a row; below, a "Filters (n)" button
+ * The filters of the Plan tab: search, assignee, layer and status, with "Clear filters". It
+ * holds only what the user is typing and reports the query it wants; the page asks the API. From 1200px the fields sit in a row; below, a "Filters (n)" button
  * opens them in a dialog and the search stays in the bar.
  */
 @Component({
   selector: 'rm-plan-filter-bar',
-  imports: [Button, Dialog, Icon, NgTemplateOutlet, OverflowMenu, SelectField, TextField],
+  imports: [Button, Dialog, Icon, NgTemplateOutlet, SelectField, TextField],
   templateUrl: './plan-filter-bar.component.html',
   styleUrl: './plan-filter-bar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -69,15 +60,10 @@ export class PlanFilterBarComponent {
   /** The filters the plan on screen answers. */
   readonly applied = input.required<PlanFilterQuery>();
   readonly isFiltered = input(false);
-  /** Expand all and Collapse all belong to the tree; the Charts view turns them off. */
-  readonly offersTreeActions = input(true);
   readonly filtersChanged = output<PlanFilterQuery>();
   readonly cleared = output();
-  readonly expandAll = output();
-  readonly collapseAll = output();
 
   protected readonly idPrefix = nextUniqueId('rm-filter');
-  protected readonly viewActions = VIEW_ACTIONS;
   protected readonly statusOptions = STATUS_OPTIONS;
   protected readonly isRow = matchesMedia(WIDE_PANEL_QUERY);
   protected readonly dialogOpen = signal(false);
@@ -165,14 +151,6 @@ export class PlanFilterBarComponent {
   protected clear(): void {
     this.cancelPendingSearch();
     this.cleared.emit();
-  }
-
-  protected pickViewAction(id: string): void {
-    if (id === 'expand') {
-      this.expandAll.emit();
-    } else {
-      this.collapseAll.emit();
-    }
   }
 
   protected openDialog(): void {

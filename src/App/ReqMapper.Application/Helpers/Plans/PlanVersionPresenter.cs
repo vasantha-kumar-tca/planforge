@@ -5,6 +5,7 @@ using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
 using ReqMapper.Application.Contracts.Repositories.SkillAliases;
+using ReqMapper.Application.Helpers.WhatIf;
 using ReqMapper.Application.Models.Plans;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.ResourcePool;
@@ -29,7 +30,8 @@ public sealed class PlanVersionPresenter(
         PlanVersion version = stored.Version;
         PlanContent content = stored.Content;
         IReadOnlyList<TeamMember> team = await members.ListAsync(cancellationToken);
-        Dictionary<Guid, string> names = team.ToDictionary(member => member.Id.Value, member => member.Name);
+        Dictionary<Guid, string> names = PlanMemberNameBuilder.Build(team, content);
+
         IReadOnlyList<SkillAliasGroup> groups = await aliases.ListAsync(cancellationToken);
 
         Dictionary<string, TaskPin> pins = content.Pins.ToDictionary(pin => pin.TaskId);
@@ -62,7 +64,8 @@ public sealed class PlanVersionPresenter(
             PlanFilterOptionsBuilder.Build(content, classified, names),
             PlanChartsBuilder.Build(content, inScope, names),
             PlanCommentaryBuilder.Build(version.Id.Value, stored.Commentary, content, groups, names),
-            ViewRisks(stored, names));
+            ViewRisks(stored, names),
+            [.. content.Placeholders.Select(placeholder => ViewPlaceholder(placeholder, content))]);
     }
 
     // The current version is the latest one, so no version has a higher number than it.
@@ -77,7 +80,7 @@ public sealed class PlanVersionPresenter(
         IReadOnlyList<TeamMember> team = await members.ListAsync(cancellationToken);
         IReadOnlyList<SkillAliasGroup> groups = await aliases.ListAsync(cancellationToken);
         return PlanCommentaryBuilder.Build(
-            stored.Version.Id.Value, stored.Commentary, stored.Content, groups, team.ToDictionary(member => member.Id.Value, member => member.Name));
+            stored.Version.Id.Value, stored.Commentary, stored.Content, groups, PlanMemberNameBuilder.Build(team, stored.Content));
     }
 
     /// <summary>The risks of a version alone, for the request that writes the review; never filtered.</summary>
@@ -86,7 +89,7 @@ public sealed class PlanVersionPresenter(
         ArgumentNullException.ThrowIfNull(stored);
 
         IReadOnlyList<TeamMember> team = await members.ListAsync(cancellationToken);
-        return ViewRisks(stored, team.ToDictionary(member => member.Id.Value, member => member.Name));
+        return ViewRisks(stored, PlanMemberNameBuilder.Build(team, stored.Content));
     }
 
     private PlanRisksResponse ViewRisks(StoredPlanVersion stored, Dictionary<Guid, string> names) =>
@@ -121,6 +124,17 @@ public sealed class PlanVersionPresenter(
             classified.Status.ToString(),
             pin?.MemberId.Value,
             pin is null ? null : NameOf(pin.MemberId, names));
+    }
+
+    private static PlanPlaceholderResponse ViewPlaceholder(PlanPlaceholder placeholder, PlanContent content)
+    {
+        MemberAvailability member = content.Pool.Members.First(candidate => candidate.MemberId == placeholder.MemberId);
+
+        return new PlanPlaceholderResponse(
+            placeholder.MemberId.Value,
+            placeholder.Label,
+            member.WeeklyCapacity,
+            PlaceholderSkillNames.Of(member, content));
     }
 
     private static PinChangeResponse ViewPinChange(PinChange change, Dictionary<Guid, string> names) =>

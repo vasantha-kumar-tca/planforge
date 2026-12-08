@@ -151,12 +151,12 @@ export class PlanApiService {
   }
 }
 
-function versionsUrl(projectId: string): string {
+export function versionsUrl(projectId: string): string {
   return `/api/projects/${projectId}/plan-versions`;
 }
 
 /** Only the filters that are set become query parameters: an absent filter means "no filter". */
-function filterParams(filter: PlanFilterQuery): HttpParams {
+export function filterParams(filter: PlanFilterQuery): HttpParams {
   let params = new HttpParams();
   for (const [name, value] of Object.entries(filter)) {
     if (typeof value === 'string' && value !== '') {

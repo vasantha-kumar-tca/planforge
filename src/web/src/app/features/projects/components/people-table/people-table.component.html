@@ -19,6 +19,9 @@
           <tr>
             <th scope="row" class="person" tabindex="-1" [id]="'member-' + row.memberId">
               {{ row.name }}
+              @if (row.isPlaceholder) {
+                <span class="tag">Placeholder</span>
+              }
             </th>
             <td class="numeric">{{ row.hours }}</td>
             <td class="numeric">{{ row.utilisation }}</td>

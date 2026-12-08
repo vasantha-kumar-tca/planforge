@@ -168,6 +168,7 @@ element use `min-height`.
 | `--size-row-height-compact` | `2.5rem` (40 px) | minimum height of a table row without buttons |
 | `--size-heat-cell` | `3.5rem` | minimum width of a heatmap cell (proposal) |
 | `--size-target-min` | `1.5rem` (24 px) | the smallest target allowed anywhere (WCAG 2.5.8) |
+| `--size-stepper-button` *new* | `1.75rem` (28 px) | each − / + button inside a *Number field* (above `--size-target-min`; fits a 40 px field with its border and a `--space-1` inset) |
 | `--size-dialog-md` | `40rem` | width of a form dialog on medium and wide screens |
 | `--size-dialog-sm` | `28rem` | width of a confirm dialog on medium and wide screens |
 | `--size-dialog-lg` | `56rem` | width of a details dialog on medium and wide screens (new, 2026-12-03, Redesign v2; *Dialog* size `lg`) |
@@ -182,6 +183,7 @@ element use `min-height`.
 | `--size-fit-content-min` | `16rem` (256 px) | smallest height of a page's panel row in fit-to-screen mode; below it `<main>` scrolls instead of squeezing the panels (new, *Fit-to-screen panel*) |
 | `--size-sticky-head-offset` | `3rem` (48 px) | `scroll-padding-top` of a panel body with a sticky table header, so a focused row is never hidden under it (WCAG 2.4.11) (new, *Fit-to-screen panel*) |
 | `--size-draft-text-height` | `12rem` (192 px) | fixed height of the scroll area that holds an agent's draft text; the page never grows as lines stream in (new, 2026-12-04, *Agent draft*) |
+| `--size-option-list-max-height` | `20rem` (320 px) | tallest an opened *Option list* grows (about 7 options at 40 px plus padding); shorter when the viewport leaves less room, then it scrolls (new, 2026-12-08, *Option list*) |
 
 A row with buttons (44 px) leaves 6 px above and below a 32 px compact action, so buttons never
 touch the hairlines. On a 1080p screen all 9 seeded team members fit with the page header.
@@ -262,6 +264,7 @@ Body text is 14 px with a 22 px line. Text must stay readable with user text spa
 | `--radius-pill` | `999px` | same | progress track and proficiency badge only |
 | `--shadow-raised` | `0 1px 2px rgb(28 27 25 / 6%)` | `none` | panels and table frames, always together with their 1 px `--color-border` edge |
 | `--shadow-dialog` | `0 16px 40px rgb(28 27 25 / 16%)` | `0 0 0 1px rgb(237 232 222 / 12%), 0 16px 40px rgb(0 0 0 / 55%)` | dialogs and the toast; in dark the first layer is a faint light ring because a dark shadow does not show on dark paper |
+| `--shadow-focus-field` *new* | `0 0 6px 1px rgb(124 58 237 / 28%)` | `0 0 8px 1px rgb(196 181 253 / 30%)` | the soft glow of a focused text field, input, select or textarea, always together with a `--color-focus-ring` border (see *Focus* in Global rules). Tinted from `--color-focus-ring` (direction D values) at low alpha. Decorative: the border change carries the state. Dark is a light tint because a dark shadow does not show on dark paper |
 
 Nested shapes use a smaller radius than their container (an 8 px chip inside a 12 px panel).
 Shadows are decorative. Every surface keeps its 1 px border, so nothing depends on a shadow, and
@@ -294,6 +297,56 @@ information is conveyed by motion alone.
   ring survives Windows forced-colours mode and follows `border-radius`. Inside a table or
   heatmap cell where the outer ring would be clipped or overlap a neighbour, use
   `outline-offset: var(--size-focus-offset-inset)`.
+- **Focus of text fields** (user decision, 2026-12-08): text inputs, selects and textareas do
+  not draw the outline. On `:focus` (a click or a key press; `:focus-visible` matches text
+  fields on a click anyway) they get `border-color: var(--color-focus-ring)` and
+  `box-shadow: var(--shadow-focus-field)`; the border stays 1 px, so nothing moves. Selector
+  (one rule, in `styles.scss`): `input` except the types `checkbox`, `radio`, `range`, `file`,
+  `color`, `button`, `submit`, `reset`, `image`; plus `select` and `textarea`. Checkboxes,
+  radios, buttons, links, tabs, rows and everything else keep the outline on keyboard focus.
+  An invalid field keeps its `--color-danger` border (its own rule is more specific) and gets
+  the glow. The outline is kept but transparent (`outline: var(--size-focus-ring) solid
+  transparent`), so forced-colours mode can show it (see the Forced colours table).
+  WCAG 2.2 AA: **2.4.7 Focus Visible**: the focused field changes border colour and gains a
+  glow; the border is the indicator, the glow only helps. **1.4.11 Non-text contrast**: the
+  focused border `--color-focus-ring` against `--color-surface` is 5.6:1 light (`#7C3AED` on
+  `#FFFFFF`) and 9.9:1 dark (`#C4B5FD` on `#16131F`); both pass 3:1. Against the resting
+  border `--color-border-strong` the change is only 1.2:1 light (`#77718C` to `#7C3AED`) and
+  2.4:1 dark (`#7A7390` to `#C4B5FD`): the hue, the glow and the caret together make focus
+  clear, and WCAG asks for the indicator to contrast with its surroundings, not with the
+  previous state. The caret stays visible on `--color-text`. Not hover-only; the field is
+  already 40 px tall (target size 2.5.8).
+  Developer, in `src/web/src/styles.scss`: add `--shadow-focus-field` to `:root` (light, near
+  `--color-focus-ring`, ~line 27) and to the `dark-tokens` mixin (~line 190), then below the
+  global `:focus-visible` rule (~line 335):
+  ```scss
+  $text-field-selector: "input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='button'], [type='submit'], [type='reset'], [type='image'])", 'select', 'textarea';
+
+  #{$text-field-selector} {
+    &:focus {
+      border-color: var(--color-focus-ring);
+      outline: var(--size-focus-ring) solid transparent;
+      box-shadow: var(--shadow-focus-field);
+    }
+  }
+  ```
+  and inside the existing `@media (forced-colors: active)` block:
+  ```scss
+  #{$text-field-selector} {
+    &:focus {
+      outline-color: Highlight;
+    }
+  }
+  ```
+  **Dropdowns (2026-12-08)**: the themed select trigger is a `div` with `role="combobox"`, not a
+  native control, so `$text-field-selector` gains `"[role='combobox']"` as a fourth entry. The
+  combobox field is an `input` and is already covered. Both keep the border and glow while their
+  list is open, because focus stays on the trigger (`aria-activedescendant`).
+  Nothing is removed from component stylesheets: the global `:focus-visible` rule stays for
+  every other control, and `_control.scss`, `estimate-editor.component.scss` need no change
+  (their `[aria-invalid='true']` rules out-rank the new rule, the resting borders lose to it
+  only while focused). Add a `styles.scss`-level check to the layout audit or a spec that a
+  focused `rm-text-field` input has the `--color-focus-ring` border.
 - **Numbers**: every number in a table, count or progress label uses `--font-numeric`.
 - **`.visually-hidden`**: the standard clip pattern, for text that screen readers need and
   sighted users do not (for example "Error:" before an error message).
@@ -306,6 +359,11 @@ information is conveyed by motion alone.
   |---|---|---|
   | Current-page nav link | `border-bottom-color: Highlight` (underline kept at its normal width) and `color: Highlight`; keep `aria-current="page"` | the indicator is an underline and a `--color-surface-muted` fill; the fill is dropped |
   | Focus ring | `outline-color: Highlight` (keep the width and offset) | keeps it visible on every surface |
+  | Text field, select, textarea (focused) | `outline-color: Highlight` (the 2 px outline is transparent otherwise) | the glow is a shadow and the border colour is replaced by the system colour, so the outline is the only focus signal |
+  | Option list panel | `border: 1px solid CanvasText` | the shadow is dropped |
+  | Number field stepper button | transparent 1 px border becomes `border-color: Highlight` on hover; icon `ButtonText`, disabled icon `GrayText` | the hover fill and the disabled opacity are dropped |
+  | Option list: active option | `outline-color: Highlight` on its inset outline | the hover fill is dropped |
+  | Option list: selected option | no rule needed; the check icon (`currentColor`) and weight 600 stay | the `--color-row-selected` fill is dropped |
   | Primary and danger button | `border: 1px solid ButtonText`; text `ButtonText` on `ButtonFace` | fill is the only edge |
   | Quiet button hover and focus | `border-color: Highlight` on hover | the hover fill is dropped |
   | Table row hover | no rule needed (decoration only); header row keeps `border-bottom: 1px solid CanvasText` | header is set apart by fill |
@@ -465,18 +523,56 @@ New (2026-11-30, [skills.md](skills.md), [resource-pool.md §5.1](resource-pool.
   the on-screen keyboard or an autocomplete popup.
 - **Kinds**:
   - **Text field**: `<input type="text">`.
-  - **Number field**: `<input type="text" inputmode="decimal">`. Not `type="number"`: that
-    changes values on mouse-wheel scroll and reads badly in screen readers. The text is
-    **right-aligned** and uses `--font-numeric`. The field accepts the text; the owning form
-    converts it. No `step`, `min` or `max` attributes (invalid on a text input); limits are
-    stated in the hint, from API values, and enforced by the API. A pre-filled value is shown in
-    its shortest form (40, 37.5; never 40.00) with a dot as the decimal separator. `inputMode`
-    is `decimal` (default) or `numeric` (whole numbers such as weeks); both stay `type="text"`.
-  - **Select field**: native `<select>`, with a first option "Select" (empty value) when the
-    field has no default.
+  - **Number field** (changed 2026-12-08, [plan](../plans/number-fields.md)):
+    `<input type="text" inputmode="decimal" role="spinbutton">`. Never `type="number"` anywhere
+    in the app: it changes values on mouse-wheel scroll, reads badly in screen readers and draws
+    browser spinners that differ per browser; with `type="text"` there are no native spinners to
+    hide. The text is **left-aligned** like every other input (an input is not a column of
+    figures; tables keep right-aligned numbers) and uses `--font-numeric`. The field accepts any
+    text; the owning form converts it. No HTML `step`, `min` or `max` attributes (invalid on a
+    text input); limits are stated in the hint, from API values, and enforced by the API. A
+    pre-filled value is shown in its shortest form (40, 37.5; never 40.00) with a dot as the
+    decimal separator. `inputMode` is `decimal` (default) or `numeric` (whole numbers).
+    - **Width**: sized to its content, not the row. The input is
+      `calc(var(--number-field-chars) * 1ch + var(--space-3) + 2 * var(--size-stepper-button) + 3 * var(--space-1) + 2 * var(--size-border))`
+      wide (`1ch` is one tabular digit at `--font-size-input`), `max-width: 100%`. The
+      component sets `--number-field-chars` from its `chars` input (at least 2). Label, hint and
+      error keep the full row width.
+    - **Stepper**: two icon buttons inside the right edge of the input, like the combobox
+      chevron: `[ 37.5        (−)(+) ]`. Each is `--size-stepper-button` square, `--space-1`
+      apart and `--space-1` from the right border, vertically centred; the input's right padding
+      makes room so text never runs under them. Look: transparent, `--radius-xs`, icon `minus` /
+      `plus` (Lucide, 16 px, `--color-text-muted`, 7.3:1 / 7.5:1 on `--color-surface`); hover
+      fill `--color-surface-muted` (icon 6.9:1 / 7.0:1). Disabled: `disabled` attribute,
+      opacity 0.6, `cursor: not-allowed`; the button also stops responding, so opacity is not the
+      only signal. Names: "Decrease {label}", "Increase {label}" with the label's first letter
+      lower-cased ("Increase weekly capacity (hours)"); they start with the action verb, which
+      voice control users say. The buttons have `tabindex="-1"`: the APG spin button pattern
+      puts the keys in the field (ArrowUp, ArrowDown), so keyboard and screen reader users never
+      need them, and two extra tab stops per field would slow every form. `mousedown` is
+      prevented so a click keeps focus (and the focus glow) in the input.
+    - **Stepping**: ArrowUp / ArrowDown in the input, or a click, add or subtract `step` from the
+      typed value, keep its fraction (37.5 + 1 = 38.5, no snapping), clamp to `min`/`max`, round
+      to the larger decimal count of the value and the step, and write the shortest form back as
+      if typed (`valueChange` fires). Empty or non-numeric text steps to `min` (or `step` when
+      there is no `min`). Above `max`, decrease goes to `max`; below `min`, increase goes to
+      `min`. − is disabled when the value is at or below `min`, + at or above `max`; both when
+      `readonly`. Typing stays free; the stepper never rejects text.
+    - **ARIA**: `role="spinbutton"`, `aria-valuemin`/`aria-valuemax` when set, `aria-valuenow`
+      only while the text is a number, `aria-readonly="true"` when read-only.
+  - **Select field** (changed 2026-12-08, ADR 0045): a themed select-only combobox. The closed
+    control looks like a text field with the chosen option's label (or the placeholder in
+    `--color-text-muted`) and a decorative `chevron` icon at the right edge (`--space-3` inset);
+    it opens an *Option list*. A placeholder ("Select", "All people") is the first option, with
+    an empty value, when the field has no default. No native `<select>` is used anywhere.
+  - **Combobox field** (new 2026-12-08): a text input that suggests values from a list and
+    keeps free text ("pick or type"). Same look as the text field plus a 24 × 24 px chevron
+    button inside the right edge (`tabindex="-1"`, opens the full list for pointer users;
+    keyboard users press Alt+ArrowDown). Typing filters the *Option list*.
   - **Text area**: native `<textarea>` with a `rows` input (default 8), `resize: vertical`, no
     `maxlength`; Enter adds a line and never submits.
-- **States**: default; focus (focus ring); **invalid**: border `--size-border-invalid`
+- **States**: default; focus (`--color-focus-ring` border plus `--shadow-focus-field`, no outline;
+  see *Focus of text fields* in Global rules); **invalid**: border `--size-border-invalid`
   `--color-danger`, `aria-invalid="true"`, and the error text visible with a leading
   visually hidden "Error:". The border change is never the only signal.
 - **ARIA**: `<label for>` linked to the control's `id`. `aria-describedby` lists the hint id,
@@ -486,8 +582,45 @@ New (2026-11-30, [skills.md](skills.md), [resource-pool.md §5.1](resource-pool.
   fact the user needs before typing. Error messages from the API are shown **verbatim**; the UI
   writes its own text only for problems the API never sees.
 - **Implementation**: `shared/ui/field-shell/`, `text-field/`, `number-field/`, `select-field/`,
-  `text-area-field/`. **Changed**: control height, text size token, padding, radius, label and
-  hint type, spacing, right-aligned numbers.
+  `combobox-field/`, `text-area-field/`. **Changed**: control height, text size token, padding,
+  radius, label and hint type, spacing; 2026-12-08 the select is themed, the combobox is new,
+  and the number field is content-width, left-aligned and has a stepper.
+
+### Option list (select and combobox)
+
+New (2026-12-08, [plan](../plans/themed-dropdowns.md),
+[ADR 0045](../adr/0045-themed-dropdowns-on-angular-aria-and-cdk-overlay.md)).
+
+- **Purpose**: the opened list of a *Select field* or *Combobox field*. One look for both.
+- **Anatomy**: a `role="listbox"` panel, `--space-1` below the control (or above it when it
+  flips), at least as wide as the control and at most the viewport minus `2 × --space-4`.
+  `--color-surface`, 1 px `--color-divider` edge, `--radius-md`, `--shadow-dialog` (as the
+  overflow menu), padding `--space-1`, `max-height: var(--size-option-list-max-height)` or less
+  when the viewport is short, `overflow-y: auto`, `overscroll-behavior: contain`. Each option is a
+  `role="option"` row: min height `--size-control-height` (40 px), or
+  `--size-control-height-touch` (44 px) below 600 px, padding `0 --space-3`, `--radius-sm`, `--font-size-md`, text wraps (never
+  truncated), and a 16 px `check` icon slot at the right, filled only on the selected option.
+- **States**:
+  | State | Look | Contrast, light / dark |
+  |---|---|---|
+  | rest | `--color-text` on `--color-surface` | 17.5 / 15.5 |
+  | hover | `--color-row-hover` fill (decoration) | n/a |
+  | active (keyboard position, `aria-activedescendant`) | `--color-row-hover` fill and a 2 px inset outline in `--color-focus-ring` (`outline-offset: var(--size-focus-offset-inset)`) | ring 5.4 / 9.5 on the fill |
+  | selected (`aria-selected="true"`) | `--color-row-selected` fill, `--font-weight-semibold`, `check` icon | text 14.8 / 12.6; ring when also active 4.7 / 8.0 |
+  | no match (combobox only) | one muted line, not an option, `--color-text-muted` | 7.3 / 7.5 |
+  Selection is never shown by colour alone: the check icon and weight carry it.
+- **Placement**: rendered in the top layer next to its field (`cdkConnectedOverlay`,
+  `usePopover: 'inline'`), so a dialog body's `overflow` never clips it and it sits above a modal
+  dialog. Below the control by default; flips above when there is not enough room; follows the
+  control while the page or dialog body scrolls; closes when the control scrolls out of view.
+  Opening scrolls the selected (or active) option into view.
+- **Keyboard and ARIA**: see the *Select field* and *Combobox field* tables in the
+  [plan §5](../plans/themed-dropdowns.md#5-ux). Focus never leaves the control; the control has
+  `aria-expanded`, `aria-controls` (the listbox id) and `aria-activedescendant` (the active option
+  id, only while open). The listbox is labelled by the field's label.
+- **Motion**: none; the list appears at once (no animation to honour or skip).
+- **Implementation**: SCSS mixins in `src/styles/_option-list.scss` (`option-list-panel`,
+  `option`), used by `shared/ui/select-field/` and `shared/ui/combobox-field/`.
 
 ### Error summary
 
@@ -923,4 +1056,7 @@ Named now so the visual direction can show it. Band names, colours and field nam
 | 2026-12-03 | Spec corrections after review: *Dialog* gains the link rule for the plan tree and node dialog (no underline at rest or on hover, focus ring, muted breadcrumb keeps its underline; user decision); *Toast* and *Dialog* state that writes inside a node dialog show no toast. No new tokens. | [Plan hierarchy, Redesign v2](plan-hierarchy.md#redesign-v2-plan-tab-details-dialog-and-tree) |
 | 2026-12-03 | New size token `--size-control-height-touch` (2.75rem, 44 px), already in `styles.scss`; *Dialog* footer sets `--size-control-height` to it below 600 px. | [Design system](design-system.md) |
 | 2026-12-07 | Draft (Gate 1): *Confirm dialog* gains `confirmVariant` (`danger` default, `primary`) for confirmations that delete nothing, such as restoring a plan version; the purpose line widens to "confirm an action with lasting effect". *Icon* gains `history` (Lucide). No new tokens. | [Plan hierarchy, Day 7a](plan-hierarchy.md#day-7a-plan-versions) |
+| 2026-12-08 | Soft focus for text fields (user request): new token `--shadow-focus-field`; inputs, selects and textareas (not checkbox, radio, range, file, color, buttons) show a `--color-focus-ring` border and a blurred glow on focus instead of the outline; forced-colours row added; other controls keep the ring. | [Design system](design-system.md) |
+| 2026-12-08 | Draft (Gate 1, user request): *Select field* becomes a themed select-only combobox; new *Combobox field* (pick or type); new pattern *Option list*; new size token `--size-option-list-max-height` (20 rem); the soft focus selector gains `[role='combobox']`; three forced-colours rows. No new colour values (reuses `--color-row-hover`, `--color-row-selected`, `--color-divider`, `--shadow-dialog`). | [Themed dropdowns](../plans/themed-dropdowns.md) |
+| 2026-12-08 | Draft (Gate 1, user report): *Number field* is left-aligned (was right-aligned), content-width (`chars` input, `ch`-based width) and gains a − / + stepper inside its right edge (`tabindex="-1"`, ArrowUp/ArrowDown in the field, `role="spinbutton"`); `type="number"` is banned app-wide. New size token `--size-stepper-button` (1.75 rem); *Icon* gains `minus` and `plus` (Lucide); one forced-colours row. No new colour values. | [Number fields](../plans/number-fields.md) |
 | 2026-11-30 | Draft (Gate 1): new pattern *Fit-to-screen panel* (`shared/ui/fit-panel/`); fit-to-screen media query `(min-width: 1024px) and (min-height: 640px)` with `$breakpoint-fit-height`; new size tokens `--size-fit-content-min` and `--size-sticky-head-offset`; App shell gains the "Skills" link and a fit-mode grid; Data table gains a sticky header inside a fit panel. No new colours. | [Skills](skills.md), [Resource pool](resource-pool.md), [Projects](projects.md) |

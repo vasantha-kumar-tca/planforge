@@ -93,22 +93,15 @@ describe('TextField', () => {
     expect(input().getAttribute('autocomplete')).toBe('off');
   });
 
-  it('points the input at a datalist when given a list id', async () => {
-    await render({ listId: 'known-skills' });
-
-    expect(input().getAttribute('list')).toBe('known-skills');
-  });
-
   it('turns spell checking off only when asked to', async () => {
     await render({ spellcheck: false });
 
     expect(input().getAttribute('spellcheck')).toBe('false');
   });
 
-  it('leaves spell checking and the list alone by default', async () => {
+  it('leaves spell checking alone by default', async () => {
     await render({});
 
     expect(input().hasAttribute('spellcheck')).toBe(false);
-    expect(input().hasAttribute('list')).toBe(false);
   });
 });

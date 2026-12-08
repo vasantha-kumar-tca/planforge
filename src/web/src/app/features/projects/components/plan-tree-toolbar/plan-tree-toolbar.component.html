@@ -1,0 +1,23 @@
+<div class="toolbar" role="group" [attr.aria-labelledby]="headingId">
+  <h3 [id]="headingId" class="title">Plan breakdown</h3>
+  <div class="actions">
+    <button
+      rmButton
+      type="button"
+      variant="quiet"
+      aria-label="Expand all epics and stories"
+      (click)="expandAll.emit()"
+    >
+      Expand all
+    </button>
+    <button
+      rmButton
+      type="button"
+      variant="quiet"
+      aria-label="Collapse all epics"
+      (click)="collapseAll.emit()"
+    >
+      Collapse all
+    </button>
+  </div>
+</div>

@@ -1,5 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
+/** Id of a field's label, for a control that names itself with `aria-labelledby`. */
+export function labelIdOf(fieldId: string): string {
+  return `${fieldId}-label`;
+}
+
 /** Id of a field's hint text, for the control's `aria-describedby`. */
 export function hintIdOf(fieldId: string): string {
   return `${fieldId}-hint`;
@@ -24,7 +29,7 @@ export function describedByOf(
 
 /**
  * The frame every form field shares: label, optional hint, errors above the control, then the
- * projected native control. The text, number and select fields are built on it.
+ * projected native control. The text, number, select and combobox fields are built on it.
  */
 @Component({
   selector: 'rm-field-shell',
@@ -37,7 +42,10 @@ export class FieldShell {
   readonly label = input.required<string>();
   readonly hint = input<string | null>(null);
   readonly errors = input<readonly string[]>([]);
+  /** Set to false when the control is not labelable (a `div` combobox): the label drops `for`. */
+  readonly labelFor = input(true);
 
+  protected readonly labelId = computed(() => labelIdOf(this.fieldId()));
   protected readonly hintId = computed(() => hintIdOf(this.fieldId()));
   protected readonly errorId = computed(() => errorIdOf(this.fieldId()));
 }

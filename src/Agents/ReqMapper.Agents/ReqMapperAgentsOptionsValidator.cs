@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Matching;
+using ReqMapper.Agents.Abstractions.WhatIf;
 
 namespace ReqMapper.Agents;
 
@@ -33,6 +34,11 @@ internal sealed class ReqMapperAgentsOptionsValidator(IServiceProviderIsService 
             failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.MaxSuggestionInputSkills)} must be at least 2, because a group needs two skills.");
         }
 
+        if (options.MaxWhatIfChanges is < 1 or > WhatIfParseLimits.MaxChanges)
+        {
+            failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.MaxWhatIfChanges)} must be between 1 and {WhatIfParseLimits.MaxChanges}.");
+        }
+
         if (options.MapParallelism is < ReqMapperAgentsOptions.MinMapParallelism or > ReqMapperAgentsOptions.MaxMapParallelism)
         {
             failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.MapParallelism)} must be between {ReqMapperAgentsOptions.MinMapParallelism} and {ReqMapperAgentsOptions.MaxMapParallelism}.");
@@ -45,7 +51,7 @@ internal sealed class ReqMapperAgentsOptionsValidator(IServiceProviderIsService 
 
         if (options.MinQuoteCharacters < 1)
         {
-            failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.MinQuoteCharacters)} must be at least 1.");
+            failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.MinQuoteCharacters)} must be between 1 and {WhatIfParseLimits.MaxChanges}.");
         }
 
         if (options.MaxQuoteCharacters < options.MinQuoteCharacters)

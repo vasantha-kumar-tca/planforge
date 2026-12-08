@@ -4,6 +4,7 @@ using ReqMapper.Application.Contracts.Handlers.Planning;
 using ReqMapper.Application.Helpers.Documents;
 using ReqMapper.Application.Helpers.Planning;
 using ReqMapper.Application.Helpers.Plans;
+using ReqMapper.Application.Helpers.WhatIf;
 using ReqMapper.Application.Services.Documents;
 using ReqMapper.Application.Services.Integrations;
 using ReqMapper.Application.Services.Planning;
@@ -11,6 +12,7 @@ using ReqMapper.Application.Services.Plans;
 using ReqMapper.Application.Services.Projects;
 using ReqMapper.Application.Services.ResourcePool;
 using ReqMapper.Application.Services.SkillAliases;
+using ReqMapper.Application.Services.WhatIf;
 
 namespace ReqMapper.Application;
 
@@ -76,6 +78,15 @@ public static class DependencyInjection
         services.AddScoped<NextPlanVersionWriter>();
         services.AddScoped<PlanRiskFinder>();
         services.AddScoped<PlanVersionPresenter>();
+
+        services.AddScoped<ParseWhatIfHandler>();
+        services.AddScoped<CheckWhatIfHandler>();
+        services.AddScoped<ApplyWhatIfHandler>();
+        services.AddScoped<WhatIfBaseVersionLoader>();
+        services.AddScoped<WhatIfPreviewBuilder>();
+        services.AddScoped<WhatIfChangeChecker>();
+        services.AddScoped<WhatIfContentEditor>();
+        services.AddScoped<WhatIfImpactCalculator>();
 
         services.AddScoped<GetPoolSkillsHandler>();
         services.AddScoped<ListSkillAliasGroupsHandler>();

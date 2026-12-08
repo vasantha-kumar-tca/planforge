@@ -24,6 +24,10 @@
       <rm-number-field
         label="Weekly capacity (hours)"
         [fieldId]="hoursFieldId"
+        [chars]="hoursChars()"
+        [min]="capacityStep"
+        [max]="rules().maximumWeeklyCapacityHours"
+        [step]="capacityStep"
         [hint]="hoursHint()"
         [errors]="hoursErrors()"
         [value]="hours()"

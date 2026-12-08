@@ -1,0 +1,84 @@
+<rm-field-shell [fieldId]="fieldId()" [label]="label()" [hint]="hint()" [errors]="errors()">
+  @if (hasSuggestions()) {
+    <div class="input-frame">
+      <input
+        #control
+        ngCombobox
+        #combobox="ngCombobox"
+        class="control with-chevron"
+        type="text"
+        autocomplete="off"
+        [id]="fieldId()"
+        [attr.spellcheck]="spellcheck() ? null : 'false'"
+        [attr.aria-invalid]="invalid() ? 'true' : null"
+        [attr.aria-describedby]="describedBy()"
+        [(value)]="value"
+        [(expanded)]="popupExpanded"
+        (input)="onInput()"
+      />
+      <button
+        type="button"
+        class="chevron-button"
+        tabindex="-1"
+        aria-label="Show suggestions"
+        (mousedown)="$event.preventDefault()"
+        (click)="showSuggestions()"
+      >
+        <rm-icon name="chevron" />
+      </button>
+    </div>
+    <span class="visually-hidden" role="status">{{ status() }}</span>
+    <ng-template
+      [cdkConnectedOverlay]="{
+        origin: combobox.element,
+        usePopover: 'inline',
+        matchWidth: true,
+        positions: positions,
+      }"
+      [cdkConnectedOverlayOpen]="popupExpanded()"
+    >
+      <ng-template ngComboboxPopup [combobox]="combobox">
+        <div class="panel" [class.navigated]="navigated()" (mousedown)="$event.preventDefault()">
+          @if (matches().length === 0) {
+            <p class="empty">{{ noMatchText() }}</p>
+          }
+          <div
+            ngListbox
+            ngComboboxWidget
+            #list="ngListbox"
+            [tabindex]="-1"
+            [attr.aria-label]="label()"
+            focusMode="activedescendant"
+            selectionMode="explicit"
+            [wrap]="false"
+            [activeDescendant]="list.activeDescendant()"
+            [value]="listboxValue()"
+            (valueChange)="onListboxValueChange()"
+          >
+            @for (match of matches(); track match) {
+              <div ngOption #item="ngOption" class="option" [value]="match" [label]="match">
+                <span>{{ match }}</span>
+                @if (item.selected()) {
+                  <rm-icon name="check" />
+                }
+              </div>
+            }
+          </div>
+        </div>
+      </ng-template>
+    </ng-template>
+  } @else {
+    <input
+      #control
+      class="control"
+      type="text"
+      autocomplete="off"
+      [id]="fieldId()"
+      [value]="value()"
+      [attr.spellcheck]="spellcheck() ? null : 'false'"
+      [attr.aria-invalid]="invalid() ? 'true' : null"
+      [attr.aria-describedby]="describedBy()"
+      (input)="value.set(control.value)"
+    />
+  }
+</rm-field-shell>

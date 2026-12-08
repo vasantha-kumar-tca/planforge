@@ -1,6 +1,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import { selectOption } from '../../../../shared/ui/testing/option-list.testing';
 import { setScrollSize } from '../../../../shared/ui/testing/resize-observer.testing';
 import { type TeamMember } from '../../data-access/models/team-member.model';
 import { type TeamMemberRules } from '../../data-access/models/team-member-rules.model';
@@ -254,12 +255,10 @@ describe('ResourcePoolPageComponent', () => {
       await type(requireElement(form, 'input[id$="-skill-1-name"]', HTMLInputElement), 'C#');
       const proficiency = requireElement(
         form,
-        'select[id$="-skill-1-proficiency"]',
-        HTMLSelectElement,
+        '[id$="-skill-1-proficiency"][role="combobox"]',
+        HTMLElement,
       );
-      proficiency.value = '4';
-      proficiency.dispatchEvent(new Event('change'));
-      await fixture.whenStable();
+      await selectOption(proficiency.closest<HTMLElement>('rm-select-field') ?? proficiency, '4');
       await click(requireButton('Save'));
     }
 
@@ -298,7 +297,7 @@ describe('ResourcePoolPageComponent', () => {
 
       await save('Adam');
 
-      expect(scrollIntoView).not.toHaveBeenCalled();
+      expect(scrollIntoView.mock.contexts).not.toContain(rowButton('edit', adam.id));
       scrollIntoView.mockRestore();
     });
   });

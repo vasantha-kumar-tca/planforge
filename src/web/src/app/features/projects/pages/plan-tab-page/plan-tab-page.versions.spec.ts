@@ -9,6 +9,7 @@ import { PlanChartViewsStore } from '../../data-access/plan-chart-views.store';
 import { PlanCommentaryStore } from '../../data-access/plan-commentary.store';
 import { PlanRisksStore } from '../../data-access/plan-risks.store';
 import { PlanSelectionStore } from '../../data-access/plan-selection.store';
+import { WhatIfStore } from '../../data-access/what-if.store';
 import { PlanTreeStore } from '../../data-access/plan-tree.store';
 import { PlanVersionsStore } from '../../data-access/plan-versions.store';
 import { PlanStore } from '../../data-access/plan.store';
@@ -41,6 +42,7 @@ describe('PlanTabPageComponent, plan versions', () => {
         PlanRisksStore,
         PlanTreeStore,
         PlanSelectionStore,
+        WhatIfStore,
         DocumentAnnouncer,
         provideRouter([]),
         provideHttpClient(),

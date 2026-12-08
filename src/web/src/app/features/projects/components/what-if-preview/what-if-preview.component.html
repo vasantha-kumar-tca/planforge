@@ -1,0 +1,91 @@
+@if (rows().length === 0) {
+  <p class="none">{{ noChangesText }}</p>
+} @else {
+  <ul class="changes">
+    @for (row of rows(); track row.key) {
+      <li class="change" [class.rejected]="row.status === 'rejected'">
+        <span class="status">
+          @if (row.icon; as icon) {
+            <rm-icon [name]="icon" />
+          } @else {
+            <span class="mark" aria-hidden="true">?</span>
+          }
+          <span class="status-word">{{ row.statusWord }}</span>
+        </span>
+        <span class="phrase">
+          {{ row.phrase }}
+          @if (row.skills !== '') {
+            <span class="skills">({{ row.skills }})</span>
+          }
+          @if (row.isPlaceholder) {
+            <span class="tag">{{ placeholderTag }}</span>
+          }
+        </span>
+        @if (row.note; as note) {
+          <span class="note">{{ note }}</span>
+        }
+      </li>
+    }
+  </ul>
+}
+
+@if (preview().hasUnrecognisedText) {
+  <p class="unrecognised">{{ unrecognisedNote }}</p>
+}
+
+@if (hasEffect()) {
+  <div class="effect">
+    <h4 class="effect-title">Effect</h4>
+    @if (memberRows().length > 0) {
+      <ul class="effect-list">
+        @for (member of memberRows(); track member.key) {
+          <li>
+            {{ member.name }}:
+            @if (member.isPlaceholder) {
+              <span class="tag">{{ placeholderTag }}</span>
+            }
+            {{ member.hours }}
+          </li>
+        }
+      </ul>
+    }
+    @if (unassignedTasks().length > 0) {
+      <p class="effect-sub">Tasks that no longer have anyone:</p>
+      <ul class="effect-list">
+        @for (task of unassignedTasks(); track task.taskId) {
+          <li>{{ task.taskId }} {{ task.title }}: {{ task.reason }}</li>
+        }
+      </ul>
+    }
+  </div>
+}
+
+@if (closedLine(); as line) {
+  <p class="closed">{{ line }}</p>
+} @else if (actionable()) {
+  <div class="buttons">
+    <button
+      rmButton
+      type="button"
+      variant="secondary"
+      size="compact"
+      [unavailable]="applying()"
+      (click)="discardRequested.emit()"
+    >
+      Discard
+    </button>
+    @if (preview().canApply) {
+      <button
+        rmButton
+        type="button"
+        variant="primary"
+        size="compact"
+        [busy]="applying()"
+        busyLabel="Saving…"
+        (click)="applyRequested.emit()"
+      >
+        {{ applyLabel() }}
+      </button>
+    }
+  </div>
+}

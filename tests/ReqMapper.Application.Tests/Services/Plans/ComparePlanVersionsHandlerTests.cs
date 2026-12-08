@@ -75,6 +75,33 @@ public sealed class ComparePlanVersionsHandlerTests
     }
 
     [Fact]
+    public async Task A_placeholder_added_by_a_what_if_is_named_by_its_label()
+    {
+        var placeholderId = new ReqMapper.Agents.Abstractions.Matching.MemberId(Domain.ResourcePool.MemberId.New().Value);
+        PlanContent content = _second.Content;
+        StoredPlanVersion withPlaceholder = _second with
+        {
+            Content = content with
+            {
+                Pool = content.Pool with
+                {
+                    Members = [.. content.Pool.Members, new ReqMapper.Agents.Abstractions.Matching.MemberAvailability(placeholderId, [], 30m, 0m)],
+                },
+                Allocation = content.Allocation with
+                {
+                    Loads = [.. content.Allocation.Loads, new ReqMapper.Agents.Abstractions.Planning.MemberLoad(placeholderId, 100m, 12m)],
+                },
+                Placeholders = [new PlanPlaceholder(placeholderId, "Senior Angular dev")],
+            },
+        };
+        Store(withPlaceholder);
+
+        Result<PlanVersionComparisonResponse> result = await CompareAsync(_first, withPlaceholder);
+
+        result.Value.Members.Single(member => member.MemberId == placeholderId.Value).MemberName.ShouldBe("Senior Angular dev");
+    }
+
+    [Fact]
     public async Task A_version_cannot_be_compared_with_itself()
     {
         Result<PlanVersionComparisonResponse> result = await CompareAsync(_first, _first);

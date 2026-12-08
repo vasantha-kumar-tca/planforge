@@ -1,4 +1,6 @@
-<label class="label" [for]="fieldId()">{{ label() }}</label>
+<label class="label" [id]="labelId()" [attr.for]="labelFor() ? fieldId() : null">{{
+  label()
+}}</label>
 @if (hint(); as hintText) {
   <p class="hint" [id]="hintId()">{{ hintText }}</p>
 }

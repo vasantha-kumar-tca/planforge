@@ -13,13 +13,13 @@
     <form class="form" novalidate [id]="formId" (submit)="submit($event)">
       <p class="intro" [id]="introId">{{ intro() }}</p>
       <rm-error-summary heading="The alias group was not saved" [items]="summaryItems()" />
-      <rm-text-field
+      <rm-combobox-field
         #nameField
         label="Main skill name"
-        hint="The name the skills list and planning show for the group."
-        autocomplete="off"
+        hint="Pick a pool skill or type a new name. The skills list and planning show this name."
+        noMatchText="No pool skill matches. Your name is kept."
         [spellcheck]="false"
-        [listId]="datalistId"
+        [suggestions]="poolSkillNames()"
         [fieldId]="nameFieldId"
         [errors]="nameErrors()"
         [value]="canonicalName()"
@@ -41,13 +41,13 @@
           <fieldset class="row">
             <legend class="row-legend">{{ row.legend }}</legend>
             <div class="row-fields">
-              <rm-text-field
+              <rm-combobox-field
                 #aliasField
                 class="field-name"
                 label="Skill name"
-                autocomplete="off"
+                noMatchText="No pool skill matches. The name is kept."
                 [spellcheck]="false"
-                [listId]="datalistId"
+                [suggestions]="poolSkillNames()"
                 [fieldId]="row.fieldId"
                 [errors]="row.errors"
                 [value]="row.value"
@@ -78,12 +78,6 @@
           Add alias
         </button>
       </fieldset>
-
-      <datalist [id]="datalistId">
-        @for (name of poolSkillNames(); track $index) {
-          <option [value]="name"></option>
-        }
-      </datalist>
     </form>
   }
 

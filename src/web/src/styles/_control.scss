@@ -13,7 +13,10 @@
   font: inherit;
   font-size: var(--font-size-input);
 
-  &[aria-invalid='true'] {
+  // `:focus` listed too so the danger border outranks the global text-field focus rule by
+  // specificity, not by stylesheet order.
+  &[aria-invalid='true'],
+  &[aria-invalid='true']:focus {
     border: var(--size-border-invalid) solid var(--color-danger);
   }
 }

@@ -48,3 +48,5 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0041 | [A lean agent team that loads skills on demand](0041-lean-agent-team-and-on-demand-skills.md) (supersedes 0007, 0009, 0022 and 0025 in part) | Accepted |
 | 0042 | [Gap and risk findings are computed on read; the Gap & Risk Reviewer is a facade](0042-gap-risk-findings-on-read-and-reviewer-facade.md) (extends 0014, 0039) | Accepted |
 | 0043 | [A linear plan version history, where restore saves a frozen copy and no replan workflow exists](0043-linear-plan-version-history-with-restore-as-a-frozen-copy.md) (supersedes 0014 in part, extends 0039, 0042) | Accepted |
+| 0044 | [What-If changes: parsed by a facade, resolved, checked and applied in C# from a stateless change set](0044-what-if-changes-parsed-by-a-facade-checked-and-applied-in-csharp.md) (extends 0023, 0043) | Accepted |
+| 0045 | [Themed dropdowns are built on Angular Aria and the CDK overlay](0045-themed-dropdowns-on-angular-aria-and-cdk-overlay.md) | Accepted |

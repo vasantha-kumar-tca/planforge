@@ -30,10 +30,12 @@ import { PinMemberDialogComponent } from '../../components/pin-member-dialog/pin
 import { PlanChartsComponent } from '../../components/plan-charts/plan-charts.component';
 import { PlanFilterBarComponent } from '../../components/plan-filter-bar/plan-filter-bar.component';
 import { PlanTreeComponent } from '../../components/plan-tree/plan-tree.component';
+import { PlanTreeToolbarComponent } from '../../components/plan-tree-toolbar/plan-tree-toolbar.component';
 import { PlanNodeDialogComponent } from '../../components/plan-node-dialog/plan-node-dialog.component';
 import { PlanningRunPanelComponent } from '../../components/planning-run-panel/planning-run-panel.component';
 import { PeopleTableComponent } from '../../components/people-table/people-table.component';
 import { PlanVersionComparisonComponent } from '../../components/plan-version-comparison/plan-version-comparison.component';
+import { WhatIfDialogComponent } from '../../components/what-if-dialog/what-if-dialog.component';
 import { PlanVersionsDialogComponent } from '../../components/plan-versions-dialog/plan-versions-dialog.component';
 import { ReadOnlyVersionBannerComponent } from '../../components/read-only-version-banner/read-only-version-banner.component';
 import { PlanSummaryComponent } from '../../components/plan-summary/plan-summary.component';
@@ -45,6 +47,7 @@ import {
   PLAN_MISSING_MESSAGE,
 } from '../../data-access/plan-messages';
 import { PlanVersionsStore } from '../../data-access/plan-versions.store';
+import { WhatIfStore } from '../../data-access/what-if.store';
 import { PlanChartViewsStore } from '../../data-access/plan-chart-views.store';
 import { PlanSelectionStore } from '../../data-access/plan-selection.store';
 import { filterQueryOf, writeFilterToUrl } from '../../data-access/plan-filter-query';
@@ -64,6 +67,7 @@ import { PlanPinFlow } from './plan-pin-flow';
 import { PlanRisksFlow } from './plan-risks-flow';
 import { PlanSuggestionsFlow } from './plan-suggestions-flow';
 import { PlanVersionsFlow } from './plan-versions-flow';
+import { WhatIfFlow } from './what-if-flow';
 
 const SKELETON_ROWS = 6;
 
@@ -91,8 +95,10 @@ const SKELETON_ROWS = 6;
     PlanNodeDialogComponent,
     PlanSummaryComponent,
     PlanTreeComponent,
+    PlanTreeToolbarComponent,
     PlanVersionComparisonComponent,
     PlanVersionsDialogComponent,
+    WhatIfDialogComponent,
     PlanningRunPanelComponent,
     ReadOnlyVersionBannerComponent,
     RiskFindingsListComponent,
@@ -111,6 +117,7 @@ const SKELETON_ROWS = 6;
     PlanRisksFlow,
     PlanSuggestionsFlow,
     PlanVersionsFlow,
+    WhatIfFlow,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -127,6 +134,8 @@ export class PlanTabPageComponent implements ProjectTabPage {
   protected readonly chartViews = inject(PlanChartViewsStore);
   protected readonly versions = inject(PlanVersionsStore);
   protected readonly versionFlow = inject(PlanVersionsFlow);
+  protected readonly whatIf = inject(WhatIfStore);
+  protected readonly whatIfFlow = inject(WhatIfFlow);
   protected readonly suggestionsFlow = inject(PlanSuggestionsFlow);
   protected readonly pinFlow = inject(PlanPinFlow);
   protected readonly nodeFlow = inject(PlanNodeDialogFlow);
@@ -225,18 +234,12 @@ export class PlanTabPageComponent implements ProjectTabPage {
     });
     this.nodeFlow.watchAddress();
     this.versionFlow.watchAddress(this.view, this.projectId);
-    // Once per version, like the commentary: the findings are already on screen, this asks for their explanations.
+    // Once per version: the findings are already on screen, this asks for their explanations and the
+    // commentary; each store ignores a version it has already asked for.
     effect(() => {
       if (this.showsCommentary() && this.plan.plan() !== null) {
         untracked(() => {
           void this.risks.requestForVersionOnScreen(this.projectId());
-        });
-      }
-    });
-    // Once per version: the store ignores a version it has already asked for.
-    effect(() => {
-      if (this.showsCommentary() && this.plan.plan() !== null) {
-        untracked(() => {
           void this.commentary.requestForVersionOnScreen(this.projectId());
         });
       }

@@ -39,3 +39,14 @@ if (typeof Element.prototype.checkVisibility !== 'function') {
     );
   };
 }
+
+// jsdom does not implement the Popover API. The CDK overlay opens a themed option list with
+// `showPopover()` (top layer in real browsers); this stand-in only tracks the open state.
+if (typeof HTMLElement.prototype.showPopover !== 'function') {
+  HTMLElement.prototype.showPopover = function showPopover(this: HTMLElement): void {
+    this.setAttribute('data-popover-open', '');
+  };
+  HTMLElement.prototype.hidePopover = function hidePopover(this: HTMLElement): void {
+    this.removeAttribute('data-popover-open');
+  };
+}

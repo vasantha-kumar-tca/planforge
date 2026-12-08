@@ -174,6 +174,7 @@ export function planVersion(overrides: Partial<PlanVersion> = {}): PlanVersion {
     ...planHierarchy(),
     commentary: notRequestedCommentary(),
     risks: noRisks(),
+    placeholders: [],
     ...overrides,
   };
 }

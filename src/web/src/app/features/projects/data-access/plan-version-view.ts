@@ -1,5 +1,6 @@
 import { FORMER_MEMBER_NAME } from '../../../shared/format/former-member-name';
 import { type TaskAssignment } from '../models/plan.model';
+import { summaryPhrase } from './what-if-view';
 import {
   type RiskChange,
   type RiskChangeKind,
@@ -23,23 +24,28 @@ export function versionLabel(number: number): string {
   return `Version ${String(number)}`;
 }
 
+function estimateEditText(version: PlanVersionSummary): string {
+  const change = version.estimateChange;
+  return change === null
+    ? 'Estimate edit'
+    : `Estimate edit: ${change.taskId} ${String(change.fromHours)} → ${String(change.toHours)} h`;
+}
+
 /** "Made by" of one row: the origin in words, with the detail that makes the version. */
 export function madeByText(version: PlanVersionSummary): string {
   switch (version.origin) {
     case 'PlanningRun':
       return 'Planning run';
-    case 'EstimateEdit': {
-      const change = version.estimateChange;
-      return change === null
-        ? 'Estimate edit'
-        : `Estimate edit: ${change.taskId} ${String(change.fromHours)} → ${String(change.toHours)} h`;
-    }
+    case 'EstimateEdit':
+      return estimateEditText(version);
     case 'PinChange':
       return `Pin change: ${version.pinChangeCount === 1 ? '1 task' : `${String(version.pinChangeCount)} tasks`}`;
     case 'AppliedSuggestion':
       return version.appliedSuggestionId === null
         ? 'Applied suggestion'
         : `Applied suggestion ${version.appliedSuggestionId}`;
+    case 'WhatIf':
+      return whatIfMadeByText(version);
     case 'Restore':
       return `Restored from version ${String(version.restoredFromVersionNumber ?? '')}`.trim();
   }
@@ -86,4 +92,11 @@ function riskSubjectOf(change: RiskChange): string {
     return change.memberName ?? FORMER_MEMBER_NAME;
   }
   return change.skillName ?? '';
+}
+
+/** "Rebalance: Leave: Rahul Sharma, 80 h; Add placeholder: Senior Angular developer". */
+function whatIfMadeByText(version: PlanVersionSummary): string {
+  return version.whatIfChanges.length === 0
+    ? 'Rebalance'
+    : `Rebalance: ${version.whatIfChanges.map((change) => summaryPhrase(change)).join('; ')}`;
 }

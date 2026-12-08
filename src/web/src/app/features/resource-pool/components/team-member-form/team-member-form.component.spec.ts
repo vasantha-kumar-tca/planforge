@@ -1,6 +1,12 @@
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import {
+  comboboxOf,
+  openOptionList,
+  optionLabels,
+  selectOption,
+} from '../../../../shared/ui/testing/option-list.testing';
 import { type FieldErrors } from '../../data-access/models/field-errors.model';
 import {
   type TeamMember,
@@ -77,12 +83,17 @@ describe('TeamMemberFormComponent', () => {
     return requireElement(root(), `input[id$="-skill-${String(row)}-name"]`, HTMLInputElement);
   }
 
-  function rowProficiency(row: number): HTMLSelectElement {
-    return requireElement(
+  function rowProficiency(row: number): HTMLElement {
+    const control = requireElement(
       root(),
-      `select[id$="-skill-${String(row)}-proficiency"]`,
-      HTMLSelectElement,
+      `[id$="-skill-${String(row)}-proficiency"][role="combobox"]`,
+      HTMLElement,
     );
+    return control.closest<HTMLElement>('rm-select-field') ?? control;
+  }
+
+  function shownProficiency(row: number): string {
+    return comboboxOf(rowProficiency(row)).textContent.trim();
   }
 
   function button(label: string): HTMLButtonElement {
@@ -113,10 +124,8 @@ describe('TeamMemberFormComponent', () => {
     await fixture.whenStable();
   }
 
-  async function choose(select: HTMLSelectElement, value: string): Promise<void> {
-    select.value = value;
-    select.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
+  async function choose(field: HTMLElement, option: string): Promise<void> {
+    await selectOption(field, option === '' ? 'Select' : option);
   }
 
   async function update(change: (host: Host) => void): Promise<void> {
@@ -172,8 +181,7 @@ describe('TeamMemberFormComponent', () => {
 
     it('starts with one empty skill row with "Select" chosen', () => {
       expect(rowNameInput(1).value).toBe('');
-      expect(rowProficiency(1).value).toBe('');
-      expect(rowProficiency(1).selectedOptions[0].textContent.trim()).toBe('Select');
+      expect(shownProficiency(1)).toBe('Select');
     });
 
     it('labels every field', () => {
@@ -273,9 +281,8 @@ describe('TeamMemberFormComponent', () => {
         current.rules.set({ ...defaultRules, minimumProficiency: 1, maximumProficiency: 3 });
       });
 
-      const options = Array.from(rowProficiency(1).options).map((option) =>
-        option.textContent.trim(),
-      );
+      await openOptionList(rowProficiency(1));
+      const options = optionLabels(rowProficiency(1));
 
       expect(options).toEqual(['Select', '1', '2', '3']);
       expect(root().querySelector('.group .hint')?.textContent.trim()).toBe(
@@ -300,7 +307,7 @@ describe('TeamMemberFormComponent', () => {
       expect(nameInput().value).toBe('Mei Lin');
       expect(hoursInput().value).toBe('37.5');
       expect([rowNameInput(1).value, rowNameInput(2).value]).toEqual(['Python', 'Docker']);
-      expect([rowProficiency(1).value, rowProficiency(2).value]).toEqual(['5', '3']);
+      expect([shownProficiency(1), shownProficiency(2)]).toEqual(['5', '3']);
     });
 
     it('pre-fills 40 for the API value 40.00', async () => {

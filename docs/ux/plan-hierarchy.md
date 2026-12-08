@@ -93,7 +93,7 @@ Wide, 1440 px, panel open on a story:
 |         | Plan  4 epics · 12 stories · 48 tasks · ⚠ 3 unassigned · ⚠ 2 skill gaps · 820 h estimated |
 |         |                                                          [Breakdown | Charts]           |
 |         | [Search ________] [Assignee: All people v] [Layer: All layers v] [Status: Any status v]    |
-|         |   Clear filters                                             Expand all   Collapse all    |
+|         |   Clear filters                                                                          |
 |         |-----------------------------------------------------------------------------------------|
 |         | .content [data-scroll-root]                                   | Story details        [x] |
 |         | Name                     Layer   People        Tasks Hours Status       |               |
@@ -118,9 +118,9 @@ Wide, 1440 px, panel open on a story:
 
 1. Project frame (header, route tabs): unchanged (redesign.md §6.2).
 2. **Summary row** (fixed, outside the scroll root, L2). Line 1: h2 "Plan", the summary line, and
-   at the end the **view switch** "Breakdown | Charts". Line 2: the **filter bar** and, in the
-   Breakdown view, "Expand all" and "Collapse all". The filters sit here, not in the scroll root,
-   so they never scroll away.
+   at the end the **view switch** "Breakdown | Charts". Line 2: the **filter bar**. The filters
+   sit here, not in the scroll root, so they never scroll away. "Expand all" and "Collapse all"
+   are **not** here: they sit in the tree toolbar above the tree (§T1, 2026-12-08).
 3. Error slot (fixed): inline alert per §4.
 4. **Scroll root** (`.content[data-scroll-root]`, the one scroll area): the tree grid, with its
    sticky header row, then the **People table** below it, as built (h3 "People": Person, Hours
@@ -184,8 +184,8 @@ Wide, 1440 px, panel open on a story:
 - The expansion set is kept in the page's state for the session (per project), keyed by epic and
   story ID, and survives a new plan version after a save. Rows that no longer exist are dropped.
 - "Expand all" expands every epic and story; "Collapse all" collapses every epic (stories keep
-  their own state for when the epic opens again). Both are quiet text buttons; below 1200 px they
-  move into the "More view actions" menu.
+  their own state for when the epic opens again). Both are quiet text buttons in the tree toolbar
+  (§T1) at every width; there is no "More view actions" menu any more.
 
 **Components**
 
@@ -194,7 +194,7 @@ Wide, 1440 px, panel open on a story:
 | `plan-tab-page` | page (smart) | `PlanStore` (plan version, filters, chart series, loading and saving state), `PlanningRunStore`; query params | navigation, `replaceUrl` for filters |
 | `plan-summary` | presentational, `features/projects/components/` (changed) | totals (`totals.*`), filtered count (`filter.matchedTaskCount`), `reloading` | none |
 | `plan-view-switch` → shared `segmented-control` | presentational, `shared/ui/` (new pattern, §10) | options, current (`view`) | `changed` (view) |
-| `plan-filter-bar` | presentational, `features/projects/components/` (new) | options (`filterOptions.people`, `filterOptions.layers`), applied values (`filter.*`), `busy`, `compact` (below 1200 px) | `filtersChanged` (partial filter), `cleared`, `expandAll`, `collapseAll`. The compact "Filters ({n})" dialog (shared `Dialog`) is part of this component; there is no separate `plan-filters-dialog` component |
+| `plan-filter-bar` | presentational, `features/projects/components/` (new) | options (`filterOptions.people`, `filterOptions.layers`), applied values (`filter.*`), `busy`, `compact` (below 1200 px) | `filtersChanged` (partial filter), `cleared` (`expandAll` and `collapseAll` moved to `plan-tree-toolbar`, §T1). The compact "Filters ({n})" dialog (shared `Dialog`) is part of this component; there is no separate `plan-filters-dialog` component |
 | `plan-tree-grid` | presentational, `features/projects/components/` (new; replaces `task-table` only) | rows (view model flattened from `epics[].stories[]`, looking each story's `taskIds` up in `tasks[]`, with level, id, title, roll-ups, `isContext`), expanded IDs, selected ID, editing task ID, `saving`, field error, `policy.maxTaskHours`, panel ID, `reloading` | `toggled` (epic or story ID), `detailsRequested` (node ID and type), `editStarted` (task ID), `editCancelled`, `estimateSaved` (`EstimateChangeRequest`) |
 | `people-table` | presentational, `features/projects/components/` (existing, kept as built) | members (`members[]`: `memberName`, `assignedHours`, `availableHours`, `utilisationPercent`), `reloading` | none |
 | `epic-details` | presentational (new) | epic (`epicId`, `title`, `description`, `rollup`, `people[]`, story count `stories.length`) | none |
@@ -232,7 +232,7 @@ above). The No match state replaces the tree body only; the People table stays.
 | Type in Search | After 300 ms without typing, the filtered plan loads | `filtersChanged` → `PlanStore.applyFilters()` |
 | Change Assignee, Layer or Status | The filtered plan loads at once | same |
 | Clear filters | All filters reset; the whole plan loads; previous expansion returns | `cleared` → `PlanStore.clearFilters()` |
-| Expand all, Collapse all | All epics and stories expand, or all epics collapse | `expandAll`, `collapseAll` → page |
+| Expand all, Collapse all (tree toolbar, §T1) | All epics and stories expand, or all epics collapse | `expandAll`, `collapseAll` from `plan-tree-toolbar` → page → `PlanTreeStore` |
 | View switch (Breakdown or Charts) | The details panel closes; the other view shows with the same filters. The switch pushes a history entry (`?view=charts`); filter changes use `replaceUrl` | `changed` → router `?view=charts` |
 | Story or epic link in a details panel | That row is selected and its panel shows; its ancestors expand | `storyRequested`, `epicRequested` → page `select` |
 | More › Open details (epic, story, task) | Same as Enter | menu item |
@@ -241,7 +241,8 @@ above). The No match state replaces the tree body only; the People table stays.
 **Keyboard and focus** (WAI-ARIA APG treegrid, row-first navigation)
 
 - Tab order: route tabs → view switch → Search → Assignee → Layer → Status → Clear filters (when
-  shown) → Expand all → Collapse all (or "More view actions") → **tree grid (one tab stop)** →
+  shown) → (Gaps and risks, Suggestions) → Expand all → Collapse all (tree toolbar, §T1) →
+  **tree grid (one tab stop)** →
   People table (static, no tab stop) → details panel (when a column) → Start new run.
 - The grid uses a roving `tabindex`: exactly one row or cell has `tabindex="0"`. Tab enters the
   grid on the last focused row (the first row by default) and the next Tab leaves the grid.
@@ -282,8 +283,8 @@ and the two-line row breakpoint change)
 - **1200–1439 px**: Layer and Tasks hidden (both in the panel); panel a column; filter bar
   inline.
 - **1024–1199 px**: panel a right sheet; filter bar compact: Search, "Filters ({n})" (opens the
-  filters dialog with Assignee, Layer, Status), "Clear filters" when any is on, and "More view
-  actions" (⋯: Expand all, Collapse all).
+  filters dialog with Assignee, Layer, Status) and "Clear filters" when any is on. (No "More view
+  actions" menu since §T1.)
 - **600–1023 px**: as 1024–1199 with the rail sidebar. People column 11 rem.
 - **< 600 px (390 px)**: see the wireframe below. Rows become two-line list rows
   (`--size-row-height-two-line`, 68 px): line 1 is the chevron (24 px visible, 32 px target), id
@@ -293,7 +294,7 @@ and the two-line row breakpoint change)
   tasks, unassigned, skill gaps, hours; the epic and story counts are dropped at this width. The
   view switch sits in the summary row on its own line. The filter bar is below it: **Search stays
   in the filter bar at all widths** (the dialog holds Assignee, Layer and Status only), then
-  "Filters ({n})" and ⋯.
+  "Filters ({n})" (and no ⋯ since §T1).
 
 ```
 390 px
@@ -333,7 +334,7 @@ and the two-line row breakpoint change)
   "Assignee" (first option "All people"), "Layer" ("All layers"), "Status" ("Any status",
   "Unassigned", "Skill gap"), "Clear filters", "Filters" / "Filters ({n})" (n = number of filters
   on, counted by the UI from its own controls), dialog title "Filters", dialog button "Done".
-- "Expand all", "Collapse all", "More view actions".
+- "Expand all", "Collapse all" (names and heading: §T1; "More view actions" is gone).
 - Story People cell: "Owner · {name}", "No owner" (a story with no assigned task); deleted
   member: "Former member".
 - Unassigned and skill gaps are separate counts; each task is exactly one of Assigned,
@@ -705,7 +706,7 @@ Wide, 1440 px, Breakdown, commentary ready:
 
 ```
 | Plan  4 epics · 12 stories · 48 tasks · ⚠ 3 unassigned · ⚠ 2 skill gaps · 820 h   [Breakdown|Charts] |
-| [Search ____] [Assignee v] [Layer v] [Status v]                         Expand all   Collapse all     |
+| [Search ____] [Assignee v] [Layer v] [Status v]                                                      |
 |------------------------------------------------------------------------------------------------------|
 | .content [data-scroll-root]                                                                          |
 | v Suggestions (2)                                                                                    |
@@ -998,9 +999,9 @@ Order in the definition list (after the Story and Epic links and the built facts
 
 ### 5b.9 Keyboard, focus and announcements
 
-- **Tab order** (Breakdown): route tabs → view switch → filters → Expand all / Collapse all →
+- **Tab order** (Breakdown): route tabs → view switch → filters →
   **Suggestions disclosure → each Apply in list order → Try again (when shown) → Rejected
-  disclosure** → tree grid (one tab stop) → People table (no stop) → details panel (when a column;
+  disclosure** → Expand all / Collapse all (tree toolbar, §T1) → tree grid (one tab stop) → People table (no stop) → details panel (when a column;
   footer: Edit estimate, Pin / Change pin, Unpin) → Start new run. Charts: the same region stops come
   before the first "Table view" toggle. Text in suggestion rows is not focusable (task IDs are
   plain text, so five suggestions cost five tab stops, not twenty).
@@ -1819,3 +1820,104 @@ A one-line banner sits above the Gaps and risks region: the `history` icon, text
 1. Restore copies the frozen team (ADR 0043); a removed person shows as "Former member". Confirm.
 2. The read-only view sends no model request, so an old version without stored explanations
    shows none. Confirm.
+
+## Tree toolbar: where Expand all and Collapse all live
+
+Status: 2026-12-08, a layout fix from a user report. It supersedes the placement in §5.1, §5b.2
+and §5b.9 (those lines now point here). No new tokens, no contract change.
+
+### T1 Problem and decision
+
+Expand all and Collapse all sat at the right end of the filter bar, directly above the "Gaps and
+risks" region, so users read them as controls for that region. They act only on the plan tree.
+The filters stay in the fixed bar, because they apply to the tree and the findings alike.
+
+Decision: a **tree toolbar** directly above the tree grid, inside the scroll root, in the
+Breakdown view only. It has a visible heading that names the tree, and the two buttons.
+
+```
+1440 px, Breakdown, populated
+| [Search ____] [Assignee v] [Layer v] [Status v]   Clear filters                   |  fixed
+|-----------------------------------------------------------------------------------|
+| v Gaps and risks (5)                                                              |  scroll root
+|   ...findings...                                                                  |
+| v Suggestions (2)                                                                 |
+|   ...                                                                             |
+|-----------------------------------------------------------------------------------|
+| Plan breakdown                                     [Expand all] [Collapse all]    |  toolbar
+| Name                 Layer  Assigned to  Tasks  Hours  Status                     |  sticky header
+| v E1 Candidate intake ...                                                         |
+
+390 px (the buttons wrap under the heading only when they do not fit)
+| Plan breakdown                     |
+| [Expand all] [Collapse all]        |   (usually one line: heading left, buttons right)
+| v E1 Candidate intake       260 h  |
+```
+
+- **Heading**: h3 "Plan breakdown", the same words as the grid's `aria-label`, so the buttons
+  read as part of that table. It is the sibling of the h3s "Gaps and risks" and "People".
+- **Buttons**: quiet `rmButton`, visible text "Expand all" and "Collapse all". The accessible
+  names add the scope and contain the visible text (WCAG 2.5.3):
+  - "Expand all" → `aria-label="Expand all epics and stories"`
+  - "Collapse all" → `aria-label="Collapse all epics"` (stories keep their own state, §5.1)
+- **Container**: `<div class="toolbar" role="group" aria-labelledby="{heading id}">` so a screen
+  reader says "Plan breakdown, group" before the buttons. The h3 is inside it.
+- **Layout**: `display: flex; flex-wrap: wrap; justify-content: space-between; align-items:
+  center; gap: var(--space-2)`; padding `--space-2` top and bottom, aligned with the tree's left
+  edge. No border: whitespace groups it, like the findings regions. The toolbar scrolls with the
+  content (the filters are the only fixed controls); the tree's sticky header still sticks at
+  `top: 0`.
+- **No "More view actions" menu**: it is removed at every width. The filter bar below 1200 px is
+  Search, "Filters ({n})", "Clear filters".
+
+### T2 States
+
+| State | Toolbar |
+|---|---|
+| Loading, run, failed, no plan | Not rendered (the tree is not) |
+| Empty plan (`hasNoTasks`) | Not rendered |
+| Filters match nothing | Not rendered: no tree, so no dead buttons. The empty state keeps "Clear filters" |
+| Charts view | Not rendered. Expansion does not apply to charts |
+| Read-only older version | Rendered; expanding is a view setting, not a write |
+| Updating (`aria-busy`) | Rendered and enabled; the expansion state is local |
+| Populated | Rendered above the tree |
+
+The toolbar renders with the tree, so it exists exactly when the tree does.
+
+### T3 Keyboard and focus
+
+- Tab order: ... filters → Clear filters → Gaps and risks stops → Suggestions stops → **Expand all
+  → Collapse all** → tree grid (one stop) → People table.
+- Enter and Space activate. Focus stays on the pressed button. No announcement: the
+  `aria-expanded` changes on the rows are read when the user enters the grid, as before.
+- The buttons do not move focus into the grid or change the row focused in it.
+- Targets are at least 24 px high; the focus ring is visible.
+
+### T4 Component changes (for the developer)
+
+| Where | Change |
+|---|---|
+| `components/plan-tree-toolbar/` (new, presentational, OnPush) | No inputs. Outputs `expandAll`, `collapseAll`. Renders the group, h3 "Plan breakdown" and the two buttons. Unique heading id via `nextUniqueId` |
+| `pages/plan-tab-page/plan-tab-page.component.html` | In the `@else` branch that renders `rm-plan-tree` (~line 252), render `<rm-plan-tree-toolbar (expandAll)="tree.expandAll()" (collapseAll)="tree.collapseAll()" />` immediately before `rm-plan-tree`. Remove `[offersTreeActions]`, `(expandAll)`, `(collapseAll)` from `rm-plan-filter-bar` (~lines 65, 68, 69). Import the new component |
+| `plan-filter-bar.component.ts` and `.html` | Remove the `offersTreeActions` input, the `expandAll` and `collapseAll` outputs, `VIEW_ACTIONS`, `viewActions`, `pickViewAction`, the `OverflowMenu` import, and the two tree-action blocks (html lines 56-67). Update the class comment (no expand and collapse). Keep "Clear filters" in `.actions` |
+| `plan-filter-bar.component.scss` | Check `.actions` still right-aligns Clear filters; drop rules only the removed buttons used |
+| `plan-filter-bar.component.spec.ts` | Delete the tests at ~135 ("offers Expand all and Collapse all as buttons"), ~212 and ~222 (`offersTreeActions`, "More view actions"); remove the `expandAll` and `collapseAll` subscriptions (~36-37). Add: the bar renders no "Expand all", "Collapse all" or "More view actions" at wide and compact widths |
+| `plan-tree-toolbar.component.spec.ts` (new) | Renders h3 "Plan breakdown" and a group labelled by it; accessible names are "Expand all epics and stories" and "Collapse all epics" while the visible text is "Expand all" and "Collapse all"; each click emits its output once |
+| `plan-tab-page.component.spec.ts` | Add: the toolbar renders directly before the tree in Breakdown; not in Charts, empty plan, no-match or loading; clicking calls `tree.expandAll()` and `tree.collapseAll()` (rows expand or collapse); the filter bar has no such buttons. Update the check at ~759 to use the toolbar's accessible names |
+| Layout audit | Re-run at 1440, 1024 and 390 px: no overlap, no horizontal scroll, targets at least 24 px |
+
+### T5 Checklist
+
+- [ ] The filter bar has no Expand all, Collapse all or "More view actions" at any width.
+- [ ] The tree toolbar is the element directly before the tree grid, with h3 "Plan breakdown".
+- [ ] Buttons show "Expand all" and "Collapse all"; accessible names are "Expand all epics and stories" and "Collapse all epics" and contain the visible text.
+- [ ] The toolbar renders only with the tree: not in Charts, loading, empty plan or no-match.
+- [ ] Expand all expands every epic and story; Collapse all collapses every epic; focus stays on the button.
+- [ ] Tab order: Suggestions stops → Expand all → Collapse all → tree grid.
+- [ ] At 390 px the toolbar fits or wraps with no horizontal scroll; targets are at least 24 px.
+- [ ] No new tokens; spacing uses `--space-*` only.
+
+### Change log (toolbar)
+
+- 2026-12-08 Expand all and Collapse all moved from the filter bar to a tree toolbar above the
+  tree (user report: they looked like controls for Gaps and risks).

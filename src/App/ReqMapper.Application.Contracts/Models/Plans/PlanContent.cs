@@ -29,6 +29,12 @@ public sealed record PlanContent(
     public IReadOnlyList<TaskPin> Pins { get; init; } = [];
 
     /// <summary>
+    /// The placeholder people a What-If change added to this version (and its descendants). An init property so that
+    /// content stored before What-If existed reads as no placeholders.
+    /// </summary>
+    public IReadOnlyList<PlanPlaceholder> Placeholders { get; init; } = [];
+
+    /// <summary>
     /// The risk thresholds this version was analysed with, frozen like the allocation policy. An init property so that
     /// content stored before the risk review reads as <see langword="null"/>, which falls back to the configured policy.
     /// </summary>

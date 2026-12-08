@@ -261,6 +261,66 @@ public sealed class PlanVersionRepositoryTests(PostgresDatabaseFixture database)
     }
 
     [Fact]
+    public async Task A_version_made_by_what_if_keeps_its_changes_and_the_placeholders()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion first = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        Guid rahul = Guid.NewGuid();
+        Guid placeholder = Guid.NewGuid();
+        WhatIfChange[] changes =
+        [
+            WhatIfChange.Leave(rahul, 80m, 2m),
+            WhatIfChange.AddPlaceholder(placeholder, "Senior Angular developer", 40m),
+            WhatIfChange.Pin("T1", placeholder),
+        ];
+        PlanVersion second = first.CreateNextWithWhatIf(changes, PlanningData.Now.AddHours(1));
+        await AddAsync(first, Content(), ct);
+        await AddAsync(second, Content() with { Placeholders = [new PlanPlaceholder(new MemberId(placeholder), "Senior Angular developer")] }, ct);
+
+        StoredPlanVersion loaded = await FindAsync(project.Id, second.Id, ct);
+
+        loaded.Version.WhatIfChanges.ShouldBe(changes);
+        loaded.Version.Origin.ShouldBe(PlanVersionOrigin.WhatIf);
+        loaded.Content.Placeholders.ShouldHaveSingleItem().ShouldBe(new PlanPlaceholder(new MemberId(placeholder), "Senior Angular developer"));
+        (await FindAsync(project.Id, first.Id, ct)).Version.WhatIfChanges.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task The_history_list_carries_the_what_if_changes()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion first = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        WhatIfChange[] changes = [WhatIfChange.RemoveMember(Guid.NewGuid())];
+        await AddAsync(first, Content(), ct);
+        await AddAsync(first.CreateNextWithWhatIf(changes, PlanningData.Now.AddHours(1)), Content(), ct);
+
+        await using ReqMapperDbContext context = database.CreateContext(_owner);
+        IReadOnlyList<PlanVersionHistoryEntry> versions = await new PlanVersionRepository(context).ListAsync(project.Id, ct);
+
+        versions[0].Origin.ShouldBe(PlanVersionOrigin.WhatIf);
+        versions[0].WhatIfChanges.ShouldBe(changes);
+        versions[1].WhatIfChanges.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_plan_stored_before_what_if_existed_reads_back_with_no_placeholders()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        (Project project, PlanningRun run) = await SaveProjectWithRunAsync(ct);
+        PlanVersion version = PlanVersion.CreateFirst(_owner, project.Id, run.Id, 1, PlanningData.Now);
+        await AddAsync(version, Content(), ct);
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            Guid id = version.Id.Value;
+            await context.Database.ExecuteSqlAsync($"UPDATE \"PlanVersions\" SET \"Content\" = \"Content\" - {"placeholders"} WHERE \"Id\" = {id}", ct);
+        }
+
+        (await FindAsync(project.Id, version.Id, ct)).Content.Placeholders.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task A_version_has_no_commentary_until_one_is_stored()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

@@ -23,7 +23,8 @@ public sealed class PlanVersion
         EstimateChange? estimateChange,
         IReadOnlyList<PinChange>? pinChanges,
         string? appliedSuggestionId,
-        RestoredFrom? restoredFrom = null)
+        RestoredFrom? restoredFrom = null,
+        IReadOnlyList<WhatIfChange>? whatIfChanges = null)
     {
         Id = id;
         OwnerId = ownerId;
@@ -36,6 +37,7 @@ public sealed class PlanVersion
         PinChanges = pinChanges;
         AppliedSuggestionId = appliedSuggestionId;
         RestoredFrom = restoredFrom;
+        WhatIfChanges = whatIfChanges ?? [];
     }
 
     // EF Core cannot bind the constructor's value objects to columns, so it needs this constructor and then
@@ -77,9 +79,13 @@ public sealed class PlanVersion
     /// <summary>The earlier version this one is a copy of, when a restore made it; <see langword="null"/> otherwise.</summary>
     public RestoredFrom? RestoredFrom { get; }
 
+    /// <summary>The staffing changes a What-If message made this version from; empty for every other kind of version.</summary>
+    public IReadOnlyList<WhatIfChange> WhatIfChanges { get; } = [];
+
     /// <summary>What made this version. Worked out from the history fields, so it is never stored.</summary>
     public PlanVersionOrigin Origin =>
-        PlanVersionOriginRule.Of(RestoredFrom, AppliedSuggestionId, PinChanges is not null, EstimateChange is not null);
+        PlanVersionOriginRule.Of(
+            RestoredFrom, AppliedSuggestionId, PinChanges is not null, EstimateChange is not null, WhatIfChanges.Count > 0);
 
     /// <summary>The version the run proposed. <paramref name="number"/> is the project's next free number.</summary>
     public static PlanVersion CreateFirst(
@@ -115,6 +121,19 @@ public sealed class PlanVersion
         }
 
         return new PlanVersion(PlanVersionId.New(), OwnerId, ProjectId, RunId, Number + 1, now, Id, null, [.. changes], suggestionId);
+    }
+
+    /// <summary>The version that follows this one after the What-If <paramref name="changes"/> were applied. This version is not changed.</summary>
+    public PlanVersion CreateNextWithWhatIf(IReadOnlyList<WhatIfChange> changes, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        if (changes.Count == 0)
+        {
+            throw new ArgumentException("A version made by What-If needs at least one change.", nameof(changes));
+        }
+
+        return new PlanVersion(
+            PlanVersionId.New(), OwnerId, ProjectId, RunId, Number + 1, now, Id, null, null, null, null, [.. changes]);
     }
 
     /// <summary>

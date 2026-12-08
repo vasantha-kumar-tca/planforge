@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import { openOptionList, optionLabels } from '../../../../shared/ui/testing/option-list.testing';
 import { setScrollSize } from '../../../../shared/ui/testing/resize-observer.testing';
 import { ResourcePoolApiService } from '../../data-access/resource-pool-api.service';
 import { ResourcePoolStatusStore } from '../../data-access/resource-pool-status.store';
@@ -761,9 +762,9 @@ describe('SkillsPageComponent', () => {
       await open([], grouped);
       await click(labelled('Create alias group'));
 
-      const options = Array.from(root().querySelectorAll('dialog datalist option')).map(
-        (option) => (option as HTMLOptionElement).value,
-      );
+      const field = requireElement(root(), 'dialog rm-combobox-field', HTMLElement);
+      await openOptionList(field);
+      const options = optionLabels(field);
 
       expect(options).toEqual(['.NET', 'C#', 'ASP.NET Core']);
     });

@@ -29,7 +29,10 @@ export type IconName =
   | 'sun'
   | 'moon'
   | 'monitor'
-  | 'history';
+  | 'history'
+  | 'message-square'
+  | 'minus'
+  | 'plus';
 
 /**
  * Icons from Lucide (ISC), see THIRD-PARTY-NOTICES.md. Paths copied from Lucide commit

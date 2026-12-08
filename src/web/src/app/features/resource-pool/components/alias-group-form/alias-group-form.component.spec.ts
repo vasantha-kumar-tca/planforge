@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { openOptionList, optionLabels } from '../../../../shared/ui/testing/option-list.testing';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
 import { type FieldErrors } from '../../data-access/models/field-errors.model';
 import { type SkillAliasGroup, type SkillAliasGroupRequest } from '../../models/skill-alias.model';
@@ -165,7 +166,7 @@ describe('AliasGroupFormComponent', () => {
 
       expect(text(label)).toBe('Main skill name');
       expect(text(root().querySelector(`#${nameInput().id}-hint`))).toBe(
-        'The name the skills list and planning show for the group.',
+        'Pick a pool skill or type a new name. The skills list and planning show this name.',
       );
       expect(nameInput().getAttribute('aria-describedby')).toBe(`${nameInput().id}-hint`);
       expect(text(root().querySelector(`label[for="${aliasInput(1).id}"]`))).toBe('Skill name');
@@ -180,19 +181,31 @@ describe('AliasGroupFormComponent', () => {
       );
     });
 
-    it('turns off autocomplete and spell checking on the fields and points them at one datalist', async () => {
+    it('turns off spell checking on the fields and offers the pool skill names as suggestions', async () => {
       await update((current) => {
-        current.poolSkillNames.set(['.NET', 'C#', 'C#']);
+        current.poolSkillNames.set(['.NET', 'C#']);
       });
-
-      const list = requireElement(root(), 'datalist', HTMLDataListElement);
 
       for (const input of [nameInput(), aliasInput(1)]) {
         expect(input.getAttribute('autocomplete')).toBe('off');
         expect(input.getAttribute('spellcheck')).toBe('false');
-        expect(input.getAttribute('list')).toBe(list.id);
+        expect(input.getAttribute('role')).toBe('combobox');
       }
-      expect(Array.from(list.options).map((option) => option.value)).toEqual(['.NET', 'C#', 'C#']);
+      const field = requireElement(root(), 'rm-combobox-field', HTMLElement);
+      await openOptionList(field);
+      expect(optionLabels(field)).toEqual(['.NET', 'C#']);
+    });
+
+    it('keeps a name that matches no pool skill', async () => {
+      await update((current) => {
+        current.poolSkillNames.set(['.NET', 'C#']);
+      });
+
+      await type(nameInput(), 'Rust');
+
+      expect(text(root().querySelector('.empty'))).toBe(
+        'No pool skill matches. Your name is kept.',
+      );
     });
 
     it('offers Cancel and "Create group" in the footer', () => {
@@ -346,8 +359,8 @@ describe('AliasGroupFormComponent', () => {
         'aliases[0]': ['Enter a skill name.'],
       });
 
-      const nameField = nameInput().closest('rm-text-field');
-      const rowField = aliasInput(1).closest('rm-text-field');
+      const nameField = nameInput().closest('rm-combobox-field');
+      const rowField = aliasInput(1).closest('rm-combobox-field');
 
       expect(errorTexts(nameField)).toEqual(['Error: Enter a name.']);
       expect(errorTexts(rowField)).toEqual(['Error: Enter a skill name.']);
@@ -393,7 +406,7 @@ describe('AliasGroupFormComponent', () => {
     it('shows several messages for one key on separate lines in the API order', async () => {
       await failSave({ canonicalName: ['First.', 'Second.'] });
 
-      expect(errorTexts(nameInput().closest('rm-text-field'))).toEqual([
+      expect(errorTexts(nameInput().closest('rm-combobox-field'))).toEqual([
         'Error: First.',
         'Error: Second.',
       ]);

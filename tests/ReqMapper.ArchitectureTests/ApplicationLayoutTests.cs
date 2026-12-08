@@ -14,7 +14,7 @@ public sealed partial class ApplicationLayoutTests
 
     // The one list of feature folders. A new feature is added here deliberately, with its ADR or plan.
     private static readonly string[] _knownFeatures =
-        ["Documents", "Integrations", "Ownership", "Planning", "Plans", "Progress", "Projects", "ResourcePool", "SkillAliases"];
+        ["Documents", "Integrations", "Ownership", "Planning", "Plans", "Progress", "Projects", "ResourcePool", "SkillAliases", "WhatIf"];
 
     private static readonly string[] _applicationRootFiles = ["AssemblyReference.cs", "DependencyInjection.cs"];
     private static readonly string[] _contractsRootFiles = ["AssemblyReference.cs"];

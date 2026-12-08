@@ -25,6 +25,19 @@
               <rm-icon name="history" />
               Versions
             </button>
+            @if (!plan.isReadOnly()) {
+              <button
+                data-what-if-button
+                rmButton
+                type="button"
+                variant="quiet"
+                size="compact"
+                (click)="whatIfFlow.open(projectId())"
+              >
+                <rm-icon name="message-square" />
+                Rebalance
+              </button>
+            }
           </div>
         }
       } @else if (view() === 'run' && planning.run()?.status === 'Running') {
@@ -49,11 +62,8 @@
       [options]="plan.filterOptions()"
       [applied]="plan.filter()"
       [isFiltered]="plan.isFiltered()"
-      [offersTreeActions]="layout() === 'breakdown'"
       (filtersChanged)="applyFilters($event)"
       (cleared)="clearFilters()"
-      (expandAll)="tree.expandAll()"
-      (collapseAll)="tree.collapseAll()"
     />
   }
 
@@ -237,6 +247,10 @@
               (tableViewChanged)="chartViews.show($event.chart, $event.on)"
             />
           } @else {
+            <rm-plan-tree-toolbar
+              (expandAll)="tree.expandAll()"
+              (collapseAll)="tree.collapseAll()"
+            />
             <rm-plan-tree
               [rows]="tree.rows()"
               describedBy="plan-summary"
@@ -250,7 +264,7 @@
             />
           }
           @if (layout() === 'breakdown') {
-            <rm-people-table [members]="version.members" />
+            <rm-people-table [members]="version.members" [placeholders]="version.placeholders" />
           }
         }
       }
@@ -375,6 +389,21 @@
     (restoreRequested)="versionFlow.restore(projectId(), $event)"
     (retryRequested)="versionFlow.reloadList(projectId())"
     (closed)="versionFlow.closeList()"
+  />
+
+  <rm-what-if-dialog
+    [open]="whatIfFlow.isOpen()"
+    [entries]="whatIf.entries()"
+    [state]="whatIf.busy()"
+    [fieldError]="whatIf.fieldError()"
+    (sent)="whatIfFlow.send($event)"
+    (personChosen)="whatIfFlow.choose($event.changeIndex, $event.memberId)"
+    (applyRequested)="whatIfFlow.apply()"
+    (discardRequested)="whatIfFlow.discard()"
+    (retryRequested)="whatIfFlow.retry()"
+    (compareRequested)="whatIfFlow.compare(projectId(), $event)"
+    (reloadRequested)="whatIfFlow.reload(projectId())"
+    (closed)="whatIfFlow.close()"
   />
 
   <rm-plan-version-comparison

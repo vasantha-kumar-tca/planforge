@@ -25,6 +25,7 @@ internal static class EndpointRouteBuilderExtensions
         app.MapDocumentEndpoints();
         app.MapPlanningRunEndpoints();
         app.MapPlanVersionEndpoints();
+        app.MapWhatIfEndpoints();
         app.MapSkillAliasEndpoints();
         app.MapIntegrationsEndpoints();
 

@@ -1,5 +1,12 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import {
+  comboboxOf,
+  openOptionList,
+  optionLabels,
+  pressKey,
+  selectOption,
+} from '../../../../shared/ui/testing/option-list.testing';
 import { setViewport } from '../../../../shared/ui/testing/viewport.testing';
 import { MEMBER_ANNA, MEMBER_BEN } from '../../testing/plan-hierarchy.testing';
 import { type PlanFilterQuery } from '../../models/plan.model';
@@ -33,8 +40,6 @@ describe('PlanFilterBarComponent', () => {
     events = [];
     fixture.componentInstance.filtersChanged.subscribe((query) => changes.push(query));
     fixture.componentInstance.cleared.subscribe(() => events.push('cleared'));
-    fixture.componentInstance.expandAll.subscribe(() => events.push('expandAll'));
-    fixture.componentInstance.collapseAll.subscribe(() => events.push('collapseAll'));
     root = fixture.nativeElement as HTMLElement;
     document.body.append(root);
     await fixture.whenStable();
@@ -45,13 +50,28 @@ describe('PlanFilterBarComponent', () => {
     document.body.replaceChildren();
   });
 
-  function select(label: string): HTMLSelectElement {
-    return requireElement(root, `select[id$="-${label}"]`, HTMLSelectElement);
+  function field(label: string): HTMLElement {
+    const control = requireElement(root, `[id$="-${label}"][role="combobox"]`, HTMLElement);
+    const host = control.closest<HTMLElement>('rm-select-field');
+    if (host === null) {
+      throw new Error(`The ${label} control is not inside an rm-select-field.`);
+    }
+    return host;
   }
 
-  function pick(label: string, value: string): void {
-    select(label).value = value;
-    select(label).dispatchEvent(new Event('change'));
+  function shown(label: string): string {
+    return comboboxOf(field(label)).textContent.trim();
+  }
+
+  async function labelsOf(label: string): Promise<string[]> {
+    await openOptionList(field(label));
+    const labels = optionLabels(field(label));
+    await pressKey(field(label), 'Escape');
+    return labels;
+  }
+
+  async function pick(label: string, option: string): Promise<void> {
+    await selectOption(field(label), option);
   }
 
   function search(): HTMLInputElement {
@@ -69,28 +89,16 @@ describe('PlanFilterBarComponent', () => {
       await render('column');
 
       expect(root.textContent).toContain('Task, story or epic name or key');
-      expect(Array.from(select('assignee').options).map((option) => option.text)).toEqual([
-        'All people',
-        'Anna Berg',
-        'Ben Cole',
-      ]);
-      expect(Array.from(select('layer').options).map((option) => option.text)).toEqual([
-        'All layers',
-        'Backend',
-        'Frontend',
-      ]);
-      expect(Array.from(select('status').options).map((option) => option.text)).toEqual([
-        'Any status',
-        'Unassigned',
-        'Skill gap',
-      ]);
+      expect(await labelsOf('assignee')).toEqual(['All people', 'Anna Berg', 'Ben Cole']);
+      expect(await labelsOf('layer')).toEqual(['All layers', 'Backend', 'Frontend']);
+      expect(await labelsOf('status')).toEqual(['Any status', 'Unassigned', 'Skill gap']);
     });
 
     it('reports a pick at once, combined with the other filters, and maps the status', async () => {
       await render('column');
 
-      pick('layer', 'Backend');
-      pick('status', 'skillGap');
+      await pick('layer', 'Backend');
+      await pick('status', 'Skill gap');
 
       expect(changes).toEqual([{ layer: 'Backend' }, { layer: 'Backend', status: 'SkillGap' }]);
     });
@@ -98,8 +106,8 @@ describe('PlanFilterBarComponent', () => {
     it('shows the applied filters in the fields', async () => {
       await render('column', { assignee: MEMBER_BEN, status: 'Unassigned' }, true);
 
-      expect(select('assignee').value).toBe(MEMBER_BEN);
-      expect(select('status').value).toBe('unassigned');
+      expect(shown('assignee')).toBe('Ben Cole');
+      expect(shown('status')).toBe('Unassigned');
     });
 
     it('shows Clear filters only while filtered, and reports it', async () => {
@@ -115,31 +123,34 @@ describe('PlanFilterBarComponent', () => {
 
     it('shows the applied filters again when the page hands over the same filters as a new object', async () => {
       await render('column');
-      pick('assignee', MEMBER_BEN);
+      await pick('assignee', 'Ben Cole');
       await fixture.whenStable();
-      expect(select('assignee').value).toBe(MEMBER_BEN);
+      expect(shown('assignee')).toBe('Ben Cole');
 
       fixture.componentRef.setInput('applied', {});
       await fixture.whenStable();
 
-      expect(select('assignee').value).toBe('');
+      expect(shown('assignee')).toBe('All people');
     });
 
     it('keeps the fields in a row from 1200px only', async () => {
       await render('desktop');
 
-      expect(root.querySelector('.bar select')).toBeNull();
+      expect(root.querySelector('.bar [role="combobox"]')).toBeNull();
       expect(buttonLabelled('Filters')).toBeDefined();
     });
 
-    it('offers Expand all and Collapse all as buttons', async () => {
-      await render('column');
+    it.each(['narrow', 'desktop', 'column'] as const)(
+      'renders no Expand all, Collapse all or More view actions at the %s width',
+      async (viewport) => {
+        await render(viewport);
 
-      buttonLabelled('Expand all')?.click();
-      buttonLabelled('Collapse all')?.click();
-
-      expect(events).toEqual(['expandAll', 'collapseAll']);
-    });
+        expect(buttonLabelled('Expand all')).toBeUndefined();
+        expect(buttonLabelled('Collapse all')).toBeUndefined();
+        expect(root.querySelector('button[aria-label="More view actions"]')).toBeNull();
+        expect(root.querySelector('rm-overflow-menu')).toBeNull();
+      },
+    );
   });
 
   describe('search', () => {
@@ -184,7 +195,7 @@ describe('PlanFilterBarComponent', () => {
       await render('narrow');
 
       expect(search()).toBeTruthy();
-      expect(root.querySelector('select')).not.toBeNull();
+      expect(root.querySelector('[role="combobox"]')).not.toBeNull();
       expect(buttonLabelled('Filters')).toBeDefined();
       expect(root.querySelector('dialog')?.hasAttribute('open')).toBe(false);
     });
@@ -207,29 +218,6 @@ describe('PlanFilterBarComponent', () => {
       await fixture.whenStable();
 
       expect(requireElement(root, 'dialog', HTMLDialogElement).hasAttribute('open')).toBe(false);
-    });
-
-    it('leaves out Expand all, Collapse all and their menu when the tree is not shown', async () => {
-      await render('column');
-      fixture.componentRef.setInput('offersTreeActions', false);
-      await fixture.whenStable();
-
-      expect(buttonLabelled('Expand all')).toBeUndefined();
-      expect(buttonLabelled('Collapse all')).toBeUndefined();
-      expect(root.querySelector('rm-overflow-menu')).toBeNull();
-    });
-
-    it('puts Expand all and Collapse all in a More view actions menu', async () => {
-      await render('narrow');
-
-      expect(buttonLabelled('Expand all')).toBeUndefined();
-      requireElement(root, 'button[aria-label="More view actions"]', HTMLButtonElement).click();
-      await fixture.whenStable();
-      Array.from(root.querySelectorAll<HTMLElement>('[role="menuitem"]'))
-        .find((item) => item.textContent.trim() === 'Collapse all')
-        ?.click();
-
-      expect(events).toEqual(['collapseAll']);
     });
   });
 });

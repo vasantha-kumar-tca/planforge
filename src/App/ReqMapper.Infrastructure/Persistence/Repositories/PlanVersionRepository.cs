@@ -32,7 +32,7 @@ public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVer
         List<HistoryRow> rows = await HistoryQuery(projectId).ToListAsync(cancellationToken);
 
         return [.. rows.Select(row => new PlanVersionHistoryEntry(
-            row.Id, row.Number, row.CreatedAt, row.BasedOnVersionId, row.RestoredFrom, row.EstimateChange, row.PinChanges?.Count ?? 0, row.AppliedSuggestionId))];
+            row.Id, row.Number, row.CreatedAt, row.BasedOnVersionId, row.RestoredFrom, row.EstimateChange, row.PinChanges?.Count ?? 0, row.AppliedSuggestionId, row.WhatIfChanges))];
     }
 
     /// <summary>Selects only the history columns, so the plan's Content, Commentary and RiskReview are never read for the list.</summary>
@@ -49,7 +49,8 @@ public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVer
                 version.RestoredFrom,
                 version.EstimateChange,
                 version.PinChanges,
-                version.AppliedSuggestionId));
+                version.AppliedSuggestionId,
+                version.WhatIfChanges));
 
     internal sealed record HistoryRow(
         PlanVersionId Id,
@@ -59,7 +60,8 @@ public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVer
         RestoredFrom? RestoredFrom,
         EstimateChange? EstimateChange,
         IReadOnlyList<PinChange>? PinChanges,
-        string? AppliedSuggestionId);
+        string? AppliedSuggestionId,
+        IReadOnlyList<WhatIfChange> WhatIfChanges);
 
     public async Task<int> NextNumberAsync(ProjectId projectId, CancellationToken cancellationToken)
     {

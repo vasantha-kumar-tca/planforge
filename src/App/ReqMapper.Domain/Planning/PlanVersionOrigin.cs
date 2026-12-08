@@ -8,4 +8,5 @@ public enum PlanVersionOrigin
     PinChange,
     AppliedSuggestion,
     Restore,
+    WhatIf,
 }

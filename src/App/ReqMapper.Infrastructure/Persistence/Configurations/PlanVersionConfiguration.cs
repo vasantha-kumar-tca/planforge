@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -32,12 +33,18 @@ internal sealed class PlanVersionConfiguration : IEntityTypeConfiguration<PlanVe
 
     private static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
 
+    // The kind is stored by name, so the column stays readable and survives reordering the enum.
+    private static readonly JsonSerializerOptions _whatIfJson = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
     // The version ID is stored as a plain GUID: the JSON serializer cannot rebuild the ID type, which validates its value.
     private static string ToJson(RestoredFrom? restored) =>
         JsonSerializer.Serialize(restored is null ? null : new RestoredFromJson(restored.VersionId.Value, restored.Number), _json);
 
     private static RestoredFrom? ToRestoredFrom(RestoredFromJson? stored) =>
         stored is null ? null : new RestoredFrom(new PlanVersionId(stored.VersionId), stored.Number);
+
+    private static List<WhatIfChange> ToWhatIfChanges(string json) =>
+        JsonSerializer.Deserialize<List<WhatIfChange>>(json, _whatIfJson) ?? [];
 
     public void Configure(EntityTypeBuilder<PlanVersion> builder)
     {
@@ -103,6 +110,19 @@ internal sealed class PlanVersionConfiguration : IEntityTypeConfiguration<PlanVe
                 restored => ToJson(restored),
                 json => ToRestoredFrom(JsonSerializer.Deserialize<RestoredFromJson>(json, _json)))
             .HasColumnType("jsonb");
+
+        // A JSON array, empty for every version What-If did not make; the column default covers rows from before What-If existed.
+        builder.Property(version => version.WhatIfChanges)
+            .HasConversion(
+                changes => JsonSerializer.Serialize(changes, _whatIfJson),
+                json => ToWhatIfChanges(json),
+                new ValueComparer<IReadOnlyList<WhatIfChange>>(
+                    (left, right) => left != null && right != null && left.SequenceEqual(right),
+                    changes => changes.Aggregate(0, (hash, change) => HashCode.Combine(hash, change)),
+                    changes => changes.ToList()))
+            .HasColumnType("jsonb")
+            .HasDefaultValueSql("'[]'::jsonb")
+            .IsRequired();
 
         builder.Property(version => version.AppliedSuggestionId).HasMaxLength(AppliedSuggestionIdMaxLength);
 

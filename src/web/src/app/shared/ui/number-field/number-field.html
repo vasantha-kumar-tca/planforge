@@ -1,14 +1,48 @@
 <rm-field-shell [fieldId]="fieldId()" [label]="label()" [hint]="hint()" [errors]="errors()">
-  <input
-    #control
-    class="control"
-    type="text"
-    [attr.inputmode]="inputMode()"
-    autocomplete="off"
-    [id]="fieldId()"
-    [value]="value()"
-    [attr.aria-invalid]="invalid() ? 'true' : null"
-    [attr.aria-describedby]="describedBy()"
-    (input)="value.set(control.value)"
-  />
+  <div class="input-frame">
+    <input
+      #control
+      class="control"
+      type="text"
+      role="spinbutton"
+      [attr.inputmode]="inputMode()"
+      autocomplete="off"
+      [id]="fieldId()"
+      [value]="value()"
+      [readOnly]="readonly()"
+      [attr.aria-readonly]="readonly() ? 'true' : null"
+      [attr.aria-valuemin]="min()"
+      [attr.aria-valuemax]="max()"
+      [attr.aria-valuenow]="valueNow()"
+      [attr.aria-invalid]="invalid() ? 'true' : null"
+      [attr.aria-describedby]="describedBy()"
+      (input)="value.set(control.value)"
+      (keydown.arrowup)="stepOnArrow($event, 'up')"
+      (keydown.arrowdown)="stepOnArrow($event, 'down')"
+    />
+    <div class="stepper">
+      <button
+        type="button"
+        class="step-button"
+        tabindex="-1"
+        [attr.aria-label]="decreaseLabel()"
+        [disabled]="decreaseDisabled()"
+        (mousedown)="$event.preventDefault()"
+        (click)="stepBy('down')"
+      >
+        <rm-icon name="minus" />
+      </button>
+      <button
+        type="button"
+        class="step-button"
+        tabindex="-1"
+        [attr.aria-label]="increaseLabel()"
+        [disabled]="increaseDisabled()"
+        (mousedown)="$event.preventDefault()"
+        (click)="stepBy('up')"
+      >
+        <rm-icon name="plus" />
+      </button>
+    </div>
+  </div>
 </rm-field-shell>

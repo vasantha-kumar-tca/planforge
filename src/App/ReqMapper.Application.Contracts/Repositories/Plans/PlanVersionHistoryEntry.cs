@@ -14,8 +14,10 @@ public sealed record PlanVersionHistoryEntry(
     RestoredFrom? RestoredFrom,
     EstimateChange? EstimateChange,
     int PinChangeCount,
-    string? AppliedSuggestionId)
+    string? AppliedSuggestionId,
+    IReadOnlyList<WhatIfChange> WhatIfChanges)
 {
     public PlanVersionOrigin Origin =>
-        PlanVersionOriginRule.Of(RestoredFrom, AppliedSuggestionId, PinChangeCount > 0, EstimateChange is not null);
+        PlanVersionOriginRule.Of(
+            RestoredFrom, AppliedSuggestionId, PinChangeCount > 0, EstimateChange is not null, WhatIfChanges.Count > 0);
 }

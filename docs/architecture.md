@@ -352,7 +352,8 @@ sequenceDiagram
     Note over Planner: Saved as plan version 1 = checkpoint 2 (app state)
     User->>Web: Filter the plan tree and charts, edit an estimate
     User->>Web: Ask for explanations (on-demand Resource Matcher review, outside the workflow)
-    Note over User,Web: Planned, not built: Gap & Risk Reviewer, What-If chat, deck export
+    User->>Web: What-if chat (parse, check preview, apply as the next version; C# checks every change, ADR 0044)
+    Note over User,Web: Planned, not built: deck export
 ```
 
 - **Code-driven workflow.** The run is a fixed Microsoft Agent Framework graph. A C# verifier

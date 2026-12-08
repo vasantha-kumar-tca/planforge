@@ -21,6 +21,7 @@ import {
   type ErrorSummaryItem,
 } from '../../../../shared/ui/error-summary/error-summary';
 import { NumberField } from '../../../../shared/ui/number-field/number-field';
+import { numberFieldChars } from '../../../../shared/ui/number-field/number-step';
 import { TextField } from '../../../../shared/ui/text-field/text-field';
 import { nextUniqueId } from '../../../../shared/ui/unique-id';
 import { type FieldErrors } from '../../data-access/models/field-errors.model';
@@ -47,6 +48,9 @@ import {
   rowErrorsOf,
   skillErrorKey,
 } from './team-member-form-errors';
+
+/** One click or arrow key changes the weekly capacity by this many hours. */
+const CAPACITY_STEP_HOURS = 1;
 
 export type TeamMemberFormMode = 'add' | 'edit';
 
@@ -105,6 +109,14 @@ export class TeamMemberFormComponent {
     return this.mode() === 'edit' && member !== null ? `Edit ${member.name}` : 'Add team member';
   });
   protected readonly hoursHint = computed(() => capacityHint(this.rules(), this.mode()));
+  /** Also the stepper's minimum: the API wants hours above 0, so stepping never goes below one step. */
+  protected readonly capacityStep = CAPACITY_STEP_HOURS;
+  protected readonly hoursChars = computed(() =>
+    numberFieldChars(
+      this.rules().maximumWeeklyCapacityHours,
+      this.rules().maximumWeeklyCapacityDecimalPlaces,
+    ),
+  );
 
   protected readonly name = linkedSignal(() => this.member()?.name ?? '');
   protected readonly hours = linkedSignal(() =>

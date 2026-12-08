@@ -1,5 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import { selectOption } from '../../../../shared/ui/testing/option-list.testing';
 import { OLDER_VERSION_ID, versionList } from '../../testing/plan-version.testing';
 import { VERSION_ID } from '../../testing/plan-hierarchy.testing';
 import { type CompareChoice, PlanVersionsDialogComponent } from './plan-versions-dialog.component';
@@ -89,10 +90,8 @@ describe('PlanVersionsDialogComponent', () => {
 
   it('refuses to compare a version with itself and says why', async () => {
     await render();
-    const to = requireElement(root, 'rm-select-field:nth-of-type(2) select', HTMLSelectElement);
-    to.value = '33333333-3333-3333-3333-333333333332';
-    to.dispatchEvent(new Event('change'));
-    await fixture.whenStable();
+    const to = requireElement(root, 'rm-select-field:nth-of-type(2)', HTMLElement);
+    await selectOption(to, 'Version 2');
 
     byText('Compare')?.click();
 
@@ -103,7 +102,7 @@ describe('PlanVersionsDialogComponent', () => {
   it('explains why compare is unavailable with only one version', async () => {
     await render({ versions: [versionList().versions[2]] });
 
-    expect(root.querySelector('select')).toBeNull();
+    expect(root.querySelector('rm-select-field')).toBeNull();
     expect(root.querySelector('.note')?.textContent).toContain('version');
     byText('Compare')?.click();
     expect(compared).toEqual([]);

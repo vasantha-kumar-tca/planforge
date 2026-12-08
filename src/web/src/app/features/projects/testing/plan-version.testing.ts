@@ -22,6 +22,7 @@ export function versionSummary(overrides: Partial<PlanVersionSummary> = {}): Pla
     estimateChange: null,
     pinChangeCount: 0,
     appliedSuggestionId: null,
+    whatIfChanges: [],
     ...overrides,
   };
 }

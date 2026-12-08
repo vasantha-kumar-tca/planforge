@@ -1,0 +1,138 @@
+<rm-dialog
+  size="lg"
+  closeLabel="Close Rebalance"
+  [heading]="heading"
+  [open]="open()"
+  [busy]="applying()"
+  [descriptionId]="introId"
+  (cancelRequested)="escape()"
+>
+  <p class="intro" [id]="introId">{{ intro }}</p>
+
+  @if (isEmpty()) {
+    <p class="empty">{{ emptyText }}</p>
+  }
+
+  <ol class="log" role="log" aria-label="Rebalance conversation">
+    @for (row of rows(); track row.entry.id) {
+      <li class="entry">
+        @if (row.entry.kind === 'user') {
+          <p class="bubble you">
+            <span class="who">You</span>
+            {{ row.entry.text }}
+          </p>
+        } @else if (row.entry.kind === 'preview') {
+          <div class="card">
+            <rm-what-if-preview
+              [preview]="row.entry.preview"
+              [actionable]="row.actionable"
+              [closedState]="row.closedState"
+              [appliedNumber]="row.entry.appliedNumber"
+              [applying]="applying()"
+              (applyRequested)="applyRequested.emit()"
+              (discardRequested)="discardRequested.emit()"
+            />
+            @if (row.actionable) {
+              @for (question of row.entry.preview.questions; track question.changeIndex) {
+                <rm-what-if-question
+                  class="question"
+                  [question]="question"
+                  [unavailable]="busy()"
+                  (personChosen)="
+                    personChosen.emit({ changeIndex: question.changeIndex, memberId: $event })
+                  "
+                />
+              }
+            }
+          </div>
+        } @else if (row.entry.kind === 'applied') {
+          <div class="card applied">
+            <p class="applied-text">
+              <rm-icon name="check" />
+              {{ row.appliedText }}
+            </p>
+            <button
+              rmButton
+              type="button"
+              variant="secondary"
+              size="compact"
+              data-what-if-compare
+              (click)="
+                compareRequested.emit({
+                  fromId: row.entry.previousVersionId,
+                  toId: row.entry.versionId,
+                })
+              "
+            >
+              {{ row.compareLabel }}
+            </button>
+          </div>
+        } @else {
+          <div class="card failed">
+            <p class="failed-text">
+              <rm-icon name="warning" />
+              {{ row.entry.error.message }}
+            </p>
+            @if (row.entry.error.rejected.length > 0) {
+              <p class="rejected-heading">{{ rejectedHeading }}</p>
+              <ul class="rejected">
+                @for (reason of row.entry.error.rejected; track $index) {
+                  <li>{{ reason }}</li>
+                }
+              </ul>
+            }
+            @if (row.isLast) {
+              @if (row.entry.error.action === 'retry') {
+                <button
+                  rmButton
+                  type="button"
+                  variant="secondary"
+                  size="compact"
+                  [unavailable]="busy()"
+                  (click)="retryRequested.emit()"
+                >
+                  Try again
+                </button>
+              } @else if (row.entry.error.action === 'reload') {
+                <button
+                  rmButton
+                  type="button"
+                  variant="secondary"
+                  size="compact"
+                  (click)="reloadRequested.emit()"
+                >
+                  Reload plan
+                </button>
+              }
+            }
+          </div>
+        }
+      </li>
+    }
+    @if (state() === 'sending') {
+      <li class="entry reading">{{ readingLabel }}</li>
+    }
+  </ol>
+
+  <form rmDialogFooter class="composer" novalidate (submit)="$event.preventDefault(); send()">
+    <rm-text-area-field
+      class="field"
+      data-what-if-input
+      label="Describe a change"
+      [fieldId]="inputId"
+      [rows]="2"
+      [errors]="fieldErrors()"
+      [(value)]="message"
+    />
+    <button
+      rmButton
+      type="submit"
+      variant="primary"
+      [busy]="state() === 'sending'"
+      busyLabel="Reading…"
+      [unavailable]="applying()"
+    >
+      Send
+    </button>
+  </form>
+</rm-dialog>

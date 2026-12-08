@@ -2,6 +2,12 @@ import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
 import {
+  comboboxOf,
+  openOptionList,
+  optionLabels,
+  selectOption,
+} from '../../../../shared/ui/testing/option-list.testing';
+import {
   SkillRowsEditorComponent,
   type SkillRowDraft,
   type SkillRowEdit,
@@ -50,8 +56,13 @@ describe('SkillRowsEditorComponent', () => {
     return Array.from(root().querySelectorAll<HTMLInputElement>('input[type="text"]'));
   }
 
-  function selects(): HTMLSelectElement[] {
-    return Array.from(root().querySelectorAll('select'));
+  function proficiencyFields(): HTMLElement[] {
+    return Array.from(root().querySelectorAll<HTMLElement>('rm-select-field'));
+  }
+
+  function proficiencyField(row: number): HTMLElement {
+    const control = requireElement(root(), `#form-skill-${String(row)}-proficiency`, HTMLElement);
+    return control.closest<HTMLElement>('rm-select-field') ?? control;
   }
 
   function button(label: string): HTMLButtonElement {
@@ -86,7 +97,10 @@ describe('SkillRowsEditorComponent', () => {
 
   it('shows each row with its name and proficiency', () => {
     expect(nameInputs().map((input) => input.value)).toEqual(['C#', 'Angular']);
-    expect(selects().map((select) => select.value)).toEqual(['4', '']);
+    expect(proficiencyFields().map((field) => comboboxOf(field).textContent.trim())).toEqual([
+      '4',
+      'Select',
+    ]);
   });
 
   it('labels every control', () => {
@@ -104,9 +118,8 @@ describe('SkillRowsEditorComponent', () => {
         current.maximum.set(3);
       });
 
-      const options = Array.from(selects()[0]?.options ?? []).map((option) =>
-        option.textContent.trim(),
-      );
+      await openOptionList(proficiencyField(1));
+      const options = optionLabels(proficiencyField(1));
 
       expect(options).toEqual(['Select', '1', '2', '3']);
     });
@@ -196,17 +209,11 @@ describe('SkillRowsEditorComponent', () => {
     });
 
     it('writes a chosen proficiency as a number, and "Select" as none', async () => {
-      const select = requireElement(root(), '#form-skill-2-proficiency', HTMLSelectElement);
-
-      select.value = '3';
-      select.dispatchEvent(new Event('change'));
-      await fixture.whenStable();
+      await selectOption(proficiencyField(2), '3');
 
       expect(host.rows()[1]).toEqual({ name: 'Angular', proficiency: 3 });
 
-      select.value = '';
-      select.dispatchEvent(new Event('change'));
-      await fixture.whenStable();
+      await selectOption(proficiencyField(2), 'Select');
 
       expect(host.rows()[1]).toEqual({ name: 'Angular', proficiency: null });
       expect(host.edits()).toEqual([
@@ -241,7 +248,7 @@ describe('SkillRowsEditorComponent', () => {
       });
 
       const name = requireElement(root(), '#form-skill-2-name', HTMLInputElement);
-      const proficiency = requireElement(root(), '#form-skill-2-proficiency', HTMLSelectElement);
+      const proficiency = requireElement(root(), '#form-skill-2-proficiency', HTMLElement);
 
       expect(name.getAttribute('aria-invalid')).toBe('true');
       expect(

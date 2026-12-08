@@ -17,6 +17,26 @@ describe('PeopleTableComponent', () => {
     );
   }
 
+  it('tags a person a Rebalance change added with the word Placeholder', async () => {
+    const member = memberUtilisation();
+    const fixture = TestBed.createComponent(PeopleTableComponent);
+    fixture.componentRef.setInput('members', [member]);
+    fixture.componentRef.setInput('placeholders', [
+      {
+        memberId: member.memberId,
+        label: 'Senior Angular dev',
+        weeklyCapacity: 40,
+        skills: ['Angular'],
+      },
+    ]);
+    await fixture.whenStable();
+
+    const header = (fixture.nativeElement as HTMLElement).querySelector('tbody th');
+
+    expect(header?.textContent).toContain('Senior Angular dev');
+    expect(header?.querySelector('.tag')?.textContent).toBe('Placeholder');
+  });
+
   it('gives each person row a focusable id so a finding can take the user there', async () => {
     const member = memberUtilisation();
     const root = await render([member]);

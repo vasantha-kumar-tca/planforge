@@ -10,6 +10,7 @@ import { ToastService } from '../../../../core/toast/toast.service';
 import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { EVENT_SOURCE_FACTORY } from '../../data-access/document-events.service';
 import { PlanSelectionStore } from '../../data-access/plan-selection.store';
+import { WhatIfStore } from '../../data-access/what-if.store';
 import { PlanTreeStore } from '../../data-access/plan-tree.store';
 import { PlanCommentaryStore } from '../../data-access/plan-commentary.store';
 import { PlanRisksStore } from '../../data-access/plan-risks.store';
@@ -59,6 +60,7 @@ describe('PlanTabPageComponent', () => {
         PlanRisksStore,
         PlanTreeStore,
         PlanSelectionStore,
+        WhatIfStore,
         DocumentAnnouncer,
         provideRouter([]),
         provideHttpClient(),
@@ -127,6 +129,7 @@ describe('PlanTabPageComponent', () => {
     const fixture = await open();
 
     expect(root(fixture).querySelector('rm-skeleton-rows')).not.toBeNull();
+    expect(root(fixture).querySelector('rm-plan-tree-toolbar')).toBeNull();
     expect(requireElement(root(fixture), 'h2', HTMLElement).textContent).toBe('Plan');
   });
 
@@ -579,6 +582,7 @@ describe('PlanTabPageComponent', () => {
 
       expect(root(fixture).textContent).toContain('No tasks match these filters');
       expect(root(fixture).querySelector('rm-plan-tree')).toBeNull();
+      expect(root(fixture).querySelector('rm-plan-tree-toolbar')).toBeNull();
 
       requireElement(root(fixture), 'rm-empty-state button', HTMLButtonElement).click();
       http.expectOne(FILTERED_URL).flush(planVersion());
@@ -623,6 +627,40 @@ describe('PlanTabPageComponent', () => {
       await filtering;
     });
 
+    it('puts the tree toolbar directly before the tree and none of its buttons in the filter bar', async () => {
+      const fixture = await openPlan();
+
+      const toolbar = requireElement(root(fixture), 'rm-plan-tree-toolbar', HTMLElement);
+      expect(toolbar.nextElementSibling?.tagName).toBe('RM-PLAN-TREE');
+      expect(root(fixture).querySelector('rm-plan-filter-bar')?.textContent).not.toContain(
+        'Expand all',
+      );
+    });
+
+    it('expands and collapses the tree from the toolbar', async () => {
+      const fixture = await openPlan();
+      const expandAll = requireElement(
+        root(fixture),
+        'button[aria-label="Expand all epics and stories"]',
+        HTMLButtonElement,
+      );
+      const collapseAll = requireElement(
+        root(fixture),
+        'button[aria-label="Collapse all epics"]',
+        HTMLButtonElement,
+      );
+      const expanded = (): number =>
+        root(fixture).querySelectorAll('rm-plan-tree tr[aria-expanded="true"]').length;
+
+      collapseAll.click();
+      await fixture.whenStable();
+      expect(expanded()).toBe(0);
+
+      expandAll.click();
+      await fixture.whenStable();
+      expect(expanded()).toBeGreaterThan(0);
+    });
+
     it('drops the epic and story counts from the summary below 600px', async () => {
       const fixture = await openPlan();
 
@@ -663,6 +701,7 @@ describe('PlanTabPageComponent', () => {
       expect(root(fixture).textContent).toContain('This plan has no tasks.');
       expect(root(fixture).textContent).toContain('Use Start new run below.');
       expect(root(fixture).querySelector('rm-plan-tree')).toBeNull();
+      expect(root(fixture).querySelector('rm-plan-tree-toolbar')).toBeNull();
       expect(root(fixture).querySelector('rm-plan-filter-bar')).toBeNull();
     });
 
@@ -754,6 +793,7 @@ describe('PlanTabPageComponent', () => {
       expect(root(fixture).querySelector('rm-plan-tree')).toBeNull();
       expect(root(fixture).querySelector('rm-people-table')).toBeNull();
       expect(root(fixture).querySelector('rm-details-panel')).toBeNull();
+      expect(root(fixture).querySelector('rm-plan-tree-toolbar')).toBeNull();
       expect(() => button(fixture, 'Expand all')).toThrow();
     });
 

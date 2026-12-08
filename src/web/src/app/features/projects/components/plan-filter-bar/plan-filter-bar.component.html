@@ -53,18 +53,6 @@
     @if (isFiltered()) {
       <button rmButton type="button" variant="quiet" (click)="clear()">Clear filters</button>
     }
-    @if (offersTreeActions() && isRow()) {
-      <button rmButton type="button" variant="quiet" (click)="expandAll.emit()">Expand all</button>
-      <button rmButton type="button" variant="quiet" (click)="collapseAll.emit()">
-        Collapse all
-      </button>
-    } @else if (offersTreeActions()) {
-      <rm-overflow-menu
-        label="More view actions"
-        [items]="viewActions"
-        (selected)="pickViewAction($event)"
-      />
-    }
   </div>
 </div>
 

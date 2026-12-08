@@ -26,7 +26,7 @@ Available now:
 - For the blueprint step the host must also register `IResourcePoolSource` and `ISkillAliasSource`
   (scoped, one scope per user).
 
-Still **planned**: `IWhatIfParser`, `IReplanningService`, the other agents
+Still **planned**: `IReplanningService`, the other agents
 (`ResourceMatcher`, `GapRiskReviewer`), and the external tool port `IExternalToolSource`'s use by those agents. Items marked "(planned)"
 below describe the contract hosts will need to provide. The full design is in the
 [agentic architecture plan](../../../docs/plans/agentic-architecture.md).
@@ -78,7 +78,7 @@ The host calls these; the Application layer never sees Agent Framework types.
 - `IPlanAllocator`: assigns tasks to pool members within capacity. It is pure C# with no model call, so the host can call it on demand (for example when a user edits an estimate). It throws `ArgumentException` for an invalid request, for example a task with a blank `StoryId`. After the capacity rule it names the owner of each story (`AllocationResult.StoryOwners`): the member with the most assigned hours in the story, then the one with more of its tasks, then the lowest member id. Owning a story uses no capacity, and a story with no assigned task has no owner.
 - `IAllocationReviewer`: reviews one plan version on demand. The Resource Matcher explains the allocation and suggests pins; C# re-runs every suggestion through the allocator, and only checked suggestions are returned. It is outside the planning workflow (ADR 0039). An optional `IAgentTextSink` receives the readable explanation text as the model writes it: a draft of whole lines so far, never suggestions, never stored.
 - `IRiskReviewer`: explains the gaps and risks C# found in one plan version (`IPlanRiskAnalyzer` finds them; it is pure and model-free). The Gap & Risk Reviewer writes a sentence per finding and chooses Hire or Upskill for an unassignable task from candidates C# supplies; anything C# cannot verify is dropped. With no findings it makes no model call. An optional `IAgentTextSink` receives the draft text (ADR 0042).
-- `IWhatIfParser` (planned): turns a What-If sentence into a structured change set that C# then checks.
+- `IWhatIfParser`: turns a What-If sentence into a structured change set (`WhatIfParse`) from the roster and task names the host sends. It proposes only; the host resolves people, checks capacity and applies changes in C# (ADR 0044). An unusable reply is an outcome, never an exception.
 
 ## Options
 

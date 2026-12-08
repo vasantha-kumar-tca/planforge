@@ -5,6 +5,7 @@ using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.SkillAliases;
+using ReqMapper.Agents.Abstractions.WhatIf;
 using ReqMapper.Agents.Tests.TestDoubles;
 
 namespace ReqMapper.Agents.Tests;
@@ -36,6 +37,7 @@ public sealed class RegistrationTests
 
         options.MaxRepairAttempts.ShouldBe(1);
         options.MaxSuggestionInputSkills.ShouldBe(200);
+        options.MaxWhatIfChanges.ShouldBe(10);
         options.PromptOverrides.ShouldBeEmpty();
         options.MapParallelism.ShouldBe(4);
         options.MapBatchSizePerWorker.ShouldBe(2);
@@ -87,17 +89,30 @@ public sealed class RegistrationTests
     [InlineData(-1, 200)]
     [InlineData(1, 1)]
     [InlineData(1, 0)]
-    public void Startup_fails_when_an_option_is_out_of_range(int maxRepairAttempts, int maxSuggestionInputSkills)
+    [InlineData(1, 200, 0)]
+    [InlineData(1, 200, 11)]
+    public void Startup_fails_when_an_option_is_out_of_range(int maxRepairAttempts, int maxSuggestionInputSkills, int maxWhatIfChanges = 10)
     {
         ServiceCollection services = AgentServices.Host();
         services.Configure<ReqMapperAgentsOptions>(options =>
         {
             options.MaxRepairAttempts = maxRepairAttempts;
             options.MaxSuggestionInputSkills = maxSuggestionInputSkills;
+            options.MaxWhatIfChanges = maxWhatIfChanges;
         });
         services.AddReqMapperAgents();
 
         Should.Throw<OptionsValidationException>(() => OptionsOf(services));
+    }
+
+    [Fact]
+    public void Startup_accepts_the_most_what_if_changes_the_host_allows()
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.Configure<ReqMapperAgentsOptions>(options => options.MaxWhatIfChanges = WhatIfParseLimits.MaxChanges);
+        services.AddReqMapperAgents();
+
+        OptionsOf(services).MaxWhatIfChanges.ShouldBe(WhatIfParseLimits.MaxChanges);
     }
 
     [Fact]

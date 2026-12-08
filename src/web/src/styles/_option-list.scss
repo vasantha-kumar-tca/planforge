@@ -1,0 +1,77 @@
+// The opened list of a select or combobox field, and one row of it.
+// Use: @use 'option-list'; then @include option-list.panel; and @include option-list.option;
+// Spec: docs/ux/design-system.md, "Option list".
+
+@use 'breakpoints' as bp;
+
+@mixin panel {
+  box-sizing: border-box;
+  max-width: calc(100vw - 2 * var(--space-4));
+  max-height: min(var(--size-option-list-max-height), calc(100dvh - 2 * var(--space-4)));
+  padding: var(--space-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: var(--size-border) solid var(--color-divider);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-dialog);
+
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+}
+
+@mixin active-ring {
+  outline: var(--size-focus-ring) solid var(--color-focus-ring);
+  outline-offset: var(--size-focus-offset-inset);
+
+  @media (forced-colors: active) {
+    outline-color: Highlight;
+  }
+}
+
+@mixin active-look {
+  background: var(--color-row-hover);
+
+  @include active-ring;
+}
+
+// `$active-always: false` leaves the active look to the caller (a combobox shows it only after the
+// user moved with the arrow keys).
+@mixin option($active-always: true) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--size-control-height-touch);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+
+  @media (min-width: bp.$breakpoint-medium) {
+    min-height: var(--size-control-height);
+  }
+
+  &:hover {
+    background: var(--color-row-hover);
+  }
+
+  &[aria-selected='true'] {
+    background: var(--color-row-selected);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  @if $active-always {
+    &[data-active='true'] {
+      @include active-look;
+    }
+  }
+
+  &[data-active='true'][aria-selected='true'] {
+    background: var(--color-row-selected);
+  }
+}

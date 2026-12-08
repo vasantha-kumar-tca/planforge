@@ -21,6 +21,7 @@ import {
   type ErrorSummaryItem,
 } from '../../../../shared/ui/error-summary/error-summary';
 import { NumberField } from '../../../../shared/ui/number-field/number-field';
+import { numberFieldChars } from '../../../../shared/ui/number-field/number-step';
 import { TextField } from '../../../../shared/ui/text-field/text-field';
 import { nextUniqueId } from '../../../../shared/ui/unique-id';
 import { type FieldErrors } from '../../data-access/project-errors';
@@ -33,6 +34,12 @@ import {
   durationFieldIdOf,
   nameFieldIdOf,
 } from './project-form-errors';
+
+/** One click or arrow key changes the duration by this many weeks. */
+const DURATION_STEP_WEEKS = 1;
+
+/** Width of the duration field until the rules arrive (the number field's own default). */
+const DURATION_CHARS_WITHOUT_RULES = 6;
 
 export type ProjectFormMode = 'create' | 'edit';
 
@@ -93,6 +100,13 @@ export class ProjectFormComponent {
   });
   protected readonly nameHint = computed(() => nameHint(this.rules()));
   protected readonly durationHint = computed(() => durationHint(this.rules()));
+  protected readonly durationStep = DURATION_STEP_WEEKS;
+  protected readonly durationMin = computed(() => this.rules()?.minDurationWeeks ?? null);
+  protected readonly durationMax = computed(() => this.rules()?.maxDurationWeeks ?? null);
+  protected readonly durationChars = computed(() => {
+    const max = this.durationMax();
+    return max === null ? DURATION_CHARS_WITHOUT_RULES : numberFieldChars(max, 0);
+  });
 
   protected readonly name = linkedSignal(() => this.project()?.name ?? '');
   protected readonly duration = linkedSignal(() => String(this.project()?.durationWeeks ?? ''));

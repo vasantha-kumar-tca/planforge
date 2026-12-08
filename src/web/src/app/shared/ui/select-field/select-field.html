@@ -1,19 +1,69 @@
-<rm-field-shell [fieldId]="fieldId()" [label]="label()" [hint]="hint()" [errors]="errors()">
-  <select
+<rm-field-shell
+  [fieldId]="fieldId()"
+  [label]="label()"
+  [hint]="hint()"
+  [errors]="errors()"
+  [labelFor]="false"
+>
+  <div
     #control
+    ngCombobox
+    #combobox="ngCombobox"
     class="control"
+    tabindex="0"
     [id]="fieldId()"
+    [(expanded)]="popupExpanded"
+    [attr.aria-labelledby]="labelId()"
     [attr.aria-invalid]="invalid() ? 'true' : null"
     [attr.aria-describedby]="describedBy()"
-    (change)="value.set(control.value)"
+    (keydown)="onKeydown($event)"
   >
-    @if (placeholder(); as placeholderText) {
-      <option value="" [selected]="value() === ''">{{ placeholderText }}</option>
-    }
-    @for (option of options(); track option.value) {
-      <option [value]="option.value" [selected]="option.value === value()">
-        {{ option.label }}
-      </option>
-    }
-  </select>
+    <span class="text" [class.placeholder]="showsPlaceholder()">{{ chosen()?.label }}</span>
+    <rm-icon class="chevron" name="chevron" />
+  </div>
+  <ng-template
+    [cdkConnectedOverlay]="{
+      origin: combobox.element,
+      usePopover: 'inline',
+      matchWidth: true,
+      positions: positions,
+    }"
+    [cdkConnectedOverlayOpen]="popupExpanded()"
+  >
+    <ng-template ngComboboxPopup [combobox]="combobox">
+      <div class="panel" (mousedown)="$event.preventDefault()">
+        @if (choices().length === 0) {
+          <p class="empty">Nothing to choose</p>
+        }
+        <div
+          ngListbox
+          ngComboboxWidget
+          #list="ngListbox"
+          [tabindex]="-1"
+          [attr.aria-labelledby]="labelId()"
+          focusMode="activedescendant"
+          selectionMode="explicit"
+          [wrap]="false"
+          [activeDescendant]="list.activeDescendant()"
+          [value]="listboxValue()"
+          (valueChange)="onListboxValueChange($event)"
+        >
+          @for (choice of choices(); track choice.value) {
+            <div
+              ngOption
+              #item="ngOption"
+              class="option"
+              [value]="choice.value"
+              [label]="choice.label"
+            >
+              <span>{{ choice.label }}</span>
+              @if (item.selected()) {
+                <rm-icon name="check" />
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </ng-template>
+  </ng-template>
 </rm-field-shell>

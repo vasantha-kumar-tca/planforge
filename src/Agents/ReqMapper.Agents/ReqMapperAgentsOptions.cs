@@ -1,3 +1,5 @@
+using ReqMapper.Agents.Abstractions.WhatIf;
+
 namespace ReqMapper.Agents;
 
 /// <summary>
@@ -32,6 +34,12 @@ public sealed class ReqMapperAgentsOptions
     /// are not considered in that run. The default is 200.
     /// </summary>
     public int MaxSuggestionInputSkills { get; set; } = 200;
+
+    /// <summary>
+    /// The most changes one What-If message may describe; an answer with more is rejected. Between 1 and
+    /// <see cref="WhatIfParseLimits.MaxChanges"/>, the limit a host also applies to what it checks and applies. The default is 10.
+    /// </summary>
+    public int MaxWhatIfChanges { get; set; } = WhatIfParseLimits.MaxChanges;
 
     /// <summary>
     /// How many chunks the Requirements Analyst reads at the same time in one planning run. The library

@@ -1,6 +1,7 @@
 // Mirrors the API's plan version DTOs (plans day5a-tasks-allocator and day5b-matcher-suggestions, section 3.2).
 
 import { type PlanRisks } from './risk.model';
+import { type PlanPlaceholder } from './what-if.model';
 
 /** Why a task has nobody assigned. */
 export type UnassignedReason =
@@ -272,7 +273,7 @@ export type CommentaryUnavailableReason = 'NotConfigured' | 'Failed';
 
 /** What made a plan version. */
 export type PlanVersionOrigin =
-  'PlanningRun' | 'EstimateEdit' | 'PinChange' | 'AppliedSuggestion' | 'Restore';
+  'PlanningRun' | 'EstimateEdit' | 'PinChange' | 'AppliedSuggestion' | 'Restore' | 'WhatIf';
 
 /** `PlanVersionResponse`: every number in it was computed by the API, none by the UI. */
 export interface PlanVersion {
@@ -304,6 +305,8 @@ export interface PlanVersion {
   readonly commentary: PlanCommentary;
   /** The gaps and risks of this version: findings always, explanations once `reviewStatus` is `Ready`. */
   readonly risks: PlanRisks;
+  /** The people a What-If change added to this version; they are not in the Resource Pool. */
+  readonly placeholders: readonly PlanPlaceholder[];
 }
 
 /** `EstimateChangeRequest`: the body of POST estimate-changes. */

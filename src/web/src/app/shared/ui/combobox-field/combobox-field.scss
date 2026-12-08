@@ -1,0 +1,66 @@
+@use 'control';
+@use 'option-list';
+
+.input-frame {
+  position: relative;
+}
+
+.control {
+  @include control.field-control;
+
+  // Room for the chevron button so text never runs under it.
+  &.with-chevron {
+    padding-right: calc(var(--space-3) + var(--size-target-min) + var(--space-1));
+  }
+}
+
+.chevron-button {
+  position: absolute;
+  top: 50%;
+  right: var(--space-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-target-min);
+  height: var(--size-target-min);
+  padding: 0;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-surface-muted);
+  }
+
+  @media (forced-colors: active) {
+    border: var(--size-border) solid transparent;
+    color: ButtonText;
+
+    &:hover {
+      border-color: Highlight;
+    }
+  }
+}
+
+.panel {
+  @include option-list.panel;
+}
+
+.option {
+  @include option-list.option(false);
+}
+
+// The active option is shown only after the user moved onto it with the arrow keys.
+.navigated .option[data-active='true'] {
+  @include option-list.active-ring;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+}

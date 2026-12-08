@@ -1,11 +1,13 @@
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
 using ReqMapper.Application.Contracts.Repositories.Projects;
+using ReqMapper.Application.Contracts.Repositories.ResourcePool;
 using ReqMapper.Application.Models.Plans;
 using ReqMapper.Application.Services.Plans;
 using ReqMapper.Application.Tests.TestData;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
+using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Application.Tests.Services.Plans;
@@ -14,13 +16,15 @@ public sealed class ListPlanVersionsHandlerTests
 {
     private readonly IProjectRepository _projects = Substitute.For<IProjectRepository>();
     private readonly IPlanVersionRepository _plans = Substitute.For<IPlanVersionRepository>();
+    private readonly ITeamMemberRepository _team = Substitute.For<ITeamMemberRepository>();
     private readonly StoredPlanVersion _first = PlanVersionBuilder.First();
     private readonly ListPlanVersionsHandler _handler;
 
     public ListPlanVersionsHandlerTests()
     {
         _projects.FindAsync(_first.Version.ProjectId, Arg.Any<CancellationToken>()).Returns(ProjectBuilder.Valid());
-        _handler = new ListPlanVersionsHandler(_projects, _plans);
+        _team.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _handler = new ListPlanVersionsHandler(_projects, _plans, _team);
     }
 
     [Fact]
@@ -47,6 +51,26 @@ public sealed class ListPlanVersionsHandlerTests
         versions[3].PinChangeCount.ShouldBe(0);
         versions[3].VersionId.ShouldBe(_first.Version.Id.Value);
         versions[3].CreatedAt.ShouldBe(ProjectBuilder.Now);
+    }
+
+    [Fact]
+    public async Task A_what_if_version_lists_its_changes_with_member_names_and_placeholder_labels()
+    {
+        TeamMember rahul = MemberBuilder.Valid("Rahul Mehta");
+        _team.ListAsync(Arg.Any<CancellationToken>()).Returns([rahul]);
+        Guid placeholderId = Guid.NewGuid();
+        PlanVersion second = _first.Version.CreateNextWithWhatIf(
+            [WhatIfChange.Leave(rahul.Id.Value, 80m, 2m), WhatIfChange.AddPlaceholder(placeholderId, "Senior Angular", 40m)],
+            ProjectBuilder.Now.AddHours(1));
+        _plans.ListAsync(_first.Version.ProjectId, Arg.Any<CancellationToken>()).Returns([Entry(second), Entry(_first.Version)]);
+
+        Result<PlanVersionListResponse> result = await ListAsync();
+
+        PlanVersionSummaryResponse summary = result.Value.Versions[0];
+        summary.Origin.ShouldBe(PlanVersionOrigin.WhatIf);
+        summary.WhatIfChanges.Select(change => change.MemberName).ShouldBe(["Rahul Mehta", "Senior Angular"]);
+        summary.WhatIfChanges[0].LeaveHours.ShouldBe(80m);
+        result.Value.Versions[1].WhatIfChanges.ShouldBeEmpty();
     }
 
     [Fact]
@@ -79,7 +103,8 @@ public sealed class ListPlanVersionsHandlerTests
             version.RestoredFrom,
             version.EstimateChange,
             version.PinChanges?.Count ?? 0,
-            version.AppliedSuggestionId);
+            version.AppliedSuggestionId,
+            version.WhatIfChanges);
 
     private Task<Result<PlanVersionListResponse>> ListAsync() => _handler.HandleAsync(
         new ListPlanVersionsQuery(_first.Version.ProjectId.Value), TestContext.Current.CancellationToken);

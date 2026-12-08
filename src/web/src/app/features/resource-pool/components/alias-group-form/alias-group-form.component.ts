@@ -16,13 +16,13 @@ import {
   viewChildren,
 } from '@angular/core';
 import { Button } from '../../../../shared/ui/button/button';
+import { ComboboxField } from '../../../../shared/ui/combobox-field/combobox-field';
 import { Dialog } from '../../../../shared/ui/dialog/dialog';
 import {
   ErrorSummary,
   type ErrorSummaryItem,
 } from '../../../../shared/ui/error-summary/error-summary';
 import { describedByOf, errorIdOf, hintIdOf } from '../../../../shared/ui/field-shell/field-shell';
-import { TextField } from '../../../../shared/ui/text-field/text-field';
 import { nextUniqueId } from '../../../../shared/ui/unique-id';
 import { type FieldErrors } from '../../data-access/models/field-errors.model';
 import { type SkillAliasGroup, type SkillAliasGroupRequest } from '../../models/skill-alias.model';
@@ -60,7 +60,7 @@ const CONFIRMED_INTRO = 'Changes count straight away.';
  */
 @Component({
   selector: 'rm-alias-group-form',
-  imports: [Button, Dialog, ErrorSummary, TextField],
+  imports: [Button, ComboboxField, Dialog, ErrorSummary],
   templateUrl: './alias-group-form.component.html',
   styleUrl: './alias-group-form.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -85,7 +85,6 @@ export class AliasGroupFormComponent {
 
   protected readonly formId = nextUniqueId('rm-alias-form');
   protected readonly introId = `${this.formId}-intro`;
-  protected readonly datalistId = `${this.formId}-skills`;
   protected readonly nameFieldId = canonicalNameFieldIdOf(this.formId);
   protected readonly addButtonId = aliasAddButtonIdOf(this.formId);
   protected readonly aliasesGroupId = `${this.formId}-aliases`;
@@ -134,8 +133,8 @@ export class AliasGroupFormComponent {
   protected readonly summaryItems = signal<readonly ErrorSummaryItem[]>([]);
 
   private readonly injector = inject(Injector);
-  private readonly nameField = viewChild.required<TextField>('nameField');
-  private readonly aliasFields = viewChildren('aliasField', { read: TextField });
+  private readonly nameField = viewChild.required<ComboboxField>('nameField');
+  private readonly aliasFields = viewChildren('aliasField', { read: ComboboxField });
   private readonly addButton = viewChild<string, ElementRef<HTMLButtonElement>>('addButton', {
     read: ElementRef,
   });

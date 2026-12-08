@@ -48,12 +48,14 @@ public sealed class ComparePlanVersionsHandler(NextPlanVersionWriter writer, Pla
         }
 
         IReadOnlyList<TeamMember> team = await members.ListAsync(cancellationToken);
+        // Both versions' placeholders are named, so a person added in one version and removed in the next keeps the label.
+        Dictionary<Guid, string> names = PlanMemberNameBuilder.Build(PlanMemberNameBuilder.Build(team, from.Value.Content), to.Value.Content);
         PlanVersionChanges changes = PlanVersionComparer.Compare(
             from.Value.Content,
             riskFinder.Find(from.Value.Content),
             to.Value.Content,
             riskFinder.Find(to.Value.Content),
-            team.ToDictionary(member => member.Id.Value, member => member.Name));
+            names);
 
         return Result.Success(new PlanVersionComparisonResponse(
             from.Value.Version.Id.Value,

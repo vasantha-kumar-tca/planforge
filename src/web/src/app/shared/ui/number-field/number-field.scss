@@ -1,8 +1,66 @@
 @use 'control';
 
+// As wide as the largest value: its characters, the left padding, both buttons with their three
+// gaps, and the two borders. `1ch` is one tabular digit at the input's font size.
+.input-frame {
+  position: relative;
+  width: calc(
+    var(--number-field-chars) * 1ch + var(--space-3) + 2 * var(--size-stepper-button) + 3 *
+      var(--space-1) + 2 * var(--size-border)
+  );
+  max-width: 100%;
+  font-size: var(--font-size-input);
+}
+
 .control {
   @include control.field-control;
 
+  // Room for the buttons so text never runs under them.
+  padding-right: calc(2 * var(--size-stepper-button) + 3 * var(--space-1));
   font-variant-numeric: var(--font-numeric);
-  text-align: right;
+}
+
+.stepper {
+  position: absolute;
+  top: 50%;
+  right: var(--space-1);
+  display: flex;
+  gap: var(--space-1);
+  transform: translateY(-50%);
+}
+
+.step-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-stepper-button);
+  height: var(--size-stepper-button);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--color-surface-muted);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  @media (forced-colors: active) {
+    border: var(--size-border) solid transparent;
+    color: ButtonText;
+
+    &:hover:not(:disabled) {
+      border-color: Highlight;
+    }
+
+    &:disabled {
+      color: GrayText;
+    }
+  }
 }

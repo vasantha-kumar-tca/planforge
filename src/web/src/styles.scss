@@ -82,6 +82,8 @@
   --size-control-height-compact: 2rem;
   // The 44px touch target of a dialog footer button on a phone.
   --size-control-height-touch: 2.75rem;
+  // The tallest an opened option list grows (about 7 options); it scrolls beyond that.
+  --size-option-list-max-height: 20rem;
   --size-row-height: 3.5rem;
   // A two-line row (name over details) below 600px, and the height of one of its lines.
   --size-row-height-two-line: 4.25rem;
@@ -90,6 +92,8 @@
   --size-table-head-height: 2.5rem;
   --size-heat-cell: 3.5rem;
   --size-target-min: 1.5rem;
+  // Each − / + button inside a number field; fits the field height with its border and an inset.
+  --size-stepper-button: 1.75rem;
   --size-dialog-md: 40rem;
   --size-dialog-sm: 28rem;
   --size-dialog-lg: 56rem;
@@ -159,6 +163,7 @@
   --radius-md: 14px;
   --radius-pill: 999px;
   --shadow-raised: 0 1px 2px rgb(15 13 23 / 6%);
+  --shadow-focus-field: 0 0 6px 1px rgb(124 58 237 / 28%);
   --shadow-dialog: 0 16px 40px rgb(15 13 23 / 30%);
 
   // Motion
@@ -213,6 +218,7 @@
   --color-heat-at-capacity: #3d4180;
   --color-heat-overloaded: #5a2a22;
   --shadow-raised: none;
+  --shadow-focus-field: 0 0 8px 1px rgb(196 181 253 / 30%);
   --shadow-dialog: 0 0 0 1px rgb(238 235 248 / 12%), 0 16px 40px rgb(0 0 0 / 55%);
 }
 
@@ -334,6 +340,21 @@ a.standalone-link {
   outline-offset: var(--size-focus-offset);
 }
 
+// Text fields show a border colour change and a soft glow on focus, not the outline ring
+// (docs/ux/design-system.md, "Focus of text fields"). The outline stays, transparent, so
+// forced-colours mode can show it.
+$text-field-selector:
+  "input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='button'], [type='submit'], [type='reset'], [type='image'])",
+  'select', 'textarea', "[role='combobox']";
+
+#{$text-field-selector} {
+  &:focus {
+    border-color: var(--color-focus-ring);
+    outline: var(--size-focus-ring) solid transparent;
+    box-shadow: var(--shadow-focus-field);
+  }
+}
+
 // Text for screen readers only, for example "Error:" before an error message.
 .visually-hidden {
   position: absolute;
@@ -354,6 +375,12 @@ a.standalone-link {
 @media (forced-colors: active) {
   :focus-visible {
     outline-color: Highlight;
+  }
+
+  #{$text-field-selector} {
+    &:focus {
+      outline-color: Highlight;
+    }
   }
 
   a.nav-link.nav-link--current {

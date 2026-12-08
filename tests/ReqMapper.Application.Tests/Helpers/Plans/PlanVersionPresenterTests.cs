@@ -38,6 +38,30 @@ public sealed class PlanVersionPresenterTests
     }
 
     [Fact]
+    public async Task A_placeholder_is_listed_with_its_label_capacity_and_skill_names()
+    {
+        var placeholderId = new ReqMapper.Agents.Abstractions.Matching.MemberId(Guid.NewGuid());
+        StoredPlanVersion stored = PlanVersionBuilder.First();
+        stored = stored with
+        {
+            Content = stored.Content with
+            {
+                Pool = stored.Content.Pool with
+                {
+                    Members = [.. stored.Content.Pool.Members, new ReqMapper.Agents.Abstractions.Matching.MemberAvailability(placeholderId, [new ReqMapper.Agents.Abstractions.Matching.SkillLevel("C#", 4)], 30m, 0m)],
+                },
+                Placeholders = [new PlanPlaceholder(placeholderId, "Senior C# dev")],
+            },
+        };
+
+        PlanVersionResponse response = await _presenter.ViewAsync(stored, PlanBreakdownFilter.None, TestContext.Current.CancellationToken);
+
+        PlanPlaceholderResponse placeholder = response.Placeholders.ShouldHaveSingleItem();
+        (placeholder.MemberId, placeholder.Label, placeholder.WeeklyCapacity).ShouldBe((placeholderId.Value, "Senior C# dev", 30m));
+        placeholder.Skills.ShouldBe(["C#"]);
+    }
+
+    [Fact]
     public async Task A_later_version_says_which_version_and_which_edit_it_comes_from()
     {
         StoredPlanVersion first = PlanVersionBuilder.First();

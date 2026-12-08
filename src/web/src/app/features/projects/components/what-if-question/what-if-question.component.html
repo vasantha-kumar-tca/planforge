@@ -1,0 +1,18 @@
+<p class="text">{{ text() }}</p>
+<ul class="options">
+  @for (option of options(); track option.memberId; let first = $first) {
+    <li>
+      <button
+        rmButton
+        type="button"
+        variant="secondary"
+        class="option"
+        [attr.data-what-if-first-option]="first ? '' : null"
+        [unavailable]="unavailable()"
+        (click)="personChosen.emit(option.memberId)"
+      >
+        {{ option.label }}
+      </button>
+    </li>
+  }
+</ul>

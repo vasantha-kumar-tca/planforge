@@ -9,6 +9,7 @@ namespace ReqMapper.Api.Http;
 internal static class ResultHttpMapping
 {
     private const string CodeExtension = "code";
+    private const string RejectedExtension = "rejected";
 
     /// <summary>
     /// The first error decides the status. Validation errors become a validation problem whose
@@ -28,6 +29,18 @@ internal static class ResultHttpMapping
         return first.Type == ErrorType.Validation
             ? TypedResults.Problem(new HttpValidationProblemDetails(ToValidationErrors(errors)))
             : TypedResults.Problem(ToProblemDetails(first));
+    }
+
+    /// <summary>A problem for one error that also carries the items that caused it, in a top-level <c>rejected</c> property.</summary>
+    public static ProblemHttpResult ToProblem<T>(this ResultError error, IReadOnlyList<T> rejected)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        ArgumentNullException.ThrowIfNull(rejected);
+
+        ProblemDetails details = ToProblemDetails(error);
+        details.Extensions[RejectedExtension] = rejected;
+
+        return TypedResults.Problem(details);
     }
 
     private static ProblemDetails ToProblemDetails(ResultError error) => new()

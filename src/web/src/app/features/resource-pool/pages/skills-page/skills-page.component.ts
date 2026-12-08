@@ -77,9 +77,9 @@ export class SkillsPageComponent implements OnInit {
     const failure = this.store.suggestFailure();
     return failure === null ? null : SUGGEST_ALERTS[failure];
   });
-  protected readonly poolSkillNames = computed(() =>
-    this.store.skills().flatMap((skill) => [skill.name, ...skill.aliases]),
-  );
+  protected readonly poolSkillNames = computed(() => [
+    ...new Set(this.store.skills().flatMap((skill) => [skill.name, ...skill.aliases])),
+  ]);
   protected readonly isDeleteOpen = computed(() => this.deleting() !== null);
   protected readonly deleteHeading = computed(
     () => `Delete the alias group ${this.deleting()?.canonicalName ?? ''}?`,
