@@ -255,8 +255,8 @@ Read the domain first, then the library facade, then the request path.
 - [SkillsPage](../src/web/src/app/features/resource-pool/pages/skills-page/skills-page.component.ts): the `/skills` page, a route in the resource pool feature, where users review and confirm skill alias groups.
 - [Skills UX spec](ux/skills.md): the design of the Skills page, read before changing it.
 - [SkillsFragmentGuard](../src/web/src/app/features/resource-pool/skills-fragment.guard.ts): redirects the old `/resource-pool#skills-aliases-heading` link to `/skills`.
-- [FitPanel](../src/web/src/app/shared/ui/fit-panel/fit-panel.ts): the fit-to-screen panel; at 1024 by 640 pixels and larger, lists scroll inside the panel.
-- [_fit-panel.scss](../src/web/src/styles/_fit-panel.scss): the styles that size a screen to its panel.
+- [FitPanel](../src/web/src/app/shared/ui/fit-panel/fit-panel.ts): a plain panel with header and body slots; it clips overflow and never scrolls, the page's `rm-view` scroll root does.
+- [_fit-panel.scss](../src/web/src/styles/_fit-panel.scss): the header and body mixins that style a panel's two slots.
 - [SkillsPanel](../src/web/src/app/features/resource-pool/components/skills-panel/skills-panel.component.ts): lists the pool's skills beside the alias groups.
 - [AliasSuggestions](../src/web/src/app/features/resource-pool/components/alias-suggestions/alias-suggestions.component.ts): shows the model's proposed groups for the user to confirm or reject.
 - [AliasGroupForm](../src/web/src/app/features/resource-pool/components/alias-group-form/alias-group-form.component.ts): the form that creates or edits one alias group.

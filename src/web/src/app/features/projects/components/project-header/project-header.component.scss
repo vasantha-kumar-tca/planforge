@@ -19,14 +19,11 @@
   gap: var(--space-icon-gap);
   color: var(--color-text-muted);
   font-weight: var(--font-weight-regular);
-  text-decoration: none;
   cursor: pointer;
 
   &:hover,
   &:focus-visible {
     color: var(--color-text);
-    /* text-decoration: underline removed — consistent with table row fixes; the icon + cursor
-       indicate interactivity without underlining the label. */
   }
 }
 

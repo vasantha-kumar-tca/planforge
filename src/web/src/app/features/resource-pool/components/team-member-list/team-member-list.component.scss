@@ -23,18 +23,6 @@
     @include data-table.head-cell;
   }
 
-  // Fit mode: the header row stays visible while the rows scroll in the panel. It is opaque so
-  // rows never show through, and a hairline replaces the shadow the scroll would hide.
-  @include bp.fit-to-screen {
-    thead th {
-      position: sticky;
-      top: 0;
-      z-index: 1;
-      background: var(--color-surface-muted);
-      box-shadow: 0 var(--size-border) 0 var(--color-border);
-    }
-  }
-
   .hours-column {
     width: 6rem;
 

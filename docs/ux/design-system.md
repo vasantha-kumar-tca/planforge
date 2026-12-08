@@ -180,8 +180,8 @@ element use `min-height`.
 | `--size-border-invalid` | `2px` | border width of an input that has an error |
 | `--size-progress-height` | `0.375rem` (6 px) | height of a progress bar track |
 | `--size-border-drop-zone` | `1px` | dashed border of a file drop zone (was 2 px) |
-| `--size-fit-content-min` | `16rem` (256 px) | smallest height of a page's panel row in fit-to-screen mode; below it `<main>` scrolls instead of squeezing the panels (new, *Fit-to-screen panel*) |
-| `--size-sticky-head-offset` | `3rem` (48 px) | `scroll-padding-top` of a panel body with a sticky table header, so a focused row is never hidden under it (WCAG 2.4.11) (new, *Fit-to-screen panel*) |
+| ~~`--size-fit-content-min`~~ | removed 2026-12-08 | was the smallest panel row height in fit-to-screen mode; retired with the *Fit-to-screen panel* ([layout audit fixes](../plans/layout-audit-fixes.md)) |
+| ~~`--size-sticky-head-offset`~~ | removed 2026-12-08 | was the panel body's `scroll-padding-top`; the view's scroll root (`rm-view` content, ADR 0035) already sets `scroll-padding-top` for the sticky table header |
 | `--size-draft-text-height` | `12rem` (192 px) | fixed height of the scroll area that holds an agent's draft text; the page never grows as lines stream in (new, 2026-12-04, *Agent draft*) |
 | `--size-option-list-max-height` | `20rem` (320 px) | tallest an opened *Option list* grows (about 7 options at 40 px plus padding); shorter when the viewport leaves less room, then it scrolls (new, 2026-12-08, *Option list*) |
 
@@ -196,9 +196,10 @@ Sass variables in one partial (location is frontend-dev's choice), used by every
 | narrow | below 600 px | (default, mobile first) |
 | medium | 600 px to 1023 px | `$breakpoint-medium: 600px` |
 | wide | 1024 px and up | `$breakpoint-wide: 1024px` |
-| fit (height condition, new) | 640 px tall and up, combined with wide | `$breakpoint-fit-height: 640px` |
+| ~~fit (height condition)~~ | removed 2026-12-08 with the *Fit-to-screen panel* | ~~`$breakpoint-fit-height`~~ |
 
-**Fit-to-screen media query** (new, 2026-11-30): `(min-width: 1024px) and (min-height: 640px)`,
+**Fit-to-screen media query** (retired 2026-12-08; every page uses one scroll root, ADR 0035, so
+nothing needs a height condition. Kept below for history): `(min-width: 1024px) and (min-height: 640px)`,
 written once as a Sass mixin (for example `@include fit-to-screen { … }`) in the breakpoints
 partial, so every page and panel uses the same rule. Inside it, pages use the *Fit-to-screen
 panel* pattern; outside it, every page scrolls normally. 640 px leaves a 1366 × 768 laptop
@@ -402,7 +403,7 @@ Components live in `src/web/src/app/shared/ui/<name>/` and take inputs and emit 
 - **Implementation**: `core/layout/` (an app singleton, not `shared/`). Links, in order:
   "Resource pool" (`/resource-pool`), "Skills" (`/skills`) and "Projects" (`/projects`);
   Projects is current on `/projects` and every route below it.
-- **Fit-to-screen mode** (see *Fit-to-screen panel*): the shell is a grid `height: 100dvh`,
+- **Fit-to-screen mode** (retired 2026-12-08 with the *Fit-to-screen panel*): the shell is a grid `height: 100dvh`,
   rows `auto minmax(0, 1fr)`; `<main>` has `overflow-y: auto` as a safety valve, so content is
   never clipped when the window is smaller than a page's minimum. Outside fit mode the shell
   is unchanged and the document scrolls.
@@ -422,6 +423,13 @@ Components live in `src/web/src/app/shared/ui/<name>/` and take inputs and emit 
   that holds a list uses the *Fit-to-screen panel* below.
 
 ### Fit-to-screen panel
+
+**Retired 2026-12-08** ([layout audit fixes](../plans/layout-audit-fixes.md), ADR 0035): every
+routed page renders `rm-view`, whose content area is the only scroll root. `rm-fit-panel`
+stays as a plain bordered panel (header slot, body slot, `overflow: clip` so a sticky table
+head still sticks to the view's scroll root); it no longer measures overflow, makes its body a
+focusable region, or offers `reveal()`. Callers scroll a row into view with
+`element.scrollIntoView({ block: 'nearest' })`. The text below is kept for history.
 
 New (2026-11-30, [skills.md](skills.md), [resource-pool.md §5.1](resource-pool.md#51-resource-pool-resource-pool-pagesresource-pool-page),
 [projects.md §5.1 and §5.2](projects.md#5-screens)).
@@ -678,7 +686,10 @@ and documents ([projects.md §5.2](projects.md#52-project-detail-projectsproject
   records once.
 - **Empty, loading and error**: shown inside the panel in place of the table (see the state
   patterns), not as an empty table.
-- **In a fit-to-screen panel** (new, 2026-11-30): the `<thead>` is `position: sticky; top: 0`
+- **Sticky header** (changed 2026-12-08): the head cells stick to the view's scroll root
+  (`rm-view` content), not to a panel body; no ancestor between them may set `overflow`
+  other than `clip`. The scroll root's `scroll-padding-top` keeps a focused row clear of it.
+  History, fit-to-screen panel (2026-11-30, retired): the `<thead>` is `position: sticky; top: 0`
   inside the panel body with an opaque `--color-surface-muted` fill (and a `--color-border`
   hairline below), so the column headers stay while the rows scroll. No element between the
   panel body and the `<thead>` may set `overflow`, or sticky stops working: in fit mode the
@@ -1077,4 +1088,5 @@ Named now so the visual direction can show it. Band names, colours and field nam
 | 2026-12-08 | Draft (Gate 1, user request): *Select field* becomes a themed select-only combobox; new *Combobox field* (pick or type); new pattern *Option list*; new size token `--size-option-list-max-height` (20 rem); the soft focus selector gains `[role='combobox']`; three forced-colours rows. No new colour values (reuses `--color-row-hover`, `--color-row-selected`, `--color-divider`, `--shadow-dialog`). | [Themed dropdowns](../plans/themed-dropdowns.md) |
 | 2026-12-08 | Draft (Gate 1, user report): *Number field* is left-aligned (was right-aligned), content-width (`chars` input, `ch`-based width) and gains a − / + stepper inside its right edge (`tabindex="-1"`, ArrowUp/ArrowDown in the field, `role="spinbutton"`); `type="number"` is banned app-wide. New size token `--size-stepper-button` (1.75 rem); *Icon* gains `minus` and `plus` (Lucide); one forced-colours row. No new colour values. | [Number fields](../plans/number-fields.md) |
 | 2026-12-08 | Draft (Gate 1): new pattern *External source badge* (Skill chip shape, muted text, `aria-hidden` with hidden link text); *Icon* gains `nav-settings`, `ban` and `clock` (Lucide `settings`, `ban`, `clock`); app shell gains the "Settings" nav link after "Skills". No new tokens. | [External tools visibility](external-tools-visibility.md) |
+| 2026-12-08 | Draft (Gate 1): *Fit-to-screen panel* retired (one scroll root per view, ADR 0035); `rm-fit-panel` becomes a plain panel with `overflow: clip`; tokens `--size-fit-content-min`, `--size-sticky-head-offset` and `$breakpoint-fit-height` removed; *Data table* sticky header sticks to the view's scroll root. Links: no change to the rule, two components that override it are fixed. No new tokens. | [Layout audit fixes](../plans/layout-audit-fixes.md) |
 | 2026-11-30 | Draft (Gate 1): new pattern *Fit-to-screen panel* (`shared/ui/fit-panel/`); fit-to-screen media query `(min-width: 1024px) and (min-height: 640px)` with `$breakpoint-fit-height`; new size tokens `--size-fit-content-min` and `--size-sticky-head-offset`; App shell gains the "Skills" link and a fit-mode grid; Data table gains a sticky header inside a fit panel. No new colours. | [Skills](skills.md), [Resource pool](resource-pool.md), [Projects](projects.md) |

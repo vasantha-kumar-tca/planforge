@@ -1,6 +1,4 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { requireElement } from '../../../../shared/ui/testing/dom.testing';
-import { setScrollSize } from '../../../../shared/ui/testing/resize-observer.testing';
 import { type PoolSkill } from '../../models/skill-alias.model';
 import { SkillsPanelComponent } from './skills-panel.component';
 
@@ -204,7 +202,6 @@ describe('SkillsPanelComponent', () => {
         throw new Error('No .NET row');
       }
       row.scrollIntoView = scrollIntoView;
-      setScrollSize(requireElement(root(), '.body', HTMLElement), 600, 200);
       const before = document.activeElement;
 
       expect(fixture.componentInstance.revealRow('group-1')).toBe(true);

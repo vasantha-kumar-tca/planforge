@@ -1,4 +1,3 @@
-import { installResizeObserver } from './app/shared/ui/testing/resize-observer.testing';
 import { setViewport } from './app/shared/ui/testing/viewport.testing';
 
 // jsdom does not implement the modal methods of <dialog>. This minimal stand-in reflects the
@@ -19,9 +18,6 @@ if (typeof dialogPrototype.showModal !== 'function') {
 // jsdom does not implement `matchMedia` either. Specs start on a narrow screen; a spec that needs
 // the table layout calls `setViewport('wide')` first.
 setViewport('narrow');
-
-// jsdom has no `ResizeObserver` or layout; the fit panel measures overflow with one.
-installResizeObserver();
 
 // jsdom does not implement `scrollIntoView` (it does no layout). Specs that check a reveal spy on it.
 if (typeof Element.prototype.scrollIntoView !== 'function') {

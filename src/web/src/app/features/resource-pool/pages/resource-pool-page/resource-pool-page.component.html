@@ -1,90 +1,80 @@
-<div class="page">
-  <div class="page-head">
-    <header class="header">
-      <div class="titles">
-        <div class="title-line">
-          <h1 #heading class="title" tabindex="-1">Resource pool</h1>
-          @if (isPopulated()) {
-            <p class="count">{{ countLabel() }}</p>
-          }
-        </div>
-        @if (isPopulated()) {
-          <p class="intro">The people, skills and weekly hours that planning assigns work to.</p>
-          @if (store.rules(); as rules) {
-            <p class="intro">
-              Skill chips show proficiency: {{ rules.minimumProficiency }} is the lowest,
-              {{ rules.maximumProficiency }} the highest.
-            </p>
-          }
-        }
-      </div>
-      @if (isPopulated()) {
-        <button
-          #headerAdd
-          rmButton
-          class="add"
-          type="button"
-          variant="primary"
-          (click)="openAddForm()"
-        >
-          Add team member
-        </button>
+<rm-view>
+  <header rmViewHeader class="header">
+    <h1 #heading class="title" tabindex="-1">Resource pool</h1>
+    @if (isPopulated()) {
+      <button
+        #headerAdd
+        rmButton
+        class="add"
+        type="button"
+        variant="primary"
+        (click)="openAddForm()"
+      >
+        Add team member
+      </button>
+    }
+  </header>
+
+  @if (isPopulated()) {
+    <rm-summary-line rmViewSummary>{{ countLabel() }}</rm-summary-line>
+  }
+
+  <div class="visually-hidden" role="status">{{ announcement() }}</div>
+
+  @if (isPopulated()) {
+    <div class="intros">
+      <p class="intro">The people, skills and weekly hours that planning assigns work to.</p>
+      @if (store.rules(); as rules) {
+        <p class="intro">
+          Skill chips show proficiency: {{ rules.minimumProficiency }} is the lowest,
+          {{ rules.maximumProficiency }} the highest.
+        </p>
       }
-    </header>
+    </div>
+  }
 
-    <div class="visually-hidden" role="status">{{ announcement() }}</div>
-  </div>
+  @if (isLoading()) {
+    <rm-loading-state [label]="loadingLabel" />
+  } @else {
+    <rm-fit-panel>
+      <h2 fitPanelHeader id="team-members-heading" class="team-members-title">Team members</h2>
 
-  <div class="page-body">
-    @if (isLoading()) {
-      <rm-loading-state [label]="loadingLabel" />
-    } @else {
-      <rm-fit-panel labelledBy="team-members-heading" [stickyHead]="isPopulated()">
-        <h2 fitPanelHeader id="team-members-heading" class="team-members-title">Team members</h2>
-
-        @switch (store.loadStatus()) {
-          @case ('failed') {
+      @switch (store.loadStatus()) {
+        @case ('failed') {
+          <div class="panel-body">
+            <rm-error-state
+              [headingLevel]="3"
+              heading="Could not load the resource pool"
+              message="The ReqMapper API did not respond. Check that it is running, then try again."
+              (retry)="retryLoad()"
+            />
+          </div>
+        }
+        @case ('loaded') {
+          @if (isPopulated()) {
+            <rm-team-member-list
+              [members]="store.members()"
+              (editRequested)="openEditForm($event)"
+              (deleteRequested)="openDeleteDialog($event)"
+            />
+          } @else {
             <div class="panel-body">
-              <rm-error-state
+              <rm-empty-state
                 [headingLevel]="3"
-                heading="Could not load the resource pool"
-                message="The ReqMapper API did not respond. Check that it is running, then try again."
-                (retry)="retryLoad()"
-              />
+                heading="No team members yet"
+                message="Add the people you plan with, with their skills and weekly hours."
+              >
+                <button #emptyAdd rmButton type="button" variant="primary" (click)="openAddForm()">
+                  Add team member
+                </button>
+              </rm-empty-state>
             </div>
           }
-          @case ('loaded') {
-            @if (isPopulated()) {
-              <rm-team-member-list
-                [members]="store.members()"
-                (editRequested)="openEditForm($event)"
-                (deleteRequested)="openDeleteDialog($event)"
-              />
-            } @else {
-              <div class="panel-body">
-                <rm-empty-state
-                  [headingLevel]="3"
-                  heading="No team members yet"
-                  message="Add the people you plan with, with their skills and weekly hours."
-                >
-                  <button
-                    #emptyAdd
-                    rmButton
-                    type="button"
-                    variant="primary"
-                    (click)="openAddForm()"
-                  >
-                    Add team member
-                  </button>
-                </rm-empty-state>
-              </div>
-            }
-          }
         }
-      </rm-fit-panel>
-    }
-  </div>
-</div>
+      }
+    </rm-fit-panel>
+  }
+</rm-view>
 
 @if (formTarget(); as target) {
   @if (store.rules(); as rules) {

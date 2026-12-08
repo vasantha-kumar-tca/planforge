@@ -3,7 +3,6 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
 import { openOptionList, optionLabels } from '../../../../shared/ui/testing/option-list.testing';
-import { setScrollSize } from '../../../../shared/ui/testing/resize-observer.testing';
 import { ResourcePoolApiService } from '../../data-access/resource-pool-api.service';
 import { ResourcePoolStatusStore } from '../../data-access/resource-pool-status.store';
 import { SkillAliasStore } from '../../data-access/skill-alias.store';
@@ -153,6 +152,55 @@ describe('SkillsPageComponent', () => {
     });
   });
 
+  describe('the one scroll root', () => {
+    function scrollRoots(): Element[] {
+      return Array.from(root().querySelectorAll('[data-scroll-root]'));
+    }
+
+    it('is single and holds both panels when the lists are populated', async () => {
+      await open([dotNet], grouped);
+
+      expect(scrollRoots()).toHaveLength(1);
+      expect(scrollRoots()[0]?.querySelectorAll('rm-fit-panel')).toHaveLength(2);
+    });
+
+    it('is single when there are no skills', async () => {
+      await open([], []);
+
+      expect(scrollRoots()).toHaveLength(1);
+    });
+
+    it('is single while loading', async () => {
+      api.getPoolSkills.mockReturnValue(new Subject());
+      api.listAliasGroups.mockReturnValue(new Subject());
+      fixture = TestBed.createComponent(SkillsPageComponent);
+      await fixture.whenStable();
+
+      expect(scrollRoots()).toHaveLength(1);
+    });
+
+    it('is single when a request fails', async () => {
+      api.getPoolSkills.mockReturnValue(throwError(() => problem(500)));
+      api.listAliasGroups.mockReturnValue(of([]));
+      fixture = TestBed.createComponent(SkillsPageComponent);
+      await fixture.whenStable();
+
+      expect(scrollRoots()).toHaveLength(1);
+    });
+
+    it('keeps the h1 and the actions outside it, so they stay put while the lists scroll', async () => {
+      await open();
+
+      const root0 = scrollRoots()[0];
+      const header = requireElement(root(), '[rmViewHeader]', HTMLElement);
+      const actions = requireElement(root(), '[rmViewSummary] .actions', HTMLElement);
+
+      expect(header.querySelector('h1')?.textContent.trim()).toBe('Skills');
+      expect(root0.contains(header)).toBe(false);
+      expect(root0.contains(actions)).toBe(false);
+    });
+  });
+
   describe('loading', () => {
     it('has its status region before loading starts and shows the loading label in it', async () => {
       api.getPoolSkills.mockReturnValue(new Subject());
@@ -164,7 +212,7 @@ describe('SkillsPageComponent', () => {
 
       expect(text(region)).toBe('Loading skills and aliases…');
       expect(region.classList.contains('visually-hidden')).toBe(true);
-      expect(root().querySelector('.actions')).toBeNull();
+      expect(root().querySelector('[rmViewSummary] .actions')).toBeNull();
     });
 
     it('shows the error state with Try again when a request fails, and reloads on Try again', async () => {
@@ -179,7 +227,7 @@ describe('SkillsPageComponent', () => {
       expect(text(alert)).toContain(
         'The ReqMapper API did not respond. Check that it is running, then try again.',
       );
-      expect(root().querySelector('.actions')).toBeNull();
+      expect(root().querySelector('[rmViewSummary] .actions')).toBeNull();
 
       api.getPoolSkills.mockReturnValue(of({ skills: priyaOnly }));
       await click(requireElement(alert, 'button', HTMLButtonElement));
@@ -253,7 +301,7 @@ describe('SkillsPageComponent', () => {
       expect(root().querySelector('rm-fit-panel')).toBeNull();
     });
 
-    it('makes no panel focusable while its content fits (one item, no overflow)', async () => {
+    it('leaves both panels without a region role or a tab stop: the view scrolls, not the panels', async () => {
       await open([dotNet], grouped);
 
       const bodies = Array.from(root().querySelectorAll('rm-fit-panel .body'));
@@ -491,7 +539,6 @@ describe('SkillsPageComponent', () => {
 
     it('scrolls the confirmed group row into view without moving focus', async () => {
       await open([dotNet]);
-      setScrollSize(requireElement(root(), 'rm-skills-panel .body', HTMLElement), 600, 200);
       const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
       api.confirmAliasGroup.mockReturnValue(of({ ...dotNet, status: 'Confirmed' }));
       api.getPoolSkills.mockReturnValue(of({ skills: grouped }));
@@ -716,7 +763,6 @@ describe('SkillsPageComponent', () => {
 
     it('scrolls the new group row into view, leaving focus on Create alias group', async () => {
       await open();
-      setScrollSize(requireElement(root(), 'rm-skills-panel .body', HTMLElement), 600, 200);
       const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
       await click(labelled('Create alias group'));
       await type(requireElement(root(), 'dialog input[id$="-name"]', HTMLInputElement), '.NET');

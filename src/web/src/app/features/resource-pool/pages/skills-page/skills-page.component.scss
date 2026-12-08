@@ -1,35 +1,28 @@
 @use 'breakpoints' as bp;
 
-// Padding moved here from the shell; goes away when this page moves onto rm-view (docs/plans/ux-redesign.md).
+// The routed view fills the shell's sheet; `rm-view` lays out its own slots.
 :host {
   display: block;
-  padding: var(--space-5);
+  height: 100%;
 }
 
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-  max-width: var(--size-content-max);
-  margin-inline: auto;
-}
-
-// The header, the progress and status regions and the suggesting indicator: never scrolls.
-.page-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-// Narrow: the header stacks and both actions are full width, Suggest aliases first.
 .header {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  align-items: center;
+  min-height: var(--size-control-height);
 }
 
 .title {
-  margin: 0 0 var(--space-2);
+  margin: 0;
+}
+
+// The intro, the actions and the suggesting indicator stay put while the lists scroll.
+.summary {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  padding-block: var(--space-2) var(--space-3);
 }
 
 .intro {
@@ -39,21 +32,26 @@
   font-size: var(--font-size-sm);
 }
 
+// Narrow: both actions are full width, Suggest aliases first.
 .actions {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
 }
 
-// Narrow and medium: the suggestions and the skills panel stack, suggestions first.
+// Narrow and medium: the suggestions and the skills panel stack, suggestions first. Both scroll
+// together in the view's one scroll root.
 .regions {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
+  align-items: start;
+  max-width: var(--size-content-max);
+  margin-inline: auto;
 }
 
 @media (min-width: bp.$breakpoint-medium) {
-  .header {
+  .summary {
     flex-direction: row;
     align-items: flex-start;
     justify-content: space-between;
@@ -70,28 +68,5 @@
 @media (min-width: bp.$breakpoint-wide) {
   .regions {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-}
-
-// Fit-to-screen mode: the page fills <main>; the panel row takes what the header leaves, at
-// least --size-fit-content-min, and each panel scrolls its own body.
-@include bp.fit-to-screen {
-  :host {
-    height: 100%;
-  }
-
-  .page {
-    display: grid;
-    grid-template-rows: auto minmax(var(--size-fit-content-min), 1fr);
-    height: 100%;
-  }
-
-  .page-body {
-    min-height: 0;
-  }
-
-  .regions {
-    grid-template-rows: minmax(0, 1fr);
-    height: 100%;
   }
 }

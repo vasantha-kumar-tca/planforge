@@ -20,6 +20,14 @@ change: the suggestion flow, the alias group form (§8.5.3), the delete confirm 
 error and recovery table (§8.4), the status messages and the settled decisions U2 to U5 and S1
 to S7. Where the two disagree, this file wins.
 
+**Retired 2026-12-08** ([layout audit fixes](../plans/layout-audit-fixes.md), ADR 0035): the
+fit-to-screen behaviour below is gone. `/skills` renders `rm-view`; its content area is the one
+scroll root and the two columns scroll together (user decision). `rm-fit-panel` is a plain
+panel: no `labelledBy`, no internal scroll, no focusable region, no `reveal()`, no fit media
+query, no `--size-fit-content-min` or `--size-sticky-head-offset`. `revealRow` stays and calls
+`scrollIntoView({ block: 'nearest' })`; `rm-view` content keeps `scroll-padding-top`. Items marked
+"Retired" below are history; the checklist at the end of §6 is current.
+
 **Fixed by the user (2026-11-30)**:
 
 - Skills and aliases get their own top-level nav item. The nav is **Resource pool · Skills ·
@@ -348,30 +356,24 @@ Checked by reading templates, SCSS and TypeScript (`ux-review`) or by a DOM-leve
       message and Try again; Try again reloads both and focuses the `h1`.
 - [ ] Empty: both panels render with their empty copy; neither panel has a fixed or minimum
       height that makes it taller than its content.
-- [ ] One item: with one skill row and no suggestions, the skills panel body has no `tabindex`
-      and no `role="region"`.
+- [ ] No panel body has `tabindex` or `role="region"` at any list length.
 - [ ] Heading levels: `h1` Skills; `h2` Alias suggestions to review and Skills in the pool; card
       names `h3`.
 - [ ] Every Day 2 checklist item in resource-pool.md §8.6 still passes, read with the heading
       levels and focus targets of this file.
 
-**Fit-to-screen panels (AC 2, AC 3, AC 4, AC 5)**
+**Panels in one scroll root (AC 2 to AC 5; revised 2026-12-08, replaces the fit-panel items)**
 
-- [ ] Both panels use `rm-fit-panel`; each panel's header (heading, count or explanation) is
-      outside the scroll body.
-- [ ] SCSS: fit-to-screen styles apply only inside the shared fit media query (≥ 1024 px wide
-      and ≥ 640 px tall); outside it no panel body has a max height or `overflow-y: auto`.
-- [ ] With 30 skill rows in fit mode, the skills panel body is the scroll container
-      (`overflow-y: auto`, `min-height: 0` in a column that is capped by the panels row), and
-      the panels row is `minmax(var(--size-fit-content-min), 1fr)`.
-- [ ] When the body overflows it has `tabindex="0"`, `role="region"` and `aria-labelledby` the
-      panel's `h2`; when it does not overflow it has none of the three (overflow is measured,
-      for example with a `ResizeObserver`, not guessed from the item count).
-- [ ] After Confirm or a successful save, `revealRow(aliasGroupId)` is called; focus still
-      follows the Day 2 rules.
-- [ ] Focus moved into a panel body uses `focus()` without `preventScroll`; no smooth scrolling.
-- [ ] The whole task can be done with the keyboard; tab order as specified, including the panel
-      bodies when they overflow.
+- [ ] Both panels use a plain `rm-fit-panel` (no `labelledBy`); each `h2` names its panel.
+- [ ] SCSS: no panel body has a max height or `overflow-y: auto`; there is no fit media query
+      and no `--size-fit-content-min`; the two columns scroll together in the `rm-view` content.
+- [ ] With 30 skill rows, only the `rm-view` content area scrolls; the sticky table head and the
+      page summary stay in view, and `scroll-padding-top` keeps focused rows clear of them.
+- [ ] After Confirm or a successful save, `revealRow(aliasGroupId)` scrolls the row with
+      `scrollIntoView({ block: 'nearest' })`; focus still follows the Day 2 rules.
+- [ ] Focus moved into a panel uses `focus()` without `preventScroll`; no smooth scrolling.
+- [ ] The whole task can be done with the keyboard; tab order as specified, with no extra stops
+      for panel bodies.
 
 ## 7. Open questions
 

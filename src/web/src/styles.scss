@@ -108,9 +108,6 @@
   --size-chart-segment-gap: 2px;
   --size-chart-marker: 2px;
   --size-border-drop-zone: 1px;
-  // Fit-to-screen mode: the smallest panel row, and the room a sticky table header takes.
-  --size-fit-content-min: 16rem;
-  --size-sticky-head-offset: 3rem;
   // Icon buttons are 32px so the target clears the 24px minimum (WCAG 2.5.8).
   --size-icon-button: 2rem;
   --size-tree-indent: 1.5rem;
@@ -300,8 +297,7 @@ h3 {
 }
 
 // The document never scrolls (docs/ux/redesign.md, L1). The shell fills the window; each view
-// scrolls its own `data-scroll-root`, and the pages not yet moved to `rm-view` scroll inside the
-// shell's sheet.
+// scrolls its own `data-scroll-root`.
 html,
 body {
   height: 100%;

@@ -48,8 +48,7 @@
   background: var(--color-background);
 }
 
-// The sheet holds the routed view. `rm-view` fills it and scrolls its own content; a page that is
-// not yet on `rm-view` scrolls inside the sheet, so nothing is ever cut off.
+// The sheet holds the routed view. `rm-view` fills it and scrolls its own content.
 .sheet {
   min-width: 0;
   min-height: 0;

@@ -1,50 +1,34 @@
-@use 'breakpoints' as bp;
 @use 'fit-panel';
 
-// Padding moved here from the shell; goes away when this page moves onto rm-view (docs/plans/ux-redesign.md).
+// The routed view fills the shell's sheet; `rm-view` lays out its own slots.
 :host {
   display: block;
-  padding: var(--space-5);
+  height: 100%;
 }
 
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-  max-width: var(--size-content-max);
-  margin-inline: auto;
-}
-
-// The header and status never scroll; the panel row takes the rest.
-.page-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-// Narrow: the header stacks and Add team member is full width under the intro.
+// h1 and Add team member share one line; the title takes what the button leaves.
 .header {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.title-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-  margin-bottom: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--size-control-height);
 }
 
 .title {
+  min-width: 0;
   margin: 0;
 }
 
-.count {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-variant-numeric: var(--font-numeric);
+.add {
+  flex: none;
+}
+
+.intros {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block: var(--space-3) var(--space-4);
 }
 
 .intro {
@@ -54,8 +38,12 @@
   font-size: var(--font-size-sm);
 }
 
-.add {
-  align-self: stretch;
+rm-fit-panel {
+  margin-top: var(--space-3);
+}
+
+.intros + rm-fit-panel {
+  margin-top: 0;
 }
 
 .team-members-title {
@@ -65,51 +53,4 @@
 
 .panel-body {
   @include fit-panel.body;
-}
-
-// From 600px the populated list is a table inside this panel; the h2 sits in the panel.
-@media (min-width: bp.$breakpoint-medium) {
-  .header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: var(--space-5);
-    row-gap: 0;
-  }
-
-  .titles {
-    display: contents;
-  }
-
-  .title-line {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .intro {
-    grid-column: 1 / -1;
-  }
-
-  .add {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: start;
-  }
-}
-
-// Fit-to-screen mode: the page fills <main>; the panel row takes what the header leaves, at
-// least --size-fit-content-min, and the panel scrolls its own body.
-@include bp.fit-to-screen {
-  :host {
-    height: 100%;
-  }
-
-  .page {
-    display: grid;
-    grid-template-rows: auto minmax(var(--size-fit-content-min), 1fr);
-    height: 100%;
-  }
-
-  .page-body {
-    min-height: 0;
-  }
 }

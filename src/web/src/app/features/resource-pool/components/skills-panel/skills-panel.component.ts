@@ -64,14 +64,13 @@ export class SkillsPanelComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
-  private readonly panel = viewChild.required(FitPanel);
 
   focusHeading(): void {
     this.heading().nativeElement.focus();
   }
 
   /**
-   * Scrolls a group's row into view in the panel without moving focus, so a changed total is
+   * Scrolls a group's row into view without moving focus, so a changed total is
    * visible next to the list the user is working in. Returns false when the row is not shown.
    */
   revealRow(aliasGroupId: string): boolean {
@@ -81,7 +80,7 @@ export class SkillsPanelComponent {
     if (row === undefined) {
       return false;
     }
-    this.panel().reveal(row);
+    row.scrollIntoView({ block: 'nearest' });
     return true;
   }
 

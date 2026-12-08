@@ -14,6 +14,7 @@ import { Button } from '../../../../shared/ui/button/button';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { LoadingState } from '../../../../shared/ui/loading-state/loading-state';
+import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
 import { AliasGroupFormComponent } from '../../components/alias-group-form/alias-group-form.component';
 import { AliasSuggestionsComponent } from '../../components/alias-suggestions/alias-suggestions.component';
 import { SkillsPanelComponent } from '../../components/skills-panel/skills-panel.component';
@@ -50,6 +51,7 @@ interface AliasFormTarget {
     ErrorState,
     LoadingState,
     SkillsPanelComponent,
+    ViewLayout,
   ],
   templateUrl: './skills-page.component.html',
   styleUrl: './skills-page.component.scss',

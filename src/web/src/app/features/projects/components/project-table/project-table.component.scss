@@ -61,7 +61,7 @@ tbody th {
 }
 
 .link {
-  @include data-table.row-link($underline: false);
+  @include data-table.row-link;
 }
 
 .actions {

@@ -363,6 +363,14 @@ the name of the member as it was listed.
 
 **Fit-to-screen mode (2026-11-30, Draft for Gate 1)**
 
+**Retired 2026-12-08** ([layout audit fixes](../plans/layout-audit-fixes.md), ADR 0035): the
+page renders `rm-view`; its content area is the one scroll root, at every size. The Team
+members `rm-fit-panel` is a plain panel (no `labelledBy`, no internal scroll, no focusable
+region, no `reveal()`); the page grid, `--size-fit-content-min`, `--size-sticky-head-offset`
+and the fit media query are gone. A new or edited row is scrolled into view with
+`scrollIntoView({ block: 'nearest' })`; the `rm-view` content keeps `scroll-padding-top` for the
+sticky table head. The `h2` names the panel. The text below is kept for history.
+
 Applies only at wide widths (≥ 1024 px) **and** at least 640 px tall (the design system's
 fit-to-screen media query); everything above stays the layout outside it.
 
@@ -777,17 +785,15 @@ DOM-level test (test-engineer). Layout items are judged from code, not a rendere
       fit-to-screen mode).
 - [ ] (2026-11-30) The page renders no skills panel, no alias suggestions and no "Skills and
       aliases" heading; `RESOURCE_POOL_ROUTES` does not provide `SkillAliasStore`.
-- [ ] (2026-11-30) The Team members section uses `rm-fit-panel` with `labelledBy`
-      `team-members-heading`; the `h2` is in the panel header, outside the scroll body.
-- [ ] (2026-11-30) Fit-to-screen styles (page grid, panel max height, sticky `<thead>`,
-      `scroll-padding-top: var(--size-sticky-head-offset)`) apply only inside the shared fit
-      media query; outside it the page scrolls and no panel body has `overflow-y: auto`.
-- [ ] (2026-11-30) In fit mode no element between the panel body and the `<thead>` sets
-      `overflow` (sticky works); the table frame's `overflow: hidden` is dropped there.
-- [ ] (2026-11-30) After a successful add, the new row is revealed in the panel body and focus
-      still returns to Add team member.
-- [ ] (2026-11-30) With 0 or 1 members the panel has no fixed or minimum height and its body
-      has no `tabindex` or `role="region"`.
+- [ ] (2026-12-08, replaces the fit-panel items) The Team members section uses a plain
+      `rm-fit-panel` (no `labelledBy`); the `h2` in the panel header names it.
+- [ ] (2026-12-08) The sticky `<thead>` sticks to the `rm-view` scroll root, which keeps
+      `scroll-padding-top` for it; no element between the table and the root sets `overflow`
+      except the panel's `overflow: clip`. No panel body has `overflow-y: auto`.
+- [ ] (2026-12-08) After a successful add, the new row is scrolled into view with
+      `scrollIntoView({ block: 'nearest' })` and focus still returns to Add team member.
+- [ ] (2026-12-08) At every count (0, 1, 40) the panel body has no `tabindex` or
+      `role="region"` and no fixed or minimum height.
 - [ ] Layout: SCSS and template implement the table in a `--radius-md` panel with columns name,
       hours, skills, actions at 600 px and up (medium: narrower hours column, chips wrap), the
       stacked cards below 600 px, `h1`, count and the Add button on one line on wide and medium,

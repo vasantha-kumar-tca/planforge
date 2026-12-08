@@ -2,7 +2,6 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
 import { selectOption } from '../../../../shared/ui/testing/option-list.testing';
-import { setScrollSize } from '../../../../shared/ui/testing/resize-observer.testing';
 import { type TeamMember } from '../../data-access/models/team-member.model';
 import { type TeamMemberRules } from '../../data-access/models/team-member-rules.model';
 import { ResourcePoolApiService } from '../../data-access/resource-pool-api.service';
@@ -102,10 +101,66 @@ describe('ResourcePoolPageComponent', () => {
     fixture = TestBed.createComponent(ResourcePoolPageComponent);
     fixture.detectChanges();
 
-    const region = requireElement(root(), '.page-head > [role="status"]', HTMLElement);
+    const region = requireElement(root(), '[role="status"]', HTMLElement);
 
     expect(region.classList.contains('visually-hidden')).toBe(true);
     expect(region.textContent.trim()).toBe('Loading the resource pool…');
+  });
+
+  describe('the one scroll root', () => {
+    function scrollRoots(): Element[] {
+      return Array.from(root().querySelectorAll('[data-scroll-root]'));
+    }
+
+    it('is single when the pool is populated', async () => {
+      await openPage(zoe);
+
+      expect(scrollRoots()).toHaveLength(1);
+      expect(scrollRoots()[0]?.querySelector('rm-team-member-list')).not.toBeNull();
+    });
+
+    it('is single when the pool is empty', async () => {
+      await openPage();
+
+      expect(scrollRoots()).toHaveLength(1);
+    });
+
+    it('is single while the pool loads', () => {
+      api.listMembers.mockReturnValue(new Subject());
+      api.getRules.mockReturnValue(of(rules));
+      fixture = TestBed.createComponent(ResourcePoolPageComponent);
+      fixture.detectChanges();
+
+      expect(scrollRoots()).toHaveLength(1);
+    });
+
+    it('is single when the pool fails to load', async () => {
+      api.listMembers.mockReturnValue(throwError(() => new Error('down')));
+      api.getRules.mockReturnValue(of(rules));
+      fixture = TestBed.createComponent(ResourcePoolPageComponent);
+      await fixture.whenStable();
+
+      expect(scrollRoots()).toHaveLength(1);
+    });
+
+    it('keeps the page h1 and the count outside it, so they stay put while the list scrolls', async () => {
+      await openPage(zoe);
+
+      const header = requireElement(root(), '[rmViewHeader]', HTMLElement);
+      const summary = requireElement(root(), 'rm-summary-line', HTMLElement);
+
+      expect(header.querySelector('h1')?.textContent.trim()).toBe('Resource pool');
+      expect(scrollRoots()[0]?.contains(header)).toBe(false);
+      expect(scrollRoots()[0]?.contains(summary)).toBe(false);
+      expect(summary.textContent.trim()).toBe('1 team member');
+    });
+
+    it('leaves the panel without a region role or a tab stop', async () => {
+      await openPage(zoe);
+
+      expect(root().querySelector('rm-fit-panel [role="region"]')).toBeNull();
+      expect(root().querySelector('rm-fit-panel [tabindex="0"]')).toBeNull();
+    });
   });
 
   it('shows no Team members heading while loading', () => {
@@ -175,7 +230,7 @@ describe('ResourcePoolPageComponent', () => {
       expect(root().querySelectorAll('.members h2.name')).toHaveLength(0);
     });
 
-    it('puts the Team members h2 in a fit panel that names itself by it', async () => {
+    it('puts the Team members h2 in a panel', async () => {
       await openPage(zoe);
 
       const panel = requireElement(root(), 'rm-fit-panel', HTMLElement);
@@ -278,26 +333,15 @@ describe('ResourcePoolPageComponent', () => {
       await fixture.whenStable();
     }
 
-    it('scrolls the new member into the panel while the panel overflows, focus staying put', async () => {
+    it('scrolls the new member into view, focus staying put', async () => {
       await openPage(zoe);
-      setScrollSize(requireElement(root(), 'rm-fit-panel .body', HTMLElement), 600, 200);
       api.addMember.mockReturnValue(of(adam));
       const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
 
       await save('Adam');
 
       expect(scrollIntoView.mock.contexts).toContain(rowButton('edit', adam.id));
-      scrollIntoView.mockRestore();
-    });
-
-    it('does not scroll when the panel does not overflow', async () => {
-      await openPage(zoe);
-      api.addMember.mockReturnValue(of(adam));
-      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
-
-      await save('Adam');
-
-      expect(scrollIntoView.mock.contexts).not.toContain(rowButton('edit', adam.id));
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
       scrollIntoView.mockRestore();
     });
   });

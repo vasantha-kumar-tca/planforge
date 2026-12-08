@@ -16,6 +16,8 @@ import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { FitPanel } from '../../../../shared/ui/fit-panel/fit-panel';
 import { LoadingState } from '../../../../shared/ui/loading-state/loading-state';
+import { SummaryLine } from '../../../../shared/ui/summary-line/summary-line';
+import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
 import { TeamMemberFormComponent } from '../../components/team-member-form/team-member-form.component';
 import { TeamMemberListComponent } from '../../components/team-member-list/team-member-list.component';
 import {
@@ -43,8 +45,10 @@ interface FormTarget {
     ErrorState,
     FitPanel,
     LoadingState,
+    SummaryLine,
     TeamMemberFormComponent,
     TeamMemberListComponent,
+    ViewLayout,
   ],
   templateUrl: './resource-pool-page.component.html',
   styleUrl: './resource-pool-page.component.scss',
@@ -87,7 +91,6 @@ export class ResourcePoolPageComponent implements OnInit {
     read: ElementRef,
   });
   private readonly list = viewChild(TeamMemberListComponent);
-  private readonly panel = viewChild(FitPanel);
 
   ngOnInit(): void {
     void this.store.loadPool();
@@ -212,13 +215,13 @@ export class ResourcePoolPageComponent implements OnInit {
     });
   }
 
-  /** A new member is appended last: scroll it into view in the panel while focus stays on Add. */
+  /** A new member is appended last: scroll it into view while focus stays on Add. */
   private revealNewestMember(): void {
     this.focusAfterRender(() => {
       const newest = this.store.members().at(-1);
       const row = newest === undefined ? undefined : this.list()?.rowElement(newest.id);
       if (row !== undefined) {
-        this.panel()?.reveal(row);
+        row.scrollIntoView({ block: 'nearest' });
       }
     });
   }

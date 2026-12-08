@@ -1,14 +1,6 @@
 <div class="header">
   <ng-content select="[fitPanelHeader]" />
 </div>
-<div
-  #body
-  class="body"
-  [attr.tabindex]="isOverflowing() ? 0 : null"
-  [attr.role]="isOverflowing() ? 'region' : null"
-  [attr.aria-labelledby]="isOverflowing() ? labelledBy() : null"
->
-  <div #content class="content">
-    <ng-content />
-  </div>
+<div class="body">
+  <ng-content />
 </div>
