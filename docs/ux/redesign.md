@@ -183,7 +183,9 @@ Every view is the same grid inside the workspace column:
 - Focus rings inside the tab bar and sidebar are inset (`outline-offset: -2px` to `-4px`), so the
   container never clips them and nothing shows through.
 - Row actions and tooltips sit inside rows. The tooltip opens below the control so the sticky
-  header never covers it.
+  header never covers it. A control at the right edge of its container (row actions, close
+  buttons, the Edit project button) opens its tooltip leftwards from its right edge
+  (`tooltipAlign="end"`), so the tooltip never runs past the page and adds a horizontal scrollbar.
 
 ### 5.4 Links
 

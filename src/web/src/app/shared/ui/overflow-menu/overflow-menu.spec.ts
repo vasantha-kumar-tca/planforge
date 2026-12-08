@@ -66,6 +66,10 @@ describe('OverflowMenu', () => {
     await fixture.whenStable();
   }
 
+  it('opens the trigger tooltip leftwards because the menu sits at the right edge of a row', () => {
+    expect(trigger().querySelector('.tooltip')?.classList.contains('align-end')).toBe(true);
+  });
+
   it('leaves the trigger out of the Tab order when it is not tabbable', async () => {
     expect(trigger().hasAttribute('tabindex')).toBe(false);
 

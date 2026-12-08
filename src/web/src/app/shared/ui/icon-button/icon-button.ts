@@ -9,7 +9,8 @@ import { nextUniqueId } from '../unique-id';
  * button on hover and on keyboard focus. It stays while the pointer is over it and closes with
  * Escape (WCAG 1.4.13). The tooltip element is always in the DOM and the button points to it with
  * `aria-describedby`, so its text is attached at rest; it is visually hidden until shown. On a
- * screen that cannot hover it is never shown.
+ * screen that cannot hover it is never shown. The tooltip is centred under the button; set
+ * `tooltipAlign="end"` on a button at the right edge of the page so it cannot run off screen.
  */
 @Component({
   selector: 'button[rmIconButton]',
@@ -32,6 +33,12 @@ export class IconButton {
 
   /** A keyboard shortcut for the same action, for example "F2"; the tooltip shows it after the label. */
   readonly shortcut = input<string | null>(null);
+
+  /**
+   * Where the tooltip sits under the button. 'end' lines it up with the button's right edge so it
+   * opens leftwards, for buttons at the right edge of the page.
+   */
+  readonly tooltipAlign = input<'center' | 'end'>('center');
 
   protected readonly tipText = computed(() => {
     const shortcut = this.shortcut();

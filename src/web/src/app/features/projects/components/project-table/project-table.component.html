@@ -39,6 +39,7 @@
               type="button"
               data-action="edit"
               [attr.data-project-id]="row.id"
+              tooltipAlign="end"
               [label]="row.editLabel"
               (click)="edit.emit(row.id)"
             >
@@ -49,6 +50,7 @@
               type="button"
               data-action="delete"
               [attr.data-project-id]="row.id"
+              tooltipAlign="end"
               [label]="row.deleteLabel"
               (click)="delete.emit(row.id)"
             >

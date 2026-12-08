@@ -224,6 +224,13 @@ describe('PlanTreeComponent', () => {
       expect(edits).toEqual(['T2']);
     });
 
+    it('opens the tooltip of the pencil leftwards, away from the page edge', async () => {
+      await render();
+
+      const tooltip = inRow('T1', '[data-edit="T1"] .tooltip', HTMLElement);
+      expect(tooltip.classList.contains('align-end')).toBe(true);
+    });
+
     it('has no pencil on an epic or a story', async () => {
       await render();
 

@@ -48,6 +48,15 @@ describe('ProjectHeaderComponent', () => {
     expect(requested).toHaveBeenCalledOnce();
   });
 
+  it('opens the Edit tooltip leftwards so it stays on screen at the right edge', async () => {
+    const fixture = render('Payments revamp', 12);
+    await fixture.whenStable();
+
+    const tooltip = requireElement(fixture.nativeElement as HTMLElement, '.tooltip', HTMLElement);
+
+    expect(tooltip.classList.contains('align-end')).toBe(true);
+  });
+
   it('can move focus to the heading and to the Edit button', async () => {
     const fixture = render('Payments revamp', 12);
     await fixture.whenStable();

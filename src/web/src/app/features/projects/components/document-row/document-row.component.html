@@ -26,6 +26,7 @@
           class="trash"
           data-action="delete"
           [attr.data-row-key]="row().key"
+          tooltipAlign="end"
           [label]="button.accessibleName"
           (click)="request(button.action)"
         >

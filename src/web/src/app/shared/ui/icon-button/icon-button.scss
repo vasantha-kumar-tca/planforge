@@ -47,6 +47,13 @@
   white-space: nowrap;
   pointer-events: auto;
 
+  // For buttons at the right edge of the page: open leftwards from the button's right edge.
+  &.align-end {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+
   // No hover, no tooltip: the aria-label is the name.
   @media (hover: none) {
     display: none;

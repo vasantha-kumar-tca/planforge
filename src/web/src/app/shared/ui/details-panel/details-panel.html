@@ -1,7 +1,13 @@
 <ng-template #panelContent>
   <header class="head">
     <h2 class="title" [id]="titleId">{{ heading() }}</h2>
-    <button rmIconButton type="button" label="Close details" (click)="closed.emit()">
+    <button
+      rmIconButton
+      type="button"
+      tooltipAlign="end"
+      label="Close details"
+      (click)="closed.emit()"
+    >
       <rm-icon name="close" />
     </button>
   </header>

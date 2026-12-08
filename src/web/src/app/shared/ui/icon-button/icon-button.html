@@ -1,4 +1,9 @@
 <ng-content />
-<span class="tooltip" aria-hidden="true" [id]="tooltipId" [class.visually-hidden]="!tipVisible()">{{
-  tipText()
-}}</span>
+<span
+  class="tooltip"
+  aria-hidden="true"
+  [id]="tooltipId"
+  [class.align-end]="tooltipAlign() === 'end'"
+  [class.visually-hidden]="!tipVisible()"
+  >{{ tipText() }}</span
+>

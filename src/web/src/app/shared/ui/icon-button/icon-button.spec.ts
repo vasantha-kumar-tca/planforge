@@ -7,7 +7,13 @@ import { IconButton } from './icon-button';
 @Component({
   imports: [IconButton, Icon],
   template: `
-    <button rmIconButton type="button" [label]="label()" [shortcut]="shortcut()">
+    <button
+      rmIconButton
+      type="button"
+      [label]="label()"
+      [shortcut]="shortcut()"
+      [tooltipAlign]="tooltipAlign()"
+    >
       <rm-icon name="pencil" />
     </button>
   `,
@@ -15,6 +21,7 @@ import { IconButton } from './icon-button';
 class Host {
   readonly label = input('Edit Atlas');
   readonly shortcut = input<string | null>(null);
+  readonly tooltipAlign = input<'center' | 'end'>('center');
 }
 
 describe('IconButton', () => {
@@ -97,6 +104,17 @@ describe('IconButton', () => {
     await fixture.whenStable();
 
     expect(tooltip()?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('centres the tooltip by default', () => {
+    expect(tooltip()?.classList.contains('align-end')).toBe(false);
+  });
+
+  it('lines the tooltip up with the right edge when tooltipAlign is end', async () => {
+    fixture.componentRef.setInput('tooltipAlign', 'end');
+    await fixture.whenStable();
+
+    expect(tooltip()?.classList.contains('align-end')).toBe(true);
   });
 
   it('adds its keyboard shortcut to the tooltip but not to the accessible name', async () => {
