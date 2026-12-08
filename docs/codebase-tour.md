@@ -83,6 +83,11 @@ Read in this order. Each entry is one place worth opening, with why.
 - [RiskReviewer.cs](../src/Agents/ReqMapper.Agents/Risk/RiskReviewer.cs): the facade behind `IRiskReviewer`; with no findings it makes no model call.
 - [IRiskReviewer.cs](../src/Agents/ReqMapper.Agents.Abstractions/Risk/IRiskReviewer.cs): the on-demand risk review contract, also used by the planning run's `ReviewingRisks` stage.
 - [AllocationPolicy.cs](../src/Agents/ReqMapper.Agents.Abstractions/Planning/AllocationPolicy.cs): the capacity ceiling, minimum split and maximum task hours that the host configures.
+- [ExternalToolGuard.cs](../src/Agents/ReqMapper.Agents/ExternalTools/ExternalToolGuard.cs): wraps every external tool before an agent sees it; it checks URL arguments, counts calls and caps sizes (ADR 0015).
+- [ExternalReferenceVerifier.cs](../src/Agents/ReqMapper.Agents/ExternalTools/ExternalReferenceVerifier.cs): keeps only the cited pages that a tool returned in the same step.
+- [IExternalToolSource.cs](../src/Agents/ReqMapper.Agents.Abstractions/ExternalTools/IExternalToolSource.cs): the port a host implements to offer external tools; without one the library uses `NoExternalToolSource`.
+- [McpExternalToolSource.cs](../src/App/ReqMapper.Infrastructure/Agents/ExternalTools/McpExternalToolSource.cs): the host adapter that opens the MCP sessions for one agent step and hands over the tools on each agent's allow-list.
+- [McpServerCatalog.cs](../src/App/ReqMapper.Infrastructure/Agents/ExternalTools/McpServerCatalog.cs) and [ExternalToolsOptionsValidator.cs](../src/App/ReqMapper.Infrastructure/Agents/ExternalTools/ExternalToolsOptionsValidator.cs): connect to a server within its timeout, and the startup checks of the `ExternalTools:` settings.
 - [PlanningRunStream.cs](../src/Agents/ReqMapper.Agents/Workflow/PlanningRunStream.cs): the stream of progress updates that one planning run produces.
 
 ## 4. Projects and document ingestion
@@ -146,6 +151,7 @@ evidence. Read the domain first, then the use cases, then the worker and the end
 - [PlanningRecoveryQueries.cs](../src/App/ReqMapper.Infrastructure/Planning/PlanningRecoveryQueries.cs): the one query that finds interrupted runs across owners, used only by recovery.
 - [PlanningRunEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Planning/PlanningRunEndpoints.cs): the routes that start a run, read a run, its evidence and its blueprint, decide the blueprint, retry a run and watch it live.
 - [PlanningRunPanel](../src/web/src/app/features/projects/components/planning-run-panel/planning-run-panel.component.ts): shows a run's status and live progress.
+- [run-warnings component](../src/web/src/app/features/projects/components/run-warnings/run-warnings.component.ts) and [source-links component](../src/web/src/app/features/projects/components/source-links/source-links.component.ts): the warnings under the run heading, and the cited documentation links shown in choice details and risk explanations.
 - [BlueprintTabPage](../src/web/src/app/features/projects/pages/blueprint-tab-page/blueprint-tab-page.component.ts): where the user approves or overrides the proposed technology blueprint.
 - [PlanVersion.cs](../src/App/ReqMapper.Domain/Planning/PlanVersion.cs): one numbered plan version; each estimate edit, pin change, applied suggestion or restore creates the next one.
 - [EstimateChange.cs](../src/App/ReqMapper.Domain/Planning/EstimateChange.cs): the change from one task estimate to another that a version records.

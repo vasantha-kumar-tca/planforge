@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json.Serialization;
+using ReqMapper.Agents.ExternalTools;
 
 namespace ReqMapper.Agents.Agents.SolutionArchitect;
 
@@ -16,6 +17,7 @@ internal sealed record BlueprintProposal(
 /// <param name="TechnologyRef">The reference (T1, T2, ...) of the listed technology this choice is, or null for a technology the documents do not name.</param>
 /// <param name="Rationale">One short line explaining the choice.</param>
 /// <param name="EvidenceIds">Numbers of the listed passages that back the choice; empty when none apply.</param>
+/// <param name="ExternalReferences">Pages of the documentation tools the model cites for the choice; empty when none. C# keeps only those a tool returned in the same step.</param>
 internal sealed record ProposedChoice(
     [property: JsonRequired, Description("The layer of the solution, for example Hosting or Database. Each layer appears once.")]
     string Layer,
@@ -28,4 +30,6 @@ internal sealed record ProposedChoice(
     [property: JsonRequired, Description("One short line explaining why this technology fits.")]
     string Rationale,
     [property: JsonRequired, Description("Numbers of the listed passages that back this choice. An empty list when none apply.")]
-    IReadOnlyList<int> EvidenceIds);
+    IReadOnlyList<int> EvidenceIds,
+    [property: JsonRequired, Description("Documentation pages that back this choice, copied from a documentation tool result of this step. An empty list when you used no documentation tool or no page applies. At most 3.")]
+    IReadOnlyList<ProposedExternalReference> ExternalReferences);

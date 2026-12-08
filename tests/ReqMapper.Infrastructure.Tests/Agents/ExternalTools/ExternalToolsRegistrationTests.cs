@@ -1,0 +1,41 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using ReqMapper.Agents.Abstractions.ExternalTools;
+using ReqMapper.Infrastructure.Agents.ExternalTools;
+
+namespace ReqMapper.Infrastructure.Tests.Agents.ExternalTools;
+
+public sealed class ExternalToolsRegistrationTests
+{
+    private static ServiceCollection Register(IConfiguration configuration)
+    {
+        ServiceCollection services = new();
+        services.AddInfrastructure(configuration);
+
+        return services;
+    }
+
+    private static Type? ImplementationOf<T>(ServiceCollection services) =>
+        services.LastOrDefault(descriptor => descriptor.ServiceType == typeof(T))?.ImplementationType;
+
+    [Fact]
+    public void Without_servers_the_library_keeps_its_Null_Object_and_nothing_here_is_registered()
+    {
+        ServiceCollection services = Register(new ConfigurationBuilder().Build());
+
+        ImplementationOf<IExternalToolSource>(services).ShouldNotBe(typeof(McpExternalToolSource));
+        ImplementationOf<IMcpServerCatalog>(services).ShouldBeNull();
+        services.ShouldNotContain(descriptor => descriptor.ImplementationType == typeof(ExternalToolsStartupProbe));
+    }
+
+    [Fact]
+    public void With_a_server_the_mcp_adapter_answers_for_the_port()
+    {
+        ServiceCollection services = Register(ExternalToolsSettings.Valid().ToConfiguration());
+
+        ImplementationOf<IExternalToolSource>(services).ShouldBe(typeof(McpExternalToolSource));
+        ImplementationOf<IMcpServerCatalog>(services).ShouldBe(typeof(McpServerCatalog));
+        services.ShouldContain(descriptor => descriptor.ServiceType == typeof(IHostedService) && descriptor.ImplementationType == typeof(ExternalToolsStartupProbe));
+    }
+}

@@ -21,6 +21,8 @@ namespace ReqMapper.Domain.Planning;
 /// </remarks>
 public sealed class PlanningRun
 {
+    private readonly List<PlanningRunWarning> _warnings = [];
+
     private PlanningRun(
         PlanningRunId id,
         UserId ownerId,
@@ -80,6 +82,9 @@ public sealed class PlanningRun
     /// <summary>Set when the run is <see cref="PlanningRunStatus.Failed"/>.</summary>
     public PlanningFailure? Failure { get; private set; }
 
+    /// <summary>Limitations of steps that still finished, such as external tools that were unavailable. Kept across a retry.</summary>
+    public IReadOnlyList<PlanningRunWarning> Warnings => _warnings;
+
     public DateTimeOffset CreatedAt { get; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -137,6 +142,27 @@ public sealed class PlanningRun
 
         Stage = stage;
         UpdatedAt = now;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Notes that a step ran with a limitation. Recording the same stage and code again changes nothing. Only a running
+    /// run has warnings added.
+    /// </summary>
+    public Result RecordWarning(PlanningRunStage stage, PlanningWarningCode code, DateTimeOffset now)
+    {
+        if (Status != PlanningRunStatus.Running)
+        {
+            return Result.Failure(PlanningRunErrors.InvalidStatusChange(Status, PlanningRunStatus.Running));
+        }
+
+        PlanningRunWarning warning = new(stage, code);
+        if (!_warnings.Contains(warning))
+        {
+            _warnings.Add(warning);
+            UpdatedAt = now;
+        }
+
         return Result.Success();
     }
 

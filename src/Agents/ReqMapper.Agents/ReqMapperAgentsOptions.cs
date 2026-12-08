@@ -1,4 +1,5 @@
 using ReqMapper.Agents.Abstractions.WhatIf;
+using ReqMapper.Agents.ExternalTools;
 
 namespace ReqMapper.Agents;
 
@@ -71,6 +72,9 @@ public sealed class ReqMapperAgentsOptions
 
     /// <summary>The shortest time between two updates of streamed draft text. A line that closes is sent at once. The default is 250 ms.</summary>
     public TimeSpan StreamedTextInterval { get; set; } = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>The limits on external tool calls: time, number and size. They apply only when the host registers an <c>IExternalToolSource</c> with tools.</summary>
+    public ExternalToolLimitsOptions ExternalTools { get; init; } = new();
 
     /// <summary>
     /// Replaces an agent's embedded prompt for an experiment, without a code change. The key is the agent name

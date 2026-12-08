@@ -77,6 +77,15 @@ internal sealed class PlanningRunConfiguration : IEntityTypeConfiguration<Planni
             failure.Property(f => f.Message).HasColumnName("FailureMessage").HasMaxLength(PlanningRunLimits.MaxFailureMessageLength);
         });
 
+        // Warnings are a few small records read with the run, so they are one jsonb column (stage and code stored as text).
+        builder.OwnsMany(run => run.Warnings, warnings =>
+        {
+            warnings.ToJson("Warnings");
+            warnings.Property(warning => warning.Stage).HasConversion<string>().HasMaxLength(EnumTextMaxLength);
+            warnings.Property(warning => warning.Code).HasConversion<string>().HasMaxLength(EnumTextMaxLength);
+        });
+        builder.Navigation(run => run.Warnings).UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.Property(run => run.CreatedAt).IsRequired();
         builder.Property(run => run.UpdatedAt).IsRequired();
     }

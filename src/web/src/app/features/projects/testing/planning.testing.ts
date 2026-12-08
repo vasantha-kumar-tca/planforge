@@ -8,7 +8,9 @@ import {
 } from '../models/plan.model';
 import {
   type AgentText,
+  type ExternalReference,
   type PlanningRun,
+  type PlanningWarning,
   type TechBlueprint,
   type TechChoice,
 } from '../models/planning.model';
@@ -201,6 +203,7 @@ export function planningRun(overrides: Partial<PlanningRun> = {}): PlanningRun {
     chunkTotal: 10,
     failure: null,
     canRetry: false,
+    warnings: [],
     createdAt: '2026-01-01T09:00:00Z',
     updatedAt: '2026-01-01T09:01:00Z',
     ...overrides,
@@ -225,6 +228,7 @@ export function techChoice(overrides: Partial<TechChoice> = {}): TechChoice {
       },
     ],
     replaces: null,
+    references: [],
     ...overrides,
   };
 }
@@ -250,6 +254,25 @@ export function blueprint(
     status: 'AwaitingBlueprintReview',
     approvedAt: null,
     choices,
+    ...overrides,
+  };
+}
+
+export function externalReference(overrides: Partial<ExternalReference> = {}): ExternalReference {
+  return {
+    sourceName: 'MicrosoftLearn',
+    title: 'Overview of ASP.NET Core',
+    url: 'https://learn.microsoft.com/aspnet/core/introduction-to-aspnet-core',
+    ...overrides,
+  };
+}
+
+export function planningWarning(overrides: Partial<PlanningWarning> = {}): PlanningWarning {
+  return {
+    stage: 'DesigningBlueprint',
+    code: 'ExternalToolsUnavailable',
+    message:
+      'External documentation was unavailable while designing the blueprint. The blueprint was made without it.',
     ...overrides,
   };
 }

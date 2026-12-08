@@ -1,0 +1,9 @@
+<ul class="links">
+  @for (reference of references(); track reference.url) {
+    <li class="link">
+      <a [href]="reference.url" target="_blank" rel="noopener noreferrer"
+        >{{ reference.title }}<span class="visually-hidden"> (opens in a new tab)</span></a
+      >
+    </li>
+  }
+</ul>

@@ -1,6 +1,7 @@
 import { formatCount } from '../../../shared/format/format-count';
 import { FORMER_MEMBER_NAME } from '../../../shared/format/former-member-name';
 import { type UnassignedReason } from '../models/plan.model';
+import { type ExternalReference } from '../models/planning.model';
 import {
   type BottleneckFinding,
   type BusFactorFinding,
@@ -60,6 +61,7 @@ export interface UnassignableRowView {
   /** No recommendation (yet), and not because of a pin. */
   readonly noRecommendation: boolean;
   readonly narrative: string | null;
+  readonly references: readonly ExternalReference[];
 }
 
 export interface OverloadedRowView {
@@ -68,6 +70,7 @@ export interface OverloadedRowView {
   /** "250 of 256 h · 97.7 %"; the percentage is left out when the API has none. */
   readonly hoursText: string;
   readonly narrative: string | null;
+  readonly references: readonly ExternalReference[];
 }
 
 export interface BusFactorRowView {
@@ -80,6 +83,7 @@ export interface BusFactorRowView {
   /** Null for fewer than two tasks. */
   readonly disclosure: TaskDisclosureView | null;
   readonly narrative: string | null;
+  readonly references: readonly ExternalReference[];
 }
 
 export interface BottleneckRowView {
@@ -96,6 +100,7 @@ export interface BottleneckRowView {
   readonly people: readonly RiskPersonView[];
   readonly causeSuffix: string;
   readonly narrative: string | null;
+  readonly references: readonly ExternalReference[];
 }
 
 export interface RiskRowsView {
@@ -150,6 +155,7 @@ function toUnassignableRow(finding: UnassignableFinding): UnassignableRowView {
     pinHint: isPin ? PIN_HINT_TEXT : null,
     noRecommendation: !isPin && finding.recommendation === null,
     narrative: finding.narrative,
+    references: finding.references,
   };
 }
 
@@ -163,6 +169,7 @@ function toOverloadedRow(finding: OverloadedFinding): OverloadedRowView {
         ? hours
         : `${hours} · ${String(finding.utilisationPercent)} %`,
     narrative: finding.narrative,
+    references: finding.references,
   };
 }
 
@@ -188,6 +195,7 @@ function toBusFactorRow(finding: BusFactorFinding): BusFactorRowView {
     tasks,
     disclosure: disclosureOf(finding.findingId, toggleText, accessibleName, tasks),
     narrative: finding.narrative,
+    references: finding.references,
   };
 }
 
@@ -219,6 +227,7 @@ function toBottleneckRow(finding: BottleneckFinding, titles: RiskTaskTitles): Bo
         ? ' is overloaded'
         : ' are overloaded',
     narrative: finding.narrative,
+    references: finding.references,
   };
 }
 

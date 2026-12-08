@@ -1,7 +1,9 @@
+using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Helpers.Plans;
+using ReqMapper.Application.Models.Planning;
 using ReqMapper.Application.Models.Plans;
 using ReqMapper.Application.Tests.TestData;
 using MemberId = ReqMapper.Agents.Abstractions.Matching.MemberId;
@@ -30,6 +32,26 @@ public sealed class PlanRisksBuilderTests
         overloaded.MemberName.ShouldBe("Asha");
         overloaded.UtilisationPercent.ShouldBe(95.3m);
         overloaded.Narrative.ShouldBeNull();
+    }
+
+    [Fact]
+    public void The_verified_references_of_a_narrative_reach_its_finding()
+    {
+        RiskFindings findings = new([], [new OverloadFinding("R1", _asha, 244m, 256m)], [], []);
+        ExternalReference reference = new("MicrosoftLearn", "Capacity planning", new Uri("https://learn.microsoft.com/azure/capacity"));
+        RiskReview review = new([new RiskNarrative("R1", "Asha is nearly full.", null, null) { ExternalReferences = [reference] }]);
+
+        OverloadedRiskResponse risk = Build(findings, review).Overloaded.ShouldHaveSingleItem();
+
+        risk.References.ShouldBe([new ExternalReferenceResponse("MicrosoftLearn", "Capacity planning", "https://learn.microsoft.com/azure/capacity")]);
+    }
+
+    [Fact]
+    public void A_finding_without_a_narrative_has_no_references()
+    {
+        RiskFindings findings = new([], [new OverloadFinding("R1", _asha, 244m, 256m)], [], []);
+
+        Build(findings, review: null).Overloaded.ShouldHaveSingleItem().References.ShouldBeEmpty();
     }
 
     [Fact]

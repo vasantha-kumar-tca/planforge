@@ -14,7 +14,7 @@ namespace ReqMapper.Agents.Agents.GapRiskReviewer;
 /// <summary>
 /// Builds the Gap and Risk Reviewer's model call and runs it through <see cref="AgentStepRunner"/>. The system prompt carries
 /// no plan data. The hierarchy and the findings travel as JSON inside delimited blocks of the user message; JSON escaping
-/// keeps a quote from closing a block. The agent has no tools: C# already found everything and listed the upskill candidates.
+/// keeps a quote from closing a block. The agent has no in-process tools: C# already found everything and listed the upskill candidates. It may get the host's external documentation tools (ADR 0015).
 /// Members appear by id only, never by name.
 /// </summary>
 internal sealed class GapRiskReviewerStep(PromptLibrary prompts, AgentStepRunner runner)

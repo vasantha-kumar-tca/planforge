@@ -27,6 +27,7 @@ import {
   VERSION_ID,
   planVersion,
   planningRun,
+  planningWarning,
   readyCommentary,
 } from '../../testing/planning.testing';
 import { PROJECT_ID } from '../../testing/projects.testing';
@@ -168,6 +169,24 @@ describe('PlanTabPageComponent', () => {
     expect(root(fixture).querySelector('rm-people-table')).not.toBeNull();
     expect(root(fixture).querySelector('[role="alert"]')).toBeNull();
     expect(root(fixture).querySelector('[aria-label="Plan actions"]')).not.toBeNull();
+  });
+
+  it('shows the warnings of the Plan ready run above the plan', async () => {
+    await loadRun(
+      planningRun({
+        status: 'PlanReady',
+        stage: 'AllocatingCapacity',
+        warnings: [planningWarning()],
+      }),
+    );
+    const loading = plan.loadLatest(PROJECT_ID);
+    http.expectOne(LATEST_PLAN_URL).flush(planVersion({ number: 2 }));
+    await loading;
+    const fixture = await open();
+
+    expect(root(fixture).querySelector('ul[aria-label="Run warnings"]')?.textContent).toContain(
+      'External documentation was unavailable',
+    );
   });
 
   function dialogOf(fixture: ComponentFixture<unknown>): HTMLDialogElement {

@@ -4,7 +4,10 @@ using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using ReqMapper.Agents.Abstractions;
+using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Streaming;
+using ReqMapper.Agents.ExternalTools;
 
 namespace ReqMapper.Agents.Agents;
 
@@ -13,13 +16,20 @@ namespace ReqMapper.Agents.Agents;
 /// the answer read strictly into the step's record, and a bounded number of repair attempts when it cannot be.
 /// </summary>
 /// <remarks>
+/// An agent that accepts external tools (<c>AgentCatalog</c>) also gets the tools of the host's <see cref="IExternalToolSource"/>, each
+/// behind an <see cref="ExternalToolGuard"/>, for this step only; the set is disposed when the step ends, however it ends.
 /// A model failure (an exception from the client) is not caught here; the caller owns what it means. Caller
 /// cancellation propagates. When the step has a text sink and streamed fields, the answer is read as a stream and the
 /// draft text of those fields goes to the sink as it is written; the answer itself is read exactly as without a sink.
 /// A sink that throws is switched off for the rest of the step and never fails it. The runner never parses text with patterns: the answer is JSON that either
 /// deserialises into the record or is repaired.
 /// </remarks>
-internal sealed partial class AgentStepRunner(IOptions<ReqMapperAgentsOptions> options, TimeProvider time, ILogger<AgentStepRunner> logger)
+internal sealed partial class AgentStepRunner(
+    IOptions<ReqMapperAgentsOptions> options,
+    IExternalToolSource externalTools,
+    TimeProvider time,
+    ILoggerFactory loggerFactory,
+    ILogger<AgentStepRunner> logger)
 {
     public async Task<AgentStepResult<TOutput>> RunAsync<TOutput>(AgentStep<TOutput> step, CancellationToken cancellationToken)
         where TOutput : class
@@ -28,7 +38,9 @@ internal sealed partial class AgentStepRunner(IOptions<ReqMapperAgentsOptions> o
 
         using Activity? activity = AgentTelemetry.Source.StartActivity(step.AgentName);
 
-        ChatClientAgent agent = CreateAgent(step);
+        await using ExternalToolSet externalToolSet = await GetExternalToolsAsync(step.AgentName, cancellationToken);
+        ExternalToolCallLedger ledger = new(options.Value.ExternalTools.MaxCallsPerStep);
+        ChatClientAgent agent = CreateAgent(step, [.. step.Tools, .. Guard(externalToolSet, step, ledger)]);
         AgentRunOptions runOptions = new() { ResponseFormat = ResponseFormatFor(step) };
         List<ChatMessage> conversation = [new ChatMessage(ChatRole.User, step.UserMessage)];
         string? problem = null;
@@ -42,7 +54,7 @@ internal sealed partial class AgentStepRunner(IOptions<ReqMapperAgentsOptions> o
             (TOutput? output, problem) = Read(response.Text, step);
             if (output is not null)
             {
-                return new AgentStepResult<TOutput>(output, Problem: null);
+                return new AgentStepResult<TOutput>(output, Problem: null) { ExternalCalls = ledger.Calls, ExternalToolsUnavailable = Unavailable(externalToolSet, ledger) };
             }
 
             LogUnusableAnswer(step.AgentName, attempt, problem);
@@ -51,8 +63,32 @@ internal sealed partial class AgentStepRunner(IOptions<ReqMapperAgentsOptions> o
         }
 
         activity?.SetStatus(ActivityStatusCode.Error, problem);
-        return new AgentStepResult<TOutput>(Output: null, problem);
+        return new AgentStepResult<TOutput>(Output: null, problem) { ExternalCalls = ledger.Calls, ExternalToolsUnavailable = Unavailable(externalToolSet, ledger) };
     }
+
+    /// <summary>Asks the host for external tools only when the agent may have them; any other agent never reaches the source.</summary>
+    private Task<ExternalToolSet> GetExternalToolsAsync(string agentName, CancellationToken cancellationToken) =>
+        AgentCatalog.All.Any(agent => agent.Name == agentName && agent.AcceptsExternalTools)
+            ? externalTools.GetToolsAsync(agentName, cancellationToken)
+            : Task.FromResult(ExternalToolSet.Empty);
+
+    /// <summary>Wraps each external tool in a guard over the step's ledger. A name that repeats another tool's fails the step at once, because the model could not tell them apart.</summary>
+    private List<ExternalToolGuard> Guard<TOutput>(ExternalToolSet set, AgentStep<TOutput> step, ExternalToolCallLedger ledger)
+        where TOutput : class
+    {
+        ILogger guardLogger = loggerFactory.CreateLogger<ExternalToolGuard>();
+        List<ExternalToolGuard> guards = [.. set.Tools.Select(tool => new ExternalToolGuard(tool, ledger, options.Value.ExternalTools, time, guardLogger))];
+
+        string[] names = [.. step.Tools.Select(tool => tool.Name), .. guards.Select(guard => guard.Name)];
+        string? clash = names.GroupBy(name => name, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1)?.Key;
+
+        return clash is null
+            ? guards
+            : throw new InvalidOperationException($"The tool name '{clash}' is used twice in the step of agent {step.AgentName}.");
+    }
+
+    private static bool Unavailable(ExternalToolSet set, ExternalToolCallLedger ledger) =>
+        set.UnavailableSources.Count > 0 || ledger.AnyFailed;
 
     private async Task<AgentResponse> RunStreamingAsync<TOutput>(
         ChatClientAgent agent,
@@ -122,9 +158,7 @@ internal sealed partial class AgentStepRunner(IOptions<ReqMapperAgentsOptions> o
         }
     }
 
-
-
-    private static ChatClientAgent CreateAgent<TOutput>(AgentStep<TOutput> step)
+    private static ChatClientAgent CreateAgent<TOutput>(AgentStep<TOutput> step, IReadOnlyList<AITool> tools)
         where TOutput : class =>
         new(
             step.ChatClient,
@@ -133,7 +167,7 @@ internal sealed partial class AgentStepRunner(IOptions<ReqMapperAgentsOptions> o
                 // A stable ID: workflow checkpoints can only resume against the same agent IDs.
                 Id = step.AgentName,
                 Name = step.AgentName,
-                ChatOptions = new ChatOptions { Instructions = step.Instructions, Tools = [.. step.Tools] },
+                ChatOptions = new ChatOptions { Instructions = step.Instructions, Tools = [.. tools] },
             });
 
     private static ChatResponseFormatJson ResponseFormatFor<TOutput>(AgentStep<TOutput> step)

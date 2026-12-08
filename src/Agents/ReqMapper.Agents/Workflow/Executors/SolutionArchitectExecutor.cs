@@ -37,6 +37,12 @@ internal sealed class SolutionArchitectExecutor(
         PoolSkillIndex pool = await pools.CreateAsync(cancellationToken);
         BlueprintAttempt attempt = await TryDesignAsync(message, pool, new WorkflowEventTextSink(context, PlanningStage.DesigningBlueprint), cancellationToken);
 
+        // One warning for the whole step, however many rounds it took, and also when the step failed.
+        if (attempt.ExternalToolsUnavailable)
+        {
+            await context.AddEventAsync(new PlanningWarningEvent(PlanningStage.DesigningBlueprint, AgentNames.SolutionArchitect, WarningCode.ExternalToolsUnavailable), cancellationToken);
+        }
+
         if (attempt.Blueprint is not { } blueprint)
         {
             await context.SendMessageAsync(
@@ -52,6 +58,7 @@ internal sealed class SolutionArchitectExecutor(
     private async Task<BlueprintAttempt> TryDesignAsync(RequirementsDigest digest, PoolSkillIndex pool, IAgentTextSink textSink, CancellationToken cancellationToken)
     {
         IReadOnlyList<string> errors = [];
+        bool externalToolsUnavailable = false;
 
         for (int round = 0; round < MaxRounds; round++)
         {
@@ -63,29 +70,33 @@ internal sealed class SolutionArchitectExecutor(
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 // The client chain already tried its fallbacks, so the host decides about a retry.
-                return BlueprintAttempt.Unavailable($"The model call failed: {exception.GetType().Name}.");
+                return BlueprintAttempt.Unavailable($"The model call failed: {exception.GetType().Name}.") with { ExternalToolsUnavailable = externalToolsUnavailable };
             }
 
+            externalToolsUnavailable |= result.ExternalToolsUnavailable;
             if (result.Output is not { } proposal)
             {
                 errors = [result.Problem ?? "The answer was unusable."];
                 continue;
             }
 
-            BlueprintVerification verification = BlueprintVerifier.Verify(proposal, digest, pool);
+            BlueprintVerification verification = BlueprintVerifier.Verify(proposal, digest, pool, result.ExternalCalls);
             if (verification.Blueprint is { } blueprint)
             {
-                return BlueprintAttempt.Success(blueprint);
+                return BlueprintAttempt.Success(blueprint) with { ExternalToolsUnavailable = externalToolsUnavailable };
             }
 
             errors = verification.Errors;
         }
 
-        return BlueprintAttempt.Invalid("The Solution Architect gave no usable blueprint.");
+        return BlueprintAttempt.Invalid("The Solution Architect gave no usable blueprint.") with { ExternalToolsUnavailable = externalToolsUnavailable };
     }
 
     private sealed record BlueprintAttempt(TechBlueprint? Blueprint, FailureCode Code, string Message)
     {
+        /// <summary>Whether an external tool source was unavailable in any round of the step.</summary>
+        public bool ExternalToolsUnavailable { get; init; }
+
         public static BlueprintAttempt Success(TechBlueprint blueprint) => new(blueprint, default, string.Empty);
 
         public static BlueprintAttempt Invalid(string message) => new(null, FailureCode.BlueprintInvalid, message);

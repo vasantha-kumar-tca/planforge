@@ -20,8 +20,8 @@ internal sealed class ScriptedPlanningChatClient(string decomposerAnswer) : ICha
     private const string ArchitectAnswer =
         """
         {"choices":[
-          {"layer":"Backend","technology":"Go","skillName":"Go","technologyRef":"T1","rationale":"The documents require it.","evidenceIds":[]},
-          {"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"The team knows it.","evidenceIds":[]}
+          {"layer":"Backend","technology":"Go","skillName":"Go","technologyRef":"T1","rationale":"The documents require it.","evidenceIds":[],"externalReferences":[]},
+          {"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"The team knows it.","evidenceIds":[],"externalReferences":[]}
         ]}
         """;
 

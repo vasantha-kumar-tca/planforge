@@ -1,6 +1,6 @@
 # 0015. External MCP tools, supplied by the host through a port
 
-- **Status**: Accepted (gate 1, 2026-11-27)
+- **Status**: Accepted (gate 1, 2026-11-27); superseded in part by [ADR 0046](0046-external-tools-open-one-mcp-session-per-agent-step.md)
 - **Date**: 2026-11-27
 - **Extends**: [ADR 0002](0002-reusable-agents-library.md),
   [ADR 0010](0010-openai-compatible-endpoints-with-per-agent-models.md) (neither superseded)

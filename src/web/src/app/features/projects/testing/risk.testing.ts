@@ -32,6 +32,7 @@ export function notRequestedRisks(versionId = VERSION_ID): PlanRisks {
         recommendation: null,
         nearestMember: null,
         narrative: null,
+        references: [],
       },
       {
         findingId: 'R2',
@@ -43,6 +44,7 @@ export function notRequestedRisks(versionId = VERSION_ID): PlanRisks {
         recommendation: null,
         nearestMember: null,
         narrative: null,
+        references: [],
       },
     ],
     overloaded: [
@@ -54,6 +56,7 @@ export function notRequestedRisks(versionId = VERSION_ID): PlanRisks {
         availableHours: 256,
         utilisationPercent: 97.7,
         narrative: null,
+        references: [],
       },
     ],
     busFactor: [
@@ -67,6 +70,7 @@ export function notRequestedRisks(versionId = VERSION_ID): PlanRisks {
           { taskId: 'T2', taskTitle: 'Build the API' },
         ],
         narrative: null,
+        references: [],
       },
     ],
     bottlenecks: [
@@ -79,6 +83,7 @@ export function notRequestedRisks(versionId = VERSION_ID): PlanRisks {
         cause: 'SingleQualifiedMember',
         members: [{ memberId: MEMBER_ANNA, memberName: 'Anna Berg' }],
         narrative: null,
+        references: [],
       },
     ],
   };

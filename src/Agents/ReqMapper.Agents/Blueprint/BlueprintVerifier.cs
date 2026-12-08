@@ -2,6 +2,7 @@ using System.Globalization;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Agents.SolutionArchitect;
+using ReqMapper.Agents.ExternalTools;
 
 namespace ReqMapper.Agents.Blueprint;
 
@@ -23,7 +24,13 @@ internal static class BlueprintVerifier
     /// <summary>The longest skill name or technology name accepted.</summary>
     public const int MaxNameLength = 100;
 
-    public static BlueprintVerification Verify(BlueprintProposal proposal, RequirementsDigest digest, PoolSkillIndex pool)
+    /// <summary>Verifies a proposal and builds the blueprint, or lists every reason it was rejected.</summary>
+    /// <param name="proposal">What the Solution Architect proposed.</param>
+    /// <param name="digest">The requirements digest the evidence is checked against.</param>
+    /// <param name="pool">The pool skill index the skill names are checked against.</param>
+    /// <param name="externalCalls">The external tool calls of the step that wrote <paramref name="proposal"/>; a cited page is kept only if one of them returned it. <see langword="null"/> for none.</param>
+    public static BlueprintVerification Verify(
+        BlueprintProposal proposal, RequirementsDigest digest, PoolSkillIndex pool, IReadOnlyList<ExternalToolCallRecord>? externalCalls = null)
     {
         ArgumentNullException.ThrowIfNull(proposal);
         ArgumentNullException.ThrowIfNull(digest);
@@ -31,6 +38,7 @@ internal static class BlueprintVerifier
 
         List<string> errors = [];
         List<TechChoice> choices = [];
+        externalCalls ??= [];
 
         CheckCount(proposal, errors);
         HashSet<string> layers = new(StringComparer.OrdinalIgnoreCase);
@@ -42,7 +50,7 @@ internal static class BlueprintVerifier
                 continue;
             }
 
-            TechChoice? choice = VerifyChoice(proposed, position, digest, pool, layers, errors);
+            TechChoice? choice = VerifyChoice(proposed, position, digest, pool, layers, externalCalls, errors);
             if (choice is not null)
             {
                 choices.Add(choice);
@@ -65,7 +73,13 @@ internal static class BlueprintVerifier
     }
 
     private static TechChoice? VerifyChoice(
-        ProposedChoice proposed, int position, RequirementsDigest digest, PoolSkillIndex pool, HashSet<string> layers, List<string> errors)
+        ProposedChoice proposed,
+        int position,
+        RequirementsDigest digest,
+        PoolSkillIndex pool,
+        HashSet<string> layers,
+        IReadOnlyList<ExternalToolCallRecord> externalCalls,
+        List<string> errors)
     {
         int before = errors.Count;
         string layer = proposed.Layer.Trim();
@@ -105,7 +119,10 @@ internal static class BlueprintVerifier
             OriginTagPolicy.IsPotentialGap(holders),
             proposed.Rationale.Trim(),
             evidence,
-            Replaces: null);
+            Replaces: null)
+        {
+            ExternalReferences = ExternalReferenceVerifier.Verify(proposed.ExternalReferences, externalCalls, ExternalReferenceVerifier.MaxPerChoice),
+        };
     }
 
     private static void CheckLayer(string layer, int position, HashSet<string> layers, List<string> errors)

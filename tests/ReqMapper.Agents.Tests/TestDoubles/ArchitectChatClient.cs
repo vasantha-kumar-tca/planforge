@@ -10,7 +10,7 @@ namespace ReqMapper.Agents.Tests.TestDoubles;
 internal sealed class ArchitectChatClient : IChatClient
 {
     public const string ValidAnswer =
-        """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"The team knows it.","evidenceIds":[]}]}""";
+        """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"The team knows it.","evidenceIds":[],"externalReferences":[]}]}""";
 
     private const int ChunkSize = 7;
 

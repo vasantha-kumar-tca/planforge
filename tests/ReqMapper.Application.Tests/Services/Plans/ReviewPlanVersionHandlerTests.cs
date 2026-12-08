@@ -1,8 +1,8 @@
 using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Streaming;
+using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
-using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
 using ReqMapper.Application.Contracts.Repositories.SkillAliases;
 using ReqMapper.Application.Contracts.Services.Plans;

@@ -1,3 +1,5 @@
+using ReqMapper.Application.Models.Planning;
+
 namespace ReqMapper.Application.Models.Plans;
 
 /// <summary>
@@ -13,4 +15,5 @@ public sealed record UnassignableRiskResponse(
     string UnassignedReason,
     string? Recommendation,
     NearestMemberResponse? NearestMember,
-    string? Narrative);
+    string? Narrative,
+    IReadOnlyList<ExternalReferenceResponse> References);

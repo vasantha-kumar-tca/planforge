@@ -1,4 +1,5 @@
 import { type UnassignedReason } from './plan.model';
+import { type ExternalReference } from './planning.model';
 
 /** What the reviewer chose for an unassignable task, and C# checked. */
 export type RiskRecommendation = 'Hire' | 'Upskill';
@@ -36,6 +37,7 @@ export interface UnassignableFinding {
   readonly recommendation: RiskRecommendation | null;
   readonly nearestMember: NearestMember | null;
   readonly narrative: string | null;
+  readonly references: readonly ExternalReference[];
 }
 
 /** A person at or over the overload threshold. */
@@ -47,6 +49,7 @@ export interface OverloadedFinding {
   readonly availableHours: number;
   readonly utilisationPercent: number | null;
   readonly narrative: string | null;
+  readonly references: readonly ExternalReference[];
 }
 
 /** A task a finding points at. */
@@ -63,6 +66,7 @@ export interface BusFactorFinding {
   readonly memberName: string | null;
   readonly tasks: readonly RiskTaskRef[];
   readonly narrative: string | null;
+  readonly references: readonly ExternalReference[];
 }
 
 /** A person named by a bottleneck. */
@@ -83,6 +87,7 @@ export interface BottleneckFinding {
   readonly cause: BottleneckCause;
   readonly members: readonly RiskMemberRef[];
   readonly narrative: string | null;
+  readonly references: readonly ExternalReference[];
 }
 
 /** `PlanRisksResponse`: whole-plan, never filtered. Explanations exist only when `Ready` (or there are no findings). */

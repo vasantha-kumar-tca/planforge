@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents.Abstractions.Allocation;
+using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.Risk;
@@ -19,6 +20,7 @@ using ReqMapper.Agents.Agents.WhatIfParser;
 using ReqMapper.Agents.Allocation;
 using ReqMapper.Agents.Analysis;
 using ReqMapper.Agents.Blueprint;
+using ReqMapper.Agents.ExternalTools;
 using ReqMapper.Agents.Matching;
 using ReqMapper.Agents.Prompts;
 using ReqMapper.Agents.Risk;
@@ -33,7 +35,8 @@ namespace ReqMapper.Agents;
 /// The host must also implement and register <c>ISkillNameNormaliser</c>; startup fails with a clear message
 /// if it does not. To run planning it also registers <c>IRequirementsDocumentSource</c>,
 /// <c>IResourcePoolSource</c>, <c>ISkillAliasSource</c> and <c>IPlanningCheckpointStore</c> (scoped, one user per scope); they are resolved when <c>IPlanningWorkflow</c> is. It may register an <c>IChatClient</c> per agent (keyed by the agent name) and an unkeyed
-/// default; an agent with neither reports that no model is configured instead of failing.
+/// default; an agent with neither reports that no model is configured instead of failing. It may register an <c>IExternalToolSource</c> (a singleton)
+/// to give the Solution Architect and the Gap and Risk Reviewer tools from outside the process.
 /// </remarks>
 public static class ServiceCollectionExtensions
 {
@@ -50,6 +53,8 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IPlanAllocator, PlanAllocator>();
         services.TryAddSingleton<IPlanRiskAnalyzer, PlanRiskAnalyzer>();
 
+        // Without a host registration no agent gets an external tool and nothing changes (ADR 0015).
+        services.TryAddSingleton<IExternalToolSource, NoExternalToolSource>();
         services.TryAddSingleton<PromptLibrary>();
         services.TryAddSingleton<AgentStepRunner>();
         services.TryAddSingleton(TimeProvider.System);

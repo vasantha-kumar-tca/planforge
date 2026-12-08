@@ -26,6 +26,7 @@ import { BlueprintSummaryComponent } from '../../components/blueprint-summary/bl
 import { BlueprintTableComponent } from '../../components/blueprint-table/blueprint-table.component';
 import { PlanningRunPanelComponent } from '../../components/planning-run-panel/planning-run-panel.component';
 import { ReviewActionBarComponent } from '../../components/review-action-bar/review-action-bar.component';
+import { RunWarningsComponent } from '../../components/run-warnings/run-warnings.component';
 import { SwapFlowComponent } from '../../components/swap-flow/swap-flow.component';
 import { BlueprintPanelStore } from '../../data-access/blueprint-panel.store';
 import { BlueprintReviewStore } from '../../data-access/blueprint-review.store';
@@ -65,6 +66,7 @@ const SKELETON_ROWS = 6;
     PlanningRunPanelComponent,
     ReviewActionBarComponent,
     RouterLink,
+    RunWarningsComponent,
     SkeletonRows,
     SummaryLine,
     SwapFlowComponent,

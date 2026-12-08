@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.WhatIf;
+using ReqMapper.Agents.ExternalTools;
 
 namespace ReqMapper.Agents;
 
@@ -64,11 +65,38 @@ internal sealed class ReqMapperAgentsOptionsValidator(IServiceProviderIsService 
             failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.StreamedTextInterval)} must not be negative.");
         }
 
+        ValidateExternalTools(options.ExternalTools, failures);
+
         foreach (string agentName in options.PromptOverrides.Keys.Where(key => AgentCatalog.All.All(agent => agent.Name != key)))
         {
             failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.PromptOverrides)} names an unknown agent '{agentName}'.");
         }
 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+
+    private static void ValidateExternalTools(ExternalToolLimitsOptions limits, List<string> failures)
+    {
+        string section = $"{ReqMapperAgentsOptions.SectionName}:{nameof(ReqMapperAgentsOptions.ExternalTools)}";
+
+        if (limits.CallTimeout <= TimeSpan.Zero || limits.CallTimeout > ExternalToolLimitsOptions.MaxCallTimeout)
+        {
+            failures.Add($"{section}:{nameof(limits.CallTimeout)} must be more than zero and at most {ExternalToolLimitsOptions.MaxCallTimeout}.");
+        }
+
+        if (limits.MaxCallsPerStep < 1)
+        {
+            failures.Add($"{section}:{nameof(limits.MaxCallsPerStep)} must be at least 1.");
+        }
+
+        if (limits.MaxArgumentCharacters < 1)
+        {
+            failures.Add($"{section}:{nameof(limits.MaxArgumentCharacters)} must be at least 1.");
+        }
+
+        if (limits.MaxResultCharacters < 1)
+        {
+            failures.Add($"{section}:{nameof(limits.MaxResultCharacters)} must be at least 1.");
+        }
     }
 }

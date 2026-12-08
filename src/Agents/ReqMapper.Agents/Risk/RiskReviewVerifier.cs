@@ -3,6 +3,7 @@ using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Agents.GapRiskReviewer;
+using ReqMapper.Agents.ExternalTools;
 
 namespace ReqMapper.Agents.Risk;
 
@@ -19,11 +20,16 @@ internal static class RiskReviewVerifier
     private const string UpskillText = "Upskill";
 
     /// <summary>The narratives that pass, in the order the model wrote them.</summary>
-    public static IReadOnlyList<RiskNarrative> Verify(IReadOnlyList<ProposedNarrative> proposed, RiskReviewRequest request)
+    /// <param name="proposed">What the model wrote.</param>
+    /// <param name="request">The findings and the plan the narratives must fit.</param>
+    /// <param name="externalCalls">The external tool calls of the step that wrote <paramref name="proposed"/>; a cited page is kept only if one of them returned it. <see langword="null"/> for none.</param>
+    public static IReadOnlyList<RiskNarrative> Verify(
+        IReadOnlyList<ProposedNarrative> proposed, RiskReviewRequest request, IReadOnlyList<ExternalToolCallRecord>? externalCalls = null)
     {
         ArgumentNullException.ThrowIfNull(proposed);
         ArgumentNullException.ThrowIfNull(request);
 
+        externalCalls ??= [];
         Dictionary<string, UnassignableTaskFinding> unassignable = request.Findings.Unassignable.ToDictionary(finding => finding.FindingId, StringComparer.Ordinal);
         HashSet<string> findingIds = AllFindingIds(request.Findings);
         HashSet<string> knownIds = KnownIds(request, findingIds);
@@ -38,7 +44,10 @@ internal static class RiskReviewVerifier
                 && TryReadRecommendation(narrative, unassignable.GetValueOrDefault(narrative.FindingId), out RecommendationKind? kind, out MemberId? member))
             {
                 seen.Add(narrative.FindingId);
-                kept.Add(new RiskNarrative(narrative.FindingId, narrative.Text, kind, member));
+                kept.Add(new RiskNarrative(narrative.FindingId, narrative.Text, kind, member)
+                {
+                    ExternalReferences = ExternalReferenceVerifier.Verify(narrative.ExternalReferences, externalCalls, ExternalReferenceVerifier.MaxPerNarrative),
+                });
             }
         }
 

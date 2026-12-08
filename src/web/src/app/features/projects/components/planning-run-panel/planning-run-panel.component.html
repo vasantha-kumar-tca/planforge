@@ -4,6 +4,7 @@
       <h3 #heading id="planning-run-heading" class="title" tabindex="-1">
         {{ applying() ? 'Applying your decision…' : 'Planning is running' }}
       </h3>
+      <rm-run-warnings [warnings]="run().warnings" />
       @if (!applying()) {
         @if (taskPhase()) {
           <ul class="stages">
@@ -87,6 +88,7 @@
         <h3 #heading id="planning-run-heading" class="title" tabindex="-1">Planning failed</h3>
         <p class="message">{{ run().failure?.message }}</p>
       </div>
+      <rm-run-warnings [warnings]="run().warnings" />
       @if (error(); as errorText) {
         <p class="error" role="alert">
           <span class="visually-hidden">Error: </span>{{ errorText }}
@@ -121,6 +123,7 @@
     }
     @default {
       <h3 #heading id="planning-run-heading" class="title" tabindex="-1">Older run</h3>
+      <rm-run-warnings [warnings]="run().warnings" />
       <p class="message">This run was created before blueprint review existed.</p>
       @if (error(); as errorText) {
         <p class="error" role="alert">

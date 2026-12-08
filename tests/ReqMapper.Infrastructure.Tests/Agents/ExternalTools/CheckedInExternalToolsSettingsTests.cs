@@ -1,0 +1,74 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
+using ReqMapper.Agents;
+using ReqMapper.Agents.Abstractions;
+using ReqMapper.Infrastructure.Agents.ExternalTools;
+using ReqMapper.Infrastructure.Ai.Options;
+
+namespace ReqMapper.Infrastructure.Tests.Agents.ExternalTools;
+
+/// <summary>
+/// ADR 0015: the limits ship in <c>appsettings.json</c> and Microsoft Learn ships in <c>appsettings.Development.json</c>
+/// only. These tests bind the real files, so a wrong agent name or tool grant fails here and not at first start.
+/// </summary>
+public sealed class CheckedInExternalToolsSettingsTests
+{
+    private static string CheckedInFile(string name) => Path.Combine(AppContext.BaseDirectory, "CheckedIn", name);
+
+    private static IConfigurationRoot Base() =>
+        new ConfigurationBuilder().AddJsonFile(CheckedInFile("appsettings.json"), optional: false).Build();
+
+    private static IConfigurationRoot Development() =>
+        new ConfigurationBuilder()
+            .AddJsonFile(CheckedInFile("appsettings.json"), optional: false)
+            .AddJsonFile(CheckedInFile("appsettings.Development.json"), optional: false)
+            .Build();
+
+    private static ExternalToolsOptions ExternalTools(IConfiguration configuration) =>
+        configuration.GetSection(ExternalToolsOptions.SectionName).Get<ExternalToolsOptions>() ?? new ExternalToolsOptions();
+
+    [Fact]
+    public void The_call_limits_are_the_ones_the_plan_names()
+    {
+        ReqMapperAgentsOptions options = Base().GetSection(ReqMapperAgentsOptions.SectionName).Get<ReqMapperAgentsOptions>()
+            ?? new ReqMapperAgentsOptions();
+
+        options.ExternalTools.CallTimeout.ShouldBe(TimeSpan.FromSeconds(20));
+        options.ExternalTools.MaxCallsPerStep.ShouldBe(5);
+        options.ExternalTools.MaxArgumentCharacters.ShouldBe(500);
+        options.ExternalTools.MaxResultCharacters.ShouldBe(8000);
+    }
+
+    [Fact]
+    public void The_base_settings_configure_no_server_so_a_deployment_calls_nothing_external()
+    {
+        Base().GetSection("ExternalTools:Servers").GetChildren().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Development_configures_Microsoft_Learn_for_the_two_agents_that_accept_external_tools()
+    {
+        ExternalToolsOptions options = ExternalTools(Development());
+
+        ExternalToolServerOptions learn = options.Servers["MicrosoftLearn"];
+        learn.Url.ShouldBe("https://learn.microsoft.com/api/mcp");
+        learn.AllowedUrlHosts.ShouldBe(["learn.microsoft.com"]);
+        learn.Agents.Keys.ShouldBe([AgentNames.SolutionArchitect, AgentNames.GapRiskReviewer], ignoreOrder: true);
+        learn.Agents.Values.ShouldAllBe(tools => tools.Count == 2 && tools.Contains("microsoft_docs_search") && tools.Contains("microsoft_docs_fetch"));
+    }
+
+    [Fact]
+    public void Development_settings_with_the_llm_key_pass_the_startup_validation()
+    {
+        IConfigurationRoot configuration = new ConfigurationBuilder()
+            .AddJsonFile(CheckedInFile("appsettings.json"), optional: false)
+            .AddJsonFile(CheckedInFile("appsettings.Development.json"), optional: false)
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Llm:Endpoints:LiteLlm:ApiKey"] = "test-virtual-key-value" })
+            .Build();
+        LlmOptions llm = configuration.GetSection(LlmOptions.SectionName).Get<LlmOptions>() ?? new LlmOptions();
+
+        var result = new ExternalToolsOptionsValidator(Options.Create(llm)).Validate(null, ExternalTools(configuration));
+
+        result.Failed.ShouldBeFalse(result.FailureMessage);
+    }
+}

@@ -23,6 +23,7 @@ import {
   type RisksUnavailableReason,
   type RisksViewState,
 } from '../../models/risk.model';
+import { SourceLinksComponent } from '../source-links/source-links.component';
 import { RiskSummaryStripComponent } from '../risk-summary-strip/risk-summary-strip.component';
 
 /** `region` sits above the tree; `row` is the one tappable line on a narrow screen; `sheet` is the body inside the sheet. */
@@ -39,7 +40,14 @@ const EXPLANATION_PENDING = 'Explanation coming…';
  */
 @Component({
   selector: 'rm-risk-findings-list',
-  imports: [Button, EmptyState, Icon, NgTemplateOutlet, RiskSummaryStripComponent],
+  imports: [
+    Button,
+    EmptyState,
+    Icon,
+    NgTemplateOutlet,
+    RiskSummaryStripComponent,
+    SourceLinksComponent,
+  ],
   templateUrl: './risk-findings-list.component.html',
   styleUrl: './risk-findings-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -8,8 +8,8 @@ using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Application.Contracts.Repositories.Plans;
 using ReqMapper.Application.Contracts.Repositories.Projects;
-using ReqMapper.Application.Helpers.Plans;
 using ReqMapper.Application.Helpers.Planning;
+using ReqMapper.Application.Helpers.Plans;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
 using ReqMapper.Domain.Results;
@@ -163,6 +163,7 @@ public sealed class RunPlanningJobHandler(
         BlueprintApproved approval => SaveApprovedBlueprintAsync(run, approval.Blueprint, cancellationToken),
         RunFailed failed => FailRunAsync(run, failed, cancellationToken),
         AgentTextWritten text => PublishAgentText(run, text),
+        StepWarning warning => RecordWarningAsync(run, ToRunStage(warning.Stage), ToRunWarningCode(warning.Code), cancellationToken),
         _ => throw new InvalidOperationException($"Unknown planning update {update.GetType().Name}."),
     };
 
@@ -185,6 +186,9 @@ public sealed class RunPlanningJobHandler(
 
         return await SaveAndPublishAsync(run, recorded, cancellationToken);
     }
+
+    private async Task<Result> RecordWarningAsync(PlanningRun run, PlanningRunStage stage, PlanningWarningCode code, CancellationToken cancellationToken) =>
+        await SaveAndPublishAsync(run, run.RecordWarning(stage, code, timeProvider.GetUtcNow()), cancellationToken);
 
     private async Task<Result> SaveDigestAsync(PlanningRun run, RequirementsDigest digest, CancellationToken cancellationToken)
     {
@@ -240,7 +244,18 @@ public sealed class RunPlanningJobHandler(
                 return entered;
             }
 
-            riskReview = await ReviewRisksAsync(run, content, findings, cancellationToken);
+            RiskReviewResult reviewed = await ReviewRisksAsync(run, content, findings, cancellationToken);
+            if (reviewed.ExternalToolsUnavailable)
+            {
+                Result warned = await RecordWarningAsync(
+                    run, PlanningRunStage.ReviewingRisks, PlanningWarningCode.ExternalToolsUnavailable, cancellationToken);
+                if (warned.IsFailure)
+                {
+                    return warned;
+                }
+            }
+
+            riskReview = reviewed.Outcome == RiskReviewOutcome.Completed ? reviewed.Review : null;
         }
 
         // A task-hours edit of the project's previous plan can take the same number at the same moment. The save
@@ -273,7 +288,7 @@ public sealed class RunPlanningJobHandler(
     }
 
     // The review only explains what C# found, so the plan is saved whatever the reviewer does; cancellation still propagates.
-    private async Task<RiskReview?> ReviewRisksAsync(PlanningRun run, PlanContent content, RiskFindings findings, CancellationToken cancellationToken)
+    private async Task<RiskReviewResult> ReviewRisksAsync(PlanningRun run, PlanContent content, RiskFindings findings, CancellationToken cancellationToken)
     {
         var sink = new PlanningRunTextSink(presenter, run.Id, PlanningRunStage.ReviewingRisks);
         RiskReviewResult result = await riskReviewer.ReviewAsync(PlanRiskFinder.ReviewRequestFor(content, findings), sink, cancellationToken);
@@ -282,7 +297,7 @@ public sealed class RunPlanningJobHandler(
             PlanningLog.RiskReviewSkipped(logger, run.Id.Value, result.Outcome.ToString());
         }
 
-        return result.Outcome == RiskReviewOutcome.Completed ? result.Review : null;
+        return result;
     }
 
     private Task<Result> FailRunAsync(PlanningRun run, RunFailed failed, CancellationToken cancellationToken)
@@ -305,6 +320,12 @@ public sealed class RunPlanningJobHandler(
         await presenter.PublishAsync(run, cancellationToken);
         return Result.Success();
     }
+
+    private static PlanningWarningCode ToRunWarningCode(WarningCode code) => code switch
+    {
+        WarningCode.ExternalToolsUnavailable => PlanningWarningCode.ExternalToolsUnavailable,
+        _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Unknown warning code."),
+    };
 
     private static PlanningRunStage ToRunStage(PlanningStage stage) => stage switch
     {

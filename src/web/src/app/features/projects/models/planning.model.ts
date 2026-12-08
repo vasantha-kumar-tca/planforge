@@ -31,6 +31,20 @@ export interface PlanningFailure {
   readonly message: string;
 }
 
+/** A documentation page a tool returned in the same agent step that cited it. */
+export interface ExternalReference {
+  readonly sourceName: string;
+  readonly title: string;
+  readonly url: string;
+}
+
+/** A limitation of a finished step; `message` is the sentence to show. */
+export interface PlanningWarning {
+  readonly stage: string;
+  readonly code: string;
+  readonly message: string;
+}
+
 export interface PlanningRun {
   readonly runId: string;
   readonly projectId: string;
@@ -40,6 +54,7 @@ export interface PlanningRun {
   readonly chunkTotal: number;
   readonly failure: PlanningFailure | null;
   readonly canRetry: boolean;
+  readonly warnings: readonly PlanningWarning[];
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -86,6 +101,7 @@ export interface TechChoice {
   readonly rationale: string;
   readonly evidence: readonly ChoiceEvidence[];
   readonly replaces: ReplacedChoice | null;
+  readonly references: readonly ExternalReference[];
 }
 
 /** `BlueprintResponse`: the choices come in the API's order and are shown in it. */

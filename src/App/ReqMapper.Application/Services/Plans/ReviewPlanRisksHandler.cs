@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
@@ -15,13 +16,14 @@ namespace ReqMapper.Application.Services.Plans;
 /// stored, and the first one wins when two requests race. A version with no findings needs no review. A model that
 /// is not configured, does not answer or answers something unusable is an Unavailable error and nothing is stored,
 /// so a later request can try again. A version the project does not have, also of a project that does not exist or
-/// is another owner's, is VersionNotFound.
+/// is another owner's, is VersionNotFound. A review made without its external tools is stored like any other and only logged.
 /// </summary>
 public sealed class ReviewPlanRisksHandler(
     IPlanVersionRepository plans,
     IRiskReviewer reviewer,
     PlanRiskFinder riskFinder,
-    PlanVersionPresenter presenter)
+    PlanVersionPresenter presenter,
+    ILogger<ReviewPlanRisksHandler> logger)
 {
     public async Task<Result<PlanRisksResponse>> HandleAsync(ReviewPlanRisksCommand command, CancellationToken cancellationToken)
     {
@@ -43,6 +45,11 @@ public sealed class ReviewPlanRisksHandler(
 
         RiskReviewResult result = await reviewer.ReviewAsync(
             PlanRiskFinder.ReviewRequestFor(content, findings), textSink: null, cancellationToken);
+        if (result.ExternalToolsUnavailable)
+        {
+            PlanVersionLog.RiskReviewWithoutExternalTools(logger, stored.Version.Id.Value);
+        }
+
         ResultError? failure = FailureOf(result);
         if (failure is not null)
         {

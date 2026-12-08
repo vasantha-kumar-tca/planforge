@@ -1,7 +1,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
 import { type ChoiceSwap, type TechChoice } from '../../models/planning.model';
-import { databaseChoice, techChoice } from '../../testing/planning.testing';
+import { databaseChoice, externalReference, techChoice } from '../../testing/planning.testing';
 import { ChoiceDetailsComponent } from './choice-details.component';
 
 const swap: ChoiceSwap = {
@@ -113,5 +113,29 @@ describe('ChoiceDetailsComponent', () => {
     fixture.componentInstance.focusHeading();
 
     expect(document.activeElement).toBe(requireElement(root(fixture), 'h3', HTMLHeadingElement));
+  });
+
+  describe('sources', () => {
+    it('lists the pages a tool returned under a Sources heading after the evidence', async () => {
+      const fixture = await render(techChoice({ references: [externalReference()] }));
+
+      const headings = Array.from(root(fixture).querySelectorAll('h4')).map((h) => h.textContent);
+      expect(headings).toEqual(['Why', 'Evidence', 'Sources']);
+      expect(root(fixture).querySelector('rm-source-links a')?.textContent).toContain(
+        'Overview of ASP.NET Core',
+      );
+    });
+
+    it('leaves the section out when nothing was cited', async () => {
+      const fixture = await render(techChoice());
+
+      expect(root(fixture).textContent).not.toContain('Sources');
+    });
+
+    it('leaves the section out while a swap is pending', async () => {
+      const fixture = await render(techChoice({ references: [externalReference()] }), swap);
+
+      expect(root(fixture).textContent).not.toContain('Sources');
+    });
   });
 });

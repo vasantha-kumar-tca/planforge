@@ -109,6 +109,10 @@
     }
   }
 
+  @if (view() === 'plan' && planning.run(); as run) {
+    <rm-run-warnings [warnings]="run.warnings" />
+  }
+
   @if (showsCommentary()) {
     @if (risks.risks(); as found) {
       <rm-risk-findings-list
@@ -275,11 +279,11 @@
     @if (plan.plan(); as version) {
       <rm-plan-node-dialog
         [open]="nodeFlow.isOpen()"
-        [selection]="selection()"
+        [selection]="selected.selection()"
         [itemId]="nodeFlow.item() ?? ''"
         [versionNumber]="version.number"
-        [hiddenByFilters]="hiddenByFilters()"
-        [commentary]="taskCommentary()"
+        [hiddenByFilters]="selected.hiddenByFilters()"
+        [commentary]="selected.taskCommentary()"
         [editing]="nodeFlow.editing()"
         [saving]="plan.saving()"
         [readOnly]="plan.isReadOnly()"

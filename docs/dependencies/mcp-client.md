@@ -30,6 +30,14 @@ Conditions: Core, not the ModelContextProtocol hosting package (we need no serve
   Core and how per-request timeouts are set.
 ```
 
+## Re-check 2026-12-08 (Day 8)
+
+Latest stable is **2.4.1** (nuget.org, last updated 2026-12-04), a patch release. It targets
+net8.0 and netstandard2.0 and is listed as compatible with net10.0. It needs
+`Microsoft.Extensions.AI.Abstractions` >= 10.11.0; the solution's pinned version must meet that.
+No change in licence, owner or footprint, so the verdict stands and no new evaluation is needed.
+Use 2.4.1 ([Day 8 plan](../plans/day8-external-tools.md)).
+
 ## Rejected
 
 - **`ModelContextProtocol`** (hosting package): adds hosting and DI extensions we do not need.

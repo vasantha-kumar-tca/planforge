@@ -15,7 +15,7 @@ public sealed class RiskReviewerTests
     private static readonly string _candidate = Id(3).Value.ToString("D");
 
     private static string Narrative(string findingId, string? recommendation = null, string? member = null, string text = "It puts delivery at risk.") =>
-        $$"""{"findingId":"{{findingId}}","text":"{{text}}","recommendation":{{Quote(recommendation)}},"memberId":{{Quote(member)}}}""";
+        $$"""{"findingId":"{{findingId}}","text":"{{text}}","recommendation":{{Quote(recommendation)}},"memberId":{{Quote(member)}},"externalReferences":[]}""";
 
     private static string Quote(string? value) => value is null ? "null" : $"\"{value}\"";
 

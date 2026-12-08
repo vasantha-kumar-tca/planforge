@@ -2,7 +2,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
 import { type StreamState } from '../../data-access/planning-run.store';
 import { type PlanningRun } from '../../models/planning.model';
-import { planningRun } from '../../testing/planning.testing';
+import { planningRun, planningWarning } from '../../testing/planning.testing';
 import { PlanningRunPanelComponent } from './planning-run-panel.component';
 
 interface Inputs {
@@ -275,5 +275,27 @@ describe('PlanningRunPanelComponent', () => {
     fixture.componentInstance.focusHeading();
 
     expect(document.activeElement).toBe(requireElement(root(fixture), 'h3', HTMLHeadingElement));
+  });
+
+  describe('warnings', () => {
+    it.each(['Running', 'Failed'] as const)('shows them in a %s run', async (status) => {
+      const fixture = await render({
+        run: planningRun({
+          status,
+          failure: status === 'Failed' ? { code: 'X', message: 'Broke.' } : null,
+          warnings: [planningWarning()],
+        }),
+      });
+
+      expect(root(fixture).querySelector('ul[aria-label="Run warnings"]')?.textContent).toContain(
+        'External documentation was unavailable',
+      );
+    });
+
+    it('shows nothing extra when the run has none', async () => {
+      const fixture = await render({ run: planningRun() });
+
+      expect(root(fixture).querySelector('rm-run-warnings ul')).toBeNull();
+    });
   });
 });

@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { originText } from '../../../../shared/ui/origin-tag/origin-tag';
 import { type ChoiceSwap, type TechChoice } from '../../models/planning.model';
+import { SourceLinksComponent } from '../source-links/source-links.component';
 
 const NO_EVIDENCE = 'No quote from the documents for this choice.';
 
@@ -19,6 +20,7 @@ const NO_EVIDENCE = 'No quote from the documents for this choice.';
  */
 @Component({
   selector: 'rm-choice-details',
+  imports: [SourceLinksComponent],
   templateUrl: './choice-details.component.html',
   styleUrl: './choice-details.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

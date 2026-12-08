@@ -12,6 +12,7 @@ public sealed class DependencyRuleTests
 {
     private const string ResultsNamespace = "ReqMapper.Domain.Results";
     private const string AgentFrameworkNamespace = "Microsoft.Agents.AI";
+    private const string McpNamespace = "ModelContextProtocol";
 
     // The document text extraction packages and their namespaces: ADR 0011 allows them in Infrastructure only.
     private static readonly string[] _documentPackagePrefixes = ["PdfPig", "DocumentFormat.OpenXml"];
@@ -299,6 +300,62 @@ public sealed class DependencyRuleTests
                 .ToArray();
 
             references.ShouldBeEmpty($"{assembly.GetName().Name} must not reference PdfPig or DocumentFormat.OpenXml.");
+        }
+    }
+
+    [Fact]
+    public void The_MCP_client_package_is_referenced_only_by_Infrastructure()
+    {
+        string sourceRoot = Path.Combine(RepositoryRoot(), "src");
+
+        string[] offenders = Directory.EnumerateFiles(sourceRoot, "*.csproj", SearchOption.AllDirectories)
+            .Where(project => Path.GetFileNameWithoutExtension(project) != "ReqMapper.Infrastructure")
+            .Where(project => XDocument.Load(project).Descendants("PackageReference")
+                .Select(reference => (string?)reference.Attribute("Include"))
+                .Any(package => package is not null && package.StartsWith(McpNamespace, StringComparison.Ordinal)))
+            .Select(Path.GetFileName)
+            .OfType<string>()
+            .ToArray();
+
+        offenders.ShouldBeEmpty("Only ReqMapper.Infrastructure may reference ModelContextProtocol* (ADR 0015).");
+    }
+
+    [Fact]
+    public void Infrastructure_references_the_MCP_client_package()
+    {
+        string project = Path.Combine(RepositoryRoot(), "src", "App", "ReqMapper.Infrastructure", "ReqMapper.Infrastructure.csproj");
+
+        XDocument.Load(project).Descendants("PackageReference")
+            .Select(reference => (string?)reference.Attribute("Include"))
+            .ShouldContain("ModelContextProtocol.Core");
+    }
+
+    [Fact]
+    public void No_assembly_but_Infrastructure_uses_an_MCP_type()
+    {
+        foreach (Assembly assembly in Layers.All.Where(assembly => assembly != Layers.Infrastructure))
+        {
+            NetArchTest.Rules.TestResult result = NetArchTest.Rules.Types.InAssembly(assembly)
+                .ShouldNot()
+                .HaveDependencyOn(McpNamespace)
+                .GetResult();
+
+            result.IsSuccessful.ShouldBeTrue(Describe(assembly, result));
+        }
+    }
+
+    [Fact]
+    public void No_assembly_references_the_MCP_assemblies_except_Infrastructure()
+    {
+        foreach (Assembly assembly in Layers.All.Where(assembly => assembly != Layers.Infrastructure))
+        {
+            string[] references = assembly.GetReferencedAssemblies()
+                .Select(reference => reference.Name)
+                .OfType<string>()
+                .Where(name => name.StartsWith(McpNamespace, StringComparison.Ordinal))
+                .ToArray();
+
+            references.ShouldBeEmpty($"{assembly.GetName().Name} must not reference ModelContextProtocol.");
         }
     }
 

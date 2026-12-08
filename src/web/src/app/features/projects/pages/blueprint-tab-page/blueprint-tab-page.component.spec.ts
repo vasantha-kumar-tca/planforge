@@ -15,6 +15,7 @@ import {
   blueprint,
   databaseChoice,
   planningRun,
+  planningWarning,
   techChoice,
 } from '../../testing/planning.testing';
 import { PROJECT_ID } from '../../testing/projects.testing';
@@ -433,6 +434,17 @@ describe('BlueprintTabPageComponent', () => {
       expect(root(fixture).textContent).toContain('approved before task planning was available');
       expect(root(fixture).querySelector('rm-action-bar a')).toBeNull();
     });
+  });
+
+  it('shows the warnings of the run above the blueprint table', async () => {
+    await loadRun(planningRun({ ...inReview, warnings: [planningWarning()] }));
+    await loadBlueprint();
+    const fixture = await open();
+
+    expect(root(fixture).querySelector('ul[aria-label="Run warnings"]')?.textContent).toContain(
+      'External documentation was unavailable',
+    );
+    expect(root(fixture).querySelector('rm-blueprint-table')).not.toBeNull();
   });
 
   it('can move focus to its heading', async () => {

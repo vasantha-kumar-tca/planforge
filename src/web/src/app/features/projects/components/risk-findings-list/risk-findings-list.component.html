@@ -43,9 +43,13 @@
   </ul>
 </ng-template>
 
-<ng-template #narrative let-text>
+<ng-template #narrative let-text let-references="references">
   @if (text) {
     <p class="narrative">{{ text }}</p>
+    @if (references.length > 0) {
+      <p class="narrative sources-label">Sources:</p>
+      <rm-source-links [references]="references" />
+    }
   } @else if (isPending()) {
     <p class="narrative">{{ explanationPending }}</p>
   }
@@ -140,7 +144,12 @@
                   <span class="muted">{{ noRecommendation }}</span>
                 }
               </p>
-              <ng-container *ngTemplateOutlet="narrative; context: { $implicit: row.narrative }" />
+              <ng-container
+                *ngTemplateOutlet="
+                  narrative;
+                  context: { $implicit: row.narrative, references: row.references }
+                "
+              />
             </div>
           } @empty {
             <p class="muted">None in this version.</p>
@@ -161,7 +170,12 @@
                   Overloaded
                 </strong>
               </p>
-              <ng-container *ngTemplateOutlet="narrative; context: { $implicit: row.narrative }" />
+              <ng-container
+                *ngTemplateOutlet="
+                  narrative;
+                  context: { $implicit: row.narrative, references: row.references }
+                "
+              />
             </div>
           } @empty {
             <p class="muted">None in this version.</p>
@@ -185,7 +199,12 @@
                   }
                 }
               </p>
-              <ng-container *ngTemplateOutlet="narrative; context: { $implicit: row.narrative }" />
+              <ng-container
+                *ngTemplateOutlet="
+                  narrative;
+                  context: { $implicit: row.narrative, references: row.references }
+                "
+              />
               @if (row.disclosure; as disclosure) {
                 <ng-container *ngTemplateOutlet="taskList; context: { $implicit: disclosure }" />
               }
@@ -221,7 +240,12 @@
                 }
                 <span>{{ row.causeSuffix }}</span>
               </p>
-              <ng-container *ngTemplateOutlet="narrative; context: { $implicit: row.narrative }" />
+              <ng-container
+                *ngTemplateOutlet="
+                  narrative;
+                  context: { $implicit: row.narrative, references: row.references }
+                "
+              />
               @if (row.disclosure; as disclosure) {
                 <ng-container *ngTemplateOutlet="taskList; context: { $implicit: disclosure }" />
               }

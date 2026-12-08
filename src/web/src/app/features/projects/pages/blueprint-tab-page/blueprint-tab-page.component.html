@@ -78,6 +78,9 @@
         }
       }
       @case ('blueprint') {
+        @if (planning.run(); as run) {
+          <rm-run-warnings [warnings]="run.warnings" />
+        }
         @if (blueprint.blueprint(); as loaded) {
           @if (applying()) {
             <p #applyingNote class="note" tabindex="-1">Applying your decision…</p>

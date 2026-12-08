@@ -1,3 +1,5 @@
+using ReqMapper.Agents.Abstractions.ExternalTools;
+
 namespace ReqMapper.Agents.Abstractions.Planning;
 
 /// <summary>One technology chosen for one layer of the solution, with everything C# worked out about it.</summary>
@@ -11,6 +13,7 @@ namespace ReqMapper.Agents.Abstractions.Planning;
 /// <param name="Rationale">One line explaining the choice.</param>
 /// <param name="Evidence">The verified passages behind it; empty for a choice the user made.</param>
 /// <param name="Replaces">The proposed choice this one replaced, or <see langword="null"/>.</param>
+/// <remarks>Also carries <see cref="ExternalReferences"/>, set by C# from tool results.</remarks>
 public sealed record TechChoice(
     string Layer,
     string Technology,
@@ -21,4 +24,8 @@ public sealed record TechChoice(
     bool PotentialGap,
     string Rationale,
     IReadOnlyList<Evidence> Evidence,
-    ReplacedChoice? Replaces);
+    ReplacedChoice? Replaces)
+{
+    /// <summary>Pages of an external source the model cited and a tool of the same agent step returned. Empty when none. An init property, so stored JSON without it still reads.</summary>
+    public IReadOnlyList<ExternalReference> ExternalReferences { get; init; } = [];
+}

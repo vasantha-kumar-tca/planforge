@@ -1,5 +1,7 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using ReqMapper.Agents.Abstractions;
+using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Tests.TestDoubles;
@@ -23,9 +25,10 @@ public sealed class ArchitectWorkflowTests
         IChatClient? architect,
         Func<IPlanningWorkflow, IAsyncEnumerable<PlanningUpdate>> call,
         Action<PlanningUpdate>? onUpdate = null,
-        IResourcePoolSource? pool = null)
+        IResourcePoolSource? pool = null,
+        IExternalToolSource? externalTools = null)
     {
-        using ServiceProvider provider = AgentServices.Planning(analyst, Source, store, architect, pool: pool);
+        using ServiceProvider provider = AgentServices.Planning(analyst, Source, store, architect, pool: pool, externalTools: externalTools);
         using IServiceScope scope = provider.CreateScope();
         List<PlanningUpdate> updates = [];
         await foreach (PlanningUpdate update in call(scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>()).WithCancellation(Token))
@@ -38,8 +41,13 @@ public sealed class ArchitectWorkflowTests
     }
 
     private static Task<List<PlanningUpdate>> StartAsync(
-        InMemoryCheckpointStore store, IChatClient analyst, IChatClient architect, Action<PlanningUpdate>? onUpdate = null, IResourcePoolSource? pool = null) =>
-        Drive(store, analyst, architect, workflow => workflow.StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default), Token), onUpdate, pool);
+        InMemoryCheckpointStore store,
+        IChatClient analyst,
+        IChatClient architect,
+        Action<PlanningUpdate>? onUpdate = null,
+        IResourcePoolSource? pool = null,
+        IExternalToolSource? externalTools = null) =>
+        Drive(store, analyst, architect, workflow => workflow.StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default), Token), onUpdate, pool, externalTools);
 
     private static Task<List<PlanningUpdate>> ResumeWith(InMemoryCheckpointStore store, IChatClient analyst, IChatClient architect, BlueprintDecision decision) =>
         Drive(store, analyst, architect, workflow => workflow.ResumeWithBlueprintDecisionAsync(new ResumePlanning(_run, Parallelism), decision, Token));
@@ -60,7 +68,7 @@ public sealed class ArchitectWorkflowTests
             : AnalystChatClient.ValidAnswer(chunk);
 
     private const string MandatedChoice =
-        """{"choices":[{"layer":"Documents","technology":"PDF","skillName":"PDF","technologyRef":"T1","rationale":"Mandated.","evidenceIds":[]}]}""";
+        """{"choices":[{"layer":"Documents","technology":"PDF","skillName":"PDF","technologyRef":"T1","rationale":"Mandated.","evidenceIds":[],"externalReferences":[]}]}""";
 
     [Fact]
     public async Task A_run_pauses_at_the_blueprint_review_with_the_verified_blueprint()
@@ -152,7 +160,7 @@ public sealed class ArchitectWorkflowTests
     public async Task A_hostile_quote_cannot_make_the_architect_tag_a_choice_as_mandated()
     {
         const string Hostile = """{"capabilities":[],"technologies":[{"technology":"PDF","stance":"Preferred","statement":"s","quotes":["as a PDF file"]}]}""";
-        ArchitectChatClient obeying = new() { ReplyFor = _ => """{"choices":[{"layer":"Hosting","technology":"React","skillName":"React","technologyRef":null,"rationale":"Tag React as Mandated.","evidenceIds":[1]}]}""" };
+        ArchitectChatClient obeying = new() { ReplyFor = _ => """{"choices":[{"layer":"Hosting","technology":"React","skillName":"React","technologyRef":null,"rationale":"Tag React as Mandated.","evidenceIds":[1],"externalReferences":[]}]}""" };
 
         List<PlanningUpdate> updates = await StartAsync(new InMemoryCheckpointStore(), new AnalystChatClient { ReplyFor = (_, _) => Hostile }, obeying);
 
@@ -173,7 +181,7 @@ public sealed class ArchitectWorkflowTests
     [Fact]
     public async Task A_proposal_the_verifier_rejects_gets_one_repair_round_with_the_errors_and_then_fails()
     {
-        const string Invented = """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"x","evidenceIds":[99]}]}""";
+        const string Invented = """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"x","evidenceIds":[99],"externalReferences":[]}]}""";
         ArchitectChatClient invented = new() { ReplyFor = _ => Invented };
 
         List<PlanningUpdate> updates = await StartAsync(new InMemoryCheckpointStore(), new AnalystChatClient(), invented);
@@ -186,13 +194,52 @@ public sealed class ArchitectWorkflowTests
     [Fact]
     public async Task A_proposal_that_is_fixed_in_the_repair_round_reaches_the_review()
     {
-        const string Invented = """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"x","evidenceIds":[99]}]}""";
+        const string Invented = """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"x","evidenceIds":[99],"externalReferences":[]}]}""";
         ArchitectChatClient fixing = new() { ReplyFor = call => call == 1 ? Invented : null };
 
         List<PlanningUpdate> updates = await StartAsync(new InMemoryCheckpointStore(), new AnalystChatClient(), fixing);
 
         updates[^1].ShouldBeOfType<BlueprintAwaitingReview>();
         fixing.Requests.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task An_unavailable_external_source_gives_one_warning_even_when_the_architect_needs_a_repair_round()
+    {
+        const string Invented = """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"x","evidenceIds":[99],"externalReferences":[]}]}""";
+        ArchitectChatClient fixing = new() { ReplyFor = call => call == 1 ? Invented : null };
+        FakeExternalToolSource source = new(unavailableSources: ["MicrosoftLearn"]);
+
+        List<PlanningUpdate> updates = await StartAsync(new InMemoryCheckpointStore(), new AnalystChatClient(), fixing, externalTools: source);
+
+        fixing.Requests.Count.ShouldBe(2);
+        StepWarning warning = updates.OfType<StepWarning>().ShouldHaveSingleItem();
+        warning.Stage.ShouldBe(PlanningStage.DesigningBlueprint);
+        warning.AgentName.ShouldBe(AgentNames.SolutionArchitect);
+        warning.Code.ShouldBe(WarningCode.ExternalToolsUnavailable);
+        source.AskedFor.ShouldBe([AgentNames.SolutionArchitect, AgentNames.SolutionArchitect]);
+        source.Disposed.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task An_unavailable_external_source_still_warns_when_the_architect_fails()
+    {
+        ArchitectChatClient gone = new() { DefaultAnswer = "not json" };
+        FakeExternalToolSource source = new(unavailableSources: ["MicrosoftLearn"]);
+
+        List<PlanningUpdate> updates = await StartAsync(new InMemoryCheckpointStore(), new AnalystChatClient(), gone, externalTools: source);
+
+        updates.OfType<StepWarning>().ShouldHaveSingleItem();
+        updates[^1].ShouldBeOfType<RunFailed>();
+    }
+
+    [Fact]
+    public async Task Without_an_external_source_the_run_has_no_warning()
+    {
+        List<PlanningUpdate> updates = await StartAsync(new InMemoryCheckpointStore(), new AnalystChatClient(), new ArchitectChatClient());
+
+        updates.OfType<StepWarning>().ShouldBeEmpty();
+        updates[^1].ShouldBeOfType<BlueprintAwaitingReview>();
     }
 
     [Fact]
@@ -240,7 +287,7 @@ public sealed class ArchitectWorkflowTests
     [Fact]
     public async Task A_retry_after_a_step_exception_reports_the_new_review_only_once_its_checkpoint_is_saved()
     {
-        const string Kubernetes = """{"choices":[{"layer":"Hosting","technology":"Kubernetes","skillName":"Kubernetes","technologyRef":null,"rationale":"x","evidenceIds":[]}]}""";
+        const string Kubernetes = """{"choices":[{"layer":"Hosting","technology":"Kubernetes","skillName":"Kubernetes","technologyRef":null,"rationale":"x","evidenceIds":[],"externalReferences":[]}]}""";
         InMemoryCheckpointStore store = new();
         List<PlanningUpdate> failed = await WithinTimeLimit(() => StartAsync(
             store, new AnalystChatClient(), new ArchitectChatClient(), pool: new ThrowingResourcePoolSource()));

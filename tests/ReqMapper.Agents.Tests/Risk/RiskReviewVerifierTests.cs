@@ -12,7 +12,7 @@ public sealed class RiskReviewVerifierTests
     private static readonly string _candidate = Id(3).Value.ToString("D");
 
     private static ProposedNarrative Narrative(string findingId, string text = "It puts delivery at risk.", string? recommendation = null, string? member = null) =>
-        new(findingId, text, recommendation, member);
+        new(findingId, text, recommendation, member, []);
 
     private static IReadOnlyList<RiskNarrative> Verify(params ProposedNarrative[] proposed) => RiskReviewVerifier.Verify(proposed, DemoPlan.Request);
 
@@ -21,7 +21,11 @@ public sealed class RiskReviewVerifierTests
     {
         RiskNarrative kept = Verify(Narrative("R1", recommendation: "Hire")).ShouldHaveSingleItem();
 
-        kept.ShouldBe(new RiskNarrative("R1", "It puts delivery at risk.", RecommendationKind.Hire, null));
+        kept.FindingId.ShouldBe("R1");
+        kept.Text.ShouldBe("It puts delivery at risk.");
+        kept.Recommendation.ShouldBe(RecommendationKind.Hire);
+        kept.UpskillMemberId.ShouldBeNull();
+        kept.ExternalReferences.ShouldBeEmpty();
     }
 
     [Fact]

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using ReqMapper.Agents.Abstractions;
+using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Tests.TestData;
@@ -16,6 +17,7 @@ internal static class AgentServices
     {
         ServiceCollection services = [];
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
+        services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
         if (withNormaliser)
         {
             services.AddSingleton<ISkillNameNormaliser, UpperCaseSkillNameNormaliser>();
@@ -37,7 +39,8 @@ internal static class AgentServices
         bool architectConfigured = true,
         IResourcePoolSource? pool = null,
         IChatClient? decomposer = null,
-        bool decomposerConfigured = true)
+        bool decomposerConfigured = true,
+        IExternalToolSource? externalTools = null)
     {
         ServiceCollection services = Host();
         services.AddSingleton(source);
@@ -58,6 +61,11 @@ internal static class AgentServices
         {
             services.AddKeyedSingleton(
                 AgentNames.TaskDecomposer, decomposer ?? new ArchitectChatClient { DefaultAnswer = TaskBreakdownAnswers.Valid });
+        }
+
+        if (externalTools is not null)
+        {
+            services.AddSingleton(externalTools);
         }
 
         services.AddReqMapperAgents();

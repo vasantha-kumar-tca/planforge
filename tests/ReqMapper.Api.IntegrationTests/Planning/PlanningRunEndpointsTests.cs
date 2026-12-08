@@ -123,6 +123,7 @@ public sealed class PlanningRunEndpointsTests(ReqMapperApiFactory factory) : ICl
         HttpResponseMessage response = await client.GetAsync(Route($"{RunRoute(projectId, runId)}/evidence"), Cancellation);
 
         run.GetProperty("status").GetString().ShouldBe("AwaitingBlueprintReview");
+        run.GetProperty("warnings").GetArrayLength().ShouldBe(0);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         JsonElement digest = await ReadAsync(response);
         digest.GetProperty("chunksAnalysed").GetInt32().ShouldBe(GatedPlanningWorkflow.Digest.ChunksAnalysed);

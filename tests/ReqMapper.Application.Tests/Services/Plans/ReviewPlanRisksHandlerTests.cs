@@ -27,6 +27,7 @@ public sealed class ReviewPlanRisksHandlerTests
     private readonly ISkillAliasGroupRepository _aliases = Substitute.For<ISkillAliasGroupRepository>();
     private readonly IPlanRiskAnalyzer _analyzer = Substitute.For<IPlanRiskAnalyzer>();
     private readonly StoredPlanVersion _stored = PlanVersionBuilder.First();
+    private readonly RecordingLogger<ReviewPlanRisksHandler> _logger = new();
     private readonly ReviewPlanRisksHandler _handler;
 
     public ReviewPlanRisksHandlerTests()
@@ -37,7 +38,7 @@ public sealed class ReviewPlanRisksHandlerTests
         _aliases.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
         GivenFindings(_findings);
         PlanRiskFinder finder = PlanRiskFinderBuilder.Create(_analyzer);
-        _handler = new ReviewPlanRisksHandler(_plans, _reviewer, finder, new PlanVersionPresenter(_members, _aliases, _plans, finder));
+        _handler = new ReviewPlanRisksHandler(_plans, _reviewer, finder, new PlanVersionPresenter(_members, _aliases, _plans, finder), _logger);
     }
 
     [Fact]
@@ -53,6 +54,18 @@ public sealed class ReviewPlanRisksHandlerTests
         await _plans.Received(1).TrySetRiskReviewAsync(
             _stored.Version.ProjectId, _stored.Version.Id, _review,
             Arg.Is<PlanContent>(content => content.RiskPolicy == PlanRiskFinderBuilder.Policy), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_review_made_without_its_external_tools_is_stored_and_only_logged()
+    {
+        GivenReview(new RiskReviewResult(RiskReviewOutcome.Completed, _review) { ExternalToolsUnavailable = true });
+
+        Result<PlanRisksResponse> result = await ReviewAsync();
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.ReviewStatus.ShouldBe("Ready");
+        _logger.Entries.ShouldHaveSingleItem().Message.ShouldContain("external tools");
     }
 
     [Fact]

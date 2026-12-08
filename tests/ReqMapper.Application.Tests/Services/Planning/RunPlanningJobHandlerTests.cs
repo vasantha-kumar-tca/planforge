@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Agents.Abstractions.Streaming;
@@ -99,6 +100,60 @@ public sealed class RunPlanningJobHandlerTests
         _published.Published.ShouldHaveSingleItem().Status.ShouldBe(nameof(PlanningRunStatus.AwaitingBlueprintReview));
         _run.ChunksAnalysed.ShouldBe(0);
         _runs.DidNotReceiveWithAnyArgs().AddDigest(default, default!);
+    }
+
+    [Fact]
+    public async Task A_step_warning_is_recorded_saved_and_published_with_its_message()
+    {
+        GivenUpdates(
+            new StepWarning(PlanningStage.DesigningBlueprint, AgentNames.SolutionArchitect, WarningCode.ExternalToolsUnavailable),
+            new BlueprintAwaitingReview(PlanningUpdates.Blueprint));
+
+        await RunAsync(PlanningJobKind.Start);
+
+        _run.Warnings.ShouldBe([new PlanningRunWarning(PlanningRunStage.DesigningBlueprint, PlanningWarningCode.ExternalToolsUnavailable)]);
+        PlanningRunResponse warned = _published.Published.First(run => run.Warnings.Count > 0);
+        PlanningWarningResponse warning = warned.Warnings.ShouldHaveSingleItem();
+        warning.Stage.ShouldBe(nameof(PlanningRunStage.DesigningBlueprint));
+        warning.Code.ShouldBe(nameof(PlanningWarningCode.ExternalToolsUnavailable));
+        warning.Message.ShouldContain("designing the blueprint");
+    }
+
+    [Fact]
+    public async Task A_step_warning_for_a_run_that_is_no_longer_running_returns_that_failure_and_records_nothing()
+    {
+        _run.Fail("Cancelled", "Stopped by the user.", ProjectBuilder.Now);
+        GivenUpdates(new StepWarning(PlanningStage.DesigningBlueprint, AgentNames.SolutionArchitect, WarningCode.ExternalToolsUnavailable));
+
+        Result result = await RunAsync(PlanningJobKind.Start);
+
+        result.Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.Conflict);
+        _run.Warnings.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task The_same_step_warning_twice_is_kept_once()
+    {
+        StepWarning warning = new(PlanningStage.DesigningBlueprint, AgentNames.SolutionArchitect, WarningCode.ExternalToolsUnavailable);
+        GivenUpdates(warning, warning, new BlueprintAwaitingReview(PlanningUpdates.Blueprint));
+
+        await RunAsync(PlanningJobKind.Start);
+
+        _run.Warnings.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_risk_review_that_ran_without_its_external_tools_leaves_a_reviewing_risks_warning_and_the_plan_is_saved()
+    {
+        GivenFindings();
+        GivenRiskReview(new RiskReviewResult(RiskReviewOutcome.Completed, new RiskReview([])) { ExternalToolsUnavailable = true });
+        GivenDecisionStream(new BlueprintApproved(PlanningUpdates.Blueprint), new PlanProposed(PlanningUpdates.Proposal));
+
+        await RunAsync(PlanningJobKind.BlueprintDecision, new BlueprintDecision([]));
+
+        _run.Warnings.ShouldBe([new PlanningRunWarning(PlanningRunStage.ReviewingRisks, PlanningWarningCode.ExternalToolsUnavailable)]);
+        _published.Published.Last().Status.ShouldBe(nameof(PlanningRunStatus.PlanReady));
+        _published.Published.Last().Warnings.ShouldHaveSingleItem().Message.ShouldContain("reviewing risks");
     }
 
     [Fact]

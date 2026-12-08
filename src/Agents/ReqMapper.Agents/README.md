@@ -26,8 +26,7 @@ Available now:
 - For the blueprint step the host must also register `IResourcePoolSource` and `ISkillAliasSource`
   (scoped, one scope per user).
 
-Still **planned**: `IReplanningService`, the other agents
-(`ResourceMatcher`, `GapRiskReviewer`), and the external tool port `IExternalToolSource`'s use by those agents. Items marked "(planned)"
+Still **planned**: `IReplanningService`. Items marked "(planned)"
 below describe the contract hosts will need to provide. The full design is in the
 [agentic architecture plan](../../../docs/plans/agentic-architecture.md).
 
@@ -98,12 +97,12 @@ interface does not exist yet).
 | `IResourcePoolSource` | required | The resource pool: members, skills, capacity; `GetAvailabilityAsync` adds weekly capacity, leave and confirmed aliases for the allocator | [ADR 0002](../../../docs/adr/0002-reusable-agents-library.md) |
 | `IPlanningCheckpointStore` | required | Saves workflow checkpoints after every superstep and loads the latest one to resume | [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
 | `IRequirementsDocumentSource` | required | Paged reads of a project's requirements chunks (`CountChunksAsync`, `ReadChunksAsync`) | [ADR 0011](../../../docs/adr/0011-large-document-ingestion-pipeline.md), [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
-| `IExternalToolSource` | planned | Optional. Allow-listed external tools (e.g. MCP) as `ExternalTool(SourceName, AIFunction, AllowedUrlHosts)`. The Null Object default, `NoExternalToolSource`, offers none | [ADR 0015](../../../docs/adr/0015-external-mcp-tools-through-a-host-port.md) |
+| `IExternalToolSource` | optional | Optional. Allow-listed external tools (e.g. MCP) as `ExternalTool(SourceName, AIFunction, AllowedUrlHosts)`. The Null Object default, `NoExternalToolSource`, offers none | [ADR 0015](../../../docs/adr/0015-external-mcp-tools-through-a-host-port.md) |
 | `ISkillAliasSource` | required | Skill alias groups the user has confirmed, used by skill matching | [ADR 0013](../../../docs/adr/0013-confirmed-skill-aliases-for-matching.md) |
 | `ISkillNameNormaliser` | required | `string ToKey(string skillName)`: turns a skill name the LLM produced into the host's skill key | [ADR 0013](../../../docs/adr/0013-confirmed-skill-aliases-for-matching.md) |
 
 The library wraps every external tool in a guard before any agent sees it (timeouts, call caps,
-URL host checks).
+URL host checks), and keeps a cited page only if a tool returned it in the same step. Limits come from `ReqMapperAgents:ExternalTools`.
 
 ### Skill keys
 

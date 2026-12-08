@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Agents.SkillAliasSuggester;
+using ReqMapper.Agents.ExternalTools;
 using ReqMapper.Agents.Tests.TestDoubles;
 
 namespace ReqMapper.Agents.Tests.Agents;
@@ -13,7 +14,12 @@ public sealed class AgentStepRunnerTests
     private const string ValidAnswer = """{"groups":[{"canonicalName":".NET","aliases":["C#"]}]}""";
 
     private static AgentStepRunner RunnerWith(int maxRepairAttempts) =>
-        new(Options.Create(new ReqMapperAgentsOptions { MaxRepairAttempts = maxRepairAttempts }), TimeProvider.System, NullLogger<AgentStepRunner>.Instance);
+        new(
+            Options.Create(new ReqMapperAgentsOptions { MaxRepairAttempts = maxRepairAttempts }),
+            new NoExternalToolSource(),
+            TimeProvider.System,
+            NullLoggerFactory.Instance,
+            NullLogger<AgentStepRunner>.Instance);
 
     private static AgentStep<AliasProposal> StepFor(ScriptedChatClient client) =>
         new(AgentNames.SkillAliasSuggester, client, "You are a test agent.", "the user message", AgentsJsonContext.Default.AliasProposal);

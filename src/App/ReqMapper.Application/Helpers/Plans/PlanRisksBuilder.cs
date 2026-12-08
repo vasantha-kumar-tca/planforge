@@ -1,6 +1,7 @@
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Application.Contracts.Models.Plans;
+using ReqMapper.Application.Models.Planning;
 using ReqMapper.Application.Models.Plans;
 
 namespace ReqMapper.Application.Helpers.Plans;
@@ -103,7 +104,8 @@ public static class PlanRisksBuilder
             finding.Reason.ToString(),
             narrative?.Recommendation?.ToString(),
             NearestMember(finding, narrative, names),
-            narrative?.Text);
+            narrative?.Text,
+            ReferencesOf(narrative));
     }
 
     // Only an Upskill names a person, and only one C# listed as a candidate; the join gives their level and free hours.
@@ -131,7 +133,8 @@ public static class PlanRisksBuilder
             finding.AssignedHours,
             finding.AvailableHours,
             UtilisationPercentage.Of(finding.AssignedHours, finding.AvailableHours),
-            TextOf(narratives, finding.FindingId));
+            TextOf(narratives, finding.FindingId),
+            ReferencesOf(narratives, finding.FindingId));
 
     private static BusFactorRiskResponse ViewBusFactor(
         BusFactorFinding finding,
@@ -144,7 +147,8 @@ public static class PlanRisksBuilder
             finding.MemberId.Value,
             PlanMemberNames.Of(finding.MemberId.Value, names),
             [.. finding.TaskIds.Select(taskId => new RiskTaskResponse(taskId, tasks[taskId].Title))],
-            TextOf(narratives, finding.FindingId));
+            TextOf(narratives, finding.FindingId),
+            ReferencesOf(narratives, finding.FindingId));
 
     private static BottleneckRiskResponse ViewBottleneck(
         BottleneckFinding finding,
@@ -159,7 +163,14 @@ public static class PlanRisksBuilder
             finding.DependantTaskIds,
             finding.Cause.ToString(),
             [.. finding.MemberIds.Select(memberId => new RiskMemberResponse(memberId.Value, PlanMemberNames.Of(memberId.Value, names)))],
-            TextOf(narratives, finding.FindingId));
+            TextOf(narratives, finding.FindingId),
+            ReferencesOf(narratives, finding.FindingId));
+
+    private static IReadOnlyList<ExternalReferenceResponse> ReferencesOf(RiskNarrative? narrative) =>
+        narrative?.ExternalReferences.ToResponses() ?? [];
+
+    private static IReadOnlyList<ExternalReferenceResponse> ReferencesOf(Dictionary<string, RiskNarrative> narratives, string findingId) =>
+        ReferencesOf(narratives.GetValueOrDefault(findingId));
 
     private static string? TextOf(Dictionary<string, RiskNarrative> narratives, string findingId) =>
         narratives.TryGetValue(findingId, out RiskNarrative? narrative) ? narrative.Text : null;

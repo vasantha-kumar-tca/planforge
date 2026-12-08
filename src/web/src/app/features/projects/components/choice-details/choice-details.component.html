@@ -35,4 +35,11 @@
       <p class="text muted">{{ noEvidenceText }}</p>
     }
   </section>
+
+  @if (choice().references.length > 0) {
+    <section class="section" aria-labelledby="choice-sources">
+      <h4 id="choice-sources" class="section-title">Sources</h4>
+      <rm-source-links [references]="choice().references" />
+    </section>
+  }
 }

@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.AI;
 using ReqMapper.Agents.Abstractions.Streaming;
+using ReqMapper.Agents.ExternalTools;
 
 namespace ReqMapper.Agents.Agents;
 
@@ -42,5 +43,11 @@ internal sealed record AgentStep<TOutput>(
 internal sealed record AgentStepResult<TOutput>(TOutput? Output, string? Problem)
     where TOutput : class
 {
+    /// <summary>The external tool calls the step made, for the verifier that checks citations. Empty when the agent has no external tools.</summary>
+    internal IReadOnlyList<ExternalToolCallRecord> ExternalCalls { get; init; } = [];
+
+    /// <summary>Whether a configured external source was unreachable or any external call failed, so the agent worked without it.</summary>
+    public bool ExternalToolsUnavailable { get; init; }
+
     public bool Succeeded => Output is not null;
 }

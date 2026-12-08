@@ -49,7 +49,8 @@ internal static class BlueprintMappings
         choice.Replaces is null
             ? null
             : new ReplacedChoiceResponse(
-                choice.Replaces.Technology, choice.Replaces.Origin.ToString(), choice.Replaces.MandatedSwapConfirmed));
+                choice.Replaces.Technology, choice.Replaces.Origin.ToString(), choice.Replaces.MandatedSwapConfirmed),
+        choice.ExternalReferences.ToResponses());
 
     private static BlueprintEvidenceResponse ToResponse(Evidence evidence) => new(
         $"E{evidence.Id.Value}",

@@ -57,6 +57,42 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
     }
 
     [Fact]
+    public async Task Warnings_are_read_back_in_the_order_they_were_recorded()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
+        PlanningRun run = PlanningData.Run(_owner, project.Id);
+        run.RecordWarning(PlanningRunStage.DesigningBlueprint, PlanningWarningCode.ExternalToolsUnavailable, PlanningData.Now);
+        run.RecordWarning(PlanningRunStage.ReviewingRisks, PlanningWarningCode.ExternalToolsUnavailable, PlanningData.Now);
+        await PlanningData.SaveAsync(database, _owner, run, ct);
+
+        PlanningRun loaded = await FindAsync(run.Id, _owner, ct);
+
+        loaded.Warnings.ShouldBe(
+        [
+            new PlanningRunWarning(PlanningRunStage.DesigningBlueprint, PlanningWarningCode.ExternalToolsUnavailable),
+            new PlanningRunWarning(PlanningRunStage.ReviewingRisks, PlanningWarningCode.ExternalToolsUnavailable),
+        ]);
+    }
+
+    [Fact]
+    public async Task A_run_row_from_before_the_warnings_column_existed_reads_back_with_no_warnings()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
+        PlanningRun run = PlanningData.Run(_owner, project.Id);
+        await PlanningData.SaveAsync(database, _owner, run, ct);
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            await context.Database.ExecuteSqlAsync($"""UPDATE "PlanningRuns" SET "Warnings" = NULL WHERE "Id" = {run.Id.Value}""", ct);
+        }
+
+        PlanningRun loaded = await FindAsync(run.Id, _owner, ct);
+
+        loaded.Warnings.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Another_owner_cannot_find_the_run()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

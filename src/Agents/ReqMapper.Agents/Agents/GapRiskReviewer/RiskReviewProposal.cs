@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json.Serialization;
+using ReqMapper.Agents.ExternalTools;
 
 namespace ReqMapper.Agents.Agents.GapRiskReviewer;
 
@@ -14,6 +15,7 @@ internal sealed record RiskReviewProposal(
 /// <param name="Text">One or two plain sentences. No numbers except finding, task, story and epic ids.</param>
 /// <param name="Recommendation">Hire or Upskill for an unassignable task with a recommendable reason, otherwise null.</param>
 /// <param name="MemberId">For Upskill, a memberId from that finding's upskillCandidates; otherwise null.</param>
+/// <param name="ExternalReferences">Pages of the documentation tools the model cites for the narrative; empty when none. C# keeps only those a tool returned in the same step.</param>
 internal sealed record ProposedNarrative(
     [property: JsonRequired, Description("The id of the finding explained, for example R1.")]
     string FindingId,
@@ -22,4 +24,6 @@ internal sealed record ProposedNarrative(
     [property: JsonRequired, Description("Hire or Upskill for a finding in unassignable whose reason is NoQualifiedMember or InsufficientCapacity. Null for every other finding.")]
     string? Recommendation,
     [property: JsonRequired, Description("For Upskill, the memberId of one of that finding's upskillCandidates, copied exactly. Null for Hire and for every other finding.")]
-    string? MemberId);
+    string? MemberId,
+    [property: JsonRequired, Description("Documentation pages that back this narrative, copied from a documentation tool result of this step. An empty list when you used no documentation tool or no page applies. At most 2.")]
+    IReadOnlyList<ProposedExternalReference> ExternalReferences);

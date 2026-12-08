@@ -38,6 +38,16 @@ internal sealed class ScriptedChatClient : IChatClient
         return this;
     }
 
+    /// <summary>The model asks to call one tool with one <c>query</c> argument; the agent runs it and asks the model again.</summary>
+    public ScriptedChatClient CallTool(string toolName, string query)
+    {
+        _script.Enqueue(() => new ChatResponse(new ChatMessage(
+            ChatRole.Assistant,
+            [new FunctionCallContent(Guid.NewGuid().ToString("N"), toolName, new Dictionary<string, object?> { ["query"] = query })])));
+
+        return this;
+    }
+
     public Task<ChatResponse> GetResponseAsync(
         IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
     {

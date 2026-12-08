@@ -21,5 +21,6 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="OpenAI" />
     <PackageReference Include="PdfPig" />
+    <PackageReference Include="ModelContextProtocol.Core" />
   </ItemGroup>
 </Project>

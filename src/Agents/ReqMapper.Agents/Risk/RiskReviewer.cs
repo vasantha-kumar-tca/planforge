@@ -5,6 +5,7 @@ using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Agents.GapRiskReviewer;
+using ReqMapper.Agents.ExternalTools;
 
 namespace ReqMapper.Agents.Risk;
 
@@ -57,12 +58,13 @@ public sealed partial class RiskReviewer : IRiskReviewer
             return Failed(RiskReviewOutcome.LlmUnavailable);
         }
 
-        return result.Output is { } proposal ? Verify(proposal, request) : Failed(RiskReviewOutcome.InvalidModelResponse);
+        RiskReviewResult reviewed = result.Output is { } proposal ? Verify(proposal, request, result.ExternalCalls) : Failed(RiskReviewOutcome.InvalidModelResponse);
+        return reviewed with { ExternalToolsUnavailable = result.ExternalToolsUnavailable };
     }
 
-    private RiskReviewResult Verify(RiskReviewProposal proposal, RiskReviewRequest request)
+    private RiskReviewResult Verify(RiskReviewProposal proposal, RiskReviewRequest request, IReadOnlyList<ExternalToolCallRecord> externalCalls)
     {
-        IReadOnlyList<RiskNarrative> narratives = RiskReviewVerifier.Verify(proposal.Narratives, request);
+        IReadOnlyList<RiskNarrative> narratives = RiskReviewVerifier.Verify(proposal.Narratives, request, externalCalls);
         if (narratives.Count < proposal.Narratives.Count)
         {
             LogNarrativesDropped(proposal.Narratives.Count - narratives.Count);

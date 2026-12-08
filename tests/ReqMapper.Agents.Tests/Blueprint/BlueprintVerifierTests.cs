@@ -14,7 +14,7 @@ public sealed class BlueprintVerifierTests
     private static ProposedChoice MandatedHosting => Choice("Hosting", "Azure App Service", "Azure", "T1", 1);
 
     private static ProposedChoice Choice(string layer, string technology, string skill, string? reference = null, params int[] evidence) =>
-        new(layer, technology, skill, reference, "Because.", evidence);
+        new(layer, technology, skill, reference, "Because.", evidence, []);
 
     private static BlueprintProposal Proposal(params ProposedChoice[] choices) => new(choices);
 

@@ -1,0 +1,10 @@
+@if (warnings().length > 0) {
+  <ul class="warnings" aria-label="Run warnings">
+    @for (warning of warnings(); track warning.stage + warning.code) {
+      <li class="warning">
+        <rm-icon class="icon" name="warning" />
+        <span><span class="visually-hidden">Warning: </span>{{ warning.message }}</span>
+      </li>
+    }
+  </ul>
+}

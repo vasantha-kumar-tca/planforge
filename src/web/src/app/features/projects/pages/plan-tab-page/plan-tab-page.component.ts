@@ -39,6 +39,7 @@ import { WhatIfDialogComponent } from '../../components/what-if-dialog/what-if-d
 import { PlanVersionsDialogComponent } from '../../components/plan-versions-dialog/plan-versions-dialog.component';
 import { ReadOnlyVersionBannerComponent } from '../../components/read-only-version-banner/read-only-version-banner.component';
 import { PlanSummaryComponent } from '../../components/plan-summary/plan-summary.component';
+import { RunWarningsComponent } from '../../components/run-warnings/run-warnings.component';
 import {
   CHARTS_LOADING_LABEL,
   PLAN_LOAD_FAILED_HEADING,
@@ -73,9 +74,8 @@ const SKELETON_ROWS = 6;
 
 /**
  * The Plan tab. The frame loads the plan once the latest run is Plan ready; this page shows it
- * (summary, filters, the plan tree with its node dialog, people) and handles estimate edits and a new run.
- * After the blueprint is approved and until the plan is ready it shows the live run instead.
- * The API decides every number; the page wires the stores to the components and moves focus.
+ * (summary, filters, tree, people), handles estimate edits and a new run, and shows the live run until
+ * the plan is ready. The API decides every number; the page wires stores to components and moves focus.
  */
 @Component({
   selector: 'rm-plan-tab-page',
@@ -103,6 +103,7 @@ const SKELETON_ROWS = 6;
     ReadOnlyVersionBannerComponent,
     RiskFindingsListComponent,
     RouterLink,
+    RunWarningsComponent,
     SegmentedControl,
     SkeletonRows,
     SummaryLine,
@@ -170,10 +171,7 @@ export class PlanTabPageComponent implements ProjectTabPage {
     }),
   );
 
-  private readonly selected = inject(PlanSelectionStore);
-  /** The open node; null once the plan no longer has it. */
-  protected readonly selection = this.selected.selection;
-  protected readonly hiddenByFilters = this.selected.hiddenByFilters;
+  protected readonly selected = inject(PlanSelectionStore);
   protected readonly hasNoTasks = computed(() => (this.plan.plan()?.totals.taskCount ?? 0) === 0);
   protected readonly matchesNothing = computed(
     () => this.plan.isFiltered() && this.tree.rows().length === 0,
@@ -193,8 +191,6 @@ export class PlanTabPageComponent implements ProjectTabPage {
   protected readonly riskTaskTitles = computed<ReadonlyMap<string, string>>(
     () => new Map([...this.plan.tasksById()].map(([taskId, task]) => [taskId, task.title])),
   );
-  /** The Why of the open task. */
-  protected readonly taskCommentary = this.selected.taskCommentary;
   protected readonly showsCommentary = computed(
     () => this.view() === 'plan' && !this.hasNoTasks() && !this.plan.versionMissing(),
   );
@@ -234,8 +230,7 @@ export class PlanTabPageComponent implements ProjectTabPage {
     });
     this.nodeFlow.watchAddress();
     this.versionFlow.watchAddress(this.view, this.projectId);
-    // Once per version: the findings are already on screen, this asks for their explanations and the
-    // commentary; each store ignores a version it has already asked for.
+    // Once per version: asks for the findings' explanations and the commentary; a store skips a version it has.
     effect(() => {
       if (this.showsCommentary() && this.plan.plan() !== null) {
         untracked(() => {

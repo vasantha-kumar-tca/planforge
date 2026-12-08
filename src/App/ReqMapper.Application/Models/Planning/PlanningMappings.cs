@@ -17,7 +17,8 @@ internal static class PlanningMappings
         run.Failure is null ? null : new PlanningFailureResponse(run.Failure.Code, run.Failure.Message),
         canRetry,
         run.CreatedAt,
-        run.UpdatedAt);
+        run.UpdatedAt,
+        [.. run.Warnings.Select(warning => new PlanningWarningResponse(warning.Stage.ToString(), warning.Code.ToString(), PlanningWarningMessages.For(warning)))]);
 
     public static RequirementsDigestResponse ToResponse(this RequirementsDigest digest) => new(
         [.. digest.Capabilities.Select(capability => new CapabilityResponse(

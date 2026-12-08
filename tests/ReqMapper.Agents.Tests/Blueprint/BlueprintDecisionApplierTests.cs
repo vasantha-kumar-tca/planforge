@@ -1,3 +1,4 @@
+using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Blueprint;
 using ReqMapper.Agents.Tests.TestData;
@@ -36,6 +37,18 @@ public sealed class BlueprintDecisionApplierTests
         swapped.Evidence.ShouldBeEmpty();
         swapped.Rationale.ShouldBe(BlueprintDecisionApplier.UserRationale);
         swapped.Replaces.ShouldBe(new ReplacedChoice("PostgreSQL", OriginTag.PoolAligned, false));
+    }
+
+    [Fact]
+    public void A_swapped_choice_does_not_keep_the_references_of_the_choice_it_replaced()
+    {
+        ExternalReference cited = new("MicrosoftLearn", "Docs", new Uri("https://learn.microsoft.com/dotnet"));
+        TechBlueprint proposed = new([Choice("Database", "PostgreSQL", OriginTag.PoolAligned) with { ExternalReferences = [cited] }]);
+
+        TechChoice swapped = BlueprintDecisionApplier.Apply(proposed, new BlueprintDecision([new ChoiceSwap("Database", "SQL Server", "SQL Server", false)]), _pool)
+            .Blueprint.ShouldNotBeNull().Choices.ShouldHaveSingleItem();
+
+        swapped.ExternalReferences.ShouldBeEmpty();
     }
 
     [Fact]

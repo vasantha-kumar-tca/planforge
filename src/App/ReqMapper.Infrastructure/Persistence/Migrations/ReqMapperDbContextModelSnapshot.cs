@@ -500,6 +500,35 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.OwnsMany("ReqMapper.Domain.Planning.PlanningRunWarning", "Warnings", b1 =>
+                        {
+                            b1.Property<Guid>("PlanningRunId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<string>("Code")
+                                .IsRequired()
+                                .HasMaxLength(32);
+
+                            b1.Property<string>("Stage")
+                                .IsRequired()
+                                .HasMaxLength(32);
+
+                            b1.HasKey("PlanningRunId", "__synthesizedOrdinal");
+
+                            b1.ToTable("PlanningRuns");
+
+                            b1
+                                .ToJson("Warnings")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("PlanningRunId");
+                        });
+
+                    b.Navigation("Warnings");
                 });
 
             modelBuilder.Entity("ReqMapper.Domain.Planning.WorkflowCheckpoint", b =>

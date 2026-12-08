@@ -1,3 +1,4 @@
+using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Repositories.Planning;
@@ -29,6 +30,24 @@ public sealed class GetPlanningRunBlueprintHandlerTests
         blueprint.Choices.Select(choice => choice.Layer).ShouldBe(["Database", "Frontend", "Backend"]);
         blueprint.Choices[0].Origin.ShouldBe("Mandated");
         blueprint.Choices[0].Evidence.ShouldHaveSingleItem().DocumentName.ShouldBe("spec.md");
+    }
+
+    [Fact]
+    public async Task A_choice_shows_its_verified_references_and_one_without_shows_none()
+    {
+        PlanningRun run = Given(PlanningRunBuilder.AwaitingReview(_projectId));
+        ExternalReference reference = new("MicrosoftLearn", "Azure SQL overview", new Uri("https://learn.microsoft.com/azure/azure-sql"));
+        TechBlueprint proposed = new(
+        [
+            PlanningUpdates.Choice("Database", "Azure SQL", "Azure SQL", OriginTag.Mandated) with { ExternalReferences = [reference] },
+            PlanningUpdates.Choice("Frontend", "Angular", "Angular", OriginTag.Preferred),
+        ]);
+        _runs.FindBlueprintAsync(run.Id, Arg.Any<CancellationToken>()).Returns(new StoredBlueprint(proposed, null, null));
+
+        Result<BlueprintResponse> result = await HandleAsync(run.Id.Value);
+
+        result.Value.Choices[0].References.ShouldBe([new ExternalReferenceResponse("MicrosoftLearn", "Azure SQL overview", "https://learn.microsoft.com/azure/azure-sql")]);
+        result.Value.Choices[1].References.ShouldBeEmpty();
     }
 
     [Fact]

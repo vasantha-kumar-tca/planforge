@@ -6,6 +6,7 @@ using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Agents.SkillAliasSuggester;
+using ReqMapper.Agents.ExternalTools;
 using ReqMapper.Agents.Tests.TestDoubles;
 
 namespace ReqMapper.Agents.Tests.Agents;
@@ -20,7 +21,9 @@ public sealed class AgentStepRunnerStreamingTests
     private static AgentStepRunner RunnerWith(TimeProvider time, TimeSpan interval, int maxRepairAttempts = 1) =>
         new(
             Options.Create(new ReqMapperAgentsOptions { MaxRepairAttempts = maxRepairAttempts, StreamedTextInterval = interval }),
+            new NoExternalToolSource(),
             time,
+            NullLoggerFactory.Instance,
             NullLogger<AgentStepRunner>.Instance);
 
     private static AgentStep<AliasProposal> StepFor(IChatClient client, IAgentTextSink? sink, IReadOnlyList<string>? fields = null) =>

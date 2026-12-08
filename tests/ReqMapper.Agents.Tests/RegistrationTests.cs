@@ -2,10 +2,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Allocation;
+using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.SkillAliases;
 using ReqMapper.Agents.Abstractions.WhatIf;
+using ReqMapper.Agents.ExternalTools;
 using ReqMapper.Agents.Tests.TestDoubles;
 
 namespace ReqMapper.Agents.Tests;
@@ -123,6 +125,51 @@ public sealed class RegistrationTests
         services.AddReqMapperAgents();
 
         Should.Throw<OptionsValidationException>(() => OptionsOf(services)).Message.ShouldContain("NoSuchAgent");
+    }
+
+    [Theory]
+    [InlineData(0, 5, 500, 8000)]
+    [InlineData(121, 5, 500, 8000)]
+    [InlineData(20, 0, 500, 8000)]
+    [InlineData(20, 5, 0, 8000)]
+    [InlineData(20, 5, 500, 0)]
+    public void Startup_fails_when_an_external_tool_limit_is_out_of_range(int timeoutSeconds, int calls, int argumentCharacters, int resultCharacters)
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.Configure<ReqMapperAgentsOptions>(options =>
+        {
+            options.ExternalTools.CallTimeout = TimeSpan.FromSeconds(timeoutSeconds);
+            options.ExternalTools.MaxCallsPerStep = calls;
+            options.ExternalTools.MaxArgumentCharacters = argumentCharacters;
+            options.ExternalTools.MaxResultCharacters = resultCharacters;
+        });
+        services.AddReqMapperAgents();
+
+        Should.Throw<OptionsValidationException>(() => OptionsOf(services)).Message.ShouldContain("ExternalTools");
+    }
+
+    [Fact]
+    public void The_external_tool_limits_default_to_the_values_of_the_design()
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.AddReqMapperAgents();
+
+        ExternalToolLimitsOptions limits = OptionsOf(services).ExternalTools;
+
+        limits.MaxCallsPerStep.ShouldBe(5);
+        limits.MaxArgumentCharacters.ShouldBe(500);
+        limits.MaxResultCharacters.ShouldBe(8000);
+        limits.CallTimeout.ShouldBe(TimeSpan.FromSeconds(20));
+    }
+
+    [Fact]
+    public void Without_a_host_registration_the_library_uses_the_source_with_no_tools()
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.AddReqMapperAgents();
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        provider.GetRequiredService<IExternalToolSource>().ShouldBeOfType<NoExternalToolSource>();
     }
 
     [Fact]

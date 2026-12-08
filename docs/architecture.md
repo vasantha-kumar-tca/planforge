@@ -108,7 +108,7 @@ services.AddScoped<IResourcePoolSource, EfResourcePoolSource>();
 services.AddScoped<ISkillAliasSource, EfSkillAliasSource>();
 services.AddScoped<IRequirementsDocumentSource, EfRequirementsDocumentSource>();
 services.AddScoped<IPlanningCheckpointStore, EfPlanningCheckpointStore>();
-services.AddScoped<IExternalToolSource, McpExternalToolSource>();          // optional MCP tools (ADR 0015)
+services.AddSingleton<IExternalToolSource, McpExternalToolSource>();       // optional MCP tools, only when ExternalTools:Servers is set (ADR 0015)
 services.AddSingleton<ISkillNameNormaliser, DomainSkillNameNormaliser>();   // stateless (ADR 0013)
 services.AddReqMapperAgents();
 services.AddReqMapperPresentation();                                        // optional

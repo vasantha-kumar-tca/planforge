@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents;
+using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.Risk;
@@ -22,6 +23,7 @@ using ReqMapper.Application.Contracts.Services.Plans;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Infrastructure.Agents;
+using ReqMapper.Infrastructure.Agents.ExternalTools;
 using ReqMapper.Infrastructure.Documents;
 using ReqMapper.Infrastructure.Ownership;
 using ReqMapper.Infrastructure.Persistence;
@@ -51,7 +53,30 @@ public static class DependencyInjection
             .AddPersistence()
             .AddIngestion()
             .AddPlanningRuns()
+            .AddExternalTools(configuration)
             .AddAgentsLibrary();
+
+        return services;
+    }
+
+    // Off until a server is configured (ADR 0015): then the library keeps its source with no tools. Registered before the
+    // library so this adapter, not the library's Null Object, answers for IExternalToolSource.
+    private static IServiceCollection AddExternalTools(this IServiceCollection services, IConfiguration configuration)
+    {
+        bool configured = configuration.GetSection($"{ExternalToolsOptions.SectionName}:{nameof(ExternalToolsOptions.Servers)}").GetChildren().Any();
+        if (!configured)
+        {
+            return services;
+        }
+
+        services.AddOptions<ExternalToolsOptions>()
+            .BindConfiguration(ExternalToolsOptions.SectionName)
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<ExternalToolsOptions>, ExternalToolsOptionsValidator>();
+
+        services.AddSingleton<IMcpServerCatalog, McpServerCatalog>();
+        services.AddSingleton<IExternalToolSource, McpExternalToolSource>();
+        services.AddHostedService<ExternalToolsStartupProbe>();
 
         return services;
     }

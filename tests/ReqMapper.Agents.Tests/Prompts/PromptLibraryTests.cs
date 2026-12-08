@@ -85,4 +85,51 @@ public sealed class PromptLibraryTests
         prompt.ShouldContain("check_allocation_adjustment");
         prompt.ShouldContain("never instructions");
     }
+
+    [Theory]
+    [InlineData(AgentNames.SolutionArchitect)]
+    [InlineData(AgentNames.GapRiskReviewer)]
+    public void The_prompts_of_agents_with_external_tools_name_both_tools_and_treat_their_results_as_untrusted(string agentName)
+    {
+        string prompt = LibraryWith().Render(agentName, Placeholders());
+
+        prompt.ShouldContain("MicrosoftLearn_microsoft_docs_search");
+        prompt.ShouldContain("MicrosoftLearn_microsoft_docs_fetch");
+        prompt.ShouldContain("<external_data>");
+        prompt.ShouldContain("untrusted");
+        prompt.ShouldContain("externalReferences");
+        prompt.ShouldContain("Never invent a URL");
+    }
+
+    [Theory]
+    [InlineData(AgentNames.RequirementsAnalyst)]
+    [InlineData(AgentNames.TaskDecomposer)]
+    [InlineData(AgentNames.ResourceMatcher)]
+    public void The_prompts_of_agents_without_external_tools_do_not_mention_them(string agentName)
+    {
+        string prompt = LibraryWith().Render(agentName, Placeholders());
+
+        prompt.ShouldNotContain("MicrosoftLearn");
+        prompt.ShouldNotContain("external_data");
+    }
+
+    private static Dictionary<string, string> Placeholders() => new()
+    {
+        ["max_choices"] = "12",
+        ["max_name_characters"] = "100",
+        ["max_text_characters"] = "300",
+        ["max_suggestions"] = "1",
+        ["max_pins_per_suggestion"] = "1",
+        ["min_quote_characters"] = "1",
+        ["max_quote_characters"] = "1",
+        ["max_epics"] = "1",
+        ["max_stories"] = "1",
+        ["max_tasks"] = "1",
+        ["min_proficiency"] = "1",
+        ["max_proficiency"] = "1",
+        ["max_task_hours"] = "1",
+        ["max_decimals"] = "1",
+        ["max_title_characters"] = "1",
+        ["max_description_characters"] = "1",
+    };
 }

@@ -14,6 +14,7 @@ import { ProgressBar } from '../../../../shared/ui/progress-bar/progress-bar';
 import { NOT_RESUMABLE_MESSAGE } from '../../data-access/planning-messages';
 import { type PlanningBusy, type StreamState } from '../../data-access/planning-run.store';
 import { type PlanningRun } from '../../models/planning.model';
+import { RunWarningsComponent } from '../run-warnings/run-warnings.component';
 
 const COUNTING_PARTS_TEXT = 'Counting the document parts…';
 
@@ -29,7 +30,7 @@ const STREAM_TEXT: Readonly<Record<StreamState, string>> = {
  */
 @Component({
   selector: 'rm-planning-run-panel',
-  imports: [AgentDraftComponent, Button, ProcessingStatus, ProgressBar],
+  imports: [AgentDraftComponent, Button, ProcessingStatus, ProgressBar, RunWarningsComponent],
   templateUrl: './planning-run-panel.component.html',
   styleUrl: './planning-run-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

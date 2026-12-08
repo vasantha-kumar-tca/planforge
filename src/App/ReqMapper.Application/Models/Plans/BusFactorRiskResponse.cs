@@ -1,3 +1,5 @@
+using ReqMapper.Application.Models.Planning;
+
 namespace ReqMapper.Application.Models.Plans;
 
 /// <summary>A skill that only one member holds at the level the tasks need, with the tasks that depend on them.</summary>
@@ -7,4 +9,5 @@ public sealed record BusFactorRiskResponse(
     Guid MemberId,
     string? MemberName,
     IReadOnlyList<RiskTaskResponse> Tasks,
-    string? Narrative);
+    string? Narrative,
+    IReadOnlyList<ExternalReferenceResponse> References);

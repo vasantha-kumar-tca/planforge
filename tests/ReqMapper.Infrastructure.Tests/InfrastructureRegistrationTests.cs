@@ -1,4 +1,3 @@
-using ReqMapper.Agents.Abstractions.Risk;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,6 +6,7 @@ using Microsoft.Extensions.Options;
 using ReqMapper.Agents;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Agents.Abstractions.SkillAliases;
 using ReqMapper.Application;
 using ReqMapper.Application.Contracts.Handlers.Documents;

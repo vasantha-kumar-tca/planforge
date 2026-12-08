@@ -387,6 +387,75 @@ public sealed class PlanningRunTests
         run.Status.ShouldBe(PlanningRunStatus.Running);
     }
 
+    [Fact]
+    public void A_new_run_has_no_warnings()
+    {
+        Start().Warnings.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_warning_is_kept_and_moves_the_update_time()
+    {
+        PlanningRun run = Start();
+
+        Result result = run.RecordWarning(PlanningRunStage.DesigningBlueprint, PlanningWarningCode.ExternalToolsUnavailable, _later);
+
+        result.IsSuccess.ShouldBeTrue();
+        run.Warnings.ShouldHaveSingleItem().ShouldBe(new PlanningRunWarning(PlanningRunStage.DesigningBlueprint, PlanningWarningCode.ExternalToolsUnavailable));
+        run.UpdatedAt.ShouldBe(_later);
+    }
+
+    [Fact]
+    public void The_same_warning_twice_is_kept_once_and_changes_nothing_the_second_time()
+    {
+        PlanningRun run = Start();
+        run.RecordWarning(PlanningRunStage.DesigningBlueprint, PlanningWarningCode.ExternalToolsUnavailable, _later);
+
+        Result again = run.RecordWarning(PlanningRunStage.DesigningBlueprint, PlanningWarningCode.ExternalToolsUnavailable, _later.AddHours(1));
+
+        again.IsSuccess.ShouldBeTrue();
+        run.Warnings.Count.ShouldBe(1);
+        run.UpdatedAt.ShouldBe(_later);
+    }
+
+    [Fact]
+    public void The_same_code_in_another_stage_is_a_second_warning()
+    {
+        PlanningRun run = Start();
+
+        run.RecordWarning(PlanningRunStage.DesigningBlueprint, PlanningWarningCode.ExternalToolsUnavailable, _now);
+        run.RecordWarning(PlanningRunStage.ReviewingRisks, PlanningWarningCode.ExternalToolsUnavailable, _now);
+
+        run.Warnings.Select(warning => warning.Stage).ShouldBe([PlanningRunStage.DesigningBlueprint, PlanningRunStage.ReviewingRisks]);
+    }
+
+    [Theory]
+    [InlineData(PlanningRunStatus.AwaitingBlueprintReview)]
+    [InlineData(PlanningRunStatus.PlanReady)]
+    [InlineData(PlanningRunStatus.Failed)]
+    public void A_run_that_is_not_running_takes_no_warning(PlanningRunStatus status)
+    {
+        PlanningRun run = In(status);
+
+        Result result = run.RecordWarning(PlanningRunStage.DesigningBlueprint, PlanningWarningCode.ExternalToolsUnavailable, _later);
+
+        result.IsFailure.ShouldBeTrue();
+        result.Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.Conflict);
+        run.Warnings.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Warnings_are_kept_when_a_failed_run_is_retried()
+    {
+        PlanningRun run = Start();
+        run.RecordWarning(PlanningRunStage.DesigningBlueprint, PlanningWarningCode.ExternalToolsUnavailable, _now);
+        run.Fail("Unexpected", "message", _now);
+
+        run.BeginRetry(_later);
+
+        run.Warnings.ShouldHaveSingleItem();
+    }
+
     private static PlanningRun Start(IReadOnlyList<DocumentId>? documents = null)
     {
         Result<PlanningRun> result = PlanningRun.Start(_owner, _project, documents ?? [DocumentId.New()], 4, 1, _now);

@@ -50,3 +50,4 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0043 | [A linear plan version history, where restore saves a frozen copy and no replan workflow exists](0043-linear-plan-version-history-with-restore-as-a-frozen-copy.md) (supersedes 0014 in part, extends 0039, 0042) | Accepted |
 | 0044 | [What-If changes: parsed by a facade, resolved, checked and applied in C# from a stateless change set](0044-what-if-changes-parsed-by-a-facade-checked-and-applied-in-csharp.md) (extends 0023, 0043) | Accepted |
 | 0045 | [Themed dropdowns are built on Angular Aria and the CDK overlay](0045-themed-dropdowns-on-angular-aria-and-cdk-overlay.md) | Accepted |
+| 0046 | [External tools open one MCP session per agent step and report unavailable sources](0046-external-tools-open-one-mcp-session-per-agent-step.md) (supersedes 0015 in part) | Accepted |

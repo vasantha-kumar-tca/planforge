@@ -1,6 +1,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type PlanRisks } from '../../models/risk.model';
 import { MEMBER_ANNA, MEMBER_BEN } from '../../testing/plan-hierarchy.testing';
+import { externalReference } from '../../testing/planning.testing';
 import { noRisks, notRequestedRisks, readyRisks } from '../../testing/risk.testing';
 import { RiskFindingsListComponent } from './risk-findings-list.component';
 
@@ -437,5 +438,31 @@ describe('RiskFindingsListComponent', () => {
 
     expect(root(fixture).querySelector('h3')).toBeNull();
     expect(root(fixture).querySelector<HTMLElement>('.body')?.hidden).toBe(false);
+  });
+
+  describe('sources', () => {
+    function withReferences(): PlanRisks {
+      const risks = readyRisks();
+      return {
+        ...risks,
+        overloaded: [{ ...risks.overloaded[0], references: [externalReference()] }],
+      };
+    }
+
+    it('lists the pages an explanation cites after its text', async () => {
+      const fixture = await render(withReferences());
+
+      expect(text(fixture)).toContain('Sources:');
+      expect(root(fixture).querySelector('rm-source-links a')?.getAttribute('href')).toBe(
+        externalReference().url,
+      );
+    });
+
+    it('shows no sources label when nothing was cited', async () => {
+      const fixture = await render(readyRisks());
+
+      expect(text(fixture)).not.toContain('Sources:');
+      expect(root(fixture).querySelector('rm-source-links')).toBeNull();
+    });
   });
 });
