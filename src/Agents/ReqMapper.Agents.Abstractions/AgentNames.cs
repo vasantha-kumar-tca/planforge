@@ -13,6 +13,9 @@ namespace ReqMapper.Agents.Abstractions;
 /// </remarks>
 public static class AgentNames
 {
+    /// <summary>Judges whether the documents describe something to build, before any analysis.</summary>
+    public const string IntakeChecker = "IntakeChecker";
+
     /// <summary>Reads the requirements document and extracts the requirements and mandated technology.</summary>
     public const string RequirementsAnalyst = "RequirementsAnalyst";
 

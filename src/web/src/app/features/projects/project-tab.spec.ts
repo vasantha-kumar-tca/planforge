@@ -10,6 +10,7 @@ describe('project tabs', () => {
     ['PlanReady', 'plan'],
     ['Running', 'documents'],
     ['Failed', 'documents'],
+    ['NeedsClarification', 'documents'],
     [null, 'documents'],
   ] as const)('opens %s on the %s tab', (status, tab) => {
     expect(defaultTabFor(status)).toBe(tab);

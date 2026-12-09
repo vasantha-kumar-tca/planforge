@@ -12,7 +12,7 @@ Available now:
 - The host must register `ISkillNameNormaliser`; startup fails without it.
 - `AgentNames` and `AgentCatalog` (with `AgentDescriptor`) are published.
 - Options bind to the `ReqMapperAgents` section.
-- `IPlanningWorkflow` runs the first planning stage: the Requirements Analyst reads the document in batches
+- `IPlanningWorkflow` starts with an intake scope check: the `IntakeChecker` agent (keyed `IChatClient`, one structured call over a bounded sample, `IntakeCheck.MaxSampleCharacters`) classifies whether the documents describe something to build, and `IntakeVerdictPolicy` (C#) decides. If not, the run ends with `ClarificationRequested` (summary and 2 to 5 questions). An unusable verdict continues with the warning `IntakeCheckInconclusive`. Then the Requirements Analyst reads the document in batches
   over K parallel workers and a C# reducer builds a `RequirementsDigest` of quote-verified evidence. It
   checkpoints after every round and resumes from the host's checkpoint store.
 - For it the host must also register `IRequirementsDocumentSource` and `IPlanningCheckpointStore`
@@ -20,7 +20,7 @@ Available now:
 - The `SolutionArchitect` agent proposes the technology blueprint. It pauses the run for the user's
   decision, then `ResumeWithBlueprintDecisionAsync` continues it. `RetryFailedRunAsync` re-runs a
   failed step from the latest checkpoint.
-- After approval the `TaskDecomposer` agent (keyed `IChatClient` required, else `LlmNotConfigured`) breaks the blueprint into epics, stories and tasks (nested answer). C# verifies them (one repair round), then `IPlanAllocator` assigns them within capacity and the run ends with `PlanProposed`. A plan is a hierarchy: `PlanProposal` holds `Epics` (`E1`), `Stories` (`S1.2`, each in one epic) and `Tasks` (`T3`, each in one story). The host passes `StartPlanning.Policy` and `ProjectWeeks`. Topology version is 4.
+- After approval the `TaskDecomposer` agent (keyed `IChatClient` required, else `LlmNotConfigured`) breaks the blueprint into epics, stories and tasks (nested answer). C# verifies them (one repair round), then `IPlanAllocator` assigns them within capacity and the run ends with `PlanProposed`. A plan is a hierarchy: `PlanProposal` holds `Epics` (`E1`), `Stories` (`S1.2`, each in one epic) and `Tasks` (`T3`, each in one story). The host passes `StartPlanning.Policy` and `ProjectWeeks`. Topology version is 5.
 - Two in-process tools, `ListPoolSkillsTool` and `CountSkillHoldersTool`, let the architect read
   the pool's skills and holder counts.
 - For the blueprint step the host must also register `IResourcePoolSource` and `ISkillAliasSource`

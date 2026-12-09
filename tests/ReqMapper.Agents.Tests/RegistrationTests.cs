@@ -88,6 +88,30 @@ public sealed class RegistrationTests
     }
 
     [Theory]
+    [InlineData(999)]
+    [InlineData(50_001)]
+    public void Startup_fails_when_the_intake_sample_size_is_out_of_range(int maxSampleCharacters)
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.Configure<ReqMapperAgentsOptions>(options => options.IntakeCheck.MaxSampleCharacters = maxSampleCharacters);
+        services.AddReqMapperAgents();
+
+        Should.Throw<OptionsValidationException>(() => OptionsOf(services));
+    }
+
+    [Theory]
+    [InlineData(1_000)]
+    [InlineData(50_000)]
+    public void Startup_accepts_the_intake_sample_size_on_its_boundaries(int maxSampleCharacters)
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.Configure<ReqMapperAgentsOptions>(options => options.IntakeCheck.MaxSampleCharacters = maxSampleCharacters);
+        services.AddReqMapperAgents();
+
+        OptionsOf(services).IntakeCheck.MaxSampleCharacters.ShouldBe(maxSampleCharacters);
+    }
+
+    [Theory]
     [InlineData(-1, 200)]
     [InlineData(1, 1)]
     [InlineData(1, 0)]
@@ -248,7 +272,7 @@ public sealed class RegistrationTests
         using ServiceProvider provider = services.BuildServiceProvider();
         using IServiceScope scope = provider.CreateScope();
 
-        scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>().TopologyVersion.ShouldBe(4);
+        scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>().TopologyVersion.ShouldBe(5);
     }
 
     [Fact]

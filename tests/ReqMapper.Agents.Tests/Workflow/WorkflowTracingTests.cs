@@ -43,7 +43,7 @@ public sealed class WorkflowTracingTests
 
         List<Dictionary<string, string?>> stages = [.. recorder.Spans.Where(span => span.OperationName == StageSpan).Select(Tags)];
         stages.Select(tags => tags["reqmapper.executor"]).Distinct().Order().ShouldBe(
-            [.. new[] { PlanningTopology.StartId, PlanningTopology.BatcherId, PlanningTopology.WorkerId(0), PlanningTopology.WorkerId(1), PlanningTopology.CollectorId, PlanningTopology.ReducerId, PlanningTopology.ArchitectId, PlanningTopology.DecisionId, PlanningTopology.DecomposerId, PlanningTopology.AllocatorId }.Order()]);
+            [.. new[] { PlanningTopology.StartId, PlanningTopology.IntakeCheckerId, PlanningTopology.BatcherId, PlanningTopology.WorkerId(0), PlanningTopology.WorkerId(1), PlanningTopology.CollectorId, PlanningTopology.ReducerId, PlanningTopology.ArchitectId, PlanningTopology.DecisionId, PlanningTopology.DecomposerId, PlanningTopology.AllocatorId }.Order()]);
         stages.Single(tags => tags["reqmapper.executor"] == PlanningTopology.ArchitectId)["reqmapper.stage"].ShouldBe(nameof(PlanningStage.DesigningBlueprint));
         stages.Single(tags => tags["reqmapper.executor"] == PlanningTopology.DecomposerId)["gen_ai.agent.name"].ShouldBe("TaskDecomposer");
         stages.Single(tags => tags["reqmapper.executor"] == PlanningTopology.AllocatorId)["reqmapper.stage"].ShouldBe(nameof(PlanningStage.AllocatingCapacity));

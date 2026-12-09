@@ -359,8 +359,8 @@ sequenceDiagram
 - **Code-driven workflow.** The run is a fixed Microsoft Agent Framework graph. A C# verifier
   follows every agent; the Requirements Analyst maps over chunks with fan-out and fan-in.
   Checkpoint 1 pauses the workflow; checkpoint 2 is a saved plan version. The topology is at
-  version 4 (`PlanningTopology.Version`): the Task Decomposer's answer and the breakdown message
-  now carry epics, stories and tasks. A run paused under an older topology must be started again.
+  version 5 (`PlanningTopology.Version`): the intake scope check ([ADR 0053](adr/0053-intake-scope-check-as-first-workflow-stage.md))
+  runs first and can end the run with `NeedsClarification`. A run paused under an older topology (4 or below) must be started again.
 - **C# assigns, the LLM explains.** A deterministic allocator assigns each task in full or
   leaves it unassigned, specialists first. An estimate edit recomputes the allocation in
   Application through the pure `IPlanAllocator`, with no model call, and saves a new plan version.
@@ -434,7 +434,7 @@ charts (SVG, no chart package); it sums nothing.
 Built (Day 5b). [ADR 0039](adr/0039-resource-matcher-reviews-each-plan-version-on-demand.md)
 decides it; plan: [day5b-matcher-suggestions.md](plans/day5b-matcher-suggestions.md). The Resource
 Matcher runs **on demand for one plan version, outside the planning workflow**. It adds no workflow
-step, so the topology stays at 4. This replaces the earlier placement after the allocator in the
+step, so the topology stayed at 4 then. This replaces the earlier placement after the allocator in the
 [agentic architecture plan](plans/agentic-architecture.md) (§4.1, §4.4).
 
 - **Facade.** [IAllocationReviewer](../src/Agents/ReqMapper.Agents.Abstractions/Allocation/IAllocationReviewer.cs)
@@ -472,7 +472,7 @@ step, so the topology stays at 4. This replaces the earlier placement after the 
 ### Gaps and risks (found on read, explained by the reviewer)
 
 Built (Day 6). [ADR 0042](adr/0042-gap-risk-findings-on-read-and-reviewer-facade.md) decides it;
-plan: [day6-gap-risk-review.md](plans/day6-gap-risk-review.md). The workflow topology stays at 4.
+plan: [day6-gap-risk-review.md](plans/day6-gap-risk-review.md). The workflow topology stayed at 4 then.
 
 - **C# finds.** [PlanRiskAnalyzer](../src/Agents/ReqMapper.Agents/Risk/PlanRiskAnalyzer.cs) behind
   `IPlanRiskAnalyzer` is pure and model-free. From a version's allocation it finds four kinds:
@@ -500,12 +500,13 @@ plan: [day6-gap-risk-review.md](plans/day6-gap-risk-review.md). The workflow top
 ### Run status
 
 A planning run's status moves through the states below. `Running` also carries a stage
-(`Analysing`, `DesigningBlueprint`, `ApplyingDecision`). A failed run waits for the user, who
-retries it.
+(`CheckingScope`, `Analysing`, `DesigningBlueprint`, `ApplyingDecision`). A failed run waits for the user, who
+retries it. `NeedsClarification` is terminal and not an error: the user revises the documents and starts a new run.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Running
+    Running --> NeedsClarification: documents describe nothing to build (ADR 0053)
     Running --> AwaitingBlueprintReview: blueprint ready (checkpoint 1)
     AwaitingBlueprintReview --> Running: decision saved (stage ApplyingDecision)
     Running --> BlueprintApproved: decision applied
@@ -545,7 +546,7 @@ document ingestion (job span ReqMapper.Jobs; stage spans ReqMapper.Ingestion): c
 | Database | PostgreSQL on localhost via Docker Compose; EF Core migrations at startup; one database per test class on the same local server, no Testcontainers | [0019](adr/0019-postgresql-on-localhost-for-the-app-database.md) |
 | Ownership | Single user in v1; owner on every record, global owner query filter | [0012](adr/0012-single-user-v1-with-ownership-seam.md) |
 | Skill matching | Free-text skills, deterministic matching through user-confirmed alias groups | [0013](adr/0013-confirmed-skill-aliases-for-matching.md) |
-| Planning workflow | Fixed MAF workflow (topology 4); C# allocator assigns; checkpoint 2 is app state | [0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
+| Planning workflow | Fixed MAF workflow (topology 5); C# allocator assigns; checkpoint 2 is app state | [0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
 | Plan hierarchy | Epic → story → task in the plan JSON; the LLM proposes, C# validates, derives story owners and computes roll-ups, filters and chart series | [0040](adr/0040-plan-hierarchy-checked-in-csharp-with-derived-owners-and-rollups.md) |
 | Resource Matcher | On-demand review per plan version behind `IAllocationReviewer`, outside the workflow; C# verifies every explanation and suggestion | [0039](adr/0039-resource-matcher-reviews-each-plan-version-on-demand.md) |
 | Gaps and risks | Findings computed on read by a pure analyzer; the Gap & Risk Reviewer explains them behind `IRiskReviewer`, stored once per version | [0042](adr/0042-gap-risk-findings-on-read-and-reviewer-facade.md) |

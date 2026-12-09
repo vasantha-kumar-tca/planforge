@@ -57,3 +57,4 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0050 | [The layout audit judges a multi-line row per line, and skips rows nobody can see](0050-layout-audit-judges-a-multi-line-row-per-line.md) (extends 0036) | Accepted |
 | 0051 | [Deck rendering with Open XML in the Presentation add-on](0051-deck-rendering-with-openxml-in-the-presentation-add-on.md) (extends 0002, 0011, 0014) | Accepted |
 | 0052 | [Information logs export over OTLP and agent-tagged LLM spans](0052-information-logs-export-over-otlp-and-agent-tagged-llm-spans.md) (amends 0048 in part) | Accepted |
+| 0053 | [Intake scope check as the first planning workflow stage](0053-intake-scope-check-as-first-workflow-stage.md) (extends 0010, 0014) | Accepted |

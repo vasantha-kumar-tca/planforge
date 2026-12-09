@@ -3,6 +3,9 @@ namespace ReqMapper.Domain.Planning;
 /// <summary>The step of the planning workflow a run is in. More stages are added as the workflow grows.</summary>
 public enum PlanningRunStage
 {
+    /// <summary>The Intake Checker decides whether the documents describe something to build.</summary>
+    CheckingScope,
+
     /// <summary>The Requirements Analyst reads the documents.</summary>
     Analysing,
 

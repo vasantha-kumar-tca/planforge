@@ -17,6 +17,7 @@ import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dial
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { FileDropZone } from '../../../../shared/ui/file-drop-zone/file-drop-zone';
 import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
+import { ClarificationPanelComponent } from '../../components/clarification-panel/clarification-panel.component';
 import { DocumentListComponent } from '../../components/document-list/document-list.component';
 import { PasteTextFormComponent } from '../../components/paste-text-form/paste-text-form.component';
 import { DocumentsSummaryComponent } from '../../components/documents-summary/documents-summary.component';
@@ -44,6 +45,7 @@ import { ProjectFocus } from '../../project-focus';
   imports: [
     ActionBar,
     Button,
+    ClarificationPanelComponent,
     ConfirmDialog,
     DocumentListComponent,
     DocumentsSummaryComponent,
@@ -74,6 +76,11 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
   protected readonly hasReadyDocuments = computed(() =>
     this.rows.rows().some((row) => row.stage === 'ready'),
   );
+  /** The run ended because the documents do not describe something to build; its questions show above the list. */
+  protected readonly clarification = computed(() => {
+    const run = this.planning.run();
+    return run?.status === 'NeedsClarification' ? run.clarification : null;
+  });
   protected readonly isEmpty = computed(() => this.rows.rows().length === 0);
   protected readonly readyCount = computed(
     () => this.rows.rows().filter((row) => row.stage === 'ready').length,

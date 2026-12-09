@@ -14,7 +14,7 @@ export const PROJECT_TAB_LABELS: Readonly<Record<ProjectTab, string>> = {
 
 /**
  * Where a project opens: the blueprint when it waits for review, the plan when there is one,
- * the documents otherwise. `null` stands for "no run yet" and for a run that could not be read.
+ * the documents otherwise (also when the documents need more detail). `null` stands for "no run yet" and for a run that could not be read.
  */
 export function defaultTabFor(status: PlanningRunStatus | null): ProjectTab {
   if (status === 'AwaitingBlueprintReview') {

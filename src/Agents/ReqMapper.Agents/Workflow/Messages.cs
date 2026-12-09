@@ -13,6 +13,14 @@ namespace ReqMapper.Agents.Workflow;
 /// <param name="Policy">The limits of the task verifier and the allocator.</param>
 internal sealed record RunContext(ProjectRef Project, int TotalChunks, int ProjectWeeks, AllocationPolicy Policy);
 
+/// <summary>Asks the Intake Checker to judge whether the documents describe something to build. Sent by the start step, and again by a retry.</summary>
+internal sealed record IntakeCheckRequest;
+
+/// <summary>The documents describe nothing to build. The workflow yields it as its output and ends.</summary>
+/// <param name="Summary">What the documents seem to ask for, cleaned and capped by C#.</param>
+/// <param name="Questions">The cleaned questions, two to five.</param>
+internal sealed record IntakeClarification(string Summary, IReadOnlyList<string> Questions);
+
 /// <summary>Asks the batcher for the next batch, or for a second try of failed chunks.</summary>
 /// <param name="After">Read the next chunks strictly after this position. Ignored when <paramref name="RetryChunks"/> is not empty.</param>
 /// <param name="RetryChunks">Chunks that failed once and are sent again; empty for a normal batch.</param>
@@ -40,7 +48,7 @@ internal sealed record AnalysisComplete(IReadOnlyList<ChunkFindings> Findings);
 
 /// <summary>
 /// A step of the workflow failed in an expected way. The failure step keeps it and offers a retry. Exactly one of
-/// <paramref name="Batch"/>, <paramref name="Digest"/> and <paramref name="TaskInput"/> is set, and says what a retry sends again.
+/// <paramref name="Batch"/>, <paramref name="Digest"/>, <paramref name="TaskInput"/> and <paramref name="IntakeCheck"/> is set, and says what a retry sends again.
 /// </summary>
 /// <param name="Stage">The step that failed.</param>
 /// <param name="Code">The reason.</param>
@@ -48,13 +56,15 @@ internal sealed record AnalysisComplete(IReadOnlyList<ChunkFindings> Findings);
 /// <param name="Batch">Retry the analysis: the failed chunks to send again.</param>
 /// <param name="Digest">Retry the Solution Architect with this digest.</param>
 /// <param name="TaskInput">Retry the Task Decomposer with this input.</param>
+/// <param name="IntakeCheck">Retry the scope check.</param>
 internal sealed record RunFailureRequest(
     PlanningStage Stage,
     FailureCode Code,
     string Message,
     ChunkBatchRequest? Batch,
     RequirementsDigest? Digest,
-    TaskBreakdownRequest? TaskInput = null);
+    TaskBreakdownRequest? TaskInput = null,
+    IntakeCheckRequest? IntakeCheck = null);
 
 /// <summary>The blueprint is approved: asks the Task Decomposer to break it into tasks.</summary>
 /// <param name="Blueprint">The approved blueprint.</param>

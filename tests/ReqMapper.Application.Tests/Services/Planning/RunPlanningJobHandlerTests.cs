@@ -457,6 +457,50 @@ public sealed class RunPlanningJobHandlerTests
     }
 
     [Fact]
+    public async Task A_clarification_ends_the_run_with_its_questions_and_deletes_the_checkpoints_in_one_save()
+    {
+        GivenUpdates(new ClarificationRequested("A story about heartbreak.", ["Which system should be built?", "Who will use it?"]));
+
+        Result result = await RunAsync(PlanningJobKind.Start);
+
+        result.IsSuccess.ShouldBeTrue();
+        _run.Status.ShouldBe(PlanningRunStatus.NeedsClarification);
+        _run.Clarification.ShouldNotBeNull().Questions.ShouldBe(["Which system should be built?", "Who will use it?"]);
+        await _runs.Received(1).SaveFinishedRunAsync(_run.Id, Arg.Any<CancellationToken>());
+        PlanningRunResponse published = _published.Published.Last();
+        published.Status.ShouldBe(nameof(PlanningRunStatus.NeedsClarification));
+        PlanningClarificationResponse clarification = published.Clarification.ShouldNotBeNull();
+        clarification.Summary.ShouldBe("A story about heartbreak.");
+        clarification.Questions.ShouldBe(["Which system should be built?", "Who will use it?"]);
+    }
+
+    [Fact]
+    public async Task A_clarification_without_questions_fails_the_run_instead_of_ending_it_quietly()
+    {
+        GivenUpdates(new ClarificationRequested("A story.", []));
+
+        await RunAsync(PlanningJobKind.Start);
+
+        _run.Status.ShouldBe(PlanningRunStatus.Failed);
+        _run.Clarification.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task The_scope_check_stage_and_its_inconclusive_warning_are_recorded_and_published()
+    {
+        GivenUpdates(
+            new StageProgressed(PlanningStage.CheckingScope, AgentNames.IntakeChecker, 0, 1),
+            new StepWarning(PlanningStage.CheckingScope, AgentNames.IntakeChecker, WarningCode.IntakeCheckInconclusive),
+            new BlueprintAwaitingReview(PlanningUpdates.Blueprint));
+
+        await RunAsync(PlanningJobKind.Start);
+
+        _published.Published.First().Stage.ShouldBe(nameof(PlanningRunStage.CheckingScope));
+        _run.Warnings.ShouldBe([new PlanningRunWarning(PlanningRunStage.CheckingScope, PlanningWarningCode.IntakeCheckInconclusive)]);
+        _published.Published.First(run => run.Warnings.Count > 0).Warnings.Single().Message.ShouldBe("The scope check was inconclusive; planning continued.");
+    }
+
+    [Fact]
     public async Task The_new_stages_are_recorded_on_the_run()
     {
         GivenUpdates(

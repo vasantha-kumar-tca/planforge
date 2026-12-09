@@ -13,6 +13,8 @@ internal static class PlanningWarningMessages
             "External documentation was unavailable while reviewing risks. The risk notes were written without it.",
         (PlanningWarningCode.ExternalToolsUnavailable, _) =>
             "External documentation was unavailable during this step. It ran without it.",
+        (PlanningWarningCode.IntakeCheckInconclusive, _) =>
+            "The scope check was inconclusive; planning continued.",
         _ => throw new ArgumentOutOfRangeException(nameof(warning), warning, "Unknown planning warning."),
     };
 }

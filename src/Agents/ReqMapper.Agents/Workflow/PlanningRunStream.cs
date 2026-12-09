@@ -6,7 +6,7 @@ namespace ReqMapper.Agents.Workflow;
 
 /// <summary>
 /// Reads the events of one workflow run and yields its updates. The stream ends at a final update
-/// (<see cref="RunFailed"/> or <see cref="PlanProposed"/>, the latter once its step is checkpointed) or at a pause: a pending request is yielded only
+/// (<see cref="RunFailed"/>, <see cref="ClarificationRequested"/> or <see cref="PlanProposed"/>, the latter once its step is checkpointed) or at a pause: a pending request is yielded only
 /// once the checkpoint that holds it is saved, so a host that reacts to it can always resume.
 /// </summary>
 internal static class PlanningRunStream
@@ -79,7 +79,7 @@ internal static class PlanningRunStream
                     }
 
                     yield return update;
-                    if (update is RunFailed)
+                    if (update is RunFailed or ClarificationRequested)
                     {
                         yield break;
                     }

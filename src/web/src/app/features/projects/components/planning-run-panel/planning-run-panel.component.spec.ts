@@ -1,4 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { clarifiedRun } from '../../testing/clarification.testing';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
 import { type StreamState } from '../../data-access/planning-run.store';
 import { type ExternalCall, type PlanningRun } from '../../models/planning.model';
@@ -15,6 +17,10 @@ interface Inputs {
 }
 
 describe('PlanningRunPanelComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  });
+
   async function render(inputs: Inputs): Promise<ComponentFixture<PlanningRunPanelComponent>> {
     const fixture = TestBed.createComponent(PlanningRunPanelComponent);
     for (const [name, value] of Object.entries(inputs)) {
@@ -44,7 +50,7 @@ describe('PlanningRunPanelComponent', () => {
         externalCalls: [externalCall({ status: 'Done' })],
       });
 
-      const step = root(fixture).querySelectorAll('li')[1];
+      const step = root(fixture).querySelectorAll('li')[2];
       expect(step.querySelector('rm-external-call-lines h4')?.textContent).toBe('External calls');
     });
 
@@ -76,7 +82,7 @@ describe('PlanningRunPanelComponent', () => {
         draftLines: ['Angular for the front end'],
       });
 
-      expect(root(fixture).querySelectorAll('li')[1].textContent).toContain('Angular for the');
+      expect(root(fixture).querySelectorAll('li')[2].textContent).toContain('Angular for the');
     });
 
     it('shows an HTML payload as text, not as markup', async () => {
@@ -141,6 +147,25 @@ describe('PlanningRunPanelComponent', () => {
 
       expect(root(fixture).textContent).toContain('Counting the document parts…');
       expect(root(fixture).querySelector('progress')).toBeNull();
+    });
+
+    it('shows the scope check as the running step while the analysis waits', async () => {
+      const fixture = await render({ run: planningRun({ stage: 'CheckingScope', chunkTotal: 0 }) });
+
+      const steps = Array.from(root(fixture).querySelectorAll('li')).map(
+        (step) => step.textContent,
+      );
+      expect(steps[0]).toContain('Checking the documents describe something to build…');
+      expect(steps[1]).toContain('Analysing documents');
+      expect(root(fixture).textContent).not.toContain('Counting the document parts');
+    });
+
+    it('shows the scope check as done once the analysis runs', async () => {
+      const fixture = await render({ run: planningRun() });
+
+      const first = root(fixture).querySelectorAll('li')[0].textContent;
+      expect(first).toContain('Checking the documents describe something to build');
+      expect(first).not.toContain('…');
     });
 
     it('shows the designing stage', async () => {
@@ -277,6 +302,24 @@ describe('PlanningRunPanelComponent', () => {
 
       expect(root(fixture).textContent).toContain('Could not retry. Try again.');
     });
+  });
+
+  it('says the documents need more detail and links to Documents, without an alert', async () => {
+    const fixture = await render({
+      run: clarifiedRun(),
+    });
+
+    expect(requireElement(root(fixture), 'h3', HTMLHeadingElement).textContent.trim()).toBe(
+      'Planning needs more detail',
+    );
+    expect(root(fixture).textContent).toContain(
+      'The documents do not yet describe something to build.',
+    );
+    const link = requireElement(root(fixture), 'a', HTMLAnchorElement);
+    expect(link.textContent.trim()).toBe('Go to Documents');
+    expect(link.getAttribute('href')).toBe('/projects/' + planningRun().projectId + '/documents');
+    expect(root(fixture).querySelector('[role="alert"]')).toBeNull();
+    expect(button(fixture, 'Start new run')).toBeUndefined();
   });
 
   it('explains a run from before blueprint review and offers a new run', async () => {

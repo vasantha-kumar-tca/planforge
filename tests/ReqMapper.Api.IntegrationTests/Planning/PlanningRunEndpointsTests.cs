@@ -418,6 +418,32 @@ public sealed class PlanningRunEndpointsTests(ReqMapperApiFactory factory) : ICl
     }
 
     [Fact]
+    public async Task A_run_that_needs_clarification_ends_with_its_questions_has_no_blueprint_and_does_not_block_a_new_run()
+    {
+        GatedPlanningWorkflow workflow = new() { AsksForClarification = true };
+        using WebApplicationFactory<Program> host = HostWith(workflow);
+        using HttpClient client = host.CreateClient();
+        string projectId = await ProjectWithReadyDocumentAsync(client, "Needs clarification");
+        string runId = await StartRunAsync(client, projectId);
+
+        workflow.Release();
+        JsonElement run = await WaitUntilFinishedAsync(client, projectId, runId);
+        HttpResponseMessage blueprint = await client.GetAsync(Route($"{RunRoute(projectId, runId)}/blueprint"), Cancellation);
+        HttpResponseMessage evidence = await client.GetAsync(Route($"{RunRoute(projectId, runId)}/evidence"), Cancellation);
+        HttpResponseMessage another = await client.PostAsync(Route(RunsRoute(projectId)), content: null, Cancellation);
+
+        run.GetProperty("status").GetString().ShouldBe("NeedsClarification");
+        run.GetProperty("failure").ValueKind.ShouldBe(JsonValueKind.Null);
+        JsonElement clarification = run.GetProperty("clarification");
+        clarification.GetProperty("summary").GetString().ShouldBe("A story about heartbreak.");
+        clarification.GetProperty("questions").EnumerateArray().Select(question => question.GetString())
+            .ShouldBe(["Which system should be built?", "Who will use it?"]);
+        blueprint.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        evidence.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        another.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+    }
+
+    [Fact]
     public async Task A_run_waiting_for_the_review_does_not_block_a_new_run()
     {
         GatedPlanningWorkflow workflow = new();

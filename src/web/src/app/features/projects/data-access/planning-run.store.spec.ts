@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { clarifiedRun } from '../testing/clarification.testing';
 import { FakeEventSources } from '../testing/fake-event-source.testing';
 import { agentText, externalCall, planningRun, RUN_ID } from '../testing/planning.testing';
 import { PROJECT_ID } from '../testing/projects.testing';
@@ -278,6 +279,24 @@ describe('PlanningRunStore', () => {
 
       expect(store.run()?.stage).toBe('DesigningBlueprint');
       expect(announcer.message()).toBe('Designing the technology blueprint.');
+    });
+
+    it('announces that the documents need more detail, politely, and closes the stream', async () => {
+      await loadLatestWith();
+
+      emit(clarifiedRun());
+
+      expect(store.run()?.clarification?.questions).toHaveLength(2);
+      expect(announcer.message()).toBe('Planning stopped: the documents need more detail.');
+      expect(sources.last().closed).toBe(true);
+    });
+
+    it('announces the scope check when a new run starts there', async () => {
+      await loadLatestWith();
+
+      emit(planningRun({ runId: 'run-2', stage: 'CheckingScope' }));
+
+      expect(announcer.message()).toBe('Checking the documents describe something to build.');
     });
 
     it('never announces chunk counts', async () => {

@@ -15,6 +15,7 @@ public static class AgentCatalog
     /// </summary>
     public static IReadOnlyList<AgentDescriptor> All { get; } =
     [
+        new(AgentNames.IntakeChecker, RequiresToolCalling: false, AcceptsExternalTools: false),
         new(AgentNames.RequirementsAnalyst, RequiresToolCalling: false, AcceptsExternalTools: false),
         new(AgentNames.SolutionArchitect, RequiresToolCalling: true, AcceptsExternalTools: true),
         new(AgentNames.TaskDecomposer, RequiresToolCalling: true, AcceptsExternalTools: false),

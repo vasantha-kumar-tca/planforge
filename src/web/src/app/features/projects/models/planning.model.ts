@@ -10,7 +10,8 @@ export type PlanningRunStatus =
   | 'BlueprintApproved'
   | 'PlanReady'
   | 'Failed'
-  | 'Completed';
+  | 'Completed'
+  | 'NeedsClarification';
 
 /**
  * `ApplyingDecision` is the stage after the user approved the blueprint; then the run breaks the
@@ -18,12 +19,22 @@ export type PlanningRunStatus =
  * risks (`ReviewingRisks`).
  */
 export type PlanningStage =
+  | 'CheckingScope'
   | 'Analysing'
   | 'DesigningBlueprint'
   | 'ApplyingDecision'
   | 'DecomposingTasks'
   | 'AllocatingCapacity'
   | 'ReviewingRisks';
+
+/**
+ * Why a run ended without planning: the documents do not describe something to build. The summary
+ * and the questions are the model's words, shown as plain text.
+ */
+export interface PlanningClarification {
+  readonly summary: string;
+  readonly questions: readonly string[];
+}
 
 /** Why a run failed: a stable code and the message to show as is. */
 export interface PlanningFailure {
@@ -100,6 +111,8 @@ export interface PlanningRun {
   readonly failure: PlanningFailure | null;
   readonly canRetry: boolean;
   readonly warnings: readonly PlanningWarning[];
+  /** Set only when the status is NeedsClarification. */
+  readonly clarification: PlanningClarification | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }

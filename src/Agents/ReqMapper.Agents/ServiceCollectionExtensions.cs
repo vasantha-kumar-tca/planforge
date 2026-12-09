@@ -11,6 +11,7 @@ using ReqMapper.Agents.Abstractions.SkillAliases;
 using ReqMapper.Agents.Abstractions.WhatIf;
 using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Agents.GapRiskReviewer;
+using ReqMapper.Agents.Agents.IntakeChecker;
 using ReqMapper.Agents.Agents.RequirementsAnalyst;
 using ReqMapper.Agents.Agents.ResourceMatcher;
 using ReqMapper.Agents.Agents.SkillAliasSuggester;
@@ -60,6 +61,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<QuoteVerifier>();
         services.TryAddSingleton<ChunkAnalysisVerifier>();
+        services.TryAddSingleton<IntakeCheckerStep>();
         services.TryAddSingleton<RequirementsAnalystStep>();
         services.TryAddSingleton<SolutionArchitectStep>();
         services.TryAddSingleton<TaskDecomposerStep>();
@@ -106,6 +108,7 @@ public static class ServiceCollectionExtensions
     {
         // Scoped: the reducer needs the host's normaliser, and the workflow needs the host's document source, pool
         // source, alias source and checkpoint store, which belong to one user's scope.
+        services.TryAddScoped<IntakeSampleReader>();
         services.TryAddScoped<EvidenceReducer>();
         services.TryAddScoped<PoolSkillIndexFactory>();
         services.TryAddScoped<PlanningWorkflowFactory>();

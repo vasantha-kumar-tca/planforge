@@ -87,6 +87,7 @@ public sealed class RunPlanningJobHandler(
 
         TechBlueprint? proposed = null;
         PlanProposal? plan = null;
+        ClarificationRequested? clarification = null;
         await foreach (PlanningUpdate update in opened.Value.WithCancellation(cancellationToken))
         {
             switch (update)
@@ -96,6 +97,9 @@ public sealed class RunPlanningJobHandler(
                     continue;
                 case PlanProposed planned:
                     plan = planned.Proposal;
+                    continue;
+                case ClarificationRequested requested:
+                    clarification = requested;
                     continue;
             }
 
@@ -109,6 +113,12 @@ public sealed class RunPlanningJobHandler(
         if (run.Status != PlanningRunStatus.Running)
         {
             return Result.Success();
+        }
+
+        // The scope check ends the run before any analysis, so a clarification never comes with a blueprint or a plan.
+        if (clarification is not null)
+        {
+            return await RequestClarificationAsync(run, clarification, cancellationToken);
         }
 
         if (proposed is not null)
@@ -224,6 +234,27 @@ public sealed class RunPlanningJobHandler(
         return Result.Success();
     }
 
+    private async Task<Result> RequestClarificationAsync(PlanningRun run, ClarificationRequested requested, CancellationToken cancellationToken)
+    {
+        // The library promises the limits; the domain checks them again, and a broken promise fails the run.
+        Result<PlanningClarification> created = PlanningClarification.Create(requested.Summary, requested.Questions);
+        if (created.IsFailure)
+        {
+            return await FailAsync(run, FailureCode.Unexpected.ToString(), UnexpectedMessage, cancellationToken);
+        }
+
+        Result ended = run.RequestClarification(created.Value, timeProvider.GetUtcNow());
+        if (ended.IsFailure)
+        {
+            return ended;
+        }
+
+        // Nothing is left to resume, so the run is saved and its checkpoints deleted together, as for a finished plan.
+        await runs.SaveFinishedRunAsync(run.Id, cancellationToken);
+        await presenter.PublishAsync(run, cancellationToken);
+        return Result.Success();
+    }
+
     private async Task<Result> PauseForReviewAsync(PlanningRun run, TechBlueprint blueprint, CancellationToken cancellationToken)
     {
         Result paused = run.AwaitBlueprintReview(timeProvider.GetUtcNow());
@@ -335,11 +366,13 @@ public sealed class RunPlanningJobHandler(
     private static PlanningWarningCode ToRunWarningCode(WarningCode code) => code switch
     {
         WarningCode.ExternalToolsUnavailable => PlanningWarningCode.ExternalToolsUnavailable,
+        WarningCode.IntakeCheckInconclusive => PlanningWarningCode.IntakeCheckInconclusive,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Unknown warning code."),
     };
 
     private static PlanningRunStage ToRunStage(PlanningStage stage) => stage switch
     {
+        PlanningStage.CheckingScope => PlanningRunStage.CheckingScope,
         PlanningStage.Analysing => PlanningRunStage.Analysing,
         PlanningStage.DesigningBlueprint => PlanningRunStage.DesigningBlueprint,
         PlanningStage.ApplyingDecision => PlanningRunStage.ApplyingDecision,

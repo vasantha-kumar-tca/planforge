@@ -123,6 +123,17 @@ public sealed class DecideBlueprintHandlerTests
     }
 
     [Fact]
+    public async Task A_run_that_needed_clarification_has_no_blueprint_to_decide_on()
+    {
+        PlanningRun run = Given(PlanningRunBuilder.NeedingClarification(_projectId));
+
+        Result<PlanningRunAccepted> result = await HandleAsync(run);
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(PlanningRunErrors.RunNotAwaitingReview);
+        await NothingHappenedAsync(run);
+    }
+
+    [Fact]
     public async Task A_run_without_a_stored_blueprint_has_no_blueprint_yet()
     {
         PlanningRun run = Given(PlanningRunBuilder.AwaitingReview(_projectId));

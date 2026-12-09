@@ -73,6 +73,9 @@ public sealed class ReqMapperAgentsOptions
     /// <summary>The shortest time between two updates of streamed draft text. A line that closes is sent at once. The default is 250 ms.</summary>
     public TimeSpan StreamedTextInterval { get; set; } = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>The scope check that runs first in every planning run (ADR 0053).</summary>
+    public IntakeCheckOptions IntakeCheck { get; init; } = new();
+
     /// <summary>The limits on external tool calls: time, number and size. They apply only when the host registers an <c>IExternalToolSource</c> with tools.</summary>
     public ExternalToolLimitsOptions ExternalTools { get; init; } = new();
 

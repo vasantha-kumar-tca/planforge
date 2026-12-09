@@ -27,7 +27,7 @@ public sealed class PlanningRunTests
         run.ProjectId.ShouldBe(_project);
         run.DocumentIds.ShouldBe(documents);
         run.Status.ShouldBe(PlanningRunStatus.Running);
-        run.Stage.ShouldBe(PlanningRunStage.Analysing);
+        run.Stage.ShouldBe(PlanningRunStage.CheckingScope);
         run.MapParallelism.ShouldBe(4);
         run.TopologyVersion.ShouldBe(1);
         run.ChunksAnalysed.ShouldBe(0);
@@ -203,7 +203,7 @@ public sealed class PlanningRunTests
         Result result = run.EnterStage(PlanningRunStage.DesigningBlueprint, _later);
 
         result.Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.Conflict);
-        run.Stage.ShouldBe(PlanningRunStage.Analysing);
+        run.Stage.ShouldBe(PlanningRunStage.CheckingScope);
     }
 
     [Fact]
@@ -456,6 +456,59 @@ public sealed class PlanningRunTests
         run.Warnings.ShouldHaveSingleItem();
     }
 
+    [Fact]
+    public void A_running_run_ends_as_needing_clarification_with_the_questions()
+    {
+        PlanningRun run = Start();
+        PlanningClarification clarification = Clarification();
+
+        Result result = run.RequestClarification(clarification, _later);
+
+        result.IsSuccess.ShouldBeTrue();
+        run.Status.ShouldBe(PlanningRunStatus.NeedsClarification);
+        run.Clarification.ShouldBe(clarification);
+        run.UpdatedAt.ShouldBe(_later);
+        run.Failure.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(PlanningRunStatus.AwaitingBlueprintReview)]
+    [InlineData(PlanningRunStatus.PlanReady)]
+    [InlineData(PlanningRunStatus.Failed)]
+    [InlineData(PlanningRunStatus.NeedsClarification)]
+    public void A_run_that_is_not_running_does_not_request_clarification(PlanningRunStatus status)
+    {
+        PlanningRun run = In(status);
+        PlanningClarification? before = run.Clarification;
+
+        Result result = run.RequestClarification(Clarification(), _later);
+
+        result.Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.Conflict);
+        run.Status.ShouldBe(status);
+        run.Clarification.ShouldBe(before);
+    }
+
+    [Fact]
+    public void A_run_needing_clarification_is_terminal_and_cannot_be_retried()
+    {
+        PlanningRun run = In(PlanningRunStatus.NeedsClarification);
+
+        run.CanRetry(1, hasCheckpoint: true).ShouldBeFalse();
+        run.BeginRetry(_later).Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.Conflict);
+        run.RecordProgress(PlanningRunStage.Analysing, 0, 1, _later).IsFailure.ShouldBeTrue();
+        run.AwaitBlueprintReview(_later).IsFailure.ShouldBeTrue();
+        run.CompletePlan(_later).IsFailure.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_missing_clarification_is_a_programmer_error()
+    {
+        Should.Throw<ArgumentNullException>(() => Start().RequestClarification(null!, _later));
+    }
+
+    private static PlanningClarification Clarification() =>
+        PlanningClarification.Create("A novel on heartbreak.", ["What should the system do?", "Who uses it?"]).Value;
+
     private static PlanningRun Start(IReadOnlyList<DocumentId>? documents = null)
     {
         Result<PlanningRun> result = PlanningRun.Start(_owner, _project, documents ?? [DocumentId.New()], 4, 1, _now);
@@ -476,6 +529,10 @@ public sealed class PlanningRunTests
         else if (status == PlanningRunStatus.Failed)
         {
             run.Fail("Unexpected", "message", _now);
+        }
+        else if (status == PlanningRunStatus.NeedsClarification)
+        {
+            run.RequestClarification(Clarification(), _now);
         }
 
         return run;

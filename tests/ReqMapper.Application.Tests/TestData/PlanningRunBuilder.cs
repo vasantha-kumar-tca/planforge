@@ -39,4 +39,11 @@ internal static class PlanningRunBuilder
         run.Fail(code, "message", ProjectBuilder.Now);
         return run;
     }
+
+    public static PlanningRun NeedingClarification(ProjectId? projectId = null)
+    {
+        PlanningRun run = Running(projectId);
+        run.RequestClarification(PlanningClarification.Create("A story.", ["Which system should be built?", "Who will use it?"]).Value, ProjectBuilder.Now);
+        return run;
+    }
 }

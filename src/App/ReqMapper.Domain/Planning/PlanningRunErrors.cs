@@ -56,6 +56,11 @@ public static class PlanningRunErrors
         "This run cannot be resumed. Start a new run.",
         ErrorType.Conflict);
 
+    public static ResultError ClarificationInvalid { get; } = new(
+        "Planning.ClarificationInvalid",
+        $"A clarification needs a summary of up to {PlanningRunLimits.MaxClarificationSummaryLength} characters and {PlanningRunLimits.MinClarificationQuestions} to {PlanningRunLimits.MaxClarificationQuestions} questions of up to {PlanningRunLimits.MaxClarificationQuestionLength} characters.",
+        ErrorType.Unprocessable);
+
     public static ResultError MandatedSwapNotConfirmed(string layer) => new(
         "Planning.MandatedSwapNotConfirmed",
         $"The technology for layer '{layer}' is mandated by the documents. Confirm the swap to replace it.",

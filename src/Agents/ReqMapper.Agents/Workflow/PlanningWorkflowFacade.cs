@@ -15,7 +15,7 @@ namespace ReqMapper.Agents.Workflow;
 /// maps the framework's events to <see cref="PlanningUpdate"/> records; no framework type leaves this class.
 /// </summary>
 /// <remarks>
-/// A run pauses at the blueprint review (<see cref="BlueprintAwaitingReview"/>), ends with the plan (<see cref="PlanProposed"/>) and pauses when a step failed
+/// A run pauses at the blueprint review (<see cref="BlueprintAwaitingReview"/>), ends with the plan (<see cref="PlanProposed"/>) or with a request for clarification (<see cref="ClarificationRequested"/>) and pauses when a step failed
 /// (<see cref="RunFailed"/>, which a retry can continue). Expected problems become a final <see cref="RunFailed"/>: no
 /// model (<see cref="FailureCode.LlmNotConfigured"/>), a checkpoint of another shape or one
 /// with nothing pending to answer (<see cref="FailureCode.CheckpointNotResumable"/>), an error inside a step (<see cref="FailureCode.Unexpected"/>).
@@ -81,6 +81,13 @@ internal sealed partial class PlanningWorkflowFacade(
         Func<ExternalRequest, ExternalResponse?>? answer,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        IChatClient? intake = clients.Resolve(AgentNames.IntakeChecker);
+        if (intake is null)
+        {
+            yield return NoModel(PlanningStage.CheckingScope, AgentNames.IntakeChecker);
+            yield break;
+        }
+
         IChatClient? analyst = clients.Resolve(AgentNames.RequirementsAnalyst);
         if (analyst is null)
         {
@@ -102,7 +109,7 @@ internal sealed partial class PlanningWorkflowFacade(
             yield break;
         }
 
-        ValueTask<StreamingRun> Open() => open(factory.Create(parallelism, analyst, architect, decomposer, Activity.Current?.Context ?? default), cancellationToken);
+        ValueTask<StreamingRun> Open() => open(factory.Create(parallelism, intake, analyst, architect, decomposer, Activity.Current?.Context ?? default), cancellationToken);
 
         await foreach (PlanningUpdate update in GuardedAsync(PlanningRunStream.RunAsync(Open, answer, cancellationToken), cancellationToken))
         {
@@ -133,7 +140,7 @@ internal sealed partial class PlanningWorkflowFacade(
         IAsyncEnumerable<PlanningUpdate> source, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await using IAsyncEnumerator<PlanningUpdate> updates = source.GetAsyncEnumerator(cancellationToken);
-        PlanningStage stage = PlanningStage.Analysing;
+        PlanningStage stage = PlanningStage.CheckingScope;
 
         while (true)
         {

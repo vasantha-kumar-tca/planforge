@@ -18,6 +18,7 @@ import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { ProjectDetailStore } from '../../data-access/project-detail.store';
 import { ProjectFormStore } from '../../data-access/project-form.store';
 import { FakeEventSources } from '../../testing/fake-event-source.testing';
+import { clarifiedRun } from '../../testing/clarification.testing';
 import { RUN_ID, planningRun } from '../../testing/planning.testing';
 import {
   PROJECT_ID,
@@ -212,6 +213,37 @@ describe('DocumentsTabPageComponent', () => {
       const link = requireElement(root(fixture), 'rm-action-bar a', HTMLAnchorElement);
       expect(link.textContent.trim()).toBe('Review the blueprint');
       expect(link.getAttribute('href')).toBe(`/projects/${PROJECT_ID}/blueprint`);
+    });
+
+    it('shows the questions and Start planning again when the documents need more detail', async () => {
+      const fixture = await open({
+        run: clarifiedRun(),
+      });
+
+      const panel = requireElement(root(fixture), 'rm-clarification-panel', HTMLElement);
+      expect(panel.textContent).toContain('Which system should be built?');
+      expect(panel.textContent).toContain('Who will use it?');
+      expect(button(fixture, 'Start planning again').getAttribute('aria-disabled')).not.toBe(
+        'true',
+      );
+      expect(root(fixture).querySelector('rm-action-bar a')).toBeNull();
+    });
+
+    it('disables Start planning again without a ready document', async () => {
+      const fixture = await open({
+        status: 'Queued',
+        run: clarifiedRun(),
+      });
+
+      const again = button(fixture, 'Start planning again');
+      expect(again.getAttribute('aria-disabled')).toBe('true');
+      expect(again.getAttribute('aria-describedby')).toBe('start-note');
+    });
+
+    it('shows no clarification panel for a run that is not waiting on the documents', async () => {
+      const fixture = await open({ run: planningRun() });
+
+      expect(root(fixture).querySelector('rm-clarification-panel')).toBeNull();
     });
 
     it('opens the Blueprint tab once the API accepted the run', async () => {

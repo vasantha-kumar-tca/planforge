@@ -19,6 +19,7 @@ import { uploadingRow } from '../../data-access/document-row';
 import { DocumentRowsStore } from '../../data-access/document-rows.store';
 import { ProjectFormStore } from '../../data-access/project-form.store';
 import { FakeEventSources } from '../../testing/fake-event-source.testing';
+import { clarifiedRun } from '../../testing/clarification.testing';
 import { RUN_ID, blueprint, planningRun } from '../../testing/planning.testing';
 import {
   PROJECT_ID,
@@ -206,6 +207,11 @@ describe('ProjectFramePageComponent', () => {
     it('says planning is running', async () => {
       await open({ run: planningRun({ status: 'Running' }) });
       expect(tabLinks().at(1)?.querySelector('.note-text')?.textContent).toBe('Planning…');
+    });
+
+    it('says the documents need detail on the Documents tab, in text', async () => {
+      await open({ run: clarifiedRun() });
+      expect(tabLinks().at(0)?.querySelector('.note-text')?.textContent).toBe('Needs detail');
     });
 
     it('says planning failed', async () => {

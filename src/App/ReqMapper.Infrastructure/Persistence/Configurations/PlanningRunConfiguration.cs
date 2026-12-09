@@ -86,6 +86,9 @@ internal sealed class PlanningRunConfiguration : IEntityTypeConfiguration<Planni
         });
         builder.Navigation(run => run.Warnings).UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        // The clarification is a summary and a few questions read with the run, so it is one nullable jsonb column.
+        builder.OwnsOne(run => run.Clarification, clarification => clarification.ToJson("Clarification"));
+
         builder.Property(run => run.CreatedAt).IsRequired();
         builder.Property(run => run.UpdatedAt).IsRequired();
     }

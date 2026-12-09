@@ -11,6 +11,8 @@ namespace ReqMapper.Agents.Workflow;
 /// </summary>
 [JsonSerializable(typeof(StartPlanning))]
 [JsonSerializable(typeof(RunContext))]
+[JsonSerializable(typeof(IntakeCheckRequest))]
+[JsonSerializable(typeof(IntakeClarification))]
 [JsonSerializable(typeof(ChunkBatchRequest))]
 [JsonSerializable(typeof(ChunkSlice))]
 [JsonSerializable(typeof(ChunkEvidence))]

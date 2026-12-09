@@ -36,6 +36,9 @@
         } @else {
           <ul class="stages">
             <li>
+              <rm-processing-status [label]="scopeLabel()" [kind]="scopeKind()" />
+            </li>
+            <li>
               <rm-processing-status
                 label="Analysing documents"
                 [kind]="analysisKind()"
@@ -124,6 +127,16 @@
           </button>
         }
       </div>
+    }
+    @case ('NeedsClarification') {
+      <h3 #heading id="planning-run-heading" class="title" tabindex="-1">
+        Planning needs more detail
+      </h3>
+      <rm-run-warnings [warnings]="run().warnings" />
+      <p class="message">The documents do not yet describe something to build.</p>
+      <a class="standalone-link" [routerLink]="['/projects', run().projectId, 'documents']">
+        Go to Documents
+      </a>
     }
     @default {
       <h3 #heading id="planning-run-heading" class="title" tabindex="-1">Older run</h3>

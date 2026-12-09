@@ -95,6 +95,54 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
     }
 
     [Fact]
+    public async Task A_clarification_is_read_back_with_its_summary_and_questions_in_order()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
+        PlanningRun run = PlanningData.Run(_owner, project.Id);
+        run.RequestClarification(PlanningClarification.Create("A novel on heartbreak.", ["What should the system do?", "Who uses it?"]).Value, PlanningData.Now);
+        await PlanningData.SaveAsync(database, _owner, run, ct);
+
+        PlanningRun loaded = await FindAsync(run.Id, _owner, ct);
+
+        loaded.Status.ShouldBe(PlanningRunStatus.NeedsClarification);
+        PlanningClarification clarification = loaded.Clarification.ShouldNotBeNull();
+        clarification.Summary.ShouldBe("A novel on heartbreak.");
+        clarification.Questions.ShouldBe(["What should the system do?", "Who uses it?"]);
+    }
+
+    [Fact]
+    public async Task A_run_without_a_clarification_and_a_row_from_before_the_column_read_back_without_one()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
+        PlanningRun run = PlanningData.Run(_owner, project.Id);
+        await PlanningData.SaveAsync(database, _owner, run, ct);
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            await context.Database.ExecuteSqlAsync($"""UPDATE "PlanningRuns" SET "Clarification" = NULL WHERE "Id" = {run.Id.Value}""", ct);
+        }
+
+        PlanningRun loaded = await FindAsync(run.Id, _owner, ct);
+
+        loaded.Clarification.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_project_can_start_a_new_run_after_a_run_needed_clarification()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
+        PlanningRun ended = PlanningData.Run(_owner, project.Id);
+        ended.RequestClarification(PlanningClarification.Create("A poem.", ["What should it do?", "Who uses it?"]).Value, PlanningData.Now);
+        await PlanningData.SaveAsync(database, _owner, ended, ct);
+        await using ReqMapperDbContext context = database.CreateContext(_owner);
+
+        (await Repository(context).HasRunningRunAsync(project.Id, ct)).ShouldBeFalse();
+        await PlanningData.SaveAsync(database, _owner, PlanningData.Run(_owner, project.Id), ct);
+    }
+
+    [Fact]
     public async Task Another_owner_cannot_find_the_run()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

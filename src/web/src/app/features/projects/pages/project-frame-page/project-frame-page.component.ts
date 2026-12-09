@@ -51,6 +51,13 @@ import { PROJECT_TAB_LABELS, PROJECT_TABS, type ProjectTab, activeTabOf } from '
 import { isProjectTabPage } from '../../project-tab-page';
 import { ProjectFocus } from '../../project-focus';
 
+/** The Documents tab shows how many documents there are, or that planning needs more of them. */
+function documentsNote(run: PlanningRun | null, count: number): RouteTabNote {
+  return run?.status === 'NeedsClarification'
+    ? { text: 'Needs detail', icon: 'warning' }
+    : { text: String(count) };
+}
+
 /** The quiet note after the Blueprint tab's name, from the state of the latest run. */
 function blueprintNote(run: PlanningRun | null): RouteTabNote | undefined {
   switch (run?.status) {
@@ -154,7 +161,7 @@ export class ProjectFramePageComponent {
   );
   protected readonly tabs = computed<readonly RouteTab[]>(() => {
     const notes: Readonly<Record<ProjectTab, RouteTabNote | undefined>> = {
-      documents: { text: String(this.rows.rows().length) },
+      documents: documentsNote(this.planning.run(), this.rows.rows().length),
       blueprint: blueprintNote(this.planning.run()),
       plan: undefined,
     };

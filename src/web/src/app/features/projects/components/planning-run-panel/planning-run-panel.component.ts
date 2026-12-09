@@ -7,6 +7,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AgentDraftComponent } from '../agent-draft/agent-draft.component';
 import { Button } from '../../../../shared/ui/button/button';
 import { ProcessingStatus } from '../../../../shared/ui/processing-status/processing-status';
@@ -17,6 +18,7 @@ import { type ExternalCall, type PlanningRun } from '../../models/planning.model
 import { ExternalCallLinesComponent } from '../external-call-lines/external-call-lines.component';
 import { RunWarningsComponent } from '../run-warnings/run-warnings.component';
 
+const SCOPE_LABEL = 'Checking the documents describe something to build';
 const COUNTING_PARTS_TEXT = 'Counting the document parts…';
 
 const STREAM_TEXT: Readonly<Record<StreamState, string>> = {
@@ -37,6 +39,7 @@ const STREAM_TEXT: Readonly<Record<StreamState, string>> = {
     ExternalCallLinesComponent,
     ProcessingStatus,
     ProgressBar,
+    RouterLink,
     RunWarningsComponent,
   ],
   templateUrl: './planning-run-panel.component.html',
@@ -92,10 +95,23 @@ export class PlanningRunPanelComponent {
     this.reviewing() ? 'Reviewing gaps and risks…' : 'Reviewing gaps and risks',
   );
   protected readonly designing = computed(() => this.run().stage === 'DesigningBlueprint');
-  protected readonly analysisKind = computed(() => (this.designing() ? 'done' : 'running'));
+  protected readonly checkingScope = computed(() => this.run().stage === 'CheckingScope');
+  protected readonly scopeKind = computed(() => (this.checkingScope() ? 'running' : 'done'));
+  protected readonly scopeLabel = computed(() =>
+    this.checkingScope() ? `${SCOPE_LABEL}…` : SCOPE_LABEL,
+  );
+  protected readonly analysisKind = computed(() => {
+    if (this.checkingScope()) {
+      return 'waiting';
+    }
+    return this.designing() ? 'done' : 'running';
+  });
   protected readonly designKind = computed(() => (this.designing() ? 'running' : 'waiting'));
   protected readonly hasTotal = computed(() => this.run().chunkTotal > 0);
   protected readonly analysisDetail = computed(() => {
+    if (this.checkingScope()) {
+      return null;
+    }
     const { chunksAnalysed, chunkTotal } = this.run();
     return chunkTotal > 0
       ? `${String(chunksAnalysed)} of ${String(chunkTotal)} parts`

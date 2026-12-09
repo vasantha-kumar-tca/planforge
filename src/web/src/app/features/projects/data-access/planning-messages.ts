@@ -18,6 +18,8 @@ export const BLUEPRINT_CHANGED_MESSAGE = 'The blueprint changed. Refresh it and 
 export const NOT_RESUMABLE_MESSAGE = 'This run cannot be resumed. Start a new run.';
 export const REFRESH_FAILED_MESSAGE = 'Could not get the status. Try again.';
 
+export const CHECKING_SCOPE_ANNOUNCEMENT = 'Checking the documents describe something to build.';
+export const NEEDS_CLARIFICATION_ANNOUNCEMENT = 'Planning stopped: the documents need more detail.';
 export const ANALYSING_ANNOUNCEMENT = 'Analysing documents.';
 export const DESIGNING_ANNOUNCEMENT = 'Designing the technology blueprint.';
 export const EXTERNAL_CALL_REFUSED_ANNOUNCEMENT = 'External call refused.';

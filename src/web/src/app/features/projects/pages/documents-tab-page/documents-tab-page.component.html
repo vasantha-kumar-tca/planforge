@@ -15,6 +15,10 @@
     </div>
   }
 
+  @if (clarification(); as needed) {
+    <rm-clarification-panel [clarification]="needed" />
+  }
+
   <div class="layout" [class.is-empty]="isEmpty()">
     <section class="documents" aria-label="Documents">
       @if (isEmpty()) {
@@ -62,7 +66,7 @@
 
   @if (planning.loadStatus() === 'loaded') {
     <rm-action-bar rmViewActions label="Documents actions">
-      @if (planning.run() === null) {
+      @if (planning.run() === null || clarification() !== null) {
         <div class="start">
           <p id="start-note" class="start-note">{{ startNote() }}</p>
           <button
@@ -71,10 +75,11 @@
             variant="primary"
             busyLabel="Starting…"
             [busy]="planning.busy() === 'starting'"
+            [unavailable]="clarification() !== null && !hasReadyDocuments()"
             [attr.aria-describedby]="hasReadyDocuments() ? null : 'start-note'"
             (click)="startPlanning()"
           >
-            Start planning
+            {{ clarification() === null ? 'Start planning' : 'Start planning again' }}
           </button>
         </div>
       } @else {

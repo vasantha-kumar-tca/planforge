@@ -381,6 +381,8 @@ Next release adds `Llm:Endpoints:<LiteLLM entry>.Embeddings: true`, `Llm:Embeddi
 
 ### 4.1 Executor graph (topology v3, as built on Day 5a)
 
+Since topology v5 an `IntakeCheckExecutor` (agent `IntakeChecker`, stage `CheckingScope`) runs between `PlanningStart` and `ChunkBatcher`. It either continues or ends the run with a clarification ([ADR 0053](../adr/0053-intake-scope-check-as-first-workflow-stage.md)). The diagram below predates it.
+
 Solid boxes and edges are in code. The dashed edge and the dashed box are the planned tail.
 
 ```mermaid

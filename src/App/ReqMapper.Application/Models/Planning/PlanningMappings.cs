@@ -18,7 +18,8 @@ internal static class PlanningMappings
         canRetry,
         run.CreatedAt,
         run.UpdatedAt,
-        [.. run.Warnings.Select(warning => new PlanningWarningResponse(warning.Stage.ToString(), warning.Code.ToString(), PlanningWarningMessages.For(warning)))]);
+        [.. run.Warnings.Select(warning => new PlanningWarningResponse(warning.Stage.ToString(), warning.Code.ToString(), PlanningWarningMessages.For(warning)))],
+        run.Clarification is null ? null : new PlanningClarificationResponse(run.Clarification.Summary, run.Clarification.Questions));
 
     public static RequirementsDigestResponse ToResponse(this RequirementsDigest digest) => new(
         [.. digest.Capabilities.Select(capability => new CapabilityResponse(

@@ -159,7 +159,7 @@ public sealed class LlmOptionsValidatorTests
     {
         ShouldFailWith(
             LlmSettings.Valid().With("Llm:Agents:Archtect:Model", "Fast"),
-            "Llm:Agents:Archtect is not a known agent (known: RequirementsAnalyst, ");
+            "Llm:Agents:Archtect is not a known agent (known: IntakeChecker, RequirementsAnalyst, ");
     }
 
     [Fact]

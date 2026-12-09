@@ -206,6 +206,7 @@ export function planningRun(overrides: Partial<PlanningRun> = {}): PlanningRun {
     failure: null,
     canRetry: false,
     warnings: [],
+    clarification: null,
     createdAt: '2026-01-01T09:00:00Z',
     updatedAt: '2026-01-01T09:01:00Z',
     ...overrides,

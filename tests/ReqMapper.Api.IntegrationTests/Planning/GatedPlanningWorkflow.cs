@@ -68,6 +68,8 @@ internal sealed class GatedPlanningWorkflow(PlanProposal? proposal = null) : IPl
     /// <summary>When set, the architect makes one external call while it designs the blueprint, shown as a running line and then done.</summary>
     public bool MakesExternalCall { get; init; }
 
+    public bool AsksForClarification { get; init; }
+
     public void Release() => _gate.TrySetResult();
 
     /// <summary>Makes the next pass of the run past the gate report this failure, once.</summary>
@@ -92,6 +94,12 @@ internal sealed class GatedPlanningWorkflow(PlanProposal? proposal = null) : IPl
     private async IAsyncEnumerable<PlanningUpdate> AnalyseAsync(PlanningRunId runId, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await _gate.Task.WaitAsync(cancellationToken);
+        if (AsksForClarification)
+        {
+            yield return new ClarificationRequested("A story about heartbreak.", ["Which system should be built?", "Who will use it?"]);
+            yield break;
+        }
+
         if (_failures.TryRemove(runId, out FailureCode code))
         {
             yield return new RunFailed(PlanningStage.Analysing, code, "The analysis failed.");

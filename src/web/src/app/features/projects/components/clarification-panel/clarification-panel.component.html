@@ -1,0 +1,14 @@
+<section class="panel" aria-labelledby="clarification-heading">
+  <h3 id="clarification-heading" class="title">Planning needs more detail</h3>
+  <p class="text">{{ clarification().summary }}</p>
+  <p class="text">Answer these in your documents:</p>
+  <ol class="questions">
+    @for (question of clarification().questions; track $index) {
+      <li class="question">{{ question }}</li>
+    }
+  </ol>
+  <p class="text">
+    Add or replace a document that describes the product or system to build, then start planning
+    again.
+  </p>
+</section>

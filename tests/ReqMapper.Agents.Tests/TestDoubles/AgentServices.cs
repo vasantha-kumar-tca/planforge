@@ -27,9 +27,9 @@ internal static class AgentServices
     }
 
     /// <summary>
-    /// A host that can run the planning workflow. The analyst, the architect and the decomposer are registered under their
-    /// own names and there is no default client, so an agent without a model reports it. The architect and the decomposer
-    /// default to valid fakes.
+    /// A host that can run the planning workflow. The intake checker, the analyst, the architect and the decomposer are registered under their
+    /// own names and there is no default client, so an agent without a model reports it. The intake checker, the architect and the decomposer
+    /// default to valid fakes (the intake checker finds something to build).
     /// </summary>
     public static ServiceProvider Planning(
         IChatClient? analyst,
@@ -40,13 +40,20 @@ internal static class AgentServices
         IResourcePoolSource? pool = null,
         IChatClient? decomposer = null,
         bool decomposerConfigured = true,
-        IExternalToolSource? externalTools = null)
+        IExternalToolSource? externalTools = null,
+        IChatClient? intake = null,
+        bool intakeConfigured = true)
     {
         ServiceCollection services = Host();
         services.AddSingleton(source);
         services.AddSingleton<IPlanningCheckpointStore>(store);
         services.AddSingleton<IResourcePoolSource>(pool ?? new InMemoryResourcePoolSource(PoolBuilder.DemoTeam.Snapshot));
         services.AddSingleton<ISkillAliasSource>(new InMemorySkillAliasSource(PoolBuilder.DemoTeam.DotNetFamily));
+        if (intakeConfigured)
+        {
+            services.AddKeyedSingleton(AgentNames.IntakeChecker, intake ?? new IntakeChatClient());
+        }
+
         if (analyst is not null)
         {
             services.AddKeyedSingleton(AgentNames.RequirementsAnalyst, analyst);

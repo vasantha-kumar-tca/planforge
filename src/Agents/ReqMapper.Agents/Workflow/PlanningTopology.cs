@@ -12,8 +12,9 @@ internal static class PlanningTopology
     /// The current version. Version 1 was the analysis stage alone. Version 2 adds the Solution Architect, the
     /// blueprint review port, the decision step and the retry port. Version 3 adds the Task Decomposer and the capacity
     /// allocator after the decision step. Version 4 changes the Task Decomposer's answer and the breakdown message to epics, stories and tasks.
+    /// Version 5 adds the Intake Checker between the start step and the chunk batcher (ADR 0053).
     /// </summary>
-    public const int Version = 4;
+    public const int Version = 5;
 
     /// <summary>The scope of state that several executors share. Every reader and writer must name it.</summary>
     public const string SharedStateScope = "planning";
@@ -22,6 +23,7 @@ internal static class PlanningTopology
     public const string RunContextKey = "run";
 
     public const string StartId = "PlanningStart";
+    public const string IntakeCheckerId = AgentNames.IntakeChecker;
     public const string BatcherId = "ChunkBatcher";
     public const string CollectorId = "EvidenceCollector";
     public const string ReducerId = "EvidenceReducer";

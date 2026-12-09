@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom, type Subscription } from 'rxjs';
-import { type ExternalCall, type PlanningRun, type PlanningStage } from '../models/planning.model';
+import { type ExternalCall, type PlanningRun } from '../models/planning.model';
 import { applyAgentText, type AgentDraft } from './agent-text';
 import { applyExternalCall } from './external-call';
 import { DocumentAnnouncer } from './document-announcer.store';
@@ -13,28 +13,13 @@ import {
 import { PlanningApiService } from './planning-api.service';
 import { PlanningEventsService } from './planning-events.service';
 import {
-  ALLOCATING_ANNOUNCEMENT,
-  ANALYSING_ANNOUNCEMENT,
-  BLUEPRINT_APPROVED_ANNOUNCEMENT,
-  BLUEPRINT_READY_ANNOUNCEMENT,
-  DECOMPOSING_ANNOUNCEMENT,
-  DESIGNING_ANNOUNCEMENT,
   EXTERNAL_CALL_REFUSED_ANNOUNCEMENT,
-  PLAN_READY_ANNOUNCEMENT,
   PROGRESS_LOST_ANNOUNCEMENT,
-  REVIEWING_RISKS_ANNOUNCEMENT,
   REFRESH_FAILED_MESSAGE,
   RUN_GONE_MESSAGE,
 } from './planning-messages';
 import { type LoadStatus } from './projects-outcomes';
-
-/** What is said when a running run enters a stage. Stages not listed are not announced. */
-const STAGE_ANNOUNCEMENTS: Partial<Record<PlanningStage, string>> = {
-  DesigningBlueprint: DESIGNING_ANNOUNCEMENT,
-  DecomposingTasks: DECOMPOSING_ANNOUNCEMENT,
-  AllocatingCapacity: ALLOCATING_ANNOUNCEMENT,
-  ReviewingRisks: REVIEWING_RISKS_ANNOUNCEMENT,
-};
+import { runAnnouncementFor } from './run-announcement';
 
 /** Whether the live stream is open, dropped and retrying, or given up. */
 export type StreamState = 'live' | 'reconnecting' | 'lost';
@@ -312,34 +297,10 @@ export class PlanningRunStore {
     this.stream = null;
   }
 
-  /** Says only the moments the UX spec lists; chunk counts are never announced. */
   private announceChange(previous: PlanningRun | null, run: PlanningRun): void {
-    const started = previous?.runId !== run.runId;
-    if (run.status === 'Running') {
-      if (started && run.stage === 'Analysing') {
-        this.announcer.announce(ANALYSING_ANNOUNCEMENT);
-      } else if (previous?.stage !== run.stage) {
-        this.announceStage(run.stage);
-      }
-    } else if (previous?.status !== run.status) {
-      this.announceStatus(run);
-    }
-  }
-
-  private announceStage(stage: PlanningStage): void {
-    const text = STAGE_ANNOUNCEMENTS[stage];
-    if (text !== undefined) {
-      this.announcer.announce(text);
-    }
-  }
-
-  private announceStatus(run: PlanningRun): void {
-    if (run.status === 'AwaitingBlueprintReview') {
-      this.announcer.announce(BLUEPRINT_READY_ANNOUNCEMENT);
-    } else if (run.status === 'BlueprintApproved') {
-      this.announcer.announce(BLUEPRINT_APPROVED_ANNOUNCEMENT, 'success');
-    } else if (run.status === 'PlanReady') {
-      this.announcer.announce(PLAN_READY_ANNOUNCEMENT, 'success');
+    const announcement = runAnnouncementFor(previous, run);
+    if (announcement !== null) {
+      this.announcer.announce(announcement.text, announcement.kind);
     }
   }
 

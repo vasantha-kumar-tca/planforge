@@ -7,7 +7,7 @@ namespace ReqMapper.Agents.Workflow.Executors;
 
 /// <summary>
 /// Keeps an expected failure and offers the host a retry through the retry port, which pauses the run. When the host
-/// accepts, only the failed step runs again: the failed chunks go back to the batcher, the digest goes back to the
+/// accepts, only the failed step runs again: the scope check goes back to the Intake Checker, the failed chunks go back to the batcher, the digest goes back to the
 /// Solution Architect, or the task input goes back to the Task Decomposer.
 /// </summary>
 /// <remarks>
@@ -27,7 +27,8 @@ internal sealed class RunFailure(ActivityContext traceParent) : Executor(Plannin
             .SendsMessage<RetryOffer>()
             .SendsMessage<ChunkBatchRequest>()
             .SendsMessage<RequirementsDigest>()
-            .SendsMessage<TaskBreakdownRequest>();
+            .SendsMessage<TaskBreakdownRequest>()
+            .SendsMessage<IntakeCheckRequest>();
 
     protected override async ValueTask OnCheckpointingAsync(IWorkflowContext context, CancellationToken cancellationToken = default)
     {
@@ -53,11 +54,13 @@ internal sealed class RunFailure(ActivityContext traceParent) : Executor(Plannin
         RunFailureRequest failure = _pending ?? throw new InvalidOperationException("There is no failure to retry.");
         using Activity? stage = AgentTelemetry.StartStage(failure.Stage, agentName: null, Id, traceParent);
 
-        object again = failure.TaskInput is { } taskInput
-            ? taskInput
-            : failure.Digest is { } digest
-                ? digest
-                : failure.Batch ?? throw new InvalidOperationException("The failure names nothing to retry.");
+        object again = failure.IntakeCheck is { } intakeCheck
+            ? intakeCheck
+            : failure.TaskInput is { } taskInput
+                ? taskInput
+                : failure.Digest is { } digest
+                    ? digest
+                    : failure.Batch ?? throw new InvalidOperationException("The failure names nothing to retry.");
         _pending = null;
         await context.SendMessageAsync(again, targetId: null, cancellationToken);
     }

@@ -51,6 +51,17 @@ public sealed class RetryPlanningRunHandlerTests
     }
 
     [Fact]
+    public async Task A_run_that_needed_clarification_is_not_retried_because_the_user_starts_a_new_run()
+    {
+        PlanningRun run = Given(PlanningRunBuilder.NeedingClarification(_projectId));
+
+        Result<PlanningRunAccepted> result = await HandleAsync(run.Id.Value);
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(PlanningRunErrors.RunNotFailed);
+        run.Status.ShouldBe(PlanningRunStatus.NeedsClarification);
+    }
+
+    [Fact]
     public async Task A_failed_run_without_a_checkpoint_is_not_resumable()
     {
         PlanningRun run = GivenFailedRun(hasCheckpoint: false);

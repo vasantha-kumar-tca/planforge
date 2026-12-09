@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using ReqMapper.Agents.Abstractions.WhatIf;
 using ReqMapper.Agents.Agents.GapRiskReviewer;
+using ReqMapper.Agents.Agents.IntakeChecker;
 using ReqMapper.Agents.Agents.RequirementsAnalyst;
 using ReqMapper.Agents.Agents.ResourceMatcher;
 using ReqMapper.Agents.Agents.SkillAliasSuggester;
@@ -24,6 +25,7 @@ namespace ReqMapper.Agents;
 [JsonSerializable(typeof(BlueprintProposal))]
 [JsonSerializable(typeof(ChunkAnalysis))]
 [JsonSerializable(typeof(DecomposerBlueprint))]
+[JsonSerializable(typeof(IntakeVerdict))]
 [JsonSerializable(typeof(MatcherAllocation))]
 [JsonSerializable(typeof(MatcherMember[]), TypeInfoPropertyName = "MatcherMemberArray")]
 [JsonSerializable(typeof(MatcherPlan))]

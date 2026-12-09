@@ -3,6 +3,9 @@ namespace ReqMapper.Agents.Abstractions.Planning;
 /// <summary>The step of the planning workflow a run is in.</summary>
 public enum PlanningStage
 {
+    /// <summary>The Intake Checker judges whether the documents describe something to build, and C# decides on its verdict.</summary>
+    CheckingScope,
+
     /// <summary>Reading the documents and collecting what they ask for.</summary>
     Analysing,
 

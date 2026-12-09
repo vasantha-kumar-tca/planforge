@@ -9,7 +9,7 @@ namespace ReqMapper.Domain.Planning;
 /// One run of the planning workflow over a project's requirements documents, and the record the
 /// host keeps of it (ADR 0026 applies the same idea to documents). The aggregate root. The status
 /// machine is <c>Running → AwaitingBlueprintReview → Running → PlanReady</c>, and
-/// <c>Running → Failed → Running</c> when the user retries. <see cref="PlanningRunStatus.BlueprintApproved"/> and
+/// <c>Running → Failed → Running</c> when the user retries, or <c>Running → NeedsClarification</c> when the documents do not describe something to build. <see cref="PlanningRunStatus.BlueprintApproved"/> and
 /// <see cref="PlanningRunStatus.Completed"/> only exist on runs of earlier workflow versions; nothing leaves a
 /// finished state. A change the machine does not allow returns a <see cref="ErrorType.Conflict"/> result and
 /// leaves the run as it was.
@@ -39,7 +39,7 @@ public sealed class PlanningRun
         MapParallelism = mapParallelism;
         TopologyVersion = topologyVersion;
         Status = PlanningRunStatus.Running;
-        Stage = PlanningRunStage.Analysing;
+        Stage = PlanningRunStage.CheckingScope;
         CreatedAt = now;
         UpdatedAt = now;
     }
@@ -84,6 +84,9 @@ public sealed class PlanningRun
 
     /// <summary>Limitations of steps that still finished, such as external tools that were unavailable. Kept across a retry.</summary>
     public IReadOnlyList<PlanningRunWarning> Warnings => _warnings;
+
+    /// <summary>Set when the run is <see cref="PlanningRunStatus.NeedsClarification"/>: what the documents ask for and what the user should say.</summary>
+    public PlanningClarification? Clarification { get; private set; }
 
     public DateTimeOffset CreatedAt { get; }
 
@@ -184,6 +187,20 @@ public sealed class PlanningRun
         Stage = PlanningRunStage.ApplyingDecision;
         UpdatedAt = now;
         return Result.Success();
+    }
+
+    /// <summary>Running to NeedsClarification: the documents do not describe something to build, so the run ends with questions.</summary>
+    public Result RequestClarification(PlanningClarification clarification, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(clarification);
+
+        Result moved = MoveTo(PlanningRunStatus.NeedsClarification, now);
+        if (moved.IsSuccess)
+        {
+            Clarification = clarification;
+        }
+
+        return moved;
     }
 
     /// <summary>Running to PlanReady: the plan is allocated and saved as version 1.</summary>

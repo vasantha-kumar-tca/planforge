@@ -65,6 +65,11 @@ internal sealed class ReqMapperAgentsOptionsValidator(IServiceProviderIsService 
             failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.StreamedTextInterval)} must not be negative.");
         }
 
+        if (options.IntakeCheck.MaxSampleCharacters is < IntakeCheckOptions.MinSampleCharacters or > IntakeCheckOptions.MaxAllowedSampleCharacters)
+        {
+            failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.IntakeCheck)}:{nameof(options.IntakeCheck.MaxSampleCharacters)} must be between {IntakeCheckOptions.MinSampleCharacters} and {IntakeCheckOptions.MaxAllowedSampleCharacters}.");
+        }
+
         ValidateExternalTools(options.ExternalTools, failures);
 
         foreach (string agentName in options.PromptOverrides.Keys.Where(key => AgentCatalog.All.All(agent => agent.Name != key)))

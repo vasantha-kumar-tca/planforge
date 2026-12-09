@@ -501,6 +501,28 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.OwnsOne("ReqMapper.Domain.Planning.PlanningClarification", "Clarification", b1 =>
+                        {
+                            b1.Property<Guid>("PlanningRunId");
+
+                            b1.PrimitiveCollection<string>("Questions")
+                                .IsRequired();
+
+                            b1.Property<string>("Summary")
+                                .IsRequired();
+
+                            b1.HasKey("PlanningRunId");
+
+                            b1.ToTable("PlanningRuns");
+
+                            b1
+                                .ToJson("Clarification")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("PlanningRunId");
+                        });
+
                     b.OwnsMany("ReqMapper.Domain.Planning.PlanningRunWarning", "Warnings", b1 =>
                         {
                             b1.Property<Guid>("PlanningRunId");
@@ -527,6 +549,8 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("PlanningRunId");
                         });
+
+                    b.Navigation("Clarification");
 
                     b.Navigation("Warnings");
                 });
