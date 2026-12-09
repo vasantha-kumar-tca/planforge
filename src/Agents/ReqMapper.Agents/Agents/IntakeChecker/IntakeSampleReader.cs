@@ -10,6 +10,11 @@ namespace ReqMapper.Agents.Agents.IntakeChecker;
 /// still to read in the round), so a large first chunk cannot starve later documents; a share a short document does not
 /// use stays in the budget for the documents after it.
 /// </summary>
+/// <remarks>
+/// Limit: a share is never below one character, so with more documents than the budget has characters (more than
+/// 12,000 with the default) the early documents use up the budget one character each and the later documents are
+/// skipped. A project has far fewer documents than that, so the sample stays fair in practice.
+/// </remarks>
 internal sealed class IntakeSampleReader(IRequirementsDocumentSource source, IOptions<ReqMapperAgentsOptions> options)
 {
     public async Task<IReadOnlyList<string>> ReadAsync(ProjectRef project, CancellationToken cancellationToken)
