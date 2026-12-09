@@ -43,7 +43,11 @@ Layer table and package placement: `architecture.md`.
   `Map<Feature>Endpoints` extension per feature, registered explicitly in
   `EndpointRouteBuilderExtensions`. Endpoints translate HTTP ↔ use case and nothing else.
   The Api never calls agents. Endpoints call use cases; use cases call on-demand Abstractions
-  facades (`ISkillAliasSuggester`, `IWhatIfParser`, `ISwapSuggester` (swap alternatives; the use case adds pool holder counts via `ISkillHolderCounter`), `ISkillHolderCounter`, `IAllocationReviewer`: on-demand Resource Matcher review of a plan version: explanations and checked pin suggestions) directly and queue
+  facades (`ISkillAliasSuggester`, `IWhatIfParser`, `ISwapSuggester` (swap alternatives; the use
+  case adds pool holder counts via `ISkillHolderCounter`), `IBlueprintAdvisor` (blueprint
+  discussion: answer and checked changes; holder counts come from the facade, ADR 0055),
+  `ISkillHolderCounter`, `IAllocationReviewer`: on-demand Resource Matcher review of a plan
+  version: explanations and checked pin suggestions) directly and queue
   planning jobs for `PlanningJobWorker` (ADR 0023). Facades return an outcome enum; Application
   maps it to a `Result` (`ErrorType.Unavailable` → 503 with a `code` extension).
   `IPlanAllocator` is the exception: pure and model-free, `Allocate(AllocationRequest)` returns an

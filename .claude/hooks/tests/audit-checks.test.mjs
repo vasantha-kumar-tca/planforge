@@ -315,3 +315,36 @@ test('swap fixture: the dialog is opened by clicks, and the reply has a 0-holder
   assert.equal(reply.maxMessageCharacters, 500);
   assert.equal(fixtureFor('GET', runUrl(`${runId}/blueprint/swap-suggestions`)), null);
 });
+
+test('discussion fixture: feedback is given by click, fill and click; the reply has a 0-holder gap, a left-out Mandated layer and no turns left', () => {
+  const route = routeAt('#blueprint-discussion');
+  assert.deepEqual(route.widths, [320]);
+  assert.deepEqual(
+    route.actions.map((action) => [action.role, action.name, action.fill !== undefined]),
+    [
+      ['button', 'Give feedback', false],
+      ['textbox', 'Your message', true],
+      ['button', 'Send', false],
+    ],
+  );
+  assert.ok(route.actions[1].fill.length > 0 && route.actions[1].fill.length <= 500);
+  assert.equal(scenarioFor(route, true).run, 'review');
+  const choices = JSON.parse(fixtureFor('GET', runUrl(`${runId}/blueprint`)).body).choices;
+  const reply = JSON.parse(fixtureFor('POST', runUrl(`${runId}/blueprint/discussion`)).body);
+  assert.ok(reply.answer.length > 0);
+  assert.equal(reply.proposedChanges.length, 2);
+  for (const change of reply.proposedChanges) {
+    assert.deepEqual(Object.keys(change).sort(), [
+      'currentTechnology', 'layer', 'originIfAccepted', 'poolHolderCount', 'potentialGap', 'reason', 'skillName', 'technology',
+    ]);
+    const current = choices.find((choice) => choice.layer === change.layer);
+    assert.equal(current.technology, change.currentTechnology);
+    assert.notEqual(current.origin, 'Mandated');
+  }
+  assert.ok(reply.proposedChanges.some((change) => change.poolHolderCount === 0 && change.potentialGap));
+  assert.equal(reply.mandatedLayersLeftOut.length, 1);
+  assert.equal(choices.find((choice) => choice.layer === reply.mandatedLayersLeftOut[0]).origin, 'Mandated');
+  assert.equal(reply.remainingTurns, 0);
+  assert.equal(reply.maxMessageCharacters, 500);
+  assert.equal(fixtureFor('GET', runUrl(`${runId}/blueprint/discussion`)), null);
+});

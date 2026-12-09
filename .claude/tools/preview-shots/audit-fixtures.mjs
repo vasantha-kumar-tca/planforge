@@ -260,6 +260,42 @@ const swapSuggestions = {
   maxMessageCharacters: 500,
 };
 
+// The discussion dialog (ADR 0055), shapes from plan §3.4 and §3.6 (not yet in planning.model.ts when written):
+// two proposed changes (one with 0 holders and a gap), one Mandated layer left out, and the last turn used up.
+export const discussionMessage = 'Why was this technology chosen? We cannot use it, so what else would fit our team?';
+const discussionLayers = blueprint.choices.filter((choice) => ['Backend 1', 'Messaging 1'].includes(choice.layer));
+const discussionCurrent = (layer) => discussionLayers.find((choice) => choice.layer === layer).technology;
+const blueprintDiscussion = {
+  answer:
+    'The requirements ask for scalable processing of onboarding events, which is why these choices were proposed. ' +
+    'Two alternatives are below; the Frontend choice is Mandated by your requirements, so it is left as it is.',
+  proposedChanges: [
+    {
+      layer: 'Backend 1',
+      currentTechnology: discussionCurrent('Backend 1'),
+      technology: 'Azure Container Apps with a managed ingress and revision based rollouts',
+      skillName: 'Azure',
+      reason: 'Runs containers without managing a cluster, and three people in the pool already hold the skill.',
+      poolHolderCount: 3,
+      originIfAccepted: 'PoolAligned',
+      potentialGap: false,
+    },
+    {
+      layer: 'Messaging 1',
+      currentTechnology: discussionCurrent('Messaging 1'),
+      technology: 'Apache Pulsar with geo-replication across the regional offices',
+      skillName: 'Pulsar',
+      reason: 'Fits the multi-region onboarding events, but nobody in the pool holds it yet.',
+      poolHolderCount: 0,
+      originIfAccepted: 'Recommended',
+      potentialGap: true,
+    },
+  ],
+  mandatedLayersLeftOut: ['Frontend 1'],
+  remainingTurns: 0,
+  maxMessageCharacters: 500,
+};
+
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 const round1 = (value) => Math.round(value * 10) / 10;
 const assignedHours = (task) => sum(task.assignments.map((assignment) => assignment.hours));
@@ -537,6 +573,7 @@ const routes = [
   ['GET', `${projectUrl}/planning-runs/${idPattern}/blueprint$`, () => blueprint],
   ['GET', `${projectUrl}/planning-runs/${idPattern}/events$`, (scenario) => runEvents(scenario)],
   ['POST', `${projectUrl}/planning-runs/${idPattern}/blueprint/swap-suggestions$`, () => swapSuggestions],
+  ['POST', `${projectUrl}/planning-runs/${idPattern}/blueprint/discussion$`, () => blueprintDiscussion],
   ['GET', `${projectUrl}/plan-versions$`, () => ({ versions: [versionSummary] })],
   ['GET', `${projectUrl}/plan-versions/latest$`, () => planVersion],
   ['GET', `${projectUrl}/plan-versions/${idPattern}$`, () => planVersion],
@@ -559,7 +596,8 @@ export function fixtureFor(method, pathname, scenario = reviewScenario) {
 }
 
 /**
- * The routes the audit visits. Optional: `widths` (only these), `actions` (clicks `{ role, name }` before the checks), `fixedRun`.
+ * The routes the audit visits. Optional: `widths` (only these), `actions` (before the checks: click `{ role, name }`,
+ * or fill it when `fill` is set), `fixedRun`.
  * `kind: 'blueprint'` adds C2. `run` is the planning run state of Pass A;
  * `runningStage` the stage of the run in Pass B (AUDIT_RUNNING=1). Routes the app does not have yet fail C1 and the others.
  */
@@ -580,6 +618,18 @@ export const auditRoutes = [
     actions: [
       { role: 'button', name: `Swap ${swapLayer}` },
       { role: 'button', name: 'Get suggestions' },
+    ],
+  },
+  {
+    path: `/projects/${projectId}/blueprint#blueprint-discussion`,
+    kind: 'page',
+    run: 'review',
+    fixedRun: true,
+    widths: [320],
+    actions: [
+      { role: 'button', name: 'Give feedback' },
+      { role: 'textbox', name: 'Your message', fill: discussionMessage },
+      { role: 'button', name: 'Send' },
     ],
   },
   { path: '/resource-pool', kind: 'page' },

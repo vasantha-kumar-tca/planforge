@@ -271,7 +271,9 @@ try {
           await page.goto(`${args.baseUrl}${route.path}`, { waitUntil: 'load', timeout: LoadTimeoutMs });
           await settle(page);
           for (const action of route.actions ?? []) {
-            await page.getByRole(action.role, { name: action.name, exact: true }).click({ timeout: SettleTimeoutMs });
+            const target = page.getByRole(action.role, { name: action.name, exact: true });
+            if (action.fill === undefined) await target.click({ timeout: SettleTimeoutMs });
+            else await target.fill(action.fill, { timeout: SettleTimeoutMs });
             await settle(page);
           }
           const snapshot = prepareSnapshot(await page.evaluate(collectSnapshot));
