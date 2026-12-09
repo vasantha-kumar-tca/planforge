@@ -8,8 +8,6 @@ paths:
   - "src/App/ReqMapper.Infrastructure/Planning/**"
 ---
 
-The `ReqMapper.Agents.Presentation.Tests` path is for planned code; it does not exist yet.
-
 # Agents library: C# decides, orchestration, checkpoints, agent design
 
 ## C# decides; the LLM proposes (ADR 0014)

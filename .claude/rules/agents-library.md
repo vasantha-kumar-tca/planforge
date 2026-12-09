@@ -63,7 +63,7 @@ checkpoints, agent design), `external-tools.md` (MCP).
   member. Internal records live in `Agents/<AgentName>/` or `Workflow/`. They
   serialise into checkpoints through an internal source-generated `JsonSerializerContext`, and
   tests reach them through `InternalsVisibleTo`.
-- **Presentation**: the optional deck generator, its MAF skill (`SKILL.md`) and template.
+- **Presentation**: the optional deck generator, its MAF skill (embedded `Skills/PlanDeck/SKILL.md`), a C# `DeckPlanner` and an in-code theme rendered with Open XML (ADR 0051).
 
 ## Options and registration
 
