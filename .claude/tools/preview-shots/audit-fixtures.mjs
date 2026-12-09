@@ -169,6 +169,7 @@ const blueprint = {
   status: 'AwaitingBlueprintReview',
   approvedAt: null,
   choices: blueprintChoices(),
+  discussionLimits: { maxTurns: 8, maxMessageCharacters: 500 },
   externalTools: usage('SolutionArchitect', 'Solution Architect'),
   citedPages: references,
 };
@@ -570,7 +571,7 @@ const routes = [
   ],
   ['GET', `${projectUrl}/planning-runs/latest$`, (scenario) => runFor(scenario)],
   ['GET', `${projectUrl}/planning-runs/${idPattern}$`, (scenario) => runFor(scenario)],
-  ['GET', `${projectUrl}/planning-runs/${idPattern}/blueprint$`, () => blueprint],
+  ['GET', `${projectUrl}/planning-runs/${idPattern}/blueprint$`, (scenario) => (scenario.withoutDiscussionLimits ? { ...blueprint, discussionLimits: null } : blueprint)],
   ['GET', `${projectUrl}/planning-runs/${idPattern}/events$`, (scenario) => runEvents(scenario)],
   ['POST', `${projectUrl}/planning-runs/${idPattern}/blueprint/swap-suggestions$`, () => swapSuggestions],
   ['POST', `${projectUrl}/planning-runs/${idPattern}/blueprint/discussion$`, () => blueprintDiscussion],
@@ -632,6 +633,15 @@ export const auditRoutes = [
       { role: 'button', name: 'Send' },
     ],
   },
+  // No discussion limits: the Give feedback button is aria-disabled with its note; the dialog cannot open.
+  {
+    path: `/projects/${projectId}/blueprint#blueprint-discussion-unavailable`,
+    kind: 'page',
+    run: 'review',
+    fixedRun: true,
+    widths: [320],
+    withoutDiscussionLimits: true,
+  },
   { path: '/resource-pool', kind: 'page' },
   { path: '/skills', kind: 'page' },
   { path: '/settings', kind: 'page' },
@@ -639,7 +649,7 @@ export const auditRoutes = [
 
 /** The scenario a route is audited in: Pass A shows the finished state, Pass B (running) the live run. */
 export function scenarioFor(route, running) {
-  if (route.fixedRun) return { run: route.run, stage: blueprintStage };
+  if (route.fixedRun) return { run: route.run, stage: blueprintStage, withoutDiscussionLimits: route.withoutDiscussionLimits === true };
   if (running) return { run: 'running', stage: route.runningStage ?? blueprintStage };
   return { run: route.run ?? 'review', stage: blueprintStage };
 }
