@@ -1,3 +1,22 @@
+<ng-template #deckMenu let-unavailable>
+  <rm-overflow-menu
+    label="Export deck"
+    triggerText="Export deck"
+    triggerIcon="download"
+    busyText="Exporting deck…"
+    describedBy="deck-export-hint"
+    [items]="deckExport.menuItems"
+    [disabled]="unavailable"
+    [busy]="deckExport.busy()"
+    (selected)="deckExport.exportShown(projectId(), $event)"
+  />
+</ng-template>
+<ng-template #deckUnavailable>
+  <div class="version-row">
+    <ng-container [ngTemplateOutlet]="deckMenu" [ngTemplateOutletContext]="{ $implicit: true }" />
+    <span id="deck-export-hint" class="deck-hint">{{ deckExport.noPlanHint }}</span>
+  </div>
+</ng-template>
 <rm-view>
   <div rmViewSummary class="summary">
     <div class="summary-text">
@@ -38,12 +57,18 @@
                 Rebalance
               </button>
             }
+            <ng-container
+              [ngTemplateOutlet]="deckMenu"
+              [ngTemplateOutletContext]="{ $implicit: false }"
+            />
           </div>
         }
       } @else if (view() === 'run' && planning.run()?.status === 'Running') {
         <rm-summary-line>Building the plan…</rm-summary-line>
+        <ng-container [ngTemplateOutlet]="deckUnavailable" />
       } @else if (view() === 'none') {
         <rm-summary-line>No plan yet</rm-summary-line>
+        <ng-container [ngTemplateOutlet]="deckUnavailable" />
       }
     </div>
     @if (view() === 'plan' && !hasNoTasks()) {
@@ -94,7 +119,17 @@
       @if (offersProjects()) {
         <a class="standalone-link" routerLink="/projects">Back to projects</a>
       }
+      @if (deckExport.error(); as exportError) {
+        <p class="error-text"><span class="visually-hidden">Error: </span>{{ exportError }}</p>
+      }
     </div>
+  }
+
+  @if (deckExport.usedFallback()) {
+    <p rmViewError class="notice">
+      <rm-icon name="warning" />
+      <span><span class="visually-hidden">Note: </span>{{ deckExport.fallbackNotice }}</span>
+    </p>
   }
 
   @if (plan.isReadOnly() && !plan.versionMissing()) {
@@ -166,7 +201,7 @@
       @case ('loading') {
         <rm-skeleton-rows
           [count]="skeletonRows"
-          [label]="layout() === 'charts' ? chartsLoadingLabel : loadingLabel"
+          [label]="layout() === 'charts' ? messages.chartsLoading : messages.loading"
         />
       }
       @case ('none') {
@@ -199,16 +234,16 @@
       @case ('failed') {
         <rm-error-state
           [headingLevel]="3"
-          [heading]="failedHeading"
-          [message]="failedMessage"
+          [heading]="messages.failedHeading"
+          [message]="messages.failedMessage"
           (retry)="retryLoad()"
         />
       }
       @case ('missing') {
         <rm-error-state
           [headingLevel]="3"
-          [heading]="missingHeading"
-          [message]="missingMessage"
+          [heading]="messages.missingHeading"
+          [message]="messages.missingMessage"
           retryLabel="Refresh status"
           (retry)="refreshStatus()"
         />

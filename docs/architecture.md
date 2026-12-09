@@ -33,7 +33,7 @@ flowchart LR
     Infrastructure --> Contracts
     Infrastructure --> Domain
     Infrastructure --> Agents
-    Infrastructure -. "allowed, not yet referenced" .-> Presentation
+    Infrastructure --> Presentation
     Agents --> Abstractions
     Presentation --> Abstractions
 ```
@@ -353,7 +353,7 @@ sequenceDiagram
     User->>Web: Filter the plan tree and charts, edit an estimate
     User->>Web: Ask for explanations (on-demand Resource Matcher review, outside the workflow)
     User->>Web: What-if chat (parse, check preview, apply as the next version; C# checks every change, ADR 0044)
-    Note over User,Web: Planned, not built: deck export
+    User->>Web: Export deck (Executive or Technical): C# plans the slides, the LLM only words the narrative, a fixed text is the fallback (ADR 0051)
 ```
 
 - **Code-driven workflow.** The run is a fixed Microsoft Agent Framework graph. A C# verifier

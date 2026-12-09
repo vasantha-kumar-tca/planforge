@@ -10,6 +10,7 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ActionBar } from '../../../../shared/ui/action-bar/action-bar';
@@ -17,6 +18,7 @@ import { Button } from '../../../../shared/ui/button/button';
 import { Icon } from '../../../../shared/ui/icon/icon';
 import { DetailsPanel } from '../../../../shared/ui/details-panel/details-panel';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
+import { OverflowMenu } from '../../../../shared/ui/overflow-menu/overflow-menu';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { SkeletonRows } from '../../../../shared/ui/skeleton-rows/skeleton-rows';
@@ -41,13 +43,7 @@ import { ReadOnlyVersionBannerComponent } from '../../components/read-only-versi
 import { PlanSummaryComponent } from '../../components/plan-summary/plan-summary.component';
 import { ExternalToolsSummaryComponent } from '../../components/external-tools-summary/external-tools-summary.component';
 import { RunWarningsComponent } from '../../components/run-warnings/run-warnings.component';
-import {
-  CHARTS_LOADING_LABEL,
-  PLAN_LOAD_FAILED_HEADING,
-  PLAN_LOADING_LABEL,
-  PLAN_MISSING_HEADING,
-  PLAN_MISSING_MESSAGE,
-} from '../../data-access/plan-messages';
+import { PLAN_PAGE_MESSAGES } from '../../data-access/plan-messages';
 import { PlanVersionsStore } from '../../data-access/plan-versions.store';
 import { WhatIfStore } from '../../data-access/what-if.store';
 import { PlanChartViewsStore } from '../../data-access/plan-chart-views.store';
@@ -57,12 +53,12 @@ import { PlanTreeStore } from '../../data-access/plan-tree.store';
 import { PlanRisksStore } from '../../data-access/plan-risks.store';
 import { PlanCommentaryStore } from '../../data-access/plan-commentary.store';
 import { PlanStore } from '../../data-access/plan.store';
-import { PLANNING_LOAD_FAILED_MESSAGE } from '../../data-access/planning-messages';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { type EstimateChangeRequest, type PlanFilterQuery } from '../../models/plan.model';
 import { PLAN_LAYOUT_OPTIONS, type PlanView, planViewOf, layoutOf } from '../../plan-page-view';
 import { type ProjectTabPage } from '../../project-tab-page';
 import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
+import { DeckExportFlow } from './deck-export-flow';
 import { PlanNodeDialogFlow } from './plan-node-dialog-flow';
 import { PlanPageFocus } from './plan-page-focus';
 import { PlanPinFlow } from './plan-pin-flow';
@@ -90,6 +86,8 @@ const SKELETON_ROWS = 6;
     EmptyState,
     ErrorState,
     Icon,
+    NgTemplateOutlet,
+    OverflowMenu,
     PeopleTableComponent,
     PinMemberDialogComponent,
     PlanChartsComponent,
@@ -114,6 +112,7 @@ const SKELETON_ROWS = 6;
   templateUrl: './plan-tab-page.component.html',
   styleUrl: './plan-tab-page.component.scss',
   providers: [
+    DeckExportFlow,
     PlanPageFocus,
     PlanPinFlow,
     PlanNodeDialogFlow,
@@ -143,18 +142,14 @@ export class PlanTabPageComponent implements ProjectTabPage {
   protected readonly pinFlow = inject(PlanPinFlow);
   protected readonly nodeFlow = inject(PlanNodeDialogFlow);
   protected readonly riskFlow = inject(PlanRisksFlow);
+  protected readonly deckExport = inject(DeckExportFlow);
   protected readonly announcer = inject(DocumentAnnouncer);
   private readonly focus = inject(PlanPageFocus);
   protected readonly tree = inject(PlanTreeStore);
 
   protected readonly skeletonRows = SKELETON_ROWS;
-  protected readonly loadingLabel = PLAN_LOADING_LABEL;
-  protected readonly failedHeading = PLAN_LOAD_FAILED_HEADING;
-  protected readonly failedMessage = PLANNING_LOAD_FAILED_MESSAGE;
-  protected readonly missingHeading = PLAN_MISSING_HEADING;
-  protected readonly missingMessage = PLAN_MISSING_MESSAGE;
+  protected readonly messages = PLAN_PAGE_MESSAGES;
   protected readonly viewOptions = PLAN_LAYOUT_OPTIONS;
-  protected readonly chartsLoadingLabel = CHARTS_LOADING_LABEL;
   /** Below 600px the summary drops the epic and story counts. */
   protected readonly isMediumOrWider = matchesMedia(MEDIUM_AND_UP_QUERY);
 
@@ -183,7 +178,8 @@ export class PlanTabPageComponent implements ProjectTabPage {
       this.view() === 'plan' &&
       (this.plan.alert() !== null ||
         this.planning.error() !== null ||
-        this.nodeFlow.notice() !== null),
+        this.nodeFlow.notice() !== null ||
+        this.deckExport.error() !== null),
   );
   protected readonly suggestionsExpanded = computed(() =>
     this.commentary.isSuggestionsExpanded(this.projectId()),
@@ -230,6 +226,7 @@ export class PlanTabPageComponent implements ProjectTabPage {
         this.focus.planViewChanged(view);
       });
     });
+    this.deckExport.watchVersion();
     this.nodeFlow.watchAddress();
     this.versionFlow.watchAddress(this.view, this.projectId);
     // Once per version: asks for the findings' explanations and the commentary; a store skips a version it has.

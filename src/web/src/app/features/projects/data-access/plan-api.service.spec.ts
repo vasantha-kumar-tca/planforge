@@ -154,4 +154,24 @@ describe('PlanApiService', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ currentVersionId: 'v3' });
   });
+
+  it('downloads a deck as a blob with the tone, and reads the file name and narrative', () => {
+    const received: { fileName: string; narrative: string }[] = [];
+    api.downloadDeck('p1', 'v1', 'technical').subscribe((deck) => received.push(deck));
+
+    const request = http.expectOne((candidate) => candidate.url === `${BASE}/v1/deck`);
+    request.flush(new Blob(['pptx']), {
+      headers: {
+        'Content-Disposition': 'attachment; filename="atlas-v1-technical.pptx"',
+        'ReqMapper-Deck-Narrative': 'Fallback',
+      },
+    });
+
+    expect(request.request.method).toBe('GET');
+    expect(request.request.responseType).toBe('blob');
+    expect(request.request.params.get('tone')).toBe('technical');
+    expect(received).toEqual([
+      expect.objectContaining({ fileName: 'atlas-v1-technical.pptx', narrative: 'Fallback' }),
+    ]);
+  });
 });

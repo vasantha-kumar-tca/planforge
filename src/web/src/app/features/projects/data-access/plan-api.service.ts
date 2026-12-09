@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { type Observable } from 'rxjs';
+import { type Observable, map } from 'rxjs';
+import { type DeckDownload, type DeckTone } from '../models/deck.model';
 import {
   type EstimateChangeRequest,
   type PinChangeRequest,
@@ -14,6 +15,7 @@ import {
   type RestoreVersionRequest,
 } from '../models/plan-version.model';
 import { type PlanRisks } from '../models/risk.model';
+import { deckFrom } from './deck-response';
 
 /**
  * The plan version HTTP calls (plans day5a-tasks-allocator and day5b-matcher-suggestions,
@@ -148,6 +150,21 @@ export class PlanApiService {
     return this.http.post<PlanVersion>(`${versionsUrl(projectId)}/${versionId}/restore`, request, {
       params: filterParams(filter),
     });
+  }
+
+  /**
+   * Answers 200 with the PowerPoint deck of one version (a file, not JSON). 400 for a `tone` that
+   * is not known; 404 when the project or version is not found; 503 with `code`
+   * `Plans.DeckExportNotAvailable` when the deck add-on is not installed.
+   */
+  downloadDeck(projectId: string, versionId: string, tone: DeckTone): Observable<DeckDownload> {
+    return this.http
+      .get(`${versionsUrl(projectId)}/${versionId}/deck`, {
+        params: new HttpParams().set('tone', tone),
+        observe: 'response',
+        responseType: 'blob',
+      })
+      .pipe(map(deckFrom));
   }
 }
 

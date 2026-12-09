@@ -13,6 +13,8 @@ public static class PlanVersionErrors
     public const string ToVersionIdProperty = "ToVersionId";
     public const string CurrentVersionIdProperty = "CurrentVersionId";
 
+    public const string DeckToneProperty = "tone";
+
     public const string FilterTextProperty = "Q";
     public const string FilterStatusProperty = "Status";
 
@@ -81,6 +83,12 @@ public static class PlanVersionErrors
 
     public static ResultError RiskReviewInvalid { get; } = new(
         "Plans.RiskReviewInvalid", "The AI model gave an answer that could not be used. Try again.", ErrorType.Unavailable);
+
+    public static ResultError DeckToneInvalid { get; } = new(
+        "Plans.DeckToneInvalid", "Tone must be executive or technical.", ErrorType.Validation, DeckToneProperty);
+
+    public static ResultError DeckExportNotAvailable { get; } = new(
+        "Plans.DeckExportNotAvailable", "Deck export is not available on this server.", ErrorType.Unavailable);
 
     public static ResultError UnknownMember(Guid memberId) => new(
         "Plans.UnknownMember", $"The team in this plan has no member '{memberId}'.", ErrorType.BadRequest);

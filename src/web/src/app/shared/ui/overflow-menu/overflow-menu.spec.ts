@@ -183,3 +183,96 @@ describe('OverflowMenu', () => {
     expect(menu()).toBeNull();
   });
 });
+
+@Component({
+  imports: [OverflowMenu],
+  template: `
+    <rm-overflow-menu
+      label="Export deck"
+      triggerText="Export deck"
+      triggerIcon="download"
+      busyText="Exporting deck…"
+      describedBy="export-hint"
+      [items]="items"
+      [disabled]="disabled()"
+      [busy]="busy()"
+      (selected)="picked.set($event)"
+    />
+  `,
+})
+class LabelledHost {
+  readonly items = ITEMS;
+  readonly picked = signal('');
+  readonly disabled = signal(false);
+  readonly busy = signal(false);
+}
+
+describe('OverflowMenu with a labelled trigger', () => {
+  let fixture: ComponentFixture<LabelledHost>;
+  let element: HTMLElement;
+
+  beforeEach(async () => {
+    fixture = TestBed.createComponent(LabelledHost);
+    element = fixture.nativeElement as HTMLElement;
+    document.body.append(element);
+    await fixture.whenStable();
+  });
+
+  afterEach(() => {
+    element.remove();
+  });
+
+  function trigger(): HTMLButtonElement {
+    return requireElement(element, 'button[aria-haspopup]', HTMLButtonElement);
+  }
+
+  async function settle(): Promise<void> {
+    await fixture.whenStable();
+  }
+
+  it('shows the text, the icon and the chevron, named by the label', () => {
+    expect(trigger().textContent).toContain('Export deck');
+    expect(trigger().querySelectorAll('rm-icon').length).toBe(2);
+    expect(trigger().getAttribute('aria-label')).toBe('Export deck');
+    expect(trigger().getAttribute('aria-haspopup')).toBe('menu');
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    expect(trigger().getAttribute('aria-describedby')).toBe('export-hint');
+  });
+
+  it('opens on click and emits the picked id', async () => {
+    trigger().click();
+    await settle();
+    element.querySelector<HTMLButtonElement>('[role="menuitem"]:nth-child(2)')?.click();
+    await settle();
+
+    expect(fixture.componentInstance.picked()).toBe('reject');
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it('stays focusable but does not open while disabled', async () => {
+    fixture.componentInstance.disabled.set(true);
+    await settle();
+
+    trigger().click();
+    trigger().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await settle();
+
+    expect(trigger().getAttribute('aria-disabled')).toBe('true');
+    expect(trigger().disabled).toBe(false);
+    expect(element.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it('shows the busy text and does not open while busy', async () => {
+    fixture.componentInstance.busy.set(true);
+    await settle();
+
+    trigger().click();
+    trigger().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    await settle();
+
+    expect(trigger().textContent).toContain('Exporting deck…');
+    expect(trigger().getAttribute('aria-disabled')).toBe('true');
+    expect(trigger().hasAttribute('aria-label')).toBe(false);
+    expect(element.querySelector('[role="menu"]')).toBeNull();
+  });
+});

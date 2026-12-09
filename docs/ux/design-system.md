@@ -734,6 +734,11 @@ and documents ([projects.md §5.2](projects.md#52-project-detail-projectsproject
 - **Copy**: the API's message verbatim when it names the problem (409), otherwise "Could not
   {verb} {thing}. Try again."
 - **Implementation**: no shared component (one use); the feature component renders it.
+- **Warning kind** (Draft, Day 10 [deck export](presentation-deck.md)): a result that succeeded
+  with a caveat, for example "Deck downloaded with standard wording: …". `--color-text` (17.5:1)
+  after a 16 px `warning` icon in `--color-status-warning` (5.4:1 on `--color-surface`, UI part),
+  a visually hidden "Note:" instead of "Error:", `role="status"` (polite; never `alert`), no
+  toast. Placed under the page's alert slot; cleared on the next action of the same kind.
 
 ### Skill chip
 
@@ -1046,6 +1051,26 @@ Named now so the visual direction can show it. Band names, colours and field nam
   focusable and labelled); narrow shows one person per block with a week list.
 - **Implementation**: not built yet.
 
+### Menu button (overflow menu with a labelled trigger)
+
+New (Draft, Day 10, [deck export](presentation-deck.md)). The icon-only overflow menu is in
+[redesign](redesign.md); this adds a labelled form of the same component.
+
+- **Purpose**: a visible toolbar action that offers two or more ways to do it ("Export deck" →
+  Executive deck, Technical deck).
+- **Anatomy**: `rm-overflow-menu` with `triggerText` (and optional `triggerIcon`) renders the
+  trigger as a *Button* quiet compact (32 px): icon, text, then the 16 px `chevron` icon. The menu
+  panel is unchanged (opens below, aligned to the trigger's end, flips above when short).
+- **States**: rest, hover, focus ring and open as the quiet button; `disabled` → `aria-disabled`
+  with the reason in a described hint (the trigger stays focusable); `busy` → `busyText` as the
+  *Button* busy state, `aria-disabled`, the menu cannot open; picks are ignored while busy.
+- **Keyboard and ARIA**: as the overflow menu (`aria-haspopup="menu"`, `aria-expanded`, Enter,
+  Space, ArrowDown open on the first item, ArrowUp on the last, Escape and Tab return focus).
+  The accessible name is `label`; it starts with the visible text (WCAG 2.5.3).
+- **Copy**: verb + object on the trigger ("Export deck"), nouns on the items.
+- **Implementation**: `shared/ui/overflow-menu/`, new inputs `triggerText`, `triggerIcon`,
+  `busy`, `busyText`; the icon-only form is unchanged when `triggerText` is empty.
+
 ### Later patterns (outline only, detailed when their feature is designed)
 
 - **Origin tag chip**: exactly one of *Mandated*, *Preferred*, *Pool-Aligned*,
@@ -1089,4 +1114,5 @@ Named now so the visual direction can show it. Band names, colours and field nam
 | 2026-12-08 | Draft (Gate 1, user report): *Number field* is left-aligned (was right-aligned), content-width (`chars` input, `ch`-based width) and gains a − / + stepper inside its right edge (`tabindex="-1"`, ArrowUp/ArrowDown in the field, `role="spinbutton"`); `type="number"` is banned app-wide. New size token `--size-stepper-button` (1.75 rem); *Icon* gains `minus` and `plus` (Lucide); one forced-colours row. No new colour values. | [Number fields](../plans/number-fields.md) |
 | 2026-12-08 | Draft (Gate 1): new pattern *External source badge* (Skill chip shape, muted text, `aria-hidden` with hidden link text); *Icon* gains `nav-settings`, `ban` and `clock` (Lucide `settings`, `ban`, `clock`); app shell gains the "Settings" nav link after "Skills". No new tokens. | [External tools visibility](external-tools-visibility.md) |
 | 2026-12-08 | Draft (Gate 1): *Fit-to-screen panel* retired (one scroll root per view, ADR 0035); `rm-fit-panel` becomes a plain panel with `overflow: clip`; tokens `--size-fit-content-min`, `--size-sticky-head-offset` and `$breakpoint-fit-height` removed; *Data table* sticky header sticks to the view's scroll root. Links: no change to the rule, two components that override it are fixed. No new tokens. | [Layout audit fixes](../plans/layout-audit-fixes.md) |
+| 2026-12-09 | Draft (Gate 1): new pattern *Menu button* (labelled trigger, `busy` and `disabled` states for `rm-overflow-menu`); *Inline alert* gains a warning kind (`role="status"`, `warning` icon); *Icon* gains `download` (Lucide). Deck slides reuse the light colour tokens and Source Sans 3 (plan §5). No new tokens. | [Presentation deck](presentation-deck.md) |
 | 2026-11-30 | Draft (Gate 1): new pattern *Fit-to-screen panel* (`shared/ui/fit-panel/`); fit-to-screen media query `(min-width: 1024px) and (min-height: 640px)` with `$breakpoint-fit-height`; new size tokens `--size-fit-content-min` and `--size-sticky-head-offset`; App shell gains the "Skills" link and a fit-mode grid; Data table gains a sticky header inside a fit panel. No new colours. | [Skills](skills.md), [Resource pool](resource-pool.md), [Projects](projects.md) |

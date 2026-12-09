@@ -15,7 +15,11 @@ public sealed class DependencyRuleTests
     private const string McpNamespace = "ModelContextProtocol";
     private const string OpenTelemetryNamespace = "OpenTelemetry";
 
-    // The document text extraction packages and their namespaces: ADR 0011 allows them in Infrastructure only.
+    // The document packages and their namespaces: PdfPig in Infrastructure only (ADR 0011); DocumentFormat.OpenXml in
+    // Infrastructure (text extraction) and Agents.Presentation (deck rendering, ADR 0051).
+    private const string OpenXmlPackage = "DocumentFormat.OpenXml";
+    private const string PresentationProject = "ReqMapper.Agents.Presentation";
+    private const string InfrastructureProject = "ReqMapper.Infrastructure";
     private static readonly string[] _documentPackagePrefixes = ["PdfPig", "DocumentFormat.OpenXml"];
     private static readonly string[] _documentNamespaces = ["UglyToad.PdfPig", "DocumentFormat.OpenXml"];
 
@@ -245,20 +249,47 @@ public sealed class DependencyRuleTests
     }
 
     [Fact]
-    public void Document_extraction_packages_are_referenced_only_by_Infrastructure()
+    public void Document_packages_are_referenced_only_by_the_projects_that_may_use_them()
     {
         string sourceRoot = Path.Combine(RepositoryRoot(), "src");
 
         string[] offenders = Directory.EnumerateFiles(sourceRoot, "*.csproj", SearchOption.AllDirectories)
-            .Where(project => Path.GetFileNameWithoutExtension(project) != "ReqMapper.Infrastructure")
             .Where(project => XDocument.Load(project).Descendants("PackageReference")
                 .Select(reference => (string?)reference.Attribute("Include"))
-                .Any(package => package is not null && IsDocumentPackage(package)))
+                .Any(package => package is not null && !MayReference(Path.GetFileNameWithoutExtension(project), package) && IsDocumentPackage(package)))
             .Select(Path.GetFileName)
             .OfType<string>()
             .ToArray();
 
-        offenders.ShouldBeEmpty("Only ReqMapper.Infrastructure may reference PdfPig and DocumentFormat.OpenXml (ADR 0011).");
+        offenders.ShouldBeEmpty("PdfPig: Infrastructure only (ADR 0011). DocumentFormat.OpenXml: Infrastructure and Agents.Presentation only (ADR 0051).");
+    }
+
+    [Fact]
+    public void Agents_Presentation_references_OpenXml_and_not_PdfPig()
+    {
+        string project = Path.Combine(RepositoryRoot(), "src", "Agents", PresentationProject, PresentationProject + ".csproj");
+
+        string[] packages = XDocument.Load(project).Descendants("PackageReference")
+            .Select(reference => (string?)reference.Attribute("Include"))
+            .OfType<string>()
+            .ToArray();
+
+        packages.ShouldContain(OpenXmlPackage);
+        packages.ShouldNotContain("PdfPig");
+    }
+
+    [Fact]
+    public void Agents_and_Abstractions_use_no_OpenXml_type()
+    {
+        foreach (Assembly assembly in new[] { Layers.Agents, Layers.AgentsAbstractions })
+        {
+            NetArchTest.Rules.TestResult result = NetArchTest.Rules.Types.InAssembly(assembly)
+                .ShouldNot()
+                .HaveDependencyOn(OpenXmlPackage)
+                .GetResult();
+
+            result.IsSuccessful.ShouldBeTrue(Describe(assembly, result));
+        }
     }
 
     [Fact]
@@ -276,13 +307,14 @@ public sealed class DependencyRuleTests
     }
 
     [Fact]
-    public void No_assembly_but_Infrastructure_uses_a_document_extraction_type()
+    public void No_assembly_but_Infrastructure_and_Presentation_uses_a_document_type()
     {
         foreach (Assembly assembly in Layers.All.Where(assembly => assembly != Layers.Infrastructure))
         {
+            string[] forbidden = assembly == Layers.AgentsPresentation ? ["UglyToad.PdfPig"] : _documentNamespaces;
             NetArchTest.Rules.TestResult result = NetArchTest.Rules.Types.InAssembly(assembly)
                 .ShouldNot()
-                .HaveDependencyOnAny(_documentNamespaces)
+                .HaveDependencyOnAny(forbidden)
                 .GetResult();
 
             result.IsSuccessful.ShouldBeTrue(Describe(assembly, result));
@@ -294,10 +326,11 @@ public sealed class DependencyRuleTests
     {
         foreach (Assembly assembly in Layers.All.Where(assembly => assembly != Layers.Infrastructure))
         {
+            string[] forbiddenPrefixes = assembly == Layers.AgentsPresentation ? ["UglyToad.PdfPig"] : _documentNamespaces;
             string[] references = assembly.GetReferencedAssemblies()
                 .Select(reference => reference.Name)
                 .OfType<string>()
-                .Where(name => _documentNamespaces.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
+                .Where(name => forbiddenPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
                 .ToArray();
 
             references.ShouldBeEmpty($"{assembly.GetName().Name} must not reference PdfPig or DocumentFormat.OpenXml.");
@@ -401,6 +434,9 @@ public sealed class DependencyRuleTests
             result.IsSuccessful.ShouldBeTrue(Describe(assembly, result));
         }
     }
+
+    private static bool MayReference(string project, string package) =>
+        project == InfrastructureProject || (project == PresentationProject && package.StartsWith(OpenXmlPackage, StringComparison.Ordinal));
 
     private static bool IsDocumentPackage(string package) =>
         _documentPackagePrefixes.Any(prefix => package.StartsWith(prefix, StringComparison.Ordinal));

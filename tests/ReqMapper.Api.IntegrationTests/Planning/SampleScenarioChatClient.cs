@@ -8,7 +8,7 @@ namespace ReqMapper.Api.IntegrationTests.Planning;
 /// <summary>
 /// A fake model that plays every agent of a whole planning run for one <see cref="SampleScenario"/>, told apart by the delimited
 /// block each is given. The analyst reports the scenario's mandates when the chunk it is shown holds their sentence; the architect
-/// chooses every technology of its digest; the decomposer answers with the scenario's task tree; the risk reviewer explains each
+/// chooses every technology of its digest; the deck writer gives a short summary without figures; the decomposer answers with the scenario's task tree; the risk reviewer explains each
 /// finding, recommending Hire or Upskill from the candidates C# listed. Any other agent gets an empty answer. No network.
 /// </summary>
 internal sealed class SampleScenarioChatClient(SampleScenario scenario) : IChatClient
@@ -17,6 +17,8 @@ internal sealed class SampleScenarioChatClient(SampleScenario scenario) : IChatC
     private const string ArchitectInput = "<requirements_digest>";
     private const string RiskReviewInput = "<findings>";
     private const string RiskReviewEnd = "</findings>";
+    private const string DeckWriterInput = "<plan_data>";
+    private const string DeckSummary = """{"summary":"The plan covers the documented scope with the current team and flags where skills are missing.","sections":[]}""";
     private const string Nothing = """{"capabilities":[],"technologies":[]}""";
 
     public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
@@ -50,6 +52,11 @@ internal sealed class SampleScenarioChatClient(SampleScenario scenario) : IChatC
         if (asked.Contains(ArchitectInput, StringComparison.Ordinal))
         {
             return ArchitectAnswer(asked);
+        }
+
+        if (asked.Contains(DeckWriterInput, StringComparison.Ordinal))
+        {
+            return DeckSummary;
         }
 
         if (asked.Contains(RiskReviewInput, StringComparison.Ordinal))

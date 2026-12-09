@@ -1,5 +1,6 @@
 import { formatCount } from '../../../shared/format/format-count';
 import { type PlanVersion } from '../models/plan.model';
+import { PLANNING_LOAD_FAILED_MESSAGE } from './planning-messages';
 
 // The words the plan store shows the user. They follow docs/ux/planning-run.md, section 5.8.
 
@@ -8,6 +9,16 @@ export const CHARTS_LOADING_LABEL = 'Loading the charts…';
 export const PLAN_LOAD_FAILED_HEADING = 'Could not load the plan';
 export const PLAN_MISSING_HEADING = 'The plan could not be found.';
 export const PLAN_MISSING_MESSAGE = 'Refresh status to check the run.';
+
+/** What the Plan tab page shows while the plan loads, fails to load, or is missing. */
+export const PLAN_PAGE_MESSAGES = {
+  loading: PLAN_LOADING_LABEL,
+  chartsLoading: CHARTS_LOADING_LABEL,
+  failedHeading: PLAN_LOAD_FAILED_HEADING,
+  failedMessage: PLANNING_LOAD_FAILED_MESSAGE,
+  missingHeading: PLAN_MISSING_HEADING,
+  missingMessage: PLAN_MISSING_MESSAGE,
+} as const;
 
 export const ESTIMATE_CONFLICT_MESSAGE =
   'The plan changed while you were editing. Your change was not saved. The latest version is shown.';

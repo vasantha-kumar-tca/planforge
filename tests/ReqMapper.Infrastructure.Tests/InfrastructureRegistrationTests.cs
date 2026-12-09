@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using ReqMapper.Agents;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Agents.Abstractions.Presentation;
 using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Agents.Abstractions.SkillAliases;
 using ReqMapper.Application;
@@ -29,6 +30,7 @@ using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Infrastructure.Agents;
+using ReqMapper.Infrastructure.Agents.Presentation;
 using ReqMapper.Infrastructure.Documents;
 using ReqMapper.Infrastructure.Ownership;
 using ReqMapper.Infrastructure.Persistence;
@@ -341,6 +343,29 @@ public sealed class InfrastructureRegistrationTests
 
         connectionString.ShouldNotBeNull();
         connectionString.ShouldContain("Database=reqmapper");
+    }
+
+    [Fact]
+    public void The_deck_add_on_answers_for_the_deck_generator_and_the_export_use_case_resolves()
+    {
+        using ServiceProvider provider = BuildProvider();
+        using IServiceScope scope = provider.CreateScope();
+
+        provider.GetRequiredService<IDeckGenerator>().ShouldNotBeOfType<DeckExportNotInstalled>();
+        scope.ServiceProvider.GetRequiredService<ExportPlanDeckHandler>().ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task Without_the_add_on_the_deck_generator_reports_not_installed()
+    {
+        var generator = new DeckExportNotInstalled();
+
+        DeckResult result = await generator.GenerateAsync(
+            new DeckRequest("Plan", 1, DateTimeOffset.UnixEpoch, DeckTone.Executive, 1m, new DeckTotals(0, 0, 0, 0m, 0m, 0m, 0m, 0), new DeckPolicy(0.8m, 4m, 40m), [], [], [], [], []),
+            TestContext.Current.CancellationToken);
+
+        result.Outcome.ShouldBe(DeckOutcome.NotInstalled);
+        result.Content.ShouldBeNull();
     }
 
     // The checked-in settings, except the ones a test changes or removes.

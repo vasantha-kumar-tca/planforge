@@ -7,12 +7,14 @@ import {
   inject,
   input,
   output,
+  computed,
   signal,
   viewChild,
   viewChildren,
 } from '@angular/core';
+import { Button } from '../button/button';
 import { IconButton } from '../icon-button/icon-button';
-import { Icon } from '../icon/icon';
+import { Icon, type IconName } from '../icon/icon';
 import { nextUniqueId } from '../unique-id';
 
 /** One entry of the menu. `id` is what `selected` emits. */
@@ -30,10 +32,14 @@ type FirstFocus = 'first' | 'last';
  * first item, ArrowUp on the last. Inside, ArrowDown and ArrowUp move (and wrap), Home and End
  * jump, Enter or Space picks. Escape and Tab close it and focus returns to the trigger. A click
  * outside closes it.
+ *
+ * With `triggerText` the trigger is a labelled quiet compact button (icon, text, chevron) instead
+ * of the three-dot icon. There `disabled` and `busy` use `aria-disabled`, so the trigger stays
+ * focusable, and neither opens the menu.
  */
 @Component({
   selector: 'rm-overflow-menu',
-  imports: [IconButton, Icon],
+  imports: [Button, IconButton, Icon],
   templateUrl: './overflow-menu.html',
   styleUrl: './overflow-menu.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,10 +53,21 @@ export class OverflowMenu {
   readonly disabled = input(false);
   /** False takes the trigger out of the Tab order, for a grid that moves focus with arrow keys. */
   readonly tabbable = input(true);
+  /** Visible text of a labelled trigger, for example "Export deck". Empty keeps the icon-only form. */
+  readonly triggerText = input('');
+  /** Icon before the text of a labelled trigger. */
+  readonly triggerIcon = input<IconName | null>(null);
+  /** A labelled trigger shows `busyText` and ignores the menu while an action runs. */
+  readonly busy = input(false);
+  readonly busyText = input<string | null>(null);
+  /** Id of the element that explains why a labelled trigger is disabled. */
+  readonly describedBy = input<string | null>(null);
   readonly selected = output<string>();
 
   protected readonly menuId = nextUniqueId('rm-overflow-menu');
   protected readonly isOpen = signal(false);
+  protected readonly labelled = computed(() => this.triggerText() !== '');
+  private readonly inactive = computed(() => this.disabled() || (this.labelled() && this.busy()));
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -60,6 +77,9 @@ export class OverflowMenu {
   private readonly menuItems = viewChildren<ElementRef<HTMLButtonElement>>('menuItem');
 
   protected toggle(): void {
+    if (this.inactive()) {
+      return;
+    }
     if (this.isOpen()) {
       this.close();
     } else {
@@ -103,7 +123,9 @@ export class OverflowMenu {
   }
 
   protected pick(id: string): void {
-    this.selected.emit(id);
+    if (!this.inactive()) {
+      this.selected.emit(id);
+    }
     this.closeAndFocusTrigger();
   }
 
@@ -115,6 +137,9 @@ export class OverflowMenu {
   }
 
   private open(first: FirstFocus): void {
+    if (this.inactive()) {
+      return;
+    }
     this.isOpen.set(true);
     afterNextRender(
       () => {

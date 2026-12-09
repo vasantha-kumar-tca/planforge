@@ -44,6 +44,25 @@
   gap: var(--space-2);
 }
 
+.deck-hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+
+  rm-icon {
+    flex: none;
+    color: var(--color-status-warning);
+  }
+}
+
 .version-label {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);

@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents;
+using ReqMapper.Agents.Abstractions.Presentation;
+using ReqMapper.Agents.Presentation;
 using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
@@ -25,6 +27,7 @@ using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Infrastructure.Agents;
 using ReqMapper.Infrastructure.Agents.ExternalTools;
+using ReqMapper.Infrastructure.Agents.Presentation;
 using ReqMapper.Infrastructure.Documents;
 using ReqMapper.Infrastructure.Ownership;
 using ReqMapper.Infrastructure.Persistence;
@@ -55,7 +58,8 @@ public static class DependencyInjection
             .AddIngestion()
             .AddPlanningRuns()
             .AddExternalTools(configuration)
-            .AddAgentsLibrary();
+            .AddAgentsLibrary()
+            .AddDeckExport();
 
         return services;
     }
@@ -96,6 +100,15 @@ public static class DependencyInjection
         services.AddOptions<ReqMapperAgentsOptions>().BindConfiguration(ReqMapperAgentsOptions.SectionName);
 
         return services.AddReqMapperAgents();
+    }
+
+    // The null object goes first and the add-on is added after it, so the add-on answers for IDeckGenerator. Its agent takes the
+    // keyed client under Llm:Agents:Presentation, or the default client; with neither the deck uses fixed wording.
+    private static IServiceCollection AddDeckExport(this IServiceCollection services)
+    {
+        services.TryAddSingleton<IDeckGenerator, DeckExportNotInstalled>();
+
+        return services.AddReqMapperPresentation();
     }
 
     private static IServiceCollection AddOwnership(this IServiceCollection services)

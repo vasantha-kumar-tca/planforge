@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\ReqMapper.Application.Contracts\ReqMapper.Application.Contracts.csproj" />
     <ProjectReference Include="..\..\Agents\ReqMapper.Agents\ReqMapper.Agents.csproj" />
+    <ProjectReference Include="..\..\Agents\ReqMapper.Agents.Presentation\ReqMapper.Agents.Presentation.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ReqMapper.Infrastructure.Tests" />

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Net.Http.Headers;
 using ReqMapper.Api.Endpoints.Projects;
 using ReqMapper.Api.Http;
 using ReqMapper.Application.Contracts.Models.Planning;
@@ -12,7 +13,7 @@ namespace ReqMapper.Api.Endpoints.Plans;
 /// The plan routes of a project: list its versions, compare two, restore an earlier one as a new version, read its newest or a given plan version, change one task's estimate, pin or unpin a task, or
 /// apply a matcher suggestion (each makes a new version), ask for the matcher's commentary or the risk reviewer's review of a version, and watch the draft text it writes meanwhile. The two
 /// reads and the three edits take the optional filter query values
-/// (<c>q</c>, <c>assignee</c>, <c>layer</c>, <c>status</c>) and answer through it; the commentary is never filtered. No rules live here.
+/// (<c>q</c>, <c>assignee</c>, <c>layer</c>, <c>status</c>) and answer through it; the commentary is never filtered. A version can also be downloaded as a PowerPoint deck. No rules live here.
 /// </summary>
 internal static class PlanVersionEndpoints
 {
@@ -20,6 +21,11 @@ internal static class PlanVersionEndpoints
 
     /// <summary>The name of the event that carries a line of the matcher's draft text; the frontend listens for it.</summary>
     private const string AgentTextEventType = "agent-text";
+
+    private const string DeckContentType = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+
+    /// <summary>Tells the client whether an agent or the fixed wording wrote the deck: <c>Agent</c> or <c>Fallback</c>.</summary>
+    private const string DeckNarrativeHeader = "ReqMapper-Deck-Narrative";
 
     public static IEndpointRouteBuilder MapPlanVersionEndpoints(this IEndpointRouteBuilder app)
     {
@@ -36,6 +42,7 @@ internal static class PlanVersionEndpoints
         group.MapPost("/{versionId:guid}/restore", RestoreVersionAsync).WithName("RestorePlanVersion");
         group.MapPost("/{versionId:guid}/commentary", ReviewAsync).WithName("ReviewPlanVersion");
         group.MapPost("/{versionId:guid}/risk-review", ReviewRisksAsync).WithName("ReviewPlanRisks");
+        group.MapGet("/{versionId:guid}/deck", ExportDeckAsync).WithName("ExportPlanDeck");
         group.MapGet("/{versionId:guid}/commentary/events", WatchCommentaryTextAsync).WithName("WatchPlanCommentaryText");
 
         return app;
@@ -163,6 +170,37 @@ internal static class PlanVersionEndpoints
         Result<PlanRisksResponse> result = await handler.HandleAsync(new ReviewPlanRisksCommand(projectId, versionId), cancellationToken);
 
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Errors.ToProblem();
+    }
+
+    private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> ExportDeckAsync(
+        Guid projectId,
+        Guid versionId,
+        string? tone,
+        HttpContext context,
+        ExportPlanDeckHandler handler,
+        CancellationToken cancellationToken)
+    {
+        Result<PlanDeckFile> result = await handler.HandleAsync(new ExportPlanDeckRequest(projectId, versionId, tone), cancellationToken);
+        if (result.IsFailure)
+        {
+            return result.Errors.ToProblem();
+        }
+
+        PlanDeckFile deck = result.Value;
+        IHeaderDictionary headers = context.Response.Headers;
+        headers[HeaderNames.ContentDisposition] = DeckContentDisposition(deck.FileName);
+        headers[DeckNarrativeHeader] = deck.NarrativeSource;
+        headers.AccessControlExposeHeaders = $"{HeaderNames.ContentDisposition}, {DeckNarrativeHeader}";
+
+        return TypedResults.File(deck.Content, DeckContentType);
+    }
+
+    // Both forms, so every client finds the name: the plain one and the RFC 5987 one.
+    private static string DeckContentDisposition(string fileName)
+    {
+        var disposition = new ContentDispositionHeaderValue("attachment") { FileName = fileName, FileNameStar = fileName };
+
+        return disposition.ToString();
     }
 
     private static async Task<Results<ServerSentEventsResult<AgentTextResponse>, ProblemHttpResult>> WatchCommentaryTextAsync(

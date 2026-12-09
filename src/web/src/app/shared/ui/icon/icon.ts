@@ -18,6 +18,7 @@ export type IconName =
   | 'check'
   | 'chevron'
   | 'chevron-right'
+  | 'download'
   | 'nav-projects'
   | 'nav-pool'
   | 'nav-skills'

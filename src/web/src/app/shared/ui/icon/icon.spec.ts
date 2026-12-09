@@ -14,6 +14,7 @@ const NAMES: readonly IconName[] = [
   'done',
   'check',
   'chevron',
+  'download',
   'nav-projects',
   'nav-pool',
   'nav-skills',

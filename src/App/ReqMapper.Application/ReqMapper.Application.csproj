@@ -5,6 +5,9 @@
     <ProjectReference Include="..\..\Agents\ReqMapper.Agents.Abstractions\ReqMapper.Agents.Abstractions.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="ReqMapper.Application.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <!-- Source-generated log messages: the ingestion use cases log operator detail that users never see. -->
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />

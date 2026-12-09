@@ -1,20 +1,47 @@
-<button
-  #trigger
-  rmIconButton
-  tooltipAlign="end"
-  type="button"
-  aria-haspopup="menu"
-  [label]="label()"
-  [attr.tabindex]="tabbable() ? null : -1"
-  [disabled]="disabled()"
-  [attr.aria-disabled]="disabled() ? 'true' : null"
-  [attr.aria-expanded]="isOpen()"
-  [attr.aria-controls]="isOpen() ? menuId : null"
-  (click)="toggle()"
-  (keydown)="onTriggerKeydown($event)"
->
-  <rm-icon name="more" />
-</button>
+@if (labelled()) {
+  <button
+    #trigger
+    rmButton
+    variant="quiet"
+    size="compact"
+    type="button"
+    aria-haspopup="menu"
+    [busy]="busy()"
+    [busyLabel]="busyText()"
+    [unavailable]="disabled()"
+    [attr.tabindex]="tabbable() ? null : -1"
+    [attr.aria-label]="busy() ? null : label()"
+    [attr.aria-describedby]="describedBy()"
+    [attr.aria-expanded]="isOpen()"
+    [attr.aria-controls]="isOpen() ? menuId : null"
+    (click)="toggle()"
+    (keydown)="onTriggerKeydown($event)"
+  >
+    @if (triggerIcon(); as icon) {
+      <rm-icon [name]="icon" />
+    }
+    {{ triggerText() }}
+    <rm-icon name="chevron" />
+  </button>
+} @else {
+  <button
+    #trigger
+    rmIconButton
+    tooltipAlign="end"
+    type="button"
+    aria-haspopup="menu"
+    [label]="label()"
+    [attr.tabindex]="tabbable() ? null : -1"
+    [disabled]="disabled()"
+    [attr.aria-disabled]="disabled() ? 'true' : null"
+    [attr.aria-expanded]="isOpen()"
+    [attr.aria-controls]="isOpen() ? menuId : null"
+    (click)="toggle()"
+    (keydown)="onTriggerKeydown($event)"
+  >
+    <rm-icon name="more" />
+  </button>
+}
 @if (isOpen()) {
   <div
     class="menu"

@@ -55,3 +55,4 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0048 | [Traces export over OTLP to a standalone Aspire dashboard](0048-traces-export-over-otlp-to-a-standalone-aspire-dashboard.md) (extends 0003, 0010, 0015) | Accepted |
 | 0049 | [Sample PDFs are generated from checked-in sources](0049-sample-pdfs-are-generated-from-checked-in-sources.md) | Accepted |
 | 0050 | [The layout audit judges a multi-line row per line, and skips rows nobody can see](0050-layout-audit-judges-a-multi-line-row-per-line.md) (extends 0036) | Accepted |
+| 0051 | [Deck rendering with Open XML in the Presentation add-on](0051-deck-rendering-with-openxml-in-the-presentation-add-on.md) (extends 0002, 0011, 0014) | Accepted |
