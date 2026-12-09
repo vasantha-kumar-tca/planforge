@@ -18,6 +18,7 @@ import {
   planningWarning,
   techChoice,
 } from '../../testing/planning.testing';
+import { proposedChange } from '../../testing/blueprint-chat.testing';
 import { PROJECT_ID } from '../../testing/projects.testing';
 import { BlueprintTabPageComponent } from './blueprint-tab-page.component';
 
@@ -401,7 +402,11 @@ describe('BlueprintTabPageComponent', () => {
       expect(root(fixture).querySelector('rm-overflow-menu button:not(:disabled)')).toBeNull();
       expect(technology(fixture, 'Database').disabled).toBe(false);
       expect(
-        requireElement(root(fixture), 'rm-review-action-bar button', HTMLButtonElement).textContent,
+        requireElement(
+          root(fixture),
+          'rm-review-action-bar button[aria-busy="true"]',
+          HTMLButtonElement,
+        ).textContent,
       ).toContain('Applying…');
       expect(
         root(fixture).querySelector('rm-review-action-bar button[aria-busy="true"]'),
@@ -433,6 +438,161 @@ describe('BlueprintTabPageComponent', () => {
 
       expect(root(fixture).textContent).toContain('approved before task planning was available');
       expect(root(fixture).querySelector('rm-action-bar a')).toBeNull();
+    });
+  });
+
+  describe('giving feedback', () => {
+    const DISCUSSION_URL = `${BLUEPRINT_URL}/discussion`;
+
+    function reply(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+      return {
+        answer: 'PostgreSQL fits your pool.',
+        proposedChanges: [
+          proposedChange({
+            layer: 'Database',
+            currentTechnology: 'PostgreSQL',
+            technology: 'MongoDB',
+            skillName: 'MongoDB',
+            poolHolderCount: 0,
+            originIfAccepted: 'Recommended',
+            potentialGap: true,
+          }),
+        ],
+        mandatedLayersLeftOut: ['Hosting'],
+        remainingTurns: 7,
+        maxMessageCharacters: 500,
+        ...overrides,
+      };
+    }
+
+    function dialog(fixture: ComponentFixture<unknown>): HTMLElement {
+      return requireElement(root(fixture), 'rm-blueprint-discussion-dialog', HTMLElement);
+    }
+
+    function inDialog(fixture: ComponentFixture<unknown>, name: string): HTMLButtonElement {
+      const found = Array.from(dialog(fixture).querySelectorAll('button')).find(
+        (candidate) => candidate.getAttribute('aria-label') === name,
+      );
+      if (found === undefined) {
+        throw new Error(`No button named ${name} in the dialog.`);
+      }
+      return found;
+    }
+
+    async function ask(fixture: ComponentFixture<unknown>, message: string): Promise<void> {
+      await press(fixture, 'Give feedback');
+      const box = requireElement(dialog(fixture), 'textarea', HTMLTextAreaElement);
+      box.value = message;
+      box.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    }
+
+    async function send(
+      fixture: ComponentFixture<unknown>,
+      answer: Record<string, unknown>,
+    ): Promise<void> {
+      const form = requireElement(dialog(fixture), 'form', HTMLFormElement);
+      form.dispatchEvent(new Event('submit', { cancelable: true }));
+      const request = await vi.waitFor(() => http.expectOne(DISCUSSION_URL));
+      request.flush(answer);
+      await fixture.whenStable();
+    }
+
+    it('opens the discussion on Give feedback, and shows the answer and the change', async () => {
+      const fixture = await openReview();
+
+      await ask(fixture, 'Why PostgreSQL?');
+      await send(fixture, reply());
+
+      const text = dialog(fixture).textContent;
+      expect(text).toContain('PostgreSQL fits your pool.');
+      expect(text).toContain('0 people in the pool hold this skill');
+      expect(text).toContain('Potential skill gap');
+      expect(text).toContain('A change to Hosting was left out');
+      expect(dialog(fixture).querySelectorAll('rm-blueprint-change-card')).toHaveLength(1);
+    });
+
+    it('adds an ordinary pending swap on Accept and removes it on Undo', async () => {
+      const fixture = await openReview();
+      await ask(fixture, 'Why PostgreSQL?');
+      await send(fixture, reply());
+
+      inDialog(fixture, 'Accept MongoDB for Database').click();
+      await fixture.whenStable();
+
+      expect(store.swaps()).toHaveLength(1);
+      expect(technology(fixture, 'Database').textContent.trim()).toBe('MongoDB');
+      expect(root(fixture).querySelector('rm-blueprint-summary')?.textContent).toContain(
+        '1 swap pending',
+      );
+
+      inDialog(fixture, 'Undo MongoDB for Database').click();
+      await fixture.whenStable();
+
+      expect(store.swaps()).toHaveLength(0);
+      expect(technology(fixture, 'Database').textContent.trim()).toBe('PostgreSQL');
+    });
+
+    it('keeps the conversation when the dialog is closed and opened again', async () => {
+      const fixture = await openReview();
+      await ask(fixture, 'Why PostgreSQL?');
+      await send(fixture, reply());
+
+      await press(fixture, 'Close discussion');
+      await press(fixture, 'Give feedback');
+
+      expect(dialog(fixture).textContent).toContain('PostgreSQL fits your pool.');
+      expect(dialog(fixture).textContent).toContain('You: Why PostgreSQL?');
+    });
+
+    it('says the model is not set up when the API has no LLM', async () => {
+      const fixture = await openReview();
+      await ask(fixture, 'Why PostgreSQL?');
+
+      const form = requireElement(dialog(fixture), 'form', HTMLFormElement);
+      form.dispatchEvent(new Event('submit', { cancelable: true }));
+      const request = await vi.waitFor(() => http.expectOne(DISCUSSION_URL));
+      request.flush(
+        { code: 'BlueprintDiscussion.LlmNotConfigured' },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+      await fixture.whenStable();
+
+      expect(dialog(fixture).textContent).toContain('The AI model is not set up');
+    });
+
+    it('clears the conversation on Approve and uses the existing decision path', async () => {
+      const fixture = await openReview();
+      await ask(fixture, 'Why PostgreSQL?');
+      await send(fixture, reply());
+      await press(fixture, 'Close discussion');
+      await markAllReviewed(fixture);
+
+      await press(fixture, 'Approve blueprint');
+
+      const request = http.expectOne(DECISION_URL);
+      expect(request.request.body).toEqual({ swaps: [] });
+      request.flush({ runId: RUN_ID }, { status: 202, statusText: 'Accepted' });
+      const run = await vi.waitFor(() => http.expectOne(`${RUNS_URL}/${RUN_ID}`));
+      run.flush(planningRun({ status: 'Running', stage: 'ApplyingDecision' }));
+    });
+
+    it('keeps the conversation when Approve fails', async () => {
+      const fixture = await openReview();
+      await ask(fixture, 'Why PostgreSQL?');
+      await send(fixture, reply());
+      await press(fixture, 'Close discussion');
+      await markAllReviewed(fixture);
+
+      await press(fixture, 'Approve blueprint');
+      http.expectOne(DECISION_URL).flush(null, { status: 500, statusText: 'Server Error' });
+      await vi.waitFor(() => {
+        expect(root(fixture).querySelector('[role="alert"]')).not.toBeNull();
+      });
+      await press(fixture, 'Give feedback');
+
+      expect(dialog(fixture).textContent).toContain('You: Why PostgreSQL?');
+      expect(dialog(fixture).textContent).toContain('PostgreSQL fits your pool.');
     });
   });
 

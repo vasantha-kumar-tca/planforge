@@ -1,0 +1,115 @@
+@use 'breakpoints' as bp;
+
+.intro {
+  margin: 0 0 var(--space-3);
+}
+
+.note {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.log,
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+// The answer is the model's plain text: line breaks show, nothing is read as markup.
+.answer {
+  white-space: pre-line;
+}
+
+.who {
+  margin-right: var(--space-1);
+  font-weight: var(--font-weight-semibold);
+}
+
+.changes-heading {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.left-out {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--size-border) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  overflow-wrap: anywhere;
+}
+
+.asking {
+  color: var(--color-text-muted);
+}
+
+.failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--size-border) solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-surface);
+}
+
+.failed-text {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.limit:focus-visible {
+  outline: var(--size-focus-ring) solid var(--color-focus-ring);
+  outline-offset: var(--size-focus-offset);
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: bp.$breakpoint-medium - 1px) {
+  .composer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .send {
+    min-height: 2.75rem;
+  }
+}

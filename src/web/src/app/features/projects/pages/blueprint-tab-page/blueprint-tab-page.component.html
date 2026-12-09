@@ -19,7 +19,7 @@
     <div rmViewError class="error" role="alert">
       <p class="error-text"><span class="visually-hidden">Error: </span>{{ errorText }}</p>
       @if (blueprint.needsRefresh()) {
-        <button rmButton type="button" variant="secondary" (click)="refreshBlueprint()">
+        <button rmButton type="button" variant="secondary" (click)="blueprint.refresh()">
           Refresh blueprint
         </button>
       }
@@ -74,7 +74,7 @@
             [notResumable]="planning.notResumable()"
             (retryRequested)="retryRun()"
             (startNewRequested)="startNew()"
-            (refreshRequested)="refreshStatus()"
+            (refreshRequested)="planning.refreshStatus()"
           />
         }
       }
@@ -128,6 +128,20 @@
     />
   }
 
+  @if (view() === 'blueprint' && !isApproved()) {
+    <rm-blueprint-discussion-dialog
+      [open]="discussion.isOpen()"
+      [chat]="discussion.chat()"
+      [swapCount]="blueprint.swapCount()"
+      (sent)="discussion.ask($event)"
+      (retried)="discussion.retry()"
+      (startedOver)="discussion.reset()"
+      (accepted)="discussion.accept($event)"
+      (undone)="discussion.undo($event)"
+      (closed)="discussion.close()"
+    />
+  }
+
   @if (view() === 'blueprint' && blueprint.blueprint(); as loaded) {
     <rm-action-bar rmViewActions label="Blueprint actions">
       @if (isApproved()) {
@@ -154,6 +168,7 @@
           [busy]="applying()"
           [busyLabel]="busyLabel()"
           (approve)="approve()"
+          (discuss)="discussion.open(projectId())"
         />
       }
     </rm-action-bar>

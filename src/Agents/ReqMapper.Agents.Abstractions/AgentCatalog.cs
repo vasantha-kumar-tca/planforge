@@ -24,6 +24,7 @@ public static class AgentCatalog
         new(AgentNames.SkillAliasSuggester, RequiresToolCalling: false, AcceptsExternalTools: false),
         new(AgentNames.WhatIfParser, RequiresToolCalling: false, AcceptsExternalTools: false),
         new(AgentNames.SwapSuggester, RequiresToolCalling: false, AcceptsExternalTools: false),
+        new(AgentNames.BlueprintAdvisor, RequiresToolCalling: false, AcceptsExternalTools: false),
         new(AgentNames.Presentation, RequiresToolCalling: false, AcceptsExternalTools: false),
     ];
 }

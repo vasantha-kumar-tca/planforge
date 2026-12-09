@@ -18,6 +18,13 @@
   font-size: var(--font-size-sm);
 }
 
+.actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .meter {
   display: none;
   flex: none;
@@ -37,5 +44,26 @@
 @media (min-width: bp.$breakpoint-medium) {
   .meter {
     display: block;
+  }
+}
+
+@media (max-width: bp.$breakpoint-medium - 1px) {
+  :host {
+    flex-wrap: wrap;
+  }
+
+  // The progress text takes the first line; the two buttons share the second.
+  .progress {
+    flex: 1 0 100%;
+  }
+
+  .actions {
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    --size-control-height: var(--size-control-height-touch);
+
+    > button {
+      flex: 1;
+    }
   }
 }

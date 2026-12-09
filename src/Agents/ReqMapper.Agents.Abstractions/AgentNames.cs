@@ -40,6 +40,9 @@ public static class AgentNames
     /// <summary>Proposes alternative technologies for one blueprint layer in a short chat while the user swaps a choice.</summary>
     public const string SwapSuggester = "SwapSuggester";
 
+    /// <summary>Discusses a proposed blueprint with the reviewer: answers why a choice was made and proposes changes.</summary>
+    public const string BlueprintAdvisor = "BlueprintAdvisor";
+
     /// <summary>Writes the text of the optional presentation deck from an approved plan.</summary>
     public const string Presentation = "Presentation";
 }

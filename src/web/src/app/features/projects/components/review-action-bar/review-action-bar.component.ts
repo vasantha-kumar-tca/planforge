@@ -11,9 +11,9 @@ import { Button } from '../../../../shared/ui/button/button';
 import { reviewProgressText } from '../../data-access/planning-messages';
 
 /**
- * The bottom bar of the blueprint review: how far the review is and the Approve button. The
- * meter is decoration; the text carries the numbers. Whether open items need a confirmation is
- * the page's decision, so the button only asks.
+ * The bottom bar of the blueprint review: how far the review is, Give feedback and Approve. The meter
+ * is decoration; the text carries the numbers. What the buttons do is the page's decision (open
+ * items may need a confirmation), so they only ask.
  */
 @Component({
   selector: 'rm-review-action-bar',
@@ -29,6 +29,7 @@ export class ReviewActionBarComponent {
   readonly busy = input(false);
   readonly busyLabel = input('Approving…');
   readonly approve = output();
+  readonly discuss = output();
 
   protected readonly progressText = computed(() =>
     reviewProgressText(this.reviewedCount(), this.total(), this.swapCount()),

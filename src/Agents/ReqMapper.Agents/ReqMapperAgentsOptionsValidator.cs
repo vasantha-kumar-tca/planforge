@@ -75,6 +75,16 @@ internal sealed class ReqMapperAgentsOptionsValidator(IServiceProviderIsService 
             failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.SwapSuggester)}:{nameof(options.SwapSuggester.MaxPoolSkillNames)} must be between {SwapSuggesterOptions.MinPoolSkillNames} and {SwapSuggesterOptions.MaxAllowedPoolSkillNames}.");
         }
 
+        if (options.BlueprintAdvisor.MaxPoolSkillNames is < BlueprintAdvisorOptions.MinPoolSkillNames or > BlueprintAdvisorOptions.MaxAllowedPoolSkillNames)
+        {
+            failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.BlueprintAdvisor)}:{nameof(options.BlueprintAdvisor.MaxPoolSkillNames)} must be between {BlueprintAdvisorOptions.MinPoolSkillNames} and {BlueprintAdvisorOptions.MaxAllowedPoolSkillNames}.");
+        }
+
+        if (options.BlueprintAdvisor.MaxEvidenceQuotesPerChoice is < 0 or > BlueprintAdvisorOptions.MaxAllowedEvidenceQuotesPerChoice)
+        {
+            failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.BlueprintAdvisor)}:{nameof(options.BlueprintAdvisor.MaxEvidenceQuotesPerChoice)} must be between 0 and {BlueprintAdvisorOptions.MaxAllowedEvidenceQuotesPerChoice}.");
+        }
+
         ValidateExternalTools(options.ExternalTools, failures);
 
         foreach (string agentName in options.PromptOverrides.Keys.Where(key => AgentCatalog.All.All(agent => agent.Name != key)))

@@ -216,3 +216,49 @@ export interface SwapSuggestionsResponse {
   readonly remainingTurns: number;
   readonly maxMessageCharacters: number;
 }
+
+/** `PendingSwapRequest`: a swap the user has made and not yet approved, sent so the advisor sees the draft. */
+export interface PendingSwapInput {
+  readonly layer: string;
+  readonly technology: string;
+  readonly skillName: string;
+}
+
+/** `BlueprintChangeRequest`: a change the assistant proposed, sent back with the earlier turns. */
+export interface BlueprintChangeIdea {
+  readonly layer: string;
+  readonly technology: string;
+  readonly skillName: string;
+  readonly reason: string;
+}
+
+/** `ProposedBlueprintChangeResponse`: a checked change; the holder count, tag and gap are the API's. */
+export interface ProposedBlueprintChange extends BlueprintChangeIdea {
+  readonly currentTechnology: string;
+  readonly poolHolderCount: number;
+  readonly originIfAccepted: OriginTag;
+  readonly potentialGap: boolean;
+}
+
+/** `BlueprintTurnRequest`: a question that was answered, the answer and the changes proposed with it. */
+export interface BlueprintDiscussionTurn {
+  readonly message: string;
+  readonly answer: string;
+  readonly proposedChanges: readonly BlueprintChangeIdea[];
+}
+
+/** `BlueprintDiscussionRequest`: the new message, the draft swaps and the earlier turns. */
+export interface BlueprintDiscussionRequest {
+  readonly message: string;
+  readonly pendingSwaps: readonly PendingSwapInput[];
+  readonly earlierTurns: readonly BlueprintDiscussionTurn[];
+}
+
+/** `BlueprintDiscussionResponse`: the answer, 0 to 3 changes, the Mandated layers left out and the limits. */
+export interface BlueprintDiscussionResponse {
+  readonly answer: string;
+  readonly proposedChanges: readonly ProposedBlueprintChange[];
+  readonly mandatedLayersLeftOut: readonly string[];
+  readonly remainingTurns: number;
+  readonly maxMessageCharacters: number;
+}

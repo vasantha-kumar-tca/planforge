@@ -3,6 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import {
   type BlueprintDecisionRequest,
+  type BlueprintDiscussionRequest,
+  type BlueprintDiscussionResponse,
   type PlanningRun,
   type SwapSuggestionsRequest,
   type SwapSuggestionsResponse,
@@ -89,6 +91,30 @@ describe('PlanningApiService', () => {
     const response: SwapSuggestionsResponse = {
       suggestions: [],
       remainingTurns: 5,
+      maxMessageCharacters: 500,
+    };
+    request.flush(response);
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(body);
+    expect(received).toEqual([response]);
+  });
+
+  it('posts the discussion to the blueprint discussion route', () => {
+    const body: BlueprintDiscussionRequest = {
+      message: 'Why?',
+      pendingSwaps: [],
+      earlierTurns: [],
+    };
+    const received: BlueprintDiscussionResponse[] = [];
+    api.discussBlueprint('p1', 'r1', body).subscribe((response) => received.push(response));
+
+    const request = http.expectOne(`${BASE}/r1/blueprint/discussion`);
+    const response: BlueprintDiscussionResponse = {
+      answer: 'Because.',
+      proposedChanges: [],
+      mandatedLayersLeftOut: [],
+      remainingTurns: 7,
       maxMessageCharacters: 500,
     };
     request.flush(response);

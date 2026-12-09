@@ -10,6 +10,7 @@ using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.Presentation;
 using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Agents.Presentation;
+using ReqMapper.Application.Contracts.Models.BlueprintDiscussion;
 using ReqMapper.Application.Contracts.Models.Documents;
 using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Models.SwapSuggestions;
@@ -29,6 +30,7 @@ using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Infrastructure.Agents;
 using ReqMapper.Infrastructure.Agents.ExternalTools;
 using ReqMapper.Infrastructure.Agents.Presentation;
+using ReqMapper.Infrastructure.BlueprintChat;
 using ReqMapper.Infrastructure.Documents;
 using ReqMapper.Infrastructure.Ownership;
 using ReqMapper.Infrastructure.Persistence;
@@ -57,6 +59,7 @@ public static class DependencyInjection
             .AddOwnership()
             .AddPlanningPolicy()
             .AddSwapChat()
+            .AddBlueprintChat()
             .AddPersistence()
             .AddIngestion()
             .AddPlanningRuns()
@@ -163,6 +166,22 @@ public static class DependencyInjection
         {
             SwapChatOptions chat = provider.GetRequiredService<IOptions<SwapChatOptions>>().Value;
             return new SwapChatLimits(chat.MaxTurns, chat.MaxMessageCharacters);
+        });
+
+        return services;
+    }
+
+    private static IServiceCollection AddBlueprintChat(this IServiceCollection services)
+    {
+        services.AddOptions<BlueprintChatOptions>()
+            .BindConfiguration(BlueprintChatOptions.SectionName)
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<BlueprintChatOptions>, BlueprintChatOptionsValidator>();
+
+        services.AddSingleton(provider =>
+        {
+            BlueprintChatOptions chat = provider.GetRequiredService<IOptions<BlueprintChatOptions>>().Value;
+            return new BlueprintChatLimits(chat.MaxTurns, chat.MaxMessageCharacters);
         });
 
         return services;

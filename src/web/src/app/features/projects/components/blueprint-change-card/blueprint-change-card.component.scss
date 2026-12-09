@@ -1,0 +1,57 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: var(--size-border) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.layer {
+  margin: 0;
+  font-size: var(--font-size-md);
+  overflow-wrap: anywhere;
+}
+
+.line {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.skill {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: var(--size-border) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  font-size: var(--font-size-xs);
+}
+
+.holders,
+.gap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.holders.none,
+.gap {
+  color: var(--color-status-gap);
+}
+
+.accepted {
+  color: var(--color-text-muted);
+}
+
+@media (max-width: bp.$breakpoint-medium - 1px) {
+  .action {
+    align-self: stretch;
+    min-height: 2.75rem;
+  }
+}

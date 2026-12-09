@@ -4,15 +4,26 @@
   </span>
   <span class="text">{{ progressText() }}</span>
 </div>
-<button
-  #approveButton
-  rmButton
-  type="button"
-  variant="primary"
-  [busy]="busy()"
-  [busyLabel]="busyLabel()"
-  [attr.aria-busy]="busy() ? 'true' : null"
-  (click)="approve.emit()"
->
-  Approve blueprint
-</button>
+<div class="actions">
+  <button
+    rmButton
+    type="button"
+    variant="secondary"
+    [unavailable]="busy()"
+    (click)="discuss.emit()"
+  >
+    Give feedback
+  </button>
+  <button
+    #approveButton
+    rmButton
+    type="button"
+    variant="primary"
+    [busy]="busy()"
+    [busyLabel]="busyLabel()"
+    [attr.aria-busy]="busy() ? 'true' : null"
+    (click)="approve.emit()"
+  >
+    Approve blueprint
+  </button>
+</div>

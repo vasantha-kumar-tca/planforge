@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents.Abstractions.Allocation;
+using ReqMapper.Agents.Abstractions.BlueprintDiscussion;
 using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
@@ -11,6 +12,7 @@ using ReqMapper.Agents.Abstractions.SkillAliases;
 using ReqMapper.Agents.Abstractions.SwapSuggestions;
 using ReqMapper.Agents.Abstractions.WhatIf;
 using ReqMapper.Agents.Agents;
+using ReqMapper.Agents.Agents.BlueprintAdvisor;
 using ReqMapper.Agents.Agents.GapRiskReviewer;
 using ReqMapper.Agents.Agents.IntakeChecker;
 using ReqMapper.Agents.Agents.RequirementsAnalyst;
@@ -97,6 +99,14 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<PoolSkillIndexFactory>(),
             provider.GetRequiredService<IOptions<ReqMapperAgentsOptions>>(),
             provider.GetRequiredService<ILogger<SwapSuggester>>()));
+
+        services.TryAddScoped<IBlueprintAdvisor>(provider => new BlueprintAdvisor(
+            provider.GetRequiredService<AgentChatClientResolver>(),
+            provider.GetRequiredService<AgentStepRunner>(),
+            provider.GetRequiredService<PromptLibrary>(),
+            provider.GetRequiredService<PoolSkillIndexFactory>(),
+            provider.GetRequiredService<IOptions<ReqMapperAgentsOptions>>(),
+            provider.GetRequiredService<ILogger<BlueprintAdvisor>>()));
 
         services.TryAddScoped<IAllocationReviewer>(provider => new AllocationReviewer(
             provider.GetRequiredService<AgentChatClientResolver>(),

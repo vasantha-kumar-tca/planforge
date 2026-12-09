@@ -12,6 +12,7 @@ using ReqMapper.Agents.Abstractions.SkillAliases;
 using ReqMapper.Application;
 using ReqMapper.Application.Contracts.Handlers.Documents;
 using ReqMapper.Application.Contracts.Handlers.Planning;
+using ReqMapper.Application.Contracts.Models.BlueprintDiscussion;
 using ReqMapper.Application.Contracts.Models.Documents;
 using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Models.SwapSuggestions;
@@ -32,6 +33,7 @@ using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Infrastructure.Agents;
 using ReqMapper.Infrastructure.Agents.Presentation;
+using ReqMapper.Infrastructure.BlueprintChat;
 using ReqMapper.Infrastructure.Documents;
 using ReqMapper.Infrastructure.Ownership;
 using ReqMapper.Infrastructure.Persistence;
@@ -169,6 +171,46 @@ public sealed class InfrastructureRegistrationTests
         OptionsValidationException error = Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<SwapChatOptions>>().Value);
 
         error.Message.ShouldContain("SwapChat:MaxTurns (0)");
+    }
+
+    [Fact]
+    public void The_blueprint_chat_limits_are_a_singleton_built_from_configuration()
+    {
+        using ServiceProvider provider = BuildProvider(Settings(("BlueprintChat:MaxTurns", "4"), ("BlueprintChat:MaxMessageCharacters", "300")));
+
+        var limits = provider.GetRequiredService<BlueprintChatLimits>();
+
+        limits.ShouldBe(new BlueprintChatLimits(4, 300));
+        provider.GetRequiredService<BlueprintChatLimits>().ShouldBeSameAs(limits);
+    }
+
+    [Fact]
+    public void The_blueprint_chat_limits_come_from_the_checked_in_settings()
+    {
+        using ServiceProvider provider = BuildProvider();
+
+        provider.GetRequiredService<BlueprintChatLimits>().ShouldBe(new BlueprintChatLimits(8, 500));
+    }
+
+    [Fact]
+    public void Invalid_blueprint_chat_limits_fail_with_a_message_naming_the_setting()
+    {
+        using ServiceProvider provider = BuildProvider(Settings(("BlueprintChat:MaxTurns", "0")));
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<BlueprintChatOptions>>().Value);
+
+        error.Message.ShouldContain("BlueprintChat:MaxTurns (0)");
+    }
+
+    [Fact]
+    public void The_blueprint_advisor_limits_are_bound_from_the_checked_in_settings()
+    {
+        using ServiceProvider provider = BuildProvider();
+
+        BlueprintAdvisorOptions options = provider.GetRequiredService<IOptions<ReqMapperAgentsOptions>>().Value.BlueprintAdvisor;
+
+        options.MaxPoolSkillNames.ShouldBe(200);
+        options.MaxEvidenceQuotesPerChoice.ShouldBe(3);
     }
 
     [Fact]

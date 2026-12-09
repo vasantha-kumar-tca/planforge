@@ -166,6 +166,49 @@ public sealed class RegistrationTests
         OptionsOf(services).SwapSuggester.MaxPoolSkillNames.ShouldBe(maxPoolSkillNames);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1_001)]
+    public void Startup_fails_when_the_blueprint_advisor_pool_skill_limit_is_out_of_range(int maxPoolSkillNames)
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.Configure<ReqMapperAgentsOptions>(options => options.BlueprintAdvisor.MaxPoolSkillNames = maxPoolSkillNames);
+        services.AddReqMapperAgents();
+
+        Should.Throw<OptionsValidationException>(() => OptionsOf(services));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(11)]
+    public void Startup_fails_when_the_blueprint_advisor_quote_limit_is_out_of_range(int maxQuotes)
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.Configure<ReqMapperAgentsOptions>(options => options.BlueprintAdvisor.MaxEvidenceQuotesPerChoice = maxQuotes);
+        services.AddReqMapperAgents();
+
+        Should.Throw<OptionsValidationException>(() => OptionsOf(services));
+    }
+
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(200, 3)]
+    [InlineData(1_000, 10)]
+    public void Startup_accepts_the_blueprint_advisor_limits_on_their_boundaries(int maxPoolSkillNames, int maxQuotes)
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.Configure<ReqMapperAgentsOptions>(options =>
+        {
+            options.BlueprintAdvisor.MaxPoolSkillNames = maxPoolSkillNames;
+            options.BlueprintAdvisor.MaxEvidenceQuotesPerChoice = maxQuotes;
+        });
+        services.AddReqMapperAgents();
+
+        ReqMapperAgentsOptions options = OptionsOf(services);
+        options.BlueprintAdvisor.MaxPoolSkillNames.ShouldBe(maxPoolSkillNames);
+        options.BlueprintAdvisor.MaxEvidenceQuotesPerChoice.ShouldBe(maxQuotes);
+    }
+
     [Fact]
     public void Startup_fails_when_a_prompt_override_names_an_unknown_agent()
     {
@@ -310,6 +353,15 @@ public sealed class RegistrationTests
     public void The_swap_suggester_is_a_known_agent_without_tool_calling_or_external_tools()
     {
         AgentDescriptor descriptor = AgentCatalog.All.Single(agent => agent.Name == AgentNames.SwapSuggester);
+
+        descriptor.RequiresToolCalling.ShouldBeFalse();
+        descriptor.AcceptsExternalTools.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void The_blueprint_advisor_is_a_known_agent_without_tool_calling_or_external_tools()
+    {
+        AgentDescriptor descriptor = AgentCatalog.All.Single(agent => agent.Name == AgentNames.BlueprintAdvisor);
 
         descriptor.RequiresToolCalling.ShouldBeFalse();
         descriptor.AcceptsExternalTools.ShouldBeFalse();

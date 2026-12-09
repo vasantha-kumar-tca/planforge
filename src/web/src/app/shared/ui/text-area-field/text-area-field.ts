@@ -23,6 +23,12 @@ export class TextAreaField {
   readonly hint = input<string | null>(null);
   readonly errors = input<readonly string[]>([]);
   readonly rows = input(8);
+  /** The text can be selected and read but not changed; the field stays focusable. */
+  readonly readOnly = input(false);
+  /** The field is unavailable and leaves the tab order. */
+  readonly disabled = input(false);
+  /** The most characters the field takes; null means no limit. */
+  readonly maxLength = input<number | null>(null);
   readonly value = model('');
 
   private readonly control = viewChild.required<ElementRef<HTMLTextAreaElement>>('control');

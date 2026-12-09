@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ReqMapper.Api.Endpoints.Projects;
 using ReqMapper.Api.Http;
 using ReqMapper.Application.Contracts.Models.Planning;
+using ReqMapper.Application.Models.BlueprintDiscussion;
 using ReqMapper.Application.Models.Planning;
 using ReqMapper.Application.Models.SwapSuggestions;
+using ReqMapper.Application.Services.BlueprintDiscussion;
 using ReqMapper.Application.Services.Planning;
 using ReqMapper.Application.Services.SwapSuggestions;
 using ReqMapper.Domain.Results;
@@ -13,7 +15,7 @@ namespace ReqMapper.Api.Endpoints.Planning;
 
 /// <summary>
 /// The planning routes of a project: start a run, read its status (once or as a stream), read the evidence and the
-/// blueprint it found, suggest swaps for a layer, approve the blueprint, retry a failed run. No rules live here.
+/// blueprint it found, suggest swaps for a layer, discuss the blueprint, approve the blueprint, retry a failed run. No rules live here.
 /// </summary>
 internal static class PlanningRunEndpoints
 {
@@ -40,6 +42,7 @@ internal static class PlanningRunEndpoints
         group.MapGet("/{runId:guid}/evidence", GetEvidenceAsync).WithName("GetPlanningRunEvidence");
         group.MapGet("/{runId:guid}/blueprint", GetBlueprintAsync).WithName("GetPlanningRunBlueprint");
         group.MapPost("/{runId:guid}/blueprint/swap-suggestions", SuggestSwapsAsync).WithName("SuggestBlueprintSwaps");
+        group.MapPost("/{runId:guid}/blueprint/discussion", DiscussBlueprintAsync).WithName("DiscussBlueprint");
         group.MapPost("/{runId:guid}/blueprint-decision", DecideBlueprintAsync).WithName("DecidePlanningRunBlueprint");
         group.MapPost("/{runId:guid}/retry", RetryRunAsync).WithName("RetryPlanningRun");
 
@@ -135,6 +138,35 @@ internal static class PlanningRunEndpoints
                 turn?.Message ?? string.Empty,
                 [.. (turn?.Suggestions ?? []).Select(alternative => new SwapAlternativeInput(
                     alternative?.Technology ?? string.Empty, alternative?.SkillName ?? string.Empty, alternative?.Reason ?? string.Empty))]))]);
+
+    private static async Task<Results<Ok<BlueprintDiscussionResponse>, ProblemHttpResult>> DiscussBlueprintAsync(
+        Guid projectId,
+        Guid runId,
+        BlueprintDiscussionRequest request,
+        DiscussBlueprintHandler handler,
+        CancellationToken cancellationToken)
+    {
+        Result<BlueprintDiscussionResponse> result = await handler.HandleAsync(ToCommand(projectId, runId, request), cancellationToken);
+
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Errors.ToProblem();
+    }
+
+    // A missing field becomes empty, so the use case answers with its own validation code instead of a binding error.
+    private static DiscussBlueprintCommand ToCommand(Guid projectId, Guid runId, BlueprintDiscussionRequest request) =>
+        new(
+            projectId,
+            runId,
+            request.Message ?? string.Empty,
+            [.. (request.PendingSwaps ?? []).Select(swap => new PendingSwapInput(
+                swap?.Layer ?? string.Empty, swap?.Technology ?? string.Empty, swap?.SkillName ?? string.Empty))],
+            [.. (request.EarlierTurns ?? []).Select(turn => new BlueprintTurnInput(
+                turn?.Message ?? string.Empty,
+                turn?.Answer ?? string.Empty,
+                [.. (turn?.ProposedChanges ?? []).Select(change => new BlueprintChangeInput(
+                    change?.Layer ?? string.Empty,
+                    change?.Technology ?? string.Empty,
+                    change?.SkillName ?? string.Empty,
+                    change?.Reason ?? string.Empty))]))]);
 
     private static async Task<Results<AcceptedAtRoute<PlanningRunAccepted>, ProblemHttpResult>> DecideBlueprintAsync(
         Guid projectId,

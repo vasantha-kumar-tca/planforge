@@ -146,7 +146,7 @@ Requirements are numbered so plans, tests and reviews can refer to them.
   document leaves open gets a *Pool-Aligned* choice when a pool skill fits it, otherwise the best
   technical fit, tagged *Recommended*. C# sets Pool-Aligned or Recommended from the pool count
   and adds the *Potential Gap* badge to any choice no pool member holds.
-- **FR-10 Blueprint review.** At checkpoint 1 the user can swap any choice and approve.
+- **FR-10 Blueprint review.** At checkpoint 1 the user can swap any choice, discuss the blueprint with the system in a feedback chat whose proposed changes become swaps (ADR 0055), and approve.
   Swapping a *Mandated* choice requires an explicit confirmation that is stored with the plan.
 - **FR-11 Tasks.** Each task has a title, layer, required skill, minimum proficiency (1–5),
   estimated hours and dependencies on other tasks. The LLM proposes estimates; the user can edit

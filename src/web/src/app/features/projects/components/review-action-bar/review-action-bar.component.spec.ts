@@ -21,6 +21,16 @@ describe('ReviewActionBarComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  function buttonNamed(fixture: ComponentFixture<unknown>, name: string): HTMLButtonElement {
+    const found = Array.from(root(fixture).querySelectorAll('button')).find((candidate) =>
+      candidate.textContent.trim().startsWith(name),
+    );
+    if (found === undefined) {
+      throw new Error(`No button named ${name}.`);
+    }
+    return found;
+  }
+
   afterEach(() => {
     document.body.replaceChildren();
   });
@@ -47,7 +57,7 @@ describe('ReviewActionBarComponent', () => {
     const approved = vi.fn();
     fixture.componentInstance.approve.subscribe(approved);
 
-    requireElement(root(fixture), 'button', HTMLButtonElement).click();
+    buttonNamed(fixture, 'Approve blueprint').click();
 
     expect(approved).toHaveBeenCalledOnce();
   });
@@ -55,7 +65,7 @@ describe('ReviewActionBarComponent', () => {
   it('shows the busy label and says it is busy while approving', async () => {
     const fixture = await render({ busy: true });
 
-    const button = requireElement(root(fixture), 'button', HTMLButtonElement);
+    const button = buttonNamed(fixture, 'Approving');
     expect(button.textContent).toContain('Approving…');
     expect(button.getAttribute('aria-busy')).toBe('true');
   });
@@ -66,6 +76,32 @@ describe('ReviewActionBarComponent', () => {
 
     fixture.componentInstance.focusApprove();
 
-    expect(document.activeElement).toBe(requireElement(root(fixture), 'button', HTMLButtonElement));
+    expect(document.activeElement).toBe(buttonNamed(fixture, 'Approve blueprint'));
+  });
+
+  it('offers "Give feedback" before Approve and reports it', async () => {
+    const fixture = await render();
+    const discussed = vi.fn();
+    fixture.componentInstance.discuss.subscribe(discussed);
+
+    const names = Array.from(root(fixture).querySelectorAll('button')).map((button) =>
+      button.textContent.trim(),
+    );
+    buttonNamed(fixture, 'Give feedback').click();
+
+    expect(names).toEqual(['Give feedback', 'Approve blueprint']);
+    expect(discussed).toHaveBeenCalledOnce();
+  });
+
+  it('keeps "Give feedback" from firing while the decision is applied', async () => {
+    const fixture = await render({ busy: true });
+    const discussed = vi.fn();
+    fixture.componentInstance.discuss.subscribe(discussed);
+
+    const button = buttonNamed(fixture, 'Give feedback');
+    button.click();
+
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(discussed).not.toHaveBeenCalled();
   });
 });

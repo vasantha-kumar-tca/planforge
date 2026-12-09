@@ -1,0 +1,35 @@
+<h4 class="layer">{{ change().layer }}</h4>
+<p class="line">{{ replaceText() }}</p>
+<p class="line">
+  Skill:
+  <span class="skill">{{ change().skillName }}</span>
+</p>
+<p class="line holders" [class.none]="noHolders()">
+  <rm-icon [name]="noHolders() ? 'warning' : 'users'" />
+  {{ holdersText() }}
+</p>
+<p class="line">
+  Tag if accepted:
+  <rm-origin-tag [origin]="change().originIfAccepted" />
+</p>
+@if (change().potentialGap) {
+  <p class="line gap">
+    <rm-icon name="warning" />
+    {{ gapText }}
+  </p>
+}
+<p class="line">{{ change().reason }}</p>
+@if (accepted()) {
+  <p class="line accepted">{{ acceptedText }}</p>
+}
+<button
+  rmButton
+  type="button"
+  variant="secondary"
+  size="compact"
+  class="action"
+  [attr.aria-label]="buttonLabel()"
+  (click)="press()"
+>
+  {{ accepted() ? 'Undo' : 'Accept' }}
+</button>

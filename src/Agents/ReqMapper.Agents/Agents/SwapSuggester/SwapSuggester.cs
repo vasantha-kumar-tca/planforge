@@ -102,25 +102,13 @@ public sealed partial class SwapSuggester : ISwapSuggester
     private static string UserMessage(SwapSuggestionRequest request, PoolSkillIndex pool, int maxPoolSkillNames) =>
         string.Join(
             Environment.NewLine,
-            Block("layer", JsonSerializer.Serialize(request.Layer, AgentsJsonContext.Default.String)),
-            Block("current_choice", JsonSerializer.Serialize(new SwapCurrentChoice(request.CurrentTechnology, request.CurrentSkillName), AgentsJsonContext.Default.SwapCurrentChoice)),
-            Block("blueprint", JsonSerializer.Serialize(request.OtherChoices.ToArray(), AgentsJsonContext.Default.BlueprintLayerChoiceArray)),
-            Block("mandated", JsonSerializer.Serialize(request.MandatedTechnologies.ToArray(), AgentsJsonContext.Default.StringArray)),
-            Block("pool_skills", JsonSerializer.Serialize(PoolSkillNames(pool, maxPoolSkillNames), AgentsJsonContext.Default.StringArray)),
-            Block("conversation", JsonSerializer.Serialize(request.EarlierTurns.ToArray(), AgentsJsonContext.Default.SwapChatTurnArray)),
-            Block("message", JsonSerializer.Serialize(request.Message, AgentsJsonContext.Default.String)));
-
-    /// <summary>The pool's skill names, most held first and then alphabetically, limited to the configured count.</summary>
-    private static string[] PoolSkillNames(PoolSkillIndex pool, int maxPoolSkillNames) =>
-    [
-        .. pool.Skills()
-            .OrderByDescending(skill => skill.HolderCount)
-            .ThenBy(skill => skill.SkillDisplayName, StringComparer.OrdinalIgnoreCase)
-            .Take(maxPoolSkillNames)
-            .Select(skill => skill.SkillDisplayName),
-    ];
-
-    private static string Block(string name, string json) => $"<{name}>{Environment.NewLine}{json}{Environment.NewLine}</{name}>";
+            PromptBlocks.Json("layer", JsonSerializer.Serialize(request.Layer, AgentsJsonContext.Default.String)),
+            PromptBlocks.Json("current_choice", JsonSerializer.Serialize(new SwapCurrentChoice(request.CurrentTechnology, request.CurrentSkillName), AgentsJsonContext.Default.SwapCurrentChoice)),
+            PromptBlocks.Json("blueprint", JsonSerializer.Serialize(request.OtherChoices.ToArray(), AgentsJsonContext.Default.BlueprintLayerChoiceArray)),
+            PromptBlocks.Json("mandated", JsonSerializer.Serialize(request.MandatedTechnologies.ToArray(), AgentsJsonContext.Default.StringArray)),
+            PromptBlocks.Json("pool_skills", JsonSerializer.Serialize(pool.MostHeldSkillNames(maxPoolSkillNames), AgentsJsonContext.Default.StringArray)),
+            PromptBlocks.Json("conversation", JsonSerializer.Serialize(request.EarlierTurns.ToArray(), AgentsJsonContext.Default.SwapChatTurnArray)),
+            PromptBlocks.Json("message", JsonSerializer.Serialize(request.Message, AgentsJsonContext.Default.String)));
 
     private static SwapSuggestions Outcome(SwapSuggestionOutcome outcome) => new(outcome, []);
 

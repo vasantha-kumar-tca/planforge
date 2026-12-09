@@ -76,6 +76,9 @@ public sealed class ReqMapperAgentsOptions
     /// <summary>The swap suggestions chat: how much of the pool the model sees.</summary>
     public SwapSuggesterOptions SwapSuggester { get; init; } = new();
 
+    /// <summary>The blueprint discussion: how much of the pool and the documents the model sees.</summary>
+    public BlueprintAdvisorOptions BlueprintAdvisor { get; init; } = new();
+
     /// <summary>The scope check that runs first in every planning run (ADR 0053).</summary>
     public IntakeCheckOptions IntakeCheck { get; init; } = new();
 

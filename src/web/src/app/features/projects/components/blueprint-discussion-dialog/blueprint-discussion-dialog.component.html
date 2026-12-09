@@ -1,0 +1,133 @@
+<rm-dialog
+  size="lg"
+  closeLabel="Close discussion"
+  [heading]="heading"
+  [open]="open()"
+  [descriptionId]="introId"
+  (cancelRequested)="closed.emit()"
+>
+  <p class="intro" [id]="introId">{{ intro }}</p>
+
+  @if (isEmpty()) {
+    <p class="note">{{ emptyText }}</p>
+  }
+
+  <ol class="log" aria-label="Discussion">
+    @for (row of rows(); track row.id) {
+      <li #entryItem class="entry">
+        @if (row.kind === 'user') {
+          <p class="text">
+            <span class="who">You:</span>
+            {{ row.text }}
+          </p>
+        } @else if (row.kind === 'reply') {
+          <p class="text answer">
+            <span class="who">ReqMapper:</span>
+            {{ row.answer }}
+          </p>
+          @if (row.heading; as heading) {
+            <h3 class="changes-heading">{{ heading }}</h3>
+            <ul class="cards">
+              @for (card of row.cards; track card.change.layer + card.change.technology) {
+                <li class="card">
+                  <rm-blueprint-change-card
+                    [change]="card.change"
+                    [accepted]="card.accepted"
+                    (acceptRequested)="accept(card.change)"
+                    (undoRequested)="undo(card.change.layer)"
+                  />
+                </li>
+              }
+            </ul>
+          }
+          @for (note of row.leftOut; track note) {
+            <p class="left-out">
+              <rm-icon name="message-square" />
+              {{ note }}
+            </p>
+          }
+        } @else {
+          <div class="failed">
+            <p class="failed-text">
+              <rm-icon name="warning" />
+              {{ row.message }}
+            </p>
+            @if (row.canRetry) {
+              <button
+                rmButton
+                type="button"
+                variant="secondary"
+                size="compact"
+                [unavailable]="chat().asking"
+                (click)="retry()"
+              >
+                Try again
+              </button>
+            }
+            @if (row.canStartOver) {
+              <button
+                rmButton
+                type="button"
+                variant="secondary"
+                size="compact"
+                (click)="startedOver.emit()"
+              >
+                Start a new conversation
+              </button>
+            }
+          </div>
+        }
+      </li>
+    }
+    @if (chat().asking) {
+      <li #entryItem class="entry asking">{{ thinkingLabel }}</li>
+    }
+  </ol>
+
+  @if (chat().limitReached) {
+    <p #limitNote class="note limit" tabindex="-1">{{ limitText }}</p>
+  }
+
+  <form class="composer" novalidate (submit)="send($event)">
+    <rm-text-area-field
+      class="field"
+      [fieldId]="messageFieldId"
+      label="Your message"
+      [rows]="3"
+      [hint]="messageHint()"
+      [maxLength]="chat().maxMessageCharacters"
+      [errors]="messageErrors()"
+      [readOnly]="chat().asking"
+      [disabled]="chat().limitReached"
+      [(value)]="message"
+      (keydown.enter)="sendOnEnter($event)"
+    />
+    <button
+      rmButton
+      type="submit"
+      variant="primary"
+      class="send"
+      busyLabel="Sending…"
+      [busy]="chat().asking"
+      [unavailable]="chat().limitReached"
+    >
+      Send
+    </button>
+  </form>
+  @if (turnsNote(); as note) {
+    <p class="note">{{ note }}</p>
+  }
+
+  <p class="visually-hidden" role="status">
+    @for (announcement of announcements(); track announcement.key) {
+      <span>{{ announcement.text }}</span>
+    }
+  </p>
+
+  <ng-container rmDialogFooter>
+    <button rmButton type="button" variant="secondary" (click)="startedOver.emit()">
+      Start a new conversation
+    </button>
+    <button rmButton type="button" variant="secondary" (click)="closed.emit()">Close</button>
+  </ng-container>
+</rm-dialog>

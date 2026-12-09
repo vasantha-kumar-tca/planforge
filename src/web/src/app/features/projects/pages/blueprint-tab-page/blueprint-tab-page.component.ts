@@ -22,6 +22,7 @@ import { nextUniqueId } from '../../../../shared/ui/unique-id';
 import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
 import { ApproveOpenItemsDialogComponent } from '../../components/approve-open-items-dialog/approve-open-items-dialog.component';
 import { BlueprintChoiceDialogComponent } from '../../components/blueprint-choice-dialog/blueprint-choice-dialog.component';
+import { BlueprintDiscussionDialogComponent } from '../../components/blueprint-discussion-dialog/blueprint-discussion-dialog.component';
 import { BlueprintSummaryComponent } from '../../components/blueprint-summary/blueprint-summary.component';
 import { BlueprintTableComponent } from '../../components/blueprint-table/blueprint-table.component';
 import { PlanningRunPanelComponent } from '../../components/planning-run-panel/planning-run-panel.component';
@@ -29,6 +30,7 @@ import { ReviewActionBarComponent } from '../../components/review-action-bar/rev
 import { ExternalToolsSummaryComponent } from '../../components/external-tools-summary/external-tools-summary.component';
 import { RunWarningsComponent } from '../../components/run-warnings/run-warnings.component';
 import { SwapFlowComponent } from '../../components/swap-flow/swap-flow.component';
+import { BlueprintDiscussionStore } from '../../data-access/blueprint-discussion.store';
 import { BlueprintPanelStore } from '../../data-access/blueprint-panel.store';
 import { BlueprintReviewStore } from '../../data-access/blueprint-review.store';
 import {
@@ -61,6 +63,7 @@ const SKELETON_ROWS = 6;
     ActionBar,
     ApproveOpenItemsDialogComponent,
     BlueprintChoiceDialogComponent,
+    BlueprintDiscussionDialogComponent,
     BlueprintSummaryComponent,
     BlueprintTableComponent,
     Button,
@@ -77,7 +80,7 @@ const SKELETON_ROWS = 6;
   ],
   templateUrl: './blueprint-tab-page.component.html',
   styleUrl: './blueprint-tab-page.component.scss',
-  providers: [BlueprintPanelStore, SwapSuggestionsStore],
+  providers: [BlueprintPanelStore, SwapSuggestionsStore, BlueprintDiscussionStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BlueprintTabPageComponent implements ProjectTabPage {
@@ -88,6 +91,7 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
   protected readonly planning = inject(PlanningRunStore);
   protected readonly panel = inject(BlueprintPanelStore);
   protected readonly suggestions = inject(SwapSuggestionsStore);
+  protected readonly discussion = inject(BlueprintDiscussionStore);
 
   protected readonly skeletonRows = SKELETON_ROWS;
   protected readonly planningLoadingLabel = PLANNING_LOADING_LABEL;
@@ -254,22 +258,10 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
   /** Retry on the failed view: the blueprint when that is what failed, else the run. */
   protected retryFailed(): void {
     if (this.failedIsBlueprint()) {
-      this.refreshBlueprint();
+      void this.blueprint.refresh();
     } else {
-      this.reloadPlanning();
+      void this.planning.loadLatest(this.projectId());
     }
-  }
-
-  protected refreshBlueprint(): void {
-    void this.blueprint.refresh();
-  }
-
-  protected reloadPlanning(): void {
-    void this.planning.loadLatest(this.projectId());
-  }
-
-  protected refreshStatus(): void {
-    void this.planning.refreshStatus();
   }
 
   protected async retryRun(): Promise<void> {
@@ -294,6 +286,7 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
       });
       return;
     }
+    this.discussion.reset();
     // The Approve button is now busy and cannot keep focus, so the note takes it.
     this.afterRender(() => {
       this.applyingNote()?.nativeElement.focus();

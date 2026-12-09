@@ -83,7 +83,7 @@ dependency. There is no arrow from Infrastructure to Application. The rules (enf
   `AddApplication()` registers each handler under its interface. Every other handler stays a
   concrete class that only the Api calls; there is still no mediator (ADR 0005).
 - **Application** calls the library only through Abstractions: on-demand facades
-  (`ISkillAliasSuggester`, `ISkillHolderCounter`, `IAllocationReviewer`, `IRiskReviewer`, `ISwapSuggester`) inside the request, and the planning workflow
+  (`ISkillAliasSuggester`, `ISkillHolderCounter`, `IAllocationReviewer`, `IRiskReviewer`, `ISwapSuggester`, `IBlueprintAdvisor`) inside the request, and the planning workflow
   through a queued job ([ADR 0023](adr/0023-application-calls-on-demand-library-facades.md)).
 - **Api** maps HTTP to use cases. It never touches agents or the database directly. From the
   Domain it may use only the `ReqMapper.Domain.Results` namespace (`Result`, `Result<T>`,
@@ -551,6 +551,7 @@ document ingestion (job span ReqMapper.Jobs; stage spans ReqMapper.Ingestion): c
 | Resource Matcher | On-demand review per plan version behind `IAllocationReviewer`, outside the workflow; C# verifies every explanation and suggestion | [0039](adr/0039-resource-matcher-reviews-each-plan-version-on-demand.md) |
 | Gaps and risks | Findings computed on read by a pure analyzer; the Gap & Risk Reviewer explains them behind `IRiskReviewer`, stored once per version | [0042](adr/0042-gap-risk-findings-on-read-and-reviewer-facade.md) |
 | Swap suggestions | On-demand Swap Suggester behind `ISwapSuggester`; the browser holds the conversation, C# cleans the answer and enforces the limits | [0054](adr/0054-swap-suggestions-from-an-on-demand-agent-with-a-client-held-conversation.md) |
+| Blueprint discussion | On-demand Blueprint Advisor behind `IBlueprintAdvisor`; the browser holds the conversation, accepted changes become ordinary pending swaps | [0055](adr/0055-blueprint-discussion-through-an-advisor-agent-whose-changes-become-swaps.md) |
 | External tools | MCP owned by the host, supplied through `IExternalToolSource`; Microsoft Learn, HTTP only, two agents; calls stream live and a usage summary is stored with results | [0015](adr/0015-external-mcp-tools-through-a-host-port.md), [0047](adr/0047-external-tool-calls-stream-live-and-usage-is-stored-with-results.md) |
 | Application boundary | Ports and boundary records in `ReqMapper.Application.Contracts`; Infrastructure never references Application; hosted services call six inbound `Handlers/` ports; both projects laid out by category, then feature | [0038](adr/0038-application-contracts-project-and-category-feature-layout.md) |
 | HTTP API | Minimal APIs, one explicit endpoint group per feature; no mediator library | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md) |

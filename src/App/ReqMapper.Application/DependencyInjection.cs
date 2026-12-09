@@ -5,6 +5,7 @@ using ReqMapper.Application.Helpers.Documents;
 using ReqMapper.Application.Helpers.Planning;
 using ReqMapper.Application.Helpers.Plans;
 using ReqMapper.Application.Helpers.WhatIf;
+using ReqMapper.Application.Services.BlueprintDiscussion;
 using ReqMapper.Application.Services.Documents;
 using ReqMapper.Application.Services.Integrations;
 using ReqMapper.Application.Services.Planning;
@@ -83,6 +84,7 @@ public static class DependencyInjection
         services.AddScoped<PlanVersionPresenter>();
 
         services.AddScoped<SuggestSwapsHandler>();
+        services.AddScoped<DiscussBlueprintHandler>();
 
         services.AddScoped<ParseWhatIfHandler>();
         services.AddScoped<CheckWhatIfHandler>();

@@ -1,6 +1,8 @@
 using System.Text.Json.Serialization;
+using ReqMapper.Agents.Abstractions.BlueprintDiscussion;
 using ReqMapper.Agents.Abstractions.SwapSuggestions;
 using ReqMapper.Agents.Abstractions.WhatIf;
+using ReqMapper.Agents.Agents.BlueprintAdvisor;
 using ReqMapper.Agents.Agents.GapRiskReviewer;
 using ReqMapper.Agents.Agents.IntakeChecker;
 using ReqMapper.Agents.Agents.RequirementsAnalyst;
@@ -21,9 +23,12 @@ namespace ReqMapper.Agents;
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     RespectNullableAnnotations = true)]
+[JsonSerializable(typeof(AdvisorChoiceView[]), TypeInfoPropertyName = "AdvisorChoiceViewArray")]
 [JsonSerializable(typeof(AliasProposal))]
 [JsonSerializable(typeof(AllocationCommentary))]
 [JsonSerializable(typeof(ArchitectDigest))]
+[JsonSerializable(typeof(BlueprintAdviceProposal))]
+[JsonSerializable(typeof(BlueprintDiscussionTurn[]), TypeInfoPropertyName = "BlueprintDiscussionTurnArray")]
 [JsonSerializable(typeof(BlueprintProposal))]
 [JsonSerializable(typeof(BlueprintLayerChoice[]), TypeInfoPropertyName = "BlueprintLayerChoiceArray")]
 [JsonSerializable(typeof(ChunkAnalysis))]

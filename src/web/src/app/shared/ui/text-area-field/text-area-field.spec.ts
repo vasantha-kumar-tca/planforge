@@ -53,4 +53,26 @@ describe('TextAreaField', () => {
 
     expect(document.activeElement).toBe(area());
   });
+
+  it('has no length limit unless one is set, then limits what can be typed', async () => {
+    await render();
+    expect(area().hasAttribute('maxlength')).toBe(false);
+
+    fixture.componentRef.setInput('maxLength', 500);
+    await fixture.whenStable();
+
+    expect(area().maxLength).toBe(500);
+  });
+
+  it('can be read-only, which keeps it focusable, or disabled', async () => {
+    await render({ readOnly: true });
+    expect(area().readOnly).toBe(true);
+    expect(area().disabled).toBe(false);
+
+    fixture.componentRef.setInput('readOnly', false);
+    fixture.componentRef.setInput('disabled', true);
+    await fixture.whenStable();
+
+    expect(area().disabled).toBe(true);
+  });
 });

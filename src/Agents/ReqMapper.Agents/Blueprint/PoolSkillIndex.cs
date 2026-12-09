@@ -65,6 +65,16 @@ internal sealed class PoolSkillIndex
             .Select(name => new PoolSkillSummary(name.SkillKey, name.DisplayName, CountHolders(name.SkillKey))),
     ];
 
+    /// <summary>The pool's skill names, most held first and then alphabetically, at most <paramref name="max"/> of them.</summary>
+    public string[] MostHeldSkillNames(int max) =>
+    [
+        .. Skills()
+            .OrderByDescending(skill => skill.HolderCount)
+            .ThenBy(skill => skill.SkillDisplayName, StringComparer.OrdinalIgnoreCase)
+            .Take(max)
+            .Select(skill => skill.SkillDisplayName),
+    ];
+
     /// <summary>
     /// The pool skills that <paramref name="skillKey"/> joins with a separator, such as
     /// <c>C# / ASP.NET Core</c>; empty when it names fewer than two pool skills. Used to keep a blueprint from
