@@ -1,11 +1,12 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Presentation;
-using ReqMapper.Agents.Presentation.Tests.TestDoubles;
 using ReqMapper.Agents.Presentation.Tests.TestData;
-using Microsoft.Extensions.AI;
+using ReqMapper.Agents.Presentation.Tests.TestDoubles;
 
 namespace ReqMapper.Agents.Presentation.Tests;
 
@@ -122,6 +123,30 @@ public sealed class DeckGeneratorTests
 
         result.FallbackReason.ShouldBe(DeckFallbackReason.FiguresRejected);
         result.NarrativeSource.ShouldBe(DeckNarrativeSource.Fallback);
+    }
+
+    [Fact]
+    public void A_regex_timeout_while_checking_the_narrative_counts_as_a_verifier_failure()
+    {
+        DeckGenerator.IsVerifierFailure(new RegexMatchTimeoutException("input", "pattern", TimeSpan.FromSeconds(1))).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(NullReferenceException))]
+    [InlineData(typeof(ArgumentException))]
+    public void The_existing_verifier_failures_are_still_caught(Type exceptionType)
+    {
+        Exception exception = (Exception)Activator.CreateInstance(exceptionType).ShouldNotBeNull();
+
+        DeckGenerator.IsVerifierFailure(exception).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Other_exceptions_are_not_swallowed()
+    {
+        DeckGenerator.IsVerifierFailure(new TimeoutException()).ShouldBeFalse();
+        DeckGenerator.IsVerifierFailure(new HttpRequestException()).ShouldBeFalse();
     }
 
     [Fact]

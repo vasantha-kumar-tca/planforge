@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using ReqMapper.Agents.Abstractions.Presentation;
@@ -75,13 +76,17 @@ internal sealed partial class DeckGenerator(
         {
             return DeckNarrativeVerifier.FindProblem(proposed, request, outline);
         }
-        catch (Exception exception) when (exception is InvalidOperationException or NullReferenceException or ArgumentException)
+        catch (Exception exception) when (IsVerifierFailure(exception))
         {
             LogVerifierFailed(exception);
 
             return "The narrative could not be checked.";
         }
     }
+
+    // A regex timeout on a hostile or huge answer counts too: it is a TimeoutException, not one of the argument-style failures.
+    internal static bool IsVerifierFailure(Exception exception) =>
+        exception is InvalidOperationException or NullReferenceException or ArgumentException or RegexMatchTimeoutException;
 
     // A section the model left out still gets its fixed text, so every slide that has a text slot shows one.
     private static DeckNarrative WithFixedTextForMissingSections(DeckNarrative narrative, DeckRequest request, DeckOutline outline) =>
