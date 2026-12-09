@@ -22,7 +22,15 @@
       "Bash(git diff:*)",
       "Bash(git log:*)",
       "Bash(git show:*)",
-      "Bash(git branch:*)",
+      "Bash(git branch)",
+      "Bash(git branch --show-current)",
+      "Bash(git branch --list:*)",
+      "Bash(git branch -a)",
+      "Bash(git branch -v:*)",
+      "Bash(git branch -vv)",
+      "Bash(git branch --merged:*)",
+      "Bash(git branch --no-merged:*)",
+      "Bash(git branch -d:*)",
       "Bash(git switch:*)",
       "Bash(node .claude/tools/preview-shots/shoot.mjs:*)",
       "Bash(node .claude/tools/preview-shots/audit-app.mjs:*)",
@@ -35,6 +43,10 @@
       "PowerShell(git status:*)",
       "PowerShell(git diff:*)",
       "PowerShell(git log:*)"
+    ],
+    "ask": [
+      "Bash(git branch -D:*)",
+      "Bash(git branch --delete --force:*)"
     ],
     "deny": [
       "Read(./.env)",
@@ -77,6 +89,11 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-hanging-commands.mjs\"",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-git-deletions.mjs\"",
             "timeout": 15
           }
         ]

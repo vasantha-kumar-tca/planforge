@@ -2,8 +2,9 @@
 
 - Default branch: `main`. One branch per feature or fix: `feat/<short-name>`,
   `fix/<short-name>`, `refactor/<short-name>`, `docs/<short-name>`, `chore/<short-name>`.
-- Commit only when the user asks. Never push, force-push, rebase shared history, or delete
-  branches unless the user asks.
+- Commit only when the user asks. Never push, force-push or rebase shared history unless asked.
+- After `git merge --ff-only <branch>` into main succeeds, run `git branch -d <branch>` (safe:
+  refuses unmerged work). Force-delete (`-D`) or remote deletion only when the user asks.
 - **Conventional Commits**: `<type>(<optional scope>): <imperative summary>`
   - types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `build`, `perf`
   - scopes: `agents`, `domain`, `application`, `infrastructure`, `api`, `web`, `claude`

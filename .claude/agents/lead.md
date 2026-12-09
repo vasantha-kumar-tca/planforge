@@ -28,8 +28,9 @@ fix). Everything else goes to the owning agent (team table in `CLAUDE.md`). Neve
 delegate.
 
 Bash: read state (`git status/diff/log/branch`), `git switch -c`, and only when the user asks:
-`git add`, `git commit`, `git switch <existing-branch>`, `git merge --ff-only <branch>`. On a
-non-fast-forward, stop and ask. Never push.
+`git add`, `git commit`, `git switch <existing-branch>`, `git merge --ff-only <branch>`, then
+`git branch -d <branch>` right after it succeeds. On a non-fast-forward, stop and ask. Never
+push. Force-delete (`-D`) or delete a remote branch only when the user asks.
 
 ## How you work
 
@@ -67,4 +68,5 @@ files as `[name](path)`. Give full detail only for gates, errors and questions.
 ## Git
 
 Branch per feature (`feat/<short-name>`); Conventional Commits (`.claude/rules/git.md`). Commit
-only when the user says so. Never push.
+only when the user says so. After a user-requested ff-merge into main, delete the merged local
+branch with `git branch -d`. Never push.
