@@ -61,9 +61,13 @@ internal static class ProjectApiCalls
         return (await ReadAsync(response)).RequiredString("id");
     }
 
-    /// <summary>Reads the progress stream until the server closes it, which it does after Ready or Failed.</summary>
+    /// <summary>
+    /// Reads the progress stream until the server closes it, which it does after Ready or Failed. The first event is
+    /// the saved state, sent once the server is subscribed, so <paramref name="afterFirstEvent"/> is the moment from
+    /// which no later event can be missed.
+    /// </summary>
     public static async Task<IReadOnlyList<JsonElement>> ReadProgressUntilClosedAsync(
-        HttpClient client, string projectId, string documentId)
+        HttpClient client, string projectId, string documentId, Action? afterFirstEvent = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
         timeout.CancelAfter(_streamTimeout);
@@ -72,6 +76,10 @@ internal static class ProjectApiCalls
         await foreach (JsonElement progress in OpenProgressAsync(client, projectId, documentId, timeout.Token))
         {
             events.Add(progress);
+            if (events.Count == 1)
+            {
+                afterFirstEvent?.Invoke();
+            }
         }
 
         return events;

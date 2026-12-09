@@ -8,6 +8,9 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ReqMapper.Agents.Abstractions.Presentation;
+using ReqMapper.Api.IntegrationTests.Projects;
+using ReqMapper.Application.Contracts.Handlers.Documents;
+using ReqMapper.Application.Services.Documents;
 using ReqMapper.Infrastructure.Agents.Presentation;
 using ReqMapper.Testing.Documents;
 using static ReqMapper.Api.IntegrationTests.Planning.SamplePlanningApiCalls;
@@ -54,12 +57,14 @@ public sealed class SampleScenarioTests(ReqMapperApiFactory factory) : IClassFix
     [Fact]
     public async Task The_large_portal_document_reports_steady_progress_and_stays_within_the_chunk_limit()
     {
-        using WebApplicationFactory<Program> host = HostFor(SampleScenario.Northmere);
+        HeldIngestion ingestion = new();
+        using WebApplicationFactory<Program> host = HostFor(SampleScenario.Northmere, ingestion);
         using HttpClient client = host.CreateClient();
         string projectId = await CreateProjectAsync(client, "Portal progress");
         string documentId = await UploadAcceptedPdfAsync(client, projectId, Northmere);
 
-        IReadOnlyList<JsonElement> events = await ReadProgressUntilClosedAsync(client, projectId, documentId);
+        // The worker starts only once the stream is open, so every step it reports is seen.
+        IReadOnlyList<JsonElement> events = await ReadProgressUntilClosedAsync(client, projectId, documentId, ingestion.Release);
         JsonElement rules = await ReadAsync(await client.GetAsync(Route($"{ProjectsRoute}/rules"), Cancellation));
 
         List<int> percents = [.. events.Where(item => item.GetProperty("percent").ValueKind == JsonValueKind.Number).Select(item => item.GetProperty("percent").GetInt32())];
@@ -299,11 +304,17 @@ public sealed class SampleScenarioTests(ReqMapperApiFactory factory) : IClassFix
         _ => throw new ArgumentOutOfRangeException(nameof(file), file, "Not a sample document."),
     };
 
-    private WebApplicationFactory<Program> HostFor(SampleScenario scenario) =>
+    private WebApplicationFactory<Program> HostFor(SampleScenario scenario, HeldIngestion? ingestion = null) =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IChatClient>();
             services.AddSingleton<IChatClient>(new SampleScenarioChatClient(scenario));
+            if (ingestion is not null)
+            {
+                services.RemoveAll<IProcessRequirementsDocumentHandler>();
+                services.AddScoped<ProcessRequirementsDocumentHandler>();
+                services.AddScoped(provider => ingestion.Wrap(provider.GetRequiredService<ProcessRequirementsDocumentHandler>()));
+            }
         }));
 
     /// <summary>Asks for the deck of the latest plan version of the project, or of the version given.</summary>
