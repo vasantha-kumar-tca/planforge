@@ -8,6 +8,7 @@ using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Agents.Abstractions.SkillAliases;
+using ReqMapper.Agents.Abstractions.SwapSuggestions;
 using ReqMapper.Agents.Abstractions.WhatIf;
 using ReqMapper.Agents.Agents;
 using ReqMapper.Agents.Agents.GapRiskReviewer;
@@ -16,6 +17,7 @@ using ReqMapper.Agents.Agents.RequirementsAnalyst;
 using ReqMapper.Agents.Agents.ResourceMatcher;
 using ReqMapper.Agents.Agents.SkillAliasSuggester;
 using ReqMapper.Agents.Agents.SolutionArchitect;
+using ReqMapper.Agents.Agents.SwapSuggester;
 using ReqMapper.Agents.Agents.TaskDecomposer;
 using ReqMapper.Agents.Agents.WhatIfParser;
 using ReqMapper.Agents.Allocation;
@@ -87,6 +89,14 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<PromptLibrary>(),
             provider.GetRequiredService<IOptions<ReqMapperAgentsOptions>>(),
             provider.GetRequiredService<ILogger<WhatIfParser>>()));
+
+        services.TryAddScoped<ISwapSuggester>(provider => new SwapSuggester(
+            provider.GetRequiredService<AgentChatClientResolver>(),
+            provider.GetRequiredService<AgentStepRunner>(),
+            provider.GetRequiredService<PromptLibrary>(),
+            provider.GetRequiredService<PoolSkillIndexFactory>(),
+            provider.GetRequiredService<IOptions<ReqMapperAgentsOptions>>(),
+            provider.GetRequiredService<ILogger<SwapSuggester>>()));
 
         services.TryAddScoped<IAllocationReviewer>(provider => new AllocationReviewer(
             provider.GetRequiredService<AgentChatClientResolver>(),

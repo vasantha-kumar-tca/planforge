@@ -184,3 +184,35 @@ export interface ChoiceSwap {
 export interface BlueprintDecisionRequest {
   readonly swaps: readonly ChoiceSwap[];
 }
+
+/** `SwapAlternativeRequest`: one suggestion as it is sent back with the earlier turns. */
+export interface SwapAlternative {
+  readonly technology: string;
+  readonly skillName: string;
+  readonly reason: string;
+}
+
+/** `SwapSuggestionResponse`: an alternative with the number of people in the pool who hold its skill. */
+export interface SwapSuggestion extends SwapAlternative {
+  readonly poolHolderCount: number;
+}
+
+/** `SwapChatTurnRequest`: a message that was answered, and what it was answered with. */
+export interface SwapChatTurn {
+  readonly message: string;
+  readonly suggestions: readonly SwapAlternative[];
+}
+
+/** `SwapSuggestionsRequest`: the layer, the new message (it may be empty) and the earlier turns. */
+export interface SwapSuggestionsRequest {
+  readonly layer: string;
+  readonly message: string;
+  readonly earlierTurns: readonly SwapChatTurn[];
+}
+
+/** `SwapSuggestionsResponse`: 0 to 3 suggestions, and the limits that still apply. */
+export interface SwapSuggestionsResponse {
+  readonly suggestions: readonly SwapSuggestion[];
+  readonly remainingTurns: number;
+  readonly maxMessageCharacters: number;
+}

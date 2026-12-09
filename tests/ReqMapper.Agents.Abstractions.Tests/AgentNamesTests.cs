@@ -5,11 +5,11 @@ namespace ReqMapper.Agents.Abstractions.Tests;
 public sealed class AgentNamesTests
 {
     [Fact]
-    public void There_are_nine_agent_names()
+    public void There_are_ten_agent_names()
     {
         FieldInfo[] constants = AgentNameFields();
 
-        constants.Length.ShouldBe(9);
+        constants.Length.ShouldBe(10);
     }
 
     [Fact]

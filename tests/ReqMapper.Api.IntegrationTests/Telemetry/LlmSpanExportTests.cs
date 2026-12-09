@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -38,6 +39,36 @@ public sealed class LlmSpanExportTests(ReqMapperApiFactory factory) : IClassFixt
         await client.PostAsJsonAsync(Route($"{VersionsRoute(projectId)}/{versionId}/what-if/parse"), new { message = "Rahul is away for two weeks" }, Cancellation);
 
         telemetry.ChatSpans.ShouldContain(span => AgentOf(span) == AgentNames.WhatIfParser);
+    }
+
+    [Fact]
+    public async Task A_swap_suggestion_call_exports_a_chat_span_for_its_agent_without_the_message_text()
+    {
+        const string Message = "marker-message-xyzzy";
+        GatedPlanningWorkflow workflow = new();
+        using ExportedTelemetryHost telemetry = new();
+        using WebApplicationFactory<Program> host = telemetry.Create(
+            factory, new ScenarioLlmNetwork(SampleScenario.Harbourview), configure: services =>
+            {
+                services.RemoveAll<IPlanningWorkflow>();
+                services.AddSingleton<IPlanningWorkflow>(workflow);
+            });
+        using HttpClient client = host.CreateClient();
+        string projectId = await CreateProjectAsync(client, $"Swap span {Guid.NewGuid():N}");
+        string documentId = await UploadAcceptedAsync(client, projectId, "spec.md", "# Data\n\nUse PostgreSQL.\n");
+        await ReadProgressUntilClosedAsync(client, projectId, documentId);
+        string runId = (await ReadAsync(await client.PostAsync(Route(RunsRoute(projectId)), content: null, Cancellation))).RequiredString("runId");
+        workflow.Release();
+        await WaitUntilAwaitingReviewAsync(client, projectId);
+
+        await client.PostAsJsonAsync(
+            Route($"{RunsRoute(projectId)}/{runId}/blueprint/swap-suggestions"), new { layer = "Backend", message = Message }, Cancellation);
+
+        Activity span = telemetry.ChatSpans.First(span => AgentOf(span) == AgentNames.SwapSuggester);
+        span.GetTagItem(RequestModelTag).ShouldBeOfType<string>().ShouldNotBeNullOrWhiteSpace();
+        string exported = string.Join(
+            "|", span.TagObjects.Select(tag => tag.Value?.ToString()).Concat(span.Events.SelectMany(item => item.Tags.Select(tag => tag.Value?.ToString()))));
+        exported.ShouldNotContain(Message);
     }
 
     [Fact]
@@ -94,6 +125,22 @@ public sealed class LlmSpanExportTests(ReqMapperApiFactory factory) : IClassFixt
         runId.TryWriteBytes(bytes, bigEndian: true, out _);
 
         return ActivityTraceId.CreateFromBytes(bytes);
+    }
+
+    private static async Task WaitUntilAwaitingReviewAsync(HttpClient client, string projectId)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            JsonElement run = await ReadAsync(await client.GetAsync(Route($"{RunsRoute(projectId)}/latest"), timeout.Token));
+            if (run.GetProperty("status").GetString() == "AwaitingBlueprintReview")
+            {
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(50), timeout.Token);
+        }
     }
 
     private static string? AgentOf(Activity span) => span.GetTagItem(AgentTag) as string;

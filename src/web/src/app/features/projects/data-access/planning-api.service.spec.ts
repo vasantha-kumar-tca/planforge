@@ -1,7 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { type BlueprintDecisionRequest, type PlanningRun } from '../models/planning.model';
+import {
+  type BlueprintDecisionRequest,
+  type PlanningRun,
+  type SwapSuggestionsRequest,
+  type SwapSuggestionsResponse,
+} from '../models/planning.model';
 import { planningRun } from '../testing/planning.testing';
 import { PlanningApiService } from './planning-api.service';
 
@@ -73,5 +78,23 @@ describe('PlanningApiService', () => {
     const request = http.expectOne(`${BASE}/r1/retry`);
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toBeNull();
+  });
+
+  it('posts the swap chat to the blueprint swap-suggestions route', () => {
+    const body: SwapSuggestionsRequest = { layer: 'Backend', message: 'lighter', earlierTurns: [] };
+    const received: SwapSuggestionsResponse[] = [];
+    api.suggestSwaps('p1', 'r1', body).subscribe((response) => received.push(response));
+
+    const request = http.expectOne(`${BASE}/r1/blueprint/swap-suggestions`);
+    const response: SwapSuggestionsResponse = {
+      suggestions: [],
+      remainingTurns: 5,
+      maxMessageCharacters: 500,
+    };
+    request.flush(response);
+
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(body);
+    expect(received).toEqual([response]);
   });
 });

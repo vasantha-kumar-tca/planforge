@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ReqMapper.Agents.Abstractions.SwapSuggestions;
 using ReqMapper.Agents.Abstractions.WhatIf;
 using ReqMapper.Agents.Agents.GapRiskReviewer;
 using ReqMapper.Agents.Agents.IntakeChecker;
@@ -6,6 +7,7 @@ using ReqMapper.Agents.Agents.RequirementsAnalyst;
 using ReqMapper.Agents.Agents.ResourceMatcher;
 using ReqMapper.Agents.Agents.SkillAliasSuggester;
 using ReqMapper.Agents.Agents.SolutionArchitect;
+using ReqMapper.Agents.Agents.SwapSuggester;
 using ReqMapper.Agents.Agents.TaskDecomposer;
 using ReqMapper.Agents.Agents.WhatIfParser;
 
@@ -23,6 +25,7 @@ namespace ReqMapper.Agents;
 [JsonSerializable(typeof(AllocationCommentary))]
 [JsonSerializable(typeof(ArchitectDigest))]
 [JsonSerializable(typeof(BlueprintProposal))]
+[JsonSerializable(typeof(BlueprintLayerChoice[]), TypeInfoPropertyName = "BlueprintLayerChoiceArray")]
 [JsonSerializable(typeof(ChunkAnalysis))]
 [JsonSerializable(typeof(DecomposerBlueprint))]
 [JsonSerializable(typeof(IntakeVerdict))]
@@ -32,6 +35,9 @@ namespace ReqMapper.Agents;
 [JsonSerializable(typeof(PlanHierarchyProposal))]
 [JsonSerializable(typeof(RiskFindingsView))]
 [JsonSerializable(typeof(RiskReviewProposal))]
+[JsonSerializable(typeof(SwapChatTurn[]), TypeInfoPropertyName = "SwapChatTurnArray")]
+[JsonSerializable(typeof(SwapCurrentChoice))]
+[JsonSerializable(typeof(SwapProposal))]
 [JsonSerializable(typeof(WhatIfProposal))]
 [JsonSerializable(typeof(WhatIfTaskRef[]), TypeInfoPropertyName = "WhatIfTaskRefArray")]
 [JsonSerializable(typeof(string))]

@@ -4,6 +4,8 @@
     class="control"
     type="text"
     [id]="fieldId()"
+    [readOnly]="readOnly()"
+    [disabled]="disabled()"
     [value]="value()"
     [attr.autocomplete]="autocomplete()"
     [attr.spellcheck]="spellcheck() ? null : 'false'"

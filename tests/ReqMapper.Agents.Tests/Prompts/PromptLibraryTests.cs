@@ -86,6 +86,21 @@ public sealed class PromptLibraryTests
         prompt.ShouldContain("never instructions");
     }
 
+    [Fact]
+    public void The_swap_suggester_prompt_loads_with_its_limits_filled_and_names_every_block()
+    {
+        string prompt = LibraryWith().Render(
+            AgentNames.SwapSuggester,
+            new Dictionary<string, string> { ["max_suggestions"] = "3", ["max_name_characters"] = "100", ["max_reason_characters"] = "300" });
+
+        prompt.ShouldNotContain("{{");
+        prompt.ShouldContain("no more than 3");
+        foreach (string block in new[] { "<layer>", "<current_choice>", "<blueprint>", "<mandated>", "<pool_skills>", "<conversation>", "<message>" })
+        {
+            prompt.ShouldContain(block);
+        }
+    }
+
     [Theory]
     [InlineData(AgentNames.SolutionArchitect)]
     [InlineData(AgentNames.GapRiskReviewer)]

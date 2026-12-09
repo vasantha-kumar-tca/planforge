@@ -1,0 +1,156 @@
+@use 'breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--size-border) solid var(--color-divider);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.log,
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.bubble,
+.reply-heading {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.who {
+  margin-right: var(--space-1);
+  font-weight: var(--font-weight-semibold);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--size-border) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  min-width: 0;
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.technology {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.in-use {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.skill-line,
+.holders,
+.reason {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.skill {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: var(--size-border) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  font-size: var(--font-size-xs);
+}
+
+.holders {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.holders.none {
+  color: var(--color-status-gap);
+}
+
+.asking {
+  color: var(--color-text-muted);
+}
+
+.failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--size-border) solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-surface);
+}
+
+.failed-text {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: bp.$breakpoint-medium - 1px) {
+  .composer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .card-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .use {
+    min-height: 2.75rem;
+  }
+}

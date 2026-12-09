@@ -12,6 +12,7 @@ using ReqMapper.Application.Services.Plans;
 using ReqMapper.Application.Services.Projects;
 using ReqMapper.Application.Services.ResourcePool;
 using ReqMapper.Application.Services.SkillAliases;
+using ReqMapper.Application.Services.SwapSuggestions;
 using ReqMapper.Application.Services.WhatIf;
 
 namespace ReqMapper.Application;
@@ -80,6 +81,8 @@ public static class DependencyInjection
         services.AddScoped<NextPlanVersionWriter>();
         services.AddScoped<PlanRiskFinder>();
         services.AddScoped<PlanVersionPresenter>();
+
+        services.AddScoped<SuggestSwapsHandler>();
 
         services.AddScoped<ParseWhatIfHandler>();
         services.AddScoped<CheckWhatIfHandler>();

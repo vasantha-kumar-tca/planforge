@@ -25,6 +25,13 @@
       [(value)]="skillName"
     />
   </form>
+  <rm-swap-suggestion-chat
+    [chat]="chat()"
+    [pickedSuggestion]="inUseSuggestion()"
+    (asked)="suggestionsAsked.emit($event)"
+    (retried)="suggestionsRetried.emit()"
+    (picked)="pick($event)"
+  />
   <ng-container rmDialogFooter>
     <button rmButton type="button" variant="secondary" (click)="cancelled.emit()">Cancel</button>
     <button rmButton type="submit" variant="primary" form="swap-choice-form">Save swap</button>

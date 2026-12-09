@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
+import { type SwapChatView } from '../../data-access/swap-suggestions.store';
 import { type ChoiceSwap, type TechChoice } from '../../models/planning.model';
 import {
   SwapChoiceDialogComponent,
@@ -23,7 +24,11 @@ export class SwapFlowComponent {
   readonly choice = input.required<TechChoice>();
   /** The pending swap of this layer when the user edits it; null for a first swap. */
   readonly pending = input<ChoiceSwap | null>(null);
+  /** The suggestion conversation, passed to the dialog. */
+  readonly chat = input.required<SwapChatView>();
   readonly swapped = output<ChoiceSwap>();
+  readonly suggestionsAsked = output<string>();
+  readonly suggestionsRetried = output();
   readonly cancelled = output();
 
   /** The draft that waits for the answer to the Mandated question; null while the form is open. */

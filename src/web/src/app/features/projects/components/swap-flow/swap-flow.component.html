@@ -2,6 +2,9 @@
   <rm-swap-choice-dialog
     [choice]="choice()"
     [pending]="pending()"
+    [chat]="chat()"
+    (suggestionsAsked)="suggestionsAsked.emit($event)"
+    (suggestionsRetried)="suggestionsRetried.emit()"
     (saved)="save($event)"
     (cancelled)="cancelled.emit()"
   />

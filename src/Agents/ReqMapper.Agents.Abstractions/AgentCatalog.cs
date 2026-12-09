@@ -23,6 +23,7 @@ public static class AgentCatalog
         new(AgentNames.GapRiskReviewer, RequiresToolCalling: false, AcceptsExternalTools: true),
         new(AgentNames.SkillAliasSuggester, RequiresToolCalling: false, AcceptsExternalTools: false),
         new(AgentNames.WhatIfParser, RequiresToolCalling: false, AcceptsExternalTools: false),
+        new(AgentNames.SwapSuggester, RequiresToolCalling: false, AcceptsExternalTools: false),
         new(AgentNames.Presentation, RequiresToolCalling: false, AcceptsExternalTools: false),
     ];
 }

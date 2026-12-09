@@ -73,6 +73,9 @@ public sealed class ReqMapperAgentsOptions
     /// <summary>The shortest time between two updates of streamed draft text. A line that closes is sent at once. The default is 250 ms.</summary>
     public TimeSpan StreamedTextInterval { get; set; } = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>The swap suggestions chat: how much of the pool the model sees.</summary>
+    public SwapSuggesterOptions SwapSuggester { get; init; } = new();
+
     /// <summary>The scope check that runs first in every planning run (ADR 0053).</summary>
     public IntakeCheckOptions IntakeCheck { get; init; } = new();
 

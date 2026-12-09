@@ -1,6 +1,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type ChoiceSwap } from '../../models/planning.model';
 import { databaseChoice, techChoice } from '../../testing/planning.testing';
+import { swapChatView } from '../../testing/swap-chat.testing';
 import { SwapFlowComponent } from './swap-flow.component';
 
 interface Rendered {
@@ -13,6 +14,7 @@ describe('SwapFlowComponent', () => {
   async function render(mandated: boolean): Promise<Rendered> {
     const fixture = TestBed.createComponent(SwapFlowComponent);
     fixture.componentRef.setInput('choice', mandated ? techChoice() : databaseChoice());
+    fixture.componentRef.setInput('chat', swapChatView());
     const swaps: ChoiceSwap[] = [];
     let cancelledCount = 0;
     fixture.componentInstance.swapped.subscribe((swap) => swaps.push(swap));

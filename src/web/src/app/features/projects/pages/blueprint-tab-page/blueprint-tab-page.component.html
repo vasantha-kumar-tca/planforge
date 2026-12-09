@@ -105,7 +105,7 @@
             [disabled]="applying()"
             (detailsRequested)="selectLayer($event)"
             (toggleReviewed)="blueprint.toggleReviewed($event)"
-            (swap)="panel.startSwap($event)"
+            (swap)="startSwap($event)"
             (undoSwap)="undoSwap($event)"
           />
         }
@@ -124,7 +124,7 @@
       [disabled]="applying()"
       (closed)="closePanel()"
       (toggleReviewed)="blueprint.toggleReviewed($event)"
-      (swapRequested)="panel.startSwap($event)"
+      (swapRequested)="startSwap($event)"
     />
   }
 
@@ -164,7 +164,10 @@
   <rm-swap-flow
     [choice]="choice"
     [pending]="panel.swappingPending()"
+    [chat]="suggestions.chat()"
     (swapped)="swapMade($event)"
+    (suggestionsAsked)="suggestions.ask($event)"
+    (suggestionsRetried)="suggestions.retry()"
     (cancelled)="cancelSwap()"
   />
 }

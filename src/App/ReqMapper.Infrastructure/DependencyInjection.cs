@@ -12,6 +12,7 @@ using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Application.Contracts.Models.Documents;
 using ReqMapper.Application.Contracts.Models.Planning;
+using ReqMapper.Application.Contracts.Models.SwapSuggestions;
 using ReqMapper.Application.Contracts.Repositories.Documents;
 using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Application.Contracts.Repositories.Plans;
@@ -35,6 +36,7 @@ using ReqMapper.Infrastructure.Persistence.Repositories;
 using ReqMapper.Infrastructure.Persistence.Seeding;
 using ReqMapper.Infrastructure.Planning;
 using ReqMapper.Infrastructure.Plans;
+using ReqMapper.Infrastructure.SwapChat;
 
 namespace ReqMapper.Infrastructure;
 
@@ -54,6 +56,7 @@ public static class DependencyInjection
         services
             .AddOwnership()
             .AddPlanningPolicy()
+            .AddSwapChat()
             .AddPersistence()
             .AddIngestion()
             .AddPlanningRuns()
@@ -144,6 +147,22 @@ public static class DependencyInjection
         {
             PlanningPolicyOptions policy = provider.GetRequiredService<IOptions<PlanningPolicyOptions>>().Value;
             return new RiskPolicy(policy.OverloadThresholdPercent, policy.BottleneckMinimumDependants);
+        });
+
+        return services;
+    }
+
+    private static IServiceCollection AddSwapChat(this IServiceCollection services)
+    {
+        services.AddOptions<SwapChatOptions>()
+            .BindConfiguration(SwapChatOptions.SectionName)
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<SwapChatOptions>, SwapChatOptionsValidator>();
+
+        services.AddSingleton(provider =>
+        {
+            SwapChatOptions chat = provider.GetRequiredService<IOptions<SwapChatOptions>>().Value;
+            return new SwapChatLimits(chat.MaxTurns, chat.MaxMessageCharacters);
         });
 
         return services;

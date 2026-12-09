@@ -26,6 +26,10 @@ export class TextField {
   readonly autocomplete = input<string | null>(null);
   /** Set to false to turn browser spell checking off, for names that are not words. */
   readonly spellcheck = input(true);
+  /** The text can be selected and read but not changed; the input stays focusable. */
+  readonly readOnly = input(false);
+  /** The input is unavailable and leaves the tab order. */
+  readonly disabled = input(false);
   readonly value = model('');
 
   private readonly control = viewChild.required<ElementRef<HTMLInputElement>>('control');

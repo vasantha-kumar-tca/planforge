@@ -38,6 +38,7 @@ import {
   PLANNING_LOAD_FAILED_MESSAGE,
   PLANNING_LOADING_LABEL,
 } from '../../data-access/planning-messages';
+import { SwapSuggestionsStore } from '../../data-access/swap-suggestions.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { blueprintPhaseOf } from '../../blueprint-phase';
 import { type ChoiceSwap } from '../../models/planning.model';
@@ -76,7 +77,7 @@ const SKELETON_ROWS = 6;
   ],
   templateUrl: './blueprint-tab-page.component.html',
   styleUrl: './blueprint-tab-page.component.scss',
-  providers: [BlueprintPanelStore],
+  providers: [BlueprintPanelStore, SwapSuggestionsStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BlueprintTabPageComponent implements ProjectTabPage {
@@ -86,6 +87,7 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
   protected readonly blueprint = inject(BlueprintReviewStore);
   protected readonly planning = inject(PlanningRunStore);
   protected readonly panel = inject(BlueprintPanelStore);
+  protected readonly suggestions = inject(SwapSuggestionsStore);
 
   protected readonly skeletonRows = SKELETON_ROWS;
   protected readonly planningLoadingLabel = PLANNING_LOADING_LABEL;
@@ -187,14 +189,21 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
     this.focusTechnology(layer);
   }
 
+  protected startSwap(layer: string): void {
+    this.suggestions.start(this.projectId(), layer);
+    this.panel.startSwap(layer);
+  }
+
   protected swapMade(swap: ChoiceSwap): void {
     this.blueprint.swapChoice(swap);
+    this.suggestions.reset();
     this.panel.endSwap();
     this.focusTechnology(swap.layer);
   }
 
   protected cancelSwap(): void {
     const layer = this.panel.swappingLayer();
+    this.suggestions.reset();
     this.panel.endSwap();
     this.focusTechnology(layer);
   }

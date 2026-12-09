@@ -70,6 +70,11 @@ internal sealed class ReqMapperAgentsOptionsValidator(IServiceProviderIsService 
             failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.IntakeCheck)}:{nameof(options.IntakeCheck.MaxSampleCharacters)} must be between {IntakeCheckOptions.MinSampleCharacters} and {IntakeCheckOptions.MaxAllowedSampleCharacters}.");
         }
 
+        if (options.SwapSuggester.MaxPoolSkillNames is < SwapSuggesterOptions.MinPoolSkillNames or > SwapSuggesterOptions.MaxAllowedPoolSkillNames)
+        {
+            failures.Add($"{ReqMapperAgentsOptions.SectionName}:{nameof(options.SwapSuggester)}:{nameof(options.SwapSuggester.MaxPoolSkillNames)} must be between {SwapSuggesterOptions.MinPoolSkillNames} and {SwapSuggesterOptions.MaxAllowedPoolSkillNames}.");
+        }
+
         ValidateExternalTools(options.ExternalTools, failures);
 
         foreach (string agentName in options.PromptOverrides.Keys.Where(key => AgentCatalog.All.All(agent => agent.Name != key)))

@@ -14,6 +14,7 @@ using ReqMapper.Application.Contracts.Handlers.Documents;
 using ReqMapper.Application.Contracts.Handlers.Planning;
 using ReqMapper.Application.Contracts.Models.Documents;
 using ReqMapper.Application.Contracts.Models.Planning;
+using ReqMapper.Application.Contracts.Models.SwapSuggestions;
 using ReqMapper.Application.Contracts.Repositories.Documents;
 using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Application.Contracts.Repositories.Plans;
@@ -36,6 +37,7 @@ using ReqMapper.Infrastructure.Ownership;
 using ReqMapper.Infrastructure.Persistence;
 using ReqMapper.Infrastructure.Persistence.Repositories;
 using ReqMapper.Infrastructure.Planning;
+using ReqMapper.Infrastructure.SwapChat;
 using ReqMapper.Infrastructure.Tests.TestData;
 
 namespace ReqMapper.Infrastructure.Tests;
@@ -138,6 +140,43 @@ public sealed class InfrastructureRegistrationTests
         {
             scope.ServiceProvider.GetRequiredService(handler).ShouldBeOfType(handler);
         }
+    }
+
+    [Fact]
+    public void The_swap_chat_limits_are_a_singleton_built_from_configuration()
+    {
+        using ServiceProvider provider = BuildProvider(Settings(("SwapChat:MaxTurns", "4"), ("SwapChat:MaxMessageCharacters", "300")));
+
+        var limits = provider.GetRequiredService<SwapChatLimits>();
+
+        limits.ShouldBe(new SwapChatLimits(4, 300));
+        provider.GetRequiredService<SwapChatLimits>().ShouldBeSameAs(limits);
+    }
+
+    [Fact]
+    public void The_swap_chat_limits_come_from_the_checked_in_settings()
+    {
+        using ServiceProvider provider = BuildProvider();
+
+        provider.GetRequiredService<SwapChatLimits>().ShouldBe(new SwapChatLimits(6, 500));
+    }
+
+    [Fact]
+    public void Invalid_swap_chat_limits_fail_with_a_message_naming_the_setting()
+    {
+        using ServiceProvider provider = BuildProvider(Settings(("SwapChat:MaxTurns", "0")));
+
+        OptionsValidationException error = Should.Throw<OptionsValidationException>(() => provider.GetRequiredService<IOptions<SwapChatOptions>>().Value);
+
+        error.Message.ShouldContain("SwapChat:MaxTurns (0)");
+    }
+
+    [Fact]
+    public void The_swap_suggester_pool_name_cap_is_bound_from_the_checked_in_settings()
+    {
+        using ServiceProvider provider = BuildProvider();
+
+        provider.GetRequiredService<IOptions<ReqMapperAgentsOptions>>().Value.SwapSuggester.MaxPoolSkillNames.ShouldBe(200);
     }
 
     [Fact]

@@ -1,0 +1,121 @@
+<section class="chat" [attr.aria-labelledby]="headingId">
+  <h3 class="heading" [id]="headingId">{{ heading }}</h3>
+  <p class="note">{{ privacyNote }}</p>
+
+  @if (rows().length === 0 && !chat().asking) {
+    <p class="note">{{ emptyText }}</p>
+  }
+
+  <ol class="log" aria-label="Suggestion conversation">
+    @for (row of rows(); track row.id) {
+      <li class="entry">
+        @if (row.kind === 'user') {
+          <p class="bubble">
+            <span class="who">You:</span>
+            {{ row.text }}
+          </p>
+        } @else if (row.kind === 'reply') {
+          <p class="reply-heading">
+            <span class="who">ReqMapper:</span>
+            {{ row.heading }}
+          </p>
+          @if (row.cards.length === 0) {
+            <p class="note">{{ noUsableText }}</p>
+          } @else {
+            <ul class="cards">
+              @for (card of row.cards; track card.suggestion.technology) {
+                <li class="card">
+                  <div class="card-head">
+                    <span class="technology">{{ card.suggestion.technology }}</span>
+                    <button
+                      rmButton
+                      type="button"
+                      variant="secondary"
+                      size="compact"
+                      class="use"
+                      [attr.aria-label]="card.pickLabel"
+                      [attr.aria-pressed]="card.inUse ? 'true' : null"
+                      (click)="pick(card.suggestion)"
+                    >
+                      Use this
+                    </button>
+                    @if (card.inUse) {
+                      <span class="in-use">In use</span>
+                    }
+                  </div>
+                  <p class="skill-line">
+                    Skill:
+                    <span class="skill">{{ card.suggestion.skillName }}</span>
+                  </p>
+                  <p class="holders" [class.none]="card.noHolders">
+                    <rm-icon [name]="card.noHolders ? 'warning' : 'users'" />
+                    {{ card.holders }}
+                  </p>
+                  <p class="reason">{{ card.suggestion.reason }}</p>
+                </li>
+              }
+            </ul>
+          }
+        } @else {
+          <div class="failed">
+            <p class="failed-text">
+              <rm-icon name="warning" />
+              {{ row.message }}
+            </p>
+            @if (row.canRetry) {
+              <button
+                rmButton
+                type="button"
+                variant="secondary"
+                size="compact"
+                [unavailable]="chat().asking"
+                (click)="retry()"
+              >
+                Try again
+              </button>
+            }
+          </div>
+        }
+      </li>
+    }
+    @if (chat().asking) {
+      <li class="entry asking">{{ askingLabel }}</li>
+    }
+  </ol>
+
+  @if (chat().limitReached) {
+    <p #limitNote class="note limit" tabindex="-1">{{ limitText }}</p>
+  }
+  <form class="composer" novalidate (submit)="send($event)">
+    <rm-text-field
+      class="field"
+      autocomplete="off"
+      [fieldId]="messageFieldId"
+      [label]="messageLabel"
+      [hint]="messageHint"
+      [errors]="messageErrors()"
+      [readOnly]="chat().asking"
+      [disabled]="chat().limitReached"
+      [(value)]="message"
+    />
+    <button
+      rmButton
+      type="submit"
+      variant="secondary"
+      [busy]="chat().asking"
+      [unavailable]="chat().limitReached"
+      busyLabel="Asking…"
+    >
+      Get suggestions
+    </button>
+  </form>
+  @if (turnsNote(); as note) {
+    <p class="note">{{ note }}</p>
+  }
+
+  <p class="visually-hidden" role="status">
+    @for (announcement of announcements(); track announcement.key) {
+      <span>{{ announcement.text }}</span>
+    }
+  </p>
+</section>

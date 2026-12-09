@@ -32,6 +32,7 @@ const NAMES: readonly IconName[] = [
   'message-square',
   'minus',
   'plus',
+  'users',
 ];
 
 describe('Icon', () => {

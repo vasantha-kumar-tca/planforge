@@ -4,14 +4,16 @@ using ReqMapper.Api.Endpoints.Projects;
 using ReqMapper.Api.Http;
 using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Models.Planning;
+using ReqMapper.Application.Models.SwapSuggestions;
 using ReqMapper.Application.Services.Planning;
+using ReqMapper.Application.Services.SwapSuggestions;
 using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Api.Endpoints.Planning;
 
 /// <summary>
 /// The planning routes of a project: start a run, read its status (once or as a stream), read the evidence and the
-/// blueprint it found, approve the blueprint, retry a failed run. No rules live here.
+/// blueprint it found, suggest swaps for a layer, approve the blueprint, retry a failed run. No rules live here.
 /// </summary>
 internal static class PlanningRunEndpoints
 {
@@ -37,6 +39,7 @@ internal static class PlanningRunEndpoints
         group.MapGet("/{runId:guid}/events", WatchRunAsync).WithName("WatchPlanningRun");
         group.MapGet("/{runId:guid}/evidence", GetEvidenceAsync).WithName("GetPlanningRunEvidence");
         group.MapGet("/{runId:guid}/blueprint", GetBlueprintAsync).WithName("GetPlanningRunBlueprint");
+        group.MapPost("/{runId:guid}/blueprint/swap-suggestions", SuggestSwapsAsync).WithName("SuggestBlueprintSwaps");
         group.MapPost("/{runId:guid}/blueprint-decision", DecideBlueprintAsync).WithName("DecidePlanningRunBlueprint");
         group.MapPost("/{runId:guid}/retry", RetryRunAsync).WithName("RetryPlanningRun");
 
@@ -108,6 +111,30 @@ internal static class PlanningRunEndpoints
 
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Errors.ToProblem();
     }
+
+    private static async Task<Results<Ok<SwapSuggestionsResponse>, ProblemHttpResult>> SuggestSwapsAsync(
+        Guid projectId,
+        Guid runId,
+        SwapSuggestionsRequest request,
+        SuggestSwapsHandler handler,
+        CancellationToken cancellationToken)
+    {
+        Result<SwapSuggestionsResponse> result = await handler.HandleAsync(ToCommand(projectId, runId, request), cancellationToken);
+
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Errors.ToProblem();
+    }
+
+    // A missing field becomes empty, so the use case answers with its own validation code instead of a binding error.
+    private static SuggestSwapsCommand ToCommand(Guid projectId, Guid runId, SwapSuggestionsRequest request) =>
+        new(
+            projectId,
+            runId,
+            request.Layer ?? string.Empty,
+            request.Message ?? string.Empty,
+            [.. (request.EarlierTurns ?? []).Select(turn => new SwapChatTurnInput(
+                turn?.Message ?? string.Empty,
+                [.. (turn?.Suggestions ?? []).Select(alternative => new SwapAlternativeInput(
+                    alternative?.Technology ?? string.Empty, alternative?.SkillName ?? string.Empty, alternative?.Reason ?? string.Empty))]))]);
 
     private static async Task<Results<AcceptedAtRoute<PlanningRunAccepted>, ProblemHttpResult>> DecideBlueprintAsync(
         Guid projectId,

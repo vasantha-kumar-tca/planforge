@@ -37,6 +37,9 @@ public static class AgentNames
     /// <summary>Turns a plain-language what-if question into a structured plan change.</summary>
     public const string WhatIfParser = "WhatIfParser";
 
+    /// <summary>Proposes alternative technologies for one blueprint layer in a short chat while the user swaps a choice.</summary>
+    public const string SwapSuggester = "SwapSuggester";
+
     /// <summary>Writes the text of the optional presentation deck from an approved plan.</summary>
     public const string Presentation = "Presentation";
 }

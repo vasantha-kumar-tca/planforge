@@ -141,6 +141,31 @@ public sealed class RegistrationTests
         OptionsOf(services).MaxWhatIfChanges.ShouldBe(WhatIfParseLimits.MaxChanges);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1_001)]
+    public void Startup_fails_when_the_swap_suggester_pool_skill_limit_is_out_of_range(int maxPoolSkillNames)
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.Configure<ReqMapperAgentsOptions>(options => options.SwapSuggester.MaxPoolSkillNames = maxPoolSkillNames);
+        services.AddReqMapperAgents();
+
+        Should.Throw<OptionsValidationException>(() => OptionsOf(services));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(200)]
+    [InlineData(1_000)]
+    public void Startup_accepts_the_swap_suggester_pool_skill_limit_on_its_boundaries(int maxPoolSkillNames)
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.Configure<ReqMapperAgentsOptions>(options => options.SwapSuggester.MaxPoolSkillNames = maxPoolSkillNames);
+        services.AddReqMapperAgents();
+
+        OptionsOf(services).SwapSuggester.MaxPoolSkillNames.ShouldBe(maxPoolSkillNames);
+    }
+
     [Fact]
     public void Startup_fails_when_a_prompt_override_names_an_unknown_agent()
     {
@@ -279,5 +304,14 @@ public sealed class RegistrationTests
     public void The_alias_suggester_is_a_known_agent()
     {
         AgentCatalog.All.ShouldContain(agent => agent.Name == AgentNames.SkillAliasSuggester);
+    }
+
+    [Fact]
+    public void The_swap_suggester_is_a_known_agent_without_tool_calling_or_external_tools()
+    {
+        AgentDescriptor descriptor = AgentCatalog.All.Single(agent => agent.Name == AgentNames.SwapSuggester);
+
+        descriptor.RequiresToolCalling.ShouldBeFalse();
+        descriptor.AcceptsExternalTools.ShouldBeFalse();
     }
 }

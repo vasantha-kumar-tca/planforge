@@ -5,6 +5,8 @@ import {
   type BlueprintDecisionRequest,
   type PlanningRun,
   type PlanningRunAccepted,
+  type SwapSuggestionsRequest,
+  type SwapSuggestionsResponse,
   type TechBlueprint,
 } from '../models/planning.model';
 
@@ -43,6 +45,18 @@ export class PlanningApiService {
 
   retry(projectId: string, runId: string): Observable<PlanningRunAccepted> {
     return this.http.post<PlanningRunAccepted>(`${runsUrl(projectId)}/${runId}/retry`, null);
+  }
+
+  /** 200 with 0 to 3 suggestions; 503 `SwapSuggestions.*` when the model cannot answer. Saves nothing. */
+  suggestSwaps(
+    projectId: string,
+    runId: string,
+    request: SwapSuggestionsRequest,
+  ): Observable<SwapSuggestionsResponse> {
+    return this.http.post<SwapSuggestionsResponse>(
+      `${runsUrl(projectId)}/${runId}/blueprint/swap-suggestions`,
+      request,
+    );
   }
 }
 

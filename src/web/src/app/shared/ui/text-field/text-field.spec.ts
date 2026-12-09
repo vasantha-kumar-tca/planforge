@@ -99,6 +99,22 @@ describe('TextField', () => {
     expect(input().getAttribute('spellcheck')).toBe('false');
   });
 
+  it('keeps a read-only input focusable', async () => {
+    await render({ readOnly: true });
+
+    fixture.componentInstance.focus();
+
+    expect(input().readOnly).toBe(true);
+    expect(input().disabled).toBe(false);
+    expect(document.activeElement).toBe(input());
+  });
+
+  it('disables the input when asked to', async () => {
+    await render({ disabled: true });
+
+    expect(input().disabled).toBe(true);
+  });
+
   it('leaves spell checking alone by default', async () => {
     await render({});
 
