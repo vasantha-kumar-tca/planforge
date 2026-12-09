@@ -7,6 +7,7 @@ Read in this order. Each entry is one place worth opening, with why.
 - [README](../README.md): what the product does and how to run it.
 - [Product blueprint](product/blueprint.md): the workflow, modules and roadmap.
 - [Architecture](architecture.md): projects, dependency rules, the agent workflow.
+- [End-to-end flow](flow/end-to-end.md): one user journey from project to deck, step by step, plus a catalogue of every endpoint.
 
 ## 2. How the backend starts
 

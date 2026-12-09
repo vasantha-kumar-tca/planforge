@@ -175,6 +175,8 @@ show up. It never blocks or fails startup.
 them sends nothing to a provider. Why: [ADR 0017](adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md)
 (extends 0010). Details: [Day 1 plan](plans/day1-foundation.md).
 
+The whole journey, step by step with every endpoint, is in [End-to-end flow](flow/end-to-end.md).
+
 ## Request flow: the Resource Pool
 
 The Day 1 feature shows the path every CRUD request takes. Rules are written once, in the
