@@ -32,16 +32,20 @@ paths:
 
 ## Facades and ports (Abstractions)
 
-- **Facades** (implemented by the library, called by Application): `IPlanningWorkflow`
-  (`StartAsync`, `ResumeWithBlueprintDecisionAsync`, `ResumeAfterInterruptionAsync`,
+- **Facades** (implemented by the library, called by Application):
+  `IPlanningWorkflow` (`StartAsync`, `ResumeWithBlueprintDecisionAsync`,
+  `ResumeAfterInterruptionAsync`,
   `IAsyncEnumerable<PlanningUpdate> RetryFailedRunAsync(PlanningRunId runId,
-  CancellationToken cancellationToken)`, and `int TopologyVersion { get; }`), `IReplanningService`, `ISkillAliasSuggester`,
-  `IWhatIfParser`, `ISwapSuggester` (`SuggestAsync(SwapSuggestionRequest, ct)` returns
+  CancellationToken cancellationToken)`, and `int TopologyVersion { get; }`),
+  `IReplanningService`, `ISkillAliasSuggester`, `IWhatIfParser`,
+  `ISwapSuggester` (`SuggestAsync(SwapSuggestionRequest, ct)` returns
   `SwapSuggestions(Outcome, Suggestions)`, at most `SwapSuggestionLimits.MaxSuggestions`; the
-  client holds the chat, ADR 0054), `IBlueprintAdvisor` (`Task<BlueprintAdvice>
+  client holds the chat, ADR 0054),
+  `IBlueprintAdvisor` (`Task<BlueprintAdvice>
   DiscussAsync(BlueprintDiscussionRequest, ct)` returns `BlueprintAdvice(Outcome, Answer, Changes,
   MandatedLayersLeftOut)`, at most `BlueprintAdviceLimits.MaxChanges`; the client holds the chat,
-  ADR 0055), `IAllocationReviewer` (on-demand Resource Matcher review of a plan version:
+  ADR 0055),
+  `IAllocationReviewer` (on-demand Resource Matcher review of a plan version:
   explanations and checked pin suggestions). Application never sees MAF types: the facade maps
   MAF events to `PlanningUpdate` records.
   `IntakeChecker` is no facade: it is the first workflow step (`IntakeCheckExecutor`, ADR 0053).
