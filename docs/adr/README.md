@@ -52,7 +52,8 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0045 | [Themed dropdowns are built on Angular Aria and the CDK overlay](0045-themed-dropdowns-on-angular-aria-and-cdk-overlay.md) | Accepted |
 | 0046 | [External tools open one MCP session per agent step and report unavailable sources](0046-external-tools-open-one-mcp-session-per-agent-step.md) (supersedes 0015 in part) | Accepted |
 | 0047 | [External tool calls stream live, and their usage is stored with the blueprint and risk review](0047-external-tool-calls-stream-live-and-usage-is-stored-with-results.md) (extends 0015, 0046) | Accepted |
-| 0048 | [Traces export over OTLP to a standalone Aspire dashboard](0048-traces-export-over-otlp-to-a-standalone-aspire-dashboard.md) (extends 0003, 0010, 0015) | Accepted |
+| 0048 | [Traces export over OTLP to a standalone Aspire dashboard](0048-traces-export-over-otlp-to-a-standalone-aspire-dashboard.md) (extends 0003, 0010, 0015) | Accepted; amended in part by 0052 |
 | 0049 | [Sample PDFs are generated from checked-in sources](0049-sample-pdfs-are-generated-from-checked-in-sources.md) | Accepted |
 | 0050 | [The layout audit judges a multi-line row per line, and skips rows nobody can see](0050-layout-audit-judges-a-multi-line-row-per-line.md) (extends 0036) | Accepted |
 | 0051 | [Deck rendering with Open XML in the Presentation add-on](0051-deck-rendering-with-openxml-in-the-presentation-add-on.md) (extends 0002, 0011, 0014) | Accepted |
+| 0052 | [Information logs export over OTLP and agent-tagged LLM spans](0052-information-logs-export-over-otlp-and-agent-tagged-llm-spans.md) (amends 0048 in part) | Accepted |

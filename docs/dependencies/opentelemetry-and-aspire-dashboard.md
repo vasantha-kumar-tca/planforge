@@ -48,8 +48,8 @@ Allowed in: compose.yaml only. Never referenced from src/ or tests/ projects.
    builder writes version, digest and date in the `compose.yaml` comment. If 17.0 misbehaves
    with our spans, fall back to the newest 13.6 patch and say so in the plan.
 2. `ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true` (no login token, A1) is acceptable only
-   because every port is published on `127.0.0.1`. Spans hold no document text or keys
-   (ADR 0048), so anything readable there is diagnostic only.
+   because every port is published on `127.0.0.1`. Spans and logs hold no document text or keys
+   (ADR 0048, 0052), so anything readable there is diagnostic only.
 3. `ASPIRE_DASHBOARD_TELEMETRY_OPTOUT=true`: the dashboard sends no product telemetry.
 
 ## Sources

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ReqMapper.Agents.Abstractions.Planning;
@@ -30,6 +31,19 @@ public sealed class ChunkAnalysisVerifierTests
         result.Capabilities.ShouldHaveSingleItem().Quotes.ShouldBe([Real]);
         result.Technologies.ShouldHaveSingleItem();
         result.Position.ShouldBe(_chunk.Position);
+    }
+
+    [Fact]
+    public void Dropping_findings_is_logged_with_the_document_id_and_not_the_file_name()
+    {
+        CapturingLogger<ChunkAnalysisVerifier> logger = new();
+        ChunkAnalysisVerifier verifier = new(new QuoteVerifier(Options.Create(new ReqMapperAgentsOptions())), logger);
+
+        verifier.Verify(new ChunkAnalysis([Capability(Invented)], []), _chunk);
+
+        string message = logger.Entries.Single(entry => entry.Level == LogLevel.Information).Message;
+        message.ShouldContain(_chunk.Location.DocumentId.ToString());
+        message.ShouldNotContain(_chunk.Location.DocumentName);
     }
 
     [Fact]

@@ -532,6 +532,19 @@ public sealed class RunPlanningJobHandlerTests
     }
 
     [Fact]
+    public async Task A_failed_run_warns_with_the_failure_code_only_and_keeps_the_message_at_debug()
+    {
+        GivenUpdates(new RunFailed(PlanningStage.Analysing, FailureCode.LlmNotConfigured, "Quoted verifier text."));
+
+        await RunAsync(PlanningJobKind.Start);
+
+        _logger.Entries.Where(entry => entry.Level >= LogLevel.Information)
+            .ShouldAllBe(entry => !entry.Message.Contains("Quoted verifier text.", StringComparison.Ordinal));
+        _logger.Entries.ShouldContain(entry => entry.Level == LogLevel.Warning && entry.Message.Contains(nameof(FailureCode.LlmNotConfigured), StringComparison.Ordinal));
+        _logger.Entries.ShouldContain(entry => entry.Level == LogLevel.Debug && entry.Message.Contains("Quoted verifier text.", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task An_unexpected_exception_fails_the_run_with_a_user_message_and_logs_the_detail()
     {
         _workflow.StartAsync(Arg.Any<StartPlanning>(), Arg.Any<CancellationToken>())

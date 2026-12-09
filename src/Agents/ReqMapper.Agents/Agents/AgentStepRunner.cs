@@ -70,7 +70,8 @@ internal sealed partial class AgentStepRunner(
                 return Finish(new AgentStepResult<TOutput>(output, Problem: null), step, externalToolSet, ledger);
             }
 
-            LogUnusableAnswer(step.AgentName, attempt, problem);
+            LogUnusableAnswer(step.AgentName, attempt);
+            LogUnusableAnswerProblem(step.AgentName, attempt, problem);
             conversation.AddRange(response.Messages);
             conversation.Add(new ChatMessage(ChatRole.User, RepairRequest(problem)));
         }
@@ -234,6 +235,10 @@ internal sealed partial class AgentStepRunner(
     [LoggerMessage(Level = LogLevel.Warning, Message = "The text sink failed while agent {AgentName} wrote; its draft text stops for this step.")]
     private partial void LogTextSinkFailed(Exception exception, string agentName);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Agent {AgentName} gave an unusable answer on attempt {Attempt}: {Problem}")]
-    private partial void LogUnusableAnswer(string agentName, int attempt, string? problem);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Agent {AgentName} gave an unusable answer on attempt {Attempt}.")]
+    private partial void LogUnusableAnswer(string agentName, int attempt);
+
+    // The problem text can quote the model's answer, so it stays at Debug and out of exported logs.
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Agent {AgentName} attempt {Attempt} problem: {Problem}")]
+    private partial void LogUnusableAnswerProblem(string agentName, int attempt, string? problem);
 }

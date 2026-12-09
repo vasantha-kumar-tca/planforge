@@ -26,8 +26,8 @@ Read in this order. Each entry is one place worth opening, with why.
 - [LiteLLM setup script](../docker/litellm/setup.sh): the one-shot job that checks the LiteLLM keys and creates its database role before the proxy starts.
 - [README LiteLLM section](../README.md#litellm-proxy): how to fill in the LiteLLM settings and point the app at the proxy.
 - [Docker smoke test](../tests/Docker/Invoke-DockerSmokeTest.ps1): starts the demo stack and checks it answers; run it after changing a Dockerfile, the template or `compose.yaml`.
-- Trace dashboard: plain `docker compose up -d --wait` also starts the Aspire dashboard at http://127.0.0.1:18888; the API sends it spans over OTLP (see [Tracing a planning run](architecture.md#tracing-a-planning-run)).
-- Decisions: [ADR 0048](adr/0048-traces-export-over-otlp-to-a-standalone-aspire-dashboard.md) explains the dashboard and the OTLP export; [ADR 0027](adr/0027-run-the-whole-app-from-docker-compose-for-demos.md) explains why the whole app can run from compose; [ADR 0029](adr/0029-litellm-proxy-in-the-app-compose-profile.md) explains the LiteLLM proxy in the `app` profile.
+- Trace dashboard: plain `docker compose up -d --wait` also starts the Aspire dashboard at http://127.0.0.1:18888; the API sends it spans and Information logs over OTLP (see [Tracing a planning run](architecture.md#tracing-a-planning-run)).
+- Decisions: [ADR 0048](adr/0048-traces-export-over-otlp-to-a-standalone-aspire-dashboard.md) explains the dashboard and the OTLP export, [ADR 0052](adr/0052-information-logs-export-over-otlp-and-agent-tagged-llm-spans.md) adds logs and agent-tagged LLM spans; [ADR 0027](adr/0027-run-the-whole-app-from-docker-compose-for-demos.md) explains why the whole app can run from compose; [ADR 0029](adr/0029-litellm-proxy-in-the-app-compose-profile.md) explains the LiteLLM proxy in the `app` profile.
 
 ### The LLM provider
 

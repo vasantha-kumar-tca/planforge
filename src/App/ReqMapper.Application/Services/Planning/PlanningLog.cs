@@ -10,8 +10,13 @@ internal static partial class PlanningLog
     public static partial void UnexpectedFailure(ILogger logger, Exception exception, Guid runId);
 
     [LoggerMessage(EventId = 2, Level = LogLevel.Warning,
-        Message = "Planning run {RunId} stopped with {FailureCode}: {FailureMessage}")]
-    public static partial void RunFailed(ILogger logger, Guid runId, string failureCode, string failureMessage);
+        Message = "Planning run {RunId} stopped with {FailureCode}.")]
+    public static partial void RunFailed(ILogger logger, Guid runId, string failureCode);
+
+    // The failure message can carry verifier text, so it stays at Debug and out of exported logs.
+    [LoggerMessage(EventId = 5, Level = LogLevel.Debug,
+        Message = "Planning run {RunId} failure message: {FailureMessage}")]
+    public static partial void RunFailedMessage(ILogger logger, Guid runId, string failureMessage);
 
     [LoggerMessage(EventId = 3, Level = LogLevel.Warning,
         Message = "Planning run {RunId} could not save its plan as version {Number}: another version took that number.")]

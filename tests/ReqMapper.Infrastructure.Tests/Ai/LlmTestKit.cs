@@ -26,6 +26,7 @@ internal static class LlmTestKit
         LlmRouteOptions route = options.Default ?? throw new InvalidOperationException("The settings have no default route.");
 
         return new FallbackChatClient(
+            LlmChatClientFactory.DefaultChainName,
             AgentName,
             Registry(settings, handler, time: time).BuildChain(route),
             options.Resilience.MaxRetriesPerEndpoint,

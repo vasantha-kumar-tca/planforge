@@ -14,6 +14,7 @@ public sealed class FallbackChatClientStreamingTests
 
     private static FallbackChatClient Chain(params ScriptedChatClient[] clients) =>
         new(
+            LlmChatClientFactory.DefaultChainName,
             LlmTestKit.AgentName,
             [.. clients.Select((client, position) => new LlmChainEntry($"Profile{position}", $"Endpoint{position}", "model", ToolCalling: true, client))],
             maxBlankRetriesPerEndpoint: 2,
@@ -160,6 +161,7 @@ public sealed class FallbackChatClientStreamingTests
         var withoutTools = ScriptedChatClient.Stream("never");
         var withTools = ScriptedChatClient.Stream("answer");
         var client = new FallbackChatClient(
+            LlmChatClientFactory.DefaultChainName,
             LlmTestKit.AgentName,
             [new LlmChainEntry("A", "EA", "m", ToolCalling: false, withoutTools), new LlmChainEntry("B", "EB", "m", ToolCalling: true, withTools)],
             maxBlankRetriesPerEndpoint: 0,

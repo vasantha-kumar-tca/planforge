@@ -84,7 +84,8 @@ internal sealed partial class ExternalToolGuard : DelegatingAIFunction
 
     private async ValueTask<object?> RefuseAsync(AIFunctionArguments arguments, int callNumber, ArgumentProblem problem, Activity? activity, CancellationToken cancellationToken)
     {
-        LogRejected(_tool.SourceName, _tool.Function.Name, problem.Message);
+        LogRejected(_tool.SourceName, _tool.Function.Name, problem.Category);
+        LogRejectedDetail(_tool.SourceName, _tool.Function.Name, problem.Message);
         LogCall(arguments);
         _ledger.Record(new ExternalToolCallRecord(_tool.SourceName, _tool.Function.Name, ExternalCallOutcome.Rejected, [], problem.Category));
         activity?.SetTag("external_tool.outcome", nameof(ExternalCallOutcome.Rejected));
@@ -167,8 +168,12 @@ internal sealed partial class ExternalToolGuard : DelegatingAIFunction
     [GeneratedRegex("^[A-Za-z0-9_-]{1,64}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ValidNamePattern();
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "External tool {SourceName}/{ToolName} was refused: {Reason}")]
-    private partial void LogRejected(string sourceName, string toolName, string reason);
+    // The refusal message can name a host the model wrote, so only the category is exported.
+    [LoggerMessage(Level = LogLevel.Warning, Message = "External tool {SourceName}/{ToolName} was refused: {Category}")]
+    private partial void LogRejected(string sourceName, string toolName, ExternalCallRefusal category);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "External tool {SourceName}/{ToolName} refusal detail: {Reason}")]
+    private partial void LogRejectedDetail(string sourceName, string toolName, string reason);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "External tool {SourceName}/{ToolName} failed: {Reason}")]
     private partial void LogFailed(Exception? exception, string sourceName, string toolName, string reason);

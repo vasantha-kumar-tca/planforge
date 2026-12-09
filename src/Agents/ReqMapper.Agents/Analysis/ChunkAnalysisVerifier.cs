@@ -51,7 +51,7 @@ internal sealed partial class ChunkAnalysisVerifier(QuoteVerifier quoteVerifier,
 
         if (droppedQuotes > 0 || droppedItems > 0)
         {
-            LogDropped(chunk.Location.DocumentName, chunk.Position.ChunkIndex, droppedQuotes, droppedItems);
+            LogDropped(chunk.Location.DocumentId, chunk.Position.ChunkIndex, droppedQuotes, droppedItems);
         }
 
         return new ChunkFindings(chunk.Position, chunk.Location, capabilities, technologies, [.. locations.Values]);
@@ -90,8 +90,8 @@ internal sealed partial class ChunkAnalysisVerifier(QuoteVerifier quoteVerifier,
     }
 
     [LoggerMessage(Level = LogLevel.Information,
-        Message = "Chunk {ChunkIndex} of '{DocumentName}': dropped {DroppedQuotes} unverified quotes and {DroppedItems} findings left without a verified quote.")]
-    private partial void LogDropped(string documentName, int chunkIndex, int droppedQuotes, int droppedItems);
+        Message = "Chunk {ChunkIndex} of document {DocumentId}: dropped {DroppedQuotes} unverified quotes and {DroppedItems} findings left without a verified quote.")]
+    private partial void LogDropped(Guid documentId, int chunkIndex, int droppedQuotes, int droppedItems);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Dropped a quote that is not in its chunk or outside the length bounds: {Quote}")]
     private partial void LogQuoteDropped(string quote);

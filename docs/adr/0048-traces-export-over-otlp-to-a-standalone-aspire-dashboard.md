@@ -1,6 +1,6 @@
 # 0048. Traces export over OTLP to a standalone Aspire dashboard
 
-- **Status**: Accepted (2026-12-08)
+- **Status**: Accepted (2026-12-08); amended in part by [0052](0052-information-logs-export-over-otlp-and-agent-tagged-llm-spans.md) (log export, trace sampler)
 - **Date**: 2026-12-08
 - **Extends**: [ADR 0003](0003-llm-access-through-ichatclient.md) (OpenTelemetry in the chat
   client pipeline), [ADR 0010](0010-openai-compatible-endpoints-with-per-agent-models.md),

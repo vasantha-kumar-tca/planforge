@@ -64,11 +64,11 @@ internal static class Reply
     }
 
     /// <summary>An error status. <c>Retry-After: 0</c> keeps the SDK's own retries instant.</summary>
-    public static HttpResponseMessage Status(HttpStatusCode status)
+    public static HttpResponseMessage Status(HttpStatusCode status, string errorMessage = "the secret body that must never be stored")
     {
         var response = new HttpResponseMessage(status)
         {
-            Content = new StringContent("""{"error":{"message":"the secret body that must never be stored"}}""", Encoding.UTF8, "application/json"),
+            Content = new StringContent(JsonSerializer.Serialize(new { error = new { message = errorMessage } }), Encoding.UTF8, "application/json"),
         };
         response.Headers.Add("Retry-After", "0");
 

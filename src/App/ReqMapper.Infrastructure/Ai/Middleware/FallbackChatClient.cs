@@ -20,11 +20,14 @@ namespace ReqMapper.Infrastructure.Ai.Middleware;
 /// the held updates are delivered in order, the endpoint is committed to, and a later failure reaches the caller.
 /// </remarks>
 internal sealed class FallbackChatClient(
+    string routeName,
     string agentName,
     IReadOnlyList<LlmChainEntry> chain,
     int maxBlankRetriesPerEndpoint,
     ILogger<FallbackChatClient> logger) : IChatClient
 {
+    public const string AgentNameTag = "gen_ai.agent.name";
+    public const string RequestModelTag = "gen_ai.request.model";
     public const string ProfileTag = "reqmapper.llm.profile";
     public const string EndpointTag = "reqmapper.llm.endpoint";
     public const string ModelTag = "reqmapper.llm.model";
@@ -37,6 +40,7 @@ internal sealed class FallbackChatClient(
     {
         ArgumentNullException.ThrowIfNull(messages);
 
+        TagCallingAgent();
         Exception? lastError = null;
 
         foreach (LlmChainEntry entry in EntriesFor(options))
@@ -78,6 +82,7 @@ internal sealed class FallbackChatClient(
     {
         ArgumentNullException.ThrowIfNull(messages);
 
+        TagCallingAgent();
         Exception? lastError = null;
 
         foreach (LlmChainEntry entry in EntriesFor(options))
@@ -184,9 +189,18 @@ internal sealed class FallbackChatClient(
     private void LogTransientFailure(LlmChainEntry entry, LlmFailure failure, int attempt) =>
         LlmLog.EndpointFailedTransiently(logger, agentName, entry.ProfileName, entry.EndpointName, entry.Model, failure.Kind, failure.HttpStatusCode, attempt);
 
+    // Tagged when the call starts, so a call that fails on every endpoint still names its agent.
+    private void TagCallingAgent() => Activity.Current?.SetTag(AgentNameTag, agentName);
+
     private void TagAnsweringEndpoint(LlmChainEntry entry, int attempt)
     {
-        Activity.Current?.SetTag(ChainTag, agentName);
+        if (Activity.Current is { } span)
+        {
+            span.DisplayName = $"chat {entry.Model}";
+            span.SetTag(RequestModelTag, entry.Model);
+        }
+
+        Activity.Current?.SetTag(ChainTag, routeName);
         Activity.Current?.SetTag(ProfileTag, entry.ProfileName);
         Activity.Current?.SetTag(EndpointTag, entry.EndpointName);
         Activity.Current?.SetTag(ModelTag, entry.Model);

@@ -58,12 +58,26 @@ public sealed class LlmRegistrationTests
     }
 
     [Fact]
-    public void An_agent_without_a_route_has_no_keyed_client_so_the_library_falls_back_to_the_default()
+    public void Every_agent_in_the_catalog_gets_a_keyed_client_whether_or_not_it_has_a_route()
     {
         using ServiceProvider provider = Build(LlmSettings.Valid());
 
-        provider.GetKeyedService<IChatClient>(AgentNames.TaskDecomposer).ShouldBeNull();
-        provider.GetService<IChatClient>().ShouldNotBeNull();
+        foreach (AgentDescriptor agent in AgentCatalog.All)
+        {
+            provider.GetKeyedService<IChatClient>(agent.Name).ShouldNotBeNull(agent.Name);
+        }
+    }
+
+    [Fact]
+    public async Task An_agent_without_a_route_answers_through_the_default_chain()
+    {
+        var network = new StubHttpHandler(_ => Reply.Chat("ok"));
+        await using ServiceProvider provider = Build(LlmSettings.Valid(), network);
+
+        IChatClient decomposer = provider.GetRequiredKeyedService<IChatClient>(AgentNames.TaskDecomposer);
+        await decomposer.GetResponseAsync("hello", cancellationToken: Cancellation);
+
+        network.Requests.Select(request => request.Uri.Host).ShouldBe([LlmTestKit.PrimaryHost]);
     }
 
     [Fact]

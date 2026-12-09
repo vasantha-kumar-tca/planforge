@@ -312,7 +312,8 @@ public sealed class RunPlanningJobHandler(
 
     private Task<Result> FailRunAsync(PlanningRun run, RunFailed failed, CancellationToken cancellationToken)
     {
-        PlanningLog.RunFailed(logger, run.Id.Value, failed.Code.ToString(), failed.Message);
+        PlanningLog.RunFailed(logger, run.Id.Value, failed.Code.ToString());
+        PlanningLog.RunFailedMessage(logger, run.Id.Value, failed.Message);
         return FailAsync(run, failed.Code.ToString(), failed.Message, cancellationToken);
     }
 

@@ -523,15 +523,16 @@ context explicitly because the Agent Framework does not flow `Activity.Current` 
 planning job (ReqMapper.Jobs)
   stage span (analyse, design blueprint, decompose, allocate, ...)   ReqMapper.Agents
     agent step span (carries the agent name)
-      LLM call span "chat" (model, duration, tokens, chain)            ReqMapper.Llm
+      LLM call span "chat {model}" (agent, model, duration, tokens, chain)  ReqMapper.Llm
       external tool call span
 document ingestion (job span ReqMapper.Jobs; stage spans ReqMapper.Ingestion): checking, extracting, chunking, with page and chunk counts
 ```
 
-- Only the API exports spans (OpenTelemetry packages, OTLP/gRPC). The libraries only create `ActivitySource`s, so they stay independent of the host.
+- Only the API exports spans and logs (OpenTelemetry packages, OTLP/gRPC). The libraries only create `ActivitySource`s, so they stay independent of the host.
 - Leave `Telemetry:OtlpEndpoint` empty and nothing is exported; a dashboard that is down never stops a run.
-- The `reqmapper.llm.chain` tag on an LLM call span is the model chain's name (the agent's name when it has its own `Llm:Agents` route, otherwise `Default`). The agent name itself sits on the agent step span.
-- Spans carry counts, names, models and durations. They never carry document text, prompts, keys or full model answers; `SampleScenarioTests` checks it.
+- The `reqmapper.llm.chain` tag on an LLM call span is the model chain's name (the agent's name when it has its own `Llm:Agents` route, otherwise `Default`). Every LLM call span also carries `gen_ai.agent.name`, so on-demand calls (what-if, resource matcher review, skill aliases, deck narrative) show their agent too. They run outside a planning trace, so they appear as root spans ([ADR 0052](adr/0052-information-logs-export-over-otlp-and-agent-tagged-llm-spans.md); the exporter samples every `ReqMapper.*` span).
+- Logs: `ReqMapper` and `Microsoft.Hosting.Lifetime` export at Information, all other categories at Warning, each with the trace ID so the dashboard links a log to its span. Exported exceptions keep type and stack trace, not the message. Log levels come from code and are re-applied when configuration reloads, so a `Logging:OpenTelemetry:LogLevel` setting is ignored.
+- Spans and logs carry counts, names, models and durations. They never carry document text, prompts, keys or full model answers; `SampleScenarioTests` checks the spans and `ExportedLogTests` checks the logs.
 
 ## Cross-cutting decisions
 
