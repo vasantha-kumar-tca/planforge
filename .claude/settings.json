@@ -26,6 +26,8 @@
       "Bash(git switch:*)",
       "Bash(node .claude/tools/preview-shots/shoot.mjs:*)",
       "Bash(node .claude/tools/preview-shots/audit-app.mjs:*)",
+      "Bash(netstat -ano)",
+      "Bash(taskkill //PID * //T //F)",
       "PowerShell(dotnet build:*)",
       "PowerShell(dotnet test:*)",
       "PowerShell(dotnet format:*)",
