@@ -162,6 +162,12 @@ export interface TechChoice {
   readonly references: readonly ExternalReference[];
 }
 
+/** `BlueprintDiscussionLimitsResponse`: the configured limits of the blueprint discussion. */
+export interface BlueprintDiscussionLimits {
+  readonly maxTurns: number;
+  readonly maxMessageCharacters: number;
+}
+
 /** `BlueprintResponse`: the choices come in the API's order and are shown in it. */
 export interface TechBlueprint {
   readonly runId: string;
@@ -171,6 +177,8 @@ export interface TechBlueprint {
   /** What the Solution Architect did with external tools; null when nothing was recorded. */
   readonly externalTools: ExternalToolUsage | null;
   readonly citedPages: readonly ExternalReference[];
+  /** Null or missing when the run is not waiting for the review: the discussion cannot be used. */
+  readonly discussionLimits?: BlueprintDiscussionLimits | null;
 }
 
 export interface ChoiceSwap {

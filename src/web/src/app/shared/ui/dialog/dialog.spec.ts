@@ -33,6 +33,20 @@ class Host {
   readonly cancelRequests = signal(0);
 }
 
+@Component({
+  imports: [Dialog],
+  template: `
+    @if (present()) {
+      <rm-dialog [open]="true" heading="Removed while open">
+        <input aria-label="Inside" />
+      </rm-dialog>
+    }
+  `,
+})
+class RemovableHost {
+  readonly present = signal(true);
+}
+
 describe('Dialog', () => {
   let fixture: ComponentFixture<Host>;
   let opener: HTMLButtonElement;
@@ -209,5 +223,24 @@ describe('Dialog', () => {
     dialog.focusIn('#first-field');
 
     expect(document.activeElement?.id).toBe('first-field');
+  });
+
+  it('closes and returns focus to its opener when the owner removes it while open', async () => {
+    const removable = TestBed.createComponent(RemovableHost);
+    document.body.append(removable.nativeElement as HTMLElement);
+    await removable.whenStable();
+    const inside = requireElement(
+      removable.nativeElement as HTMLElement,
+      'dialog',
+      HTMLDialogElement,
+    );
+    expect(inside.open).toBe(true);
+
+    removable.componentInstance.present.set(false);
+    await removable.whenStable();
+
+    expect(inside.open).toBe(false);
+    expect(document.activeElement).toBe(opener);
+    (removable.nativeElement as HTMLElement).remove();
   });
 });

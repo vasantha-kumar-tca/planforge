@@ -3,14 +3,22 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
+  type BlueprintDiscussionLimits,
   type BlueprintDiscussionRequest,
   type BlueprintDiscussionResponse,
   type ChoiceSwap,
   type ProposedBlueprintChange,
+  type TechBlueprint,
 } from '../models/planning.model';
+import { type BlueprintChatView } from './blueprint-discussion.store';
 import { blueprint, RUN_ID } from '../testing/planning.testing';
 import { BlueprintDiscussionStore } from './blueprint-discussion.store';
 import { BlueprintReviewStore } from './blueprint-review.store';
+
+const LIMITS = { maxTurns: 3, maxMessageCharacters: 300 };
+function withLimits(limits: BlueprintDiscussionLimits | null): TechBlueprint {
+  return blueprint(undefined, { discussionLimits: limits });
+}
 
 const URL = `/api/projects/p1/planning-runs/${RUN_ID}/blueprint/discussion`;
 
@@ -29,14 +37,14 @@ function change(technology: string, layer = 'Hosting'): ProposedBlueprintChange 
 
 function response(
   changes: readonly ProposedBlueprintChange[] = [],
-  remainingTurns = 7,
+  remainingTurns = 2,
 ): BlueprintDiscussionResponse {
   return {
     answer: 'Because.',
     proposedChanges: changes,
     mandatedLayersLeftOut: ['Backend'],
     remainingTurns,
-    maxMessageCharacters: 500,
+    maxMessageCharacters: 300,
   };
 }
 
@@ -47,13 +55,13 @@ function swap(technology: string, layer = 'Hosting'): ChoiceSwap {
 describe('BlueprintDiscussionStore', () => {
   let store: BlueprintDiscussionStore;
   let http: HttpTestingController;
-  const currentBlueprint = signal(blueprint());
+  const currentBlueprint = signal(withLimits(LIMITS));
   const swaps = signal<readonly ChoiceSwap[]>([]);
   const swapChoice = vi.fn<(swap: ChoiceSwap) => void>();
   const undoSwap = vi.fn<(layer: string) => void>();
 
   beforeEach(() => {
-    currentBlueprint.set(blueprint());
+    currentBlueprint.set(withLimits(LIMITS));
     swaps.set([]);
     swapChoice.mockClear();
     undoSwap.mockClear();
@@ -78,6 +86,14 @@ describe('BlueprintDiscussionStore', () => {
     http.verify();
   });
 
+  function chat(): BlueprintChatView {
+    const view = store.chat();
+    if (view === null) {
+      throw new Error('The discussion has no chat.');
+    }
+    return view;
+  }
+
   async function answer(
     message: string,
     reply: BlueprintDiscussionResponse,
@@ -97,38 +113,39 @@ describe('BlueprintDiscussionStore', () => {
   }
 
   it('starts empty', () => {
-    expect(store.chat()).toEqual({
+    expect(chat()).toEqual({
       entries: [],
       asking: false,
-      remainingTurns: null,
+      remainingTurns: 3,
+      turnsFromServer: false,
       limitReached: false,
-      maxMessageCharacters: 500,
+      maxMessageCharacters: 300,
       messageError: null,
     });
   });
 
-  it('refuses a message over the default limit before any call', async () => {
-    await store.ask('x'.repeat(501));
+  it('refuses a message over the limit of the blueprint before any call', async () => {
+    await store.ask('x'.repeat(301));
 
-    expect(store.chat().entries).toEqual([]);
-    expect(store.chat().messageError).toBe('Write a message of up to 500 characters.');
+    expect(chat().entries).toEqual([]);
+    expect(chat().messageError).toBe('Write a message of up to 300 characters.');
   });
 
   it('uses the limit the API reports from the next message on', async () => {
     await answer('first', { ...response(), maxMessageCharacters: 20 });
 
-    expect(store.chat().maxMessageCharacters).toBe(20);
+    expect(chat().maxMessageCharacters).toBe(20);
     await store.ask('x'.repeat(21));
 
-    expect(store.chat().entries).toHaveLength(2);
-    expect(store.chat().messageError).toBe('Write a message of up to 20 characters.');
+    expect(chat().entries).toHaveLength(2);
+    expect(chat().messageError).toBe('Write a message of up to 20 characters.');
   });
 
   it('shows the message, the answer and the changes the API answers with', async () => {
     const sent = await answer(' Why? ', response([change('Azure')]));
 
     expect(sent).toEqual({ message: 'Why?', pendingSwaps: [], earlierTurns: [] });
-    const { entries, remainingTurns, asking } = store.chat();
+    const { entries, remainingTurns, turnsFromServer, asking } = chat();
     expect(entries.map((entry) => entry.kind)).toEqual(['user', 'reply']);
     expect(entries[0]).toMatchObject({ text: 'Why?' });
     expect(entries[1]).toMatchObject({
@@ -136,25 +153,26 @@ describe('BlueprintDiscussionStore', () => {
       changes: [{ change: change('Azure'), accepted: false }],
       mandatedLayersLeftOut: ['Backend'],
     });
-    expect(remainingTurns).toBe(7);
+    expect(remainingTurns).toBe(2);
+    expect(turnsFromServer).toBe(true);
     expect(asking).toBe(false);
   });
 
   it('does not send an empty message', async () => {
     await store.ask('   ');
 
-    expect(store.chat().entries).toEqual([]);
+    expect(chat().entries).toEqual([]);
   });
 
   it('is asking while the request is open and ignores a second ask', async () => {
     const done = store.ask('one');
     const second = store.ask('two');
-    expect(store.chat().asking).toBe(true);
+    expect(chat().asking).toBe(true);
 
     http.expectOne(URL).flush(response());
     await Promise.all([done, second]);
 
-    expect(store.chat().entries).toHaveLength(2);
+    expect(chat().entries).toHaveLength(2);
   });
 
   it('sends the draft swaps without the confirmation flag', async () => {
@@ -206,15 +224,15 @@ describe('BlueprintDiscussionStore', () => {
 
     await store.ask('more');
 
-    expect(store.chat().limitReached).toBe(true);
-    expect(store.chat().entries).toHaveLength(2);
+    expect(chat().limitReached).toBe(true);
+    expect(chat().entries).toHaveLength(2);
   });
 
   it('reaches the limit on a TooManyTurns answer and drops the unanswered message', async () => {
     await fail('x', 400, { title: 'Bad', status: 400, code: 'BlueprintDiscussion.TooManyTurns' });
 
-    expect(store.chat().limitReached).toBe(true);
-    expect(store.chat().entries).toEqual([]);
+    expect(chat().limitReached).toBe(true);
+    expect(chat().entries).toEqual([]);
   });
 
   it('shows a refused message under the field and drops it from the log', async () => {
@@ -224,8 +242,8 @@ describe('BlueprintDiscussionStore', () => {
       errors: { message: ['A message can have at most 500 characters.'] },
     });
 
-    expect(store.chat().messageError).toBe('A message can have at most 500 characters.');
-    expect(store.chat().entries).toEqual([]);
+    expect(chat().messageError).toBe('A message can have at most 500 characters.');
+    expect(chat().entries).toEqual([]);
   });
 
   it('clears the field error on the next ask', async () => {
@@ -233,7 +251,7 @@ describe('BlueprintDiscussionStore', () => {
 
     await answer('y', response());
 
-    expect(store.chat().messageError).toBeNull();
+    expect(chat().messageError).toBeNull();
   });
 
   it.each([
@@ -261,7 +279,7 @@ describe('BlueprintDiscussionStore', () => {
   ])('shows status %s as an error entry', async (status, body, text, action) => {
     await fail('x', status, body);
 
-    const last = store.chat().entries.at(-1);
+    const last = chat().entries.at(-1);
     expect(last).toMatchObject({ kind: 'error', action });
     expect(last?.kind === 'error' ? last.message : '').toContain(text);
   });
@@ -271,7 +289,7 @@ describe('BlueprintDiscussionStore', () => {
     http.expectOne(URL).error(new ProgressEvent('error'));
     await done;
 
-    expect(store.chat().entries.at(-1)).toMatchObject({ kind: 'error', action: 'retry' });
+    expect(chat().entries.at(-1)).toMatchObject({ kind: 'error', action: 'retry' });
   });
 
   it('retries the same message without a second user line, sending the current swaps', async () => {
@@ -290,7 +308,7 @@ describe('BlueprintDiscussionStore', () => {
 
     expect(body.message).toBe('why');
     expect(body.pendingSwaps).toHaveLength(1);
-    expect(store.chat().entries.map((entry) => entry.kind)).toEqual(['user', 'reply']);
+    expect(chat().entries.map((entry) => entry.kind)).toEqual(['user', 'reply']);
   });
 
   it('excludes error entries from the history', async () => {
@@ -305,7 +323,7 @@ describe('BlueprintDiscussionStore', () => {
   it('does nothing on retry when nothing failed', async () => {
     await store.retry();
 
-    expect(store.chat().entries).toEqual([]);
+    expect(chat().entries).toEqual([]);
   });
 
   it('removes the old error when the user asks again', async () => {
@@ -313,7 +331,7 @@ describe('BlueprintDiscussionStore', () => {
 
     await answer('y', response());
 
-    expect(store.chat().entries.map((entry) => entry.kind)).toEqual(['user', 'user', 'reply']);
+    expect(chat().entries.map((entry) => entry.kind)).toEqual(['user', 'user', 'reply']);
   });
 
   it('keeps the conversation when the dialog is opened again', async () => {
@@ -321,7 +339,7 @@ describe('BlueprintDiscussionStore', () => {
 
     store.open('p1');
 
-    expect(store.chat().entries).toHaveLength(2);
+    expect(chat().entries).toHaveLength(2);
   });
 
   it('cancels the request on its way and removes the unanswered message', async () => {
@@ -333,8 +351,8 @@ describe('BlueprintDiscussionStore', () => {
     await pending;
 
     expect(request.cancelled).toBe(true);
-    expect(store.chat().asking).toBe(false);
-    expect(store.chat().entries.map((entry) => entry.kind)).toEqual(['user', 'reply']);
+    expect(chat().asking).toBe(false);
+    expect(chat().entries.map((entry) => entry.kind)).toEqual(['user', 'reply']);
   });
 
   it('does nothing on cancel when no question is open', async () => {
@@ -342,7 +360,51 @@ describe('BlueprintDiscussionStore', () => {
 
     store.cancel();
 
-    expect(store.chat().entries).toHaveLength(2);
+    expect(chat().entries).toHaveLength(2);
+  });
+
+  it('restores the limits of the blueprint on reset, not a constant', async () => {
+    await answer('x', { ...response([], 1), maxMessageCharacters: 20 });
+
+    store.reset();
+
+    expect(chat().remainingTurns).toBe(3);
+    expect(chat().maxMessageCharacters).toBe(300);
+  });
+
+  it('is unavailable without a chat when the blueprint has no limits', async () => {
+    currentBlueprint.set(withLimits(null));
+    TestBed.tick();
+
+    store.open('p1');
+    await store.ask('Why?');
+
+    expect(store.available()).toBe(false);
+    expect(store.chat()).toBeNull();
+    expect(store.isOpen()).toBe(false);
+  });
+
+  it('reads a payload without the limits field as unavailable', () => {
+    const { discussionLimits, ...withoutField } = withLimits(LIMITS);
+    expect(discussionLimits).toBe(LIMITS);
+    currentBlueprint.set(withoutField);
+    TestBed.tick();
+
+    store.open('p1');
+
+    expect(store.available()).toBe(false);
+    expect(store.chat()).toBeNull();
+    expect(store.isOpen()).toBe(false);
+  });
+
+  it('closes an open dialog when a new blueprint has no limits', () => {
+    store.open('p1');
+    expect(store.isOpen()).toBe(true);
+
+    currentBlueprint.set(withLimits(null));
+    TestBed.tick();
+
+    expect(store.isOpen()).toBe(false);
   });
 
   it('forgets the conversation on reset and cancels the request on its way', async () => {
@@ -354,12 +416,13 @@ describe('BlueprintDiscussionStore', () => {
     await pending;
 
     expect(request.cancelled).toBe(true);
-    expect(store.chat()).toEqual({
+    expect(chat()).toEqual({
       entries: [],
       asking: false,
-      remainingTurns: null,
+      remainingTurns: 3,
+      turnsFromServer: false,
       limitReached: false,
-      maxMessageCharacters: 500,
+      maxMessageCharacters: 300,
       messageError: null,
     });
   });
@@ -367,10 +430,10 @@ describe('BlueprintDiscussionStore', () => {
   it('starts again when another blueprint arrives', async () => {
     await answer('x', response());
 
-    currentBlueprint.set(blueprint());
+    currentBlueprint.set(withLimits(LIMITS));
     TestBed.tick();
 
-    expect(store.chat().entries).toEqual([]);
+    expect(chat().entries).toEqual([]);
   });
 
   it('is open from open() until close(), and close() keeps the conversation', async () => {
@@ -380,7 +443,7 @@ describe('BlueprintDiscussionStore', () => {
     store.close();
 
     expect(store.isOpen()).toBe(false);
-    expect(store.chat().entries).toHaveLength(2);
+    expect(chat().entries).toHaveLength(2);
     store.open('p1');
     expect(store.isOpen()).toBe(true);
   });
@@ -392,8 +455,8 @@ describe('BlueprintDiscussionStore', () => {
     store.close();
     await done;
 
-    expect(store.chat().entries).toEqual([]);
-    expect(store.chat().asking).toBe(false);
+    expect(chat().entries).toEqual([]);
+    expect(chat().asking).toBe(false);
   });
 
   it('accepts a change as an ordinary swap that needs no Mandated confirmation', () => {
@@ -409,7 +472,7 @@ describe('BlueprintDiscussionStore', () => {
   });
 
   function acceptedFlags(): boolean[] {
-    const reply = store.chat().entries.find((entry) => entry.kind === 'reply');
+    const reply = chat().entries.find((entry) => entry.kind === 'reply');
     return reply?.kind === 'reply' ? reply.changes.map((item) => item.accepted) : [];
   }
 });

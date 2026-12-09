@@ -1,3 +1,5 @@
+using ReqMapper.Application.Models.BlueprintDiscussion;
+
 namespace ReqMapper.Application.Models.Planning;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace ReqMapper.Application.Models.Planning;
 /// approved, then <c>BlueprintApproved</c>. Choices come in the order the review shows them.
 /// <paramref name="ExternalTools"/> says what the Solution Architect did with external tools, or is null when the
 /// blueprint was stored before that was recorded or no tools were involved. <paramref name="CitedPages"/> lists each
-/// cited page once.
+/// cited page once. <paramref name="DiscussionLimits"/> is null unless the run awaits the blueprint review.
 /// </summary>
 public sealed record BlueprintResponse(
     Guid RunId,
@@ -13,7 +15,8 @@ public sealed record BlueprintResponse(
     DateTimeOffset? ApprovedAt,
     IReadOnlyList<BlueprintChoiceResponse> Choices,
     ExternalToolUsageResponse? ExternalTools,
-    IReadOnlyList<ExternalReferenceResponse> CitedPages);
+    IReadOnlyList<ExternalReferenceResponse> CitedPages,
+    BlueprintDiscussionLimitsResponse? DiscussionLimits);
 
 public sealed record BlueprintChoiceResponse(
     string Layer,

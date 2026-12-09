@@ -259,6 +259,7 @@ export function blueprint(
     choices,
     externalTools: null,
     citedPages: [],
+    discussionLimits: { maxTurns: 8, maxMessageCharacters: 500 },
     ...overrides,
   };
 }

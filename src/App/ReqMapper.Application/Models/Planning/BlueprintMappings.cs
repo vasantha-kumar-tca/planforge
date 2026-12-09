@@ -1,5 +1,6 @@
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.Planning;
+using ReqMapper.Application.Models.BlueprintDiscussion;
 using ReqMapper.Domain.Planning;
 using PlanningRunId = ReqMapper.Domain.Planning.PlanningRunId;
 
@@ -12,7 +13,8 @@ internal static class BlueprintMappings
     private const string ApprovedStatus = nameof(PlanningRunStatus.BlueprintApproved);
 
     /// <summary>The approved blueprint once there is one, otherwise the proposed one. The status follows the data, not the run.</summary>
-    public static BlueprintResponse ToResponse(this StoredBlueprint stored, PlanningRunId runId)
+    public static BlueprintResponse ToResponse(
+        this StoredBlueprint stored, PlanningRunId runId, BlueprintDiscussionLimitsResponse? discussionLimits)
     {
         TechBlueprint shown = stored.Approved ?? stored.Proposed;
 
@@ -24,7 +26,8 @@ internal static class BlueprintMappings
             stored.ApprovedAt,
             choices,
             shown.ExternalTools.ToResponse(),
-            choices.Select(choice => choice.References).Distinct());
+            choices.Select(choice => choice.References).Distinct(),
+            discussionLimits);
     }
 
     // Mandated first, then Preferred, then the rest; the layer breaks ties, so the order never depends on a database (FR-9).

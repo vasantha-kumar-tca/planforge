@@ -11,10 +11,7 @@ import {
   type BlueprintChatErrorAction,
 } from './blueprint-discussion-errors';
 import { PlanningApiService } from './planning-api.service';
-import {
-  BLUEPRINT_CHAT_DEFAULT_MAX_CHARACTERS,
-  blueprintChatTooLongMessage,
-} from './blueprint-discussion-messages';
+import { blueprintChatTooLongMessage } from './blueprint-discussion-messages';
 
 /** A proposed change and whether the draft already holds it as a swap. */
 export interface BlueprintChatChange {
@@ -43,10 +40,12 @@ export type BlueprintChatEntry =
 export interface BlueprintChatView {
   readonly entries: readonly BlueprintChatEntry[];
   readonly asking: boolean;
-  /** Messages left after the newest answer; null before the first answer. */
-  readonly remainingTurns: number | null;
+  /** Messages left: the configured turns before the first answer, then the API's figure. */
+  readonly remainingTurns: number;
+  /** True once the API has answered: `remainingTurns` is then its figure, not the configured one. */
+  readonly turnsFromServer: boolean;
   readonly limitReached: boolean;
-  /** The longest message the next turn accepts; the API's figure once it has answered. */
+  /** The longest message the next turn accepts: the blueprint's figure, then the API's per answer. */
   readonly maxMessageCharacters: number;
   /** The API's sentence when the message itself is refused; shown under the field. */
   readonly messageError: string | null;
@@ -90,9 +89,10 @@ export class BlueprintDiscussionStore {
   private readonly blueprint = inject(BlueprintReviewStore);
   private readonly log = signal<readonly StoredEntry[]>([]);
   private readonly askingState = signal(false);
+  /** The newest answer's figures; null until the first answer, then the blueprint's limits apply. */
   private readonly remaining = signal<number | null>(null);
   private readonly limit = signal(false);
-  private readonly maxCharacters = signal(BLUEPRINT_CHAT_DEFAULT_MAX_CHARACTERS);
+  private readonly maxCharacters = signal<number | null>(null);
   private readonly fieldFailure = signal<string | null>(null);
   private readonly openState = signal(false);
   private turns: readonly BlueprintDiscussionTurn[] = [];
@@ -105,10 +105,21 @@ export class BlueprintDiscussionStore {
   /** Emits when the conversation is dropped or cancelled, which cancels the request on its way. */
   private readonly dropped = new Subject<void>();
 
-  /** The dialog is open; the conversation is kept when it closes. */
-  readonly isOpen = this.openState.asReadonly();
+  private readonly limits = computed(() => this.blueprint.blueprint()?.discussionLimits ?? null);
 
-  readonly chat = computed<BlueprintChatView>(() => {
+  /** False when the blueprint carries no limits: Give feedback is unavailable and there is no chat. */
+  readonly available = computed(() => this.limits() !== null);
+
+  /** The dialog is open; the conversation is kept when it closes. */
+  readonly isOpen = computed(() => this.openState() && this.available());
+
+  /** The conversation, or null when the blueprint has no discussion limits. */
+  readonly chat = computed<BlueprintChatView | null>(() => {
+    const limits = this.limits();
+    if (limits === null) {
+      return null;
+    }
+    const remainingTurns = this.remaining() ?? limits.maxTurns;
     const swaps = this.blueprint.swaps();
     const entries = this.log().map((entry): BlueprintChatEntry => {
       if (entry.kind !== 'reply') {
@@ -130,9 +141,10 @@ export class BlueprintDiscussionStore {
     return {
       entries,
       asking: this.askingState(),
-      remainingTurns: this.remaining(),
-      limitReached: this.limit() || this.remaining() === 0,
-      maxMessageCharacters: this.maxCharacters(),
+      remainingTurns,
+      turnsFromServer: this.remaining() !== null,
+      limitReached: this.limit() || remainingTurns === 0,
+      maxMessageCharacters: this.maxCharacters() ?? limits.maxMessageCharacters,
       messageError: this.fieldFailure(),
     };
   });
@@ -141,17 +153,23 @@ export class BlueprintDiscussionStore {
     inject(DestroyRef).onDestroy(() => {
       this.reset();
     });
-    // Another blueprint (load, refresh) starts the discussion again.
+    // Another blueprint (load, refresh) starts the discussion again; one without limits closes the dialog.
     effect(() => {
       this.blueprint.blueprint();
       untracked(() => {
         this.reset();
+        if (!this.available()) {
+          this.openState.set(false);
+        }
       });
     });
   }
 
   /** Opens the dialog for a project's blueprint; the conversation so far is kept. */
   open(projectId: string): void {
+    if (!this.available()) {
+      return;
+    }
     this.projectId = projectId;
     this.openState.set(true);
   }
@@ -181,7 +199,7 @@ export class BlueprintDiscussionStore {
     this.askingState.set(false);
     this.remaining.set(null);
     this.limit.set(false);
-    this.maxCharacters.set(BLUEPRINT_CHAT_DEFAULT_MAX_CHARACTERS);
+    this.maxCharacters.set(null);
     this.fieldFailure.set(null);
     this.turns = [];
     this.retryMessage = null;
@@ -207,11 +225,12 @@ export class BlueprintDiscussionStore {
   /** Asks a question about the blueprint. */
   async ask(message: string): Promise<void> {
     const text = message.trim();
-    if (text === '' || this.askingState() || this.chat().limitReached) {
+    const chat = this.chat();
+    if (chat === null || text === '' || this.askingState() || chat.limitReached) {
       return;
     }
-    if (text.length > this.maxCharacters()) {
-      this.fieldFailure.set(blueprintChatTooLongMessage(this.maxCharacters()));
+    if (text.length > chat.maxMessageCharacters) {
+      this.fieldFailure.set(blueprintChatTooLongMessage(chat.maxMessageCharacters));
       return;
     }
     this.fieldFailure.set(null);

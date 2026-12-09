@@ -12,8 +12,9 @@ export const BLUEPRINT_CHAT_MISSING_MESSAGE = 'This planning run no longer exist
 export const BLUEPRINT_CHAT_NETWORK_MESSAGE = 'Could not reach the server. Try again.';
 export const BLUEPRINT_CHAT_MESSAGE_FALLBACK_ERROR = 'The message could not be used.';
 
-/** The limit before the first answer tells the real one; it matches the API's default. */
-export const BLUEPRINT_CHAT_DEFAULT_MAX_CHARACTERS = 500;
+/** Shown beside Give feedback when the blueprint carries no discussion limits. */
+export const BLUEPRINT_CHAT_UNAVAILABLE_NOTE =
+  'Feedback is available while the blueprint waits for review.';
 
 export function blueprintChatMessageHint(maxCharacters: number): string {
   return `Up to ${String(maxCharacters)} characters.`;
@@ -51,6 +52,13 @@ export function blueprintChatTurnsNote(remaining: number): string {
   return remaining === 1
     ? '1 more message in this conversation.'
     : `${String(remaining)} more messages in this conversation.`;
+}
+
+/** The turns note before the first answer: how many messages the conversation can hold. */
+export function blueprintChatTurnsAllowedNote(maxTurns: number): string {
+  return maxTurns === 1
+    ? 'Up to 1 message in this conversation.'
+    : `Up to ${String(maxTurns)} messages in this conversation.`;
 }
 
 export function blueprintChatLeftOutText(layer: string): string {

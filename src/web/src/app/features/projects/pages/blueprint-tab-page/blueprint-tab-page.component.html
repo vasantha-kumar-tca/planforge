@@ -128,10 +128,10 @@
     />
   }
 
-  @if (view() === 'blueprint' && !isApproved()) {
+  @if (view() === 'blueprint' && !isApproved() && discussion.chat(); as chat) {
     <rm-blueprint-discussion-dialog
       [open]="discussion.isOpen()"
-      [chat]="discussion.chat()"
+      [chat]="chat"
       [swapCount]="blueprint.swapCount()"
       (sent)="discussion.ask($event)"
       (retried)="discussion.retry()"
@@ -165,6 +165,7 @@
           [reviewedCount]="blueprint.reviewedCount()"
           [total]="loaded.choices.length"
           [swapCount]="blueprint.swapCount()"
+          [discussionAvailable]="discussion.available()"
           [busy]="applying()"
           [busyLabel]="busyLabel()"
           (approve)="approve()"

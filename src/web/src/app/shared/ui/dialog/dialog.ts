@@ -1,8 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   type ElementRef,
   effect,
+  inject,
   input,
   output,
   viewChild,
@@ -57,6 +59,10 @@ export class Dialog {
   private opener: HTMLElement | null = null;
 
   constructor() {
+    // An owner that removes an open dialog (an `@if` turning false) still gets focus restored.
+    inject(DestroyRef).onDestroy(() => {
+      this.hide(this.dialog().nativeElement);
+    });
     effect(() => {
       if (this.open()) {
         this.show(this.dialog().nativeElement);

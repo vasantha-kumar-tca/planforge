@@ -92,6 +92,20 @@ public sealed class BlueprintDiscussionEndpointsTests(ReqMapperApiFactory factor
     }
 
     [Fact]
+    public async Task A_message_over_a_configured_lower_limit_returns_400_while_one_at_it_is_answered()
+    {
+        GivenAdvice(BlueprintAdviceOutcome.Completed, "ok", [], []);
+        (HttpClient client, string route) = await ClientAndRouteAsync(maxMessageCharacters: 300);
+
+        HttpResponseMessage tooLong = await client.PostAsJsonAsync(Route(route), new { message = new string('a', 301) }, Cancellation);
+        HttpResponseMessage atLimit = await client.PostAsJsonAsync(Route(route), new { message = new string('a', 300) }, Cancellation);
+
+        await ShouldBeValidationProblemAsync(tooLong, "message");
+        atLimit.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ReadAsync(atLimit)).GetProperty("maxMessageCharacters").GetInt32().ShouldBe(300);
+    }
+
+    [Fact]
     public async Task A_conversation_at_the_turn_limit_returns_400_with_its_code()
     {
         (HttpClient client, string route) = await ClientAndRouteAsync();
@@ -189,10 +203,10 @@ public sealed class BlueprintDiscussionEndpointsTests(ReqMapperApiFactory factor
         _advisor.DiscussAsync(Arg.Any<BlueprintDiscussionRequest>(), Arg.Any<CancellationToken>())
             .Returns(new BlueprintAdvice(outcome, answer, changes, leftOut));
 
-    private async Task<(HttpClient Client, string Route)> ClientAndRouteAsync()
+    private async Task<(HttpClient Client, string Route)> ClientAndRouteAsync(int? maxMessageCharacters = null)
     {
         GatedPlanningWorkflow workflow = new();
-        HttpClient client = HostWith(workflow).CreateClient();
+        HttpClient client = HostWith(workflow, maxMessageCharacters).CreateClient();
         string projectId = await CreateProjectAsync(client, $"Blueprint discussion {Guid.NewGuid():N}");
         await UploadReadyDocumentAsync(client, projectId);
         string runId = await StartRunAsync(client, projectId);
@@ -202,14 +216,22 @@ public sealed class BlueprintDiscussionEndpointsTests(ReqMapperApiFactory factor
         return (client, $"{ProjectsRoute}/{projectId}/planning-runs/{runId}/blueprint/discussion");
     }
 
-    private WebApplicationFactory<Program> HostWith(GatedPlanningWorkflow workflow) =>
-        factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+    private WebApplicationFactory<Program> HostWith(GatedPlanningWorkflow workflow, int? maxMessageCharacters = null) =>
+        factory.WithWebHostBuilder(builder =>
         {
-            services.RemoveAll<IPlanningWorkflow>();
-            services.AddSingleton<IPlanningWorkflow>(workflow);
-            services.RemoveAll<IBlueprintAdvisor>();
-            services.AddScoped(_ => _advisor);
-        }));
+            if (maxMessageCharacters is { } limit)
+            {
+                builder.UseSetting("BlueprintChat:MaxMessageCharacters", limit.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IPlanningWorkflow>();
+                services.AddSingleton<IPlanningWorkflow>(workflow);
+                services.RemoveAll<IBlueprintAdvisor>();
+                services.AddScoped(_ => _advisor);
+            });
+        });
 
     private static async Task UploadReadyDocumentAsync(HttpClient client, string projectId)
     {

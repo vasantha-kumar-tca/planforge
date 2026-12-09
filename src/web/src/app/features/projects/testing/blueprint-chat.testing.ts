@@ -23,7 +23,8 @@ export function blueprintChatView(overrides: Partial<BlueprintChatView> = {}): B
   return {
     entries: [],
     asking: false,
-    remainingTurns: null,
+    remainingTurns: 8,
+    turnsFromServer: false,
     limitReached: false,
     maxMessageCharacters: 500,
     messageError: null,

@@ -31,6 +31,7 @@ import {
   blueprintChatMessageHint,
   blueprintChatProposedHeading,
   blueprintChatReadyAnnouncement,
+  blueprintChatTurnsAllowedNote,
   blueprintChatTurnsNote,
   blueprintChatUndoneAnnouncement,
 } from '../../data-access/blueprint-discussion-messages';
@@ -104,8 +105,13 @@ export class BlueprintDiscussionDialogComponent {
   });
   protected readonly isEmpty = computed(() => this.rows().length === 0 && !this.chat().asking);
   protected readonly turnsNote = computed(() => {
-    const { remainingTurns, limitReached } = this.chat();
-    return remainingTurns === null || limitReached ? null : blueprintChatTurnsNote(remainingTurns);
+    const { remainingTurns, limitReached, turnsFromServer } = this.chat();
+    if (limitReached) {
+      return null;
+    }
+    return turnsFromServer
+      ? blueprintChatTurnsNote(remainingTurns)
+      : blueprintChatTurnsAllowedNote(remainingTurns);
   });
   protected readonly messageHint = computed(() =>
     blueprintChatMessageHint(this.chat().maxMessageCharacters),

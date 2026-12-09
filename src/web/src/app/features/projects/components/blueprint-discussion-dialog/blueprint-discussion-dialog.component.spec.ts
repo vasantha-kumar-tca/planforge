@@ -33,6 +33,7 @@ function replyView(
       },
     ],
     remainingTurns: 6,
+    turnsFromServer: true,
     ...extra,
   });
 }
@@ -255,6 +256,19 @@ describe('BlueprintDiscussionDialogComponent', () => {
     fixture.componentRef.setInput('chat', replyView([], { remainingTurns: 1 }));
     await fixture.whenStable();
     expect(text(fixture)).toContain('1 more message in this conversation.');
+  });
+
+  it('says how many messages the conversation allows before the first answer', async () => {
+    const fixture = await render(
+      blueprintChatView({ remainingTurns: 3, maxMessageCharacters: 300 }),
+    );
+
+    expect(text(fixture)).toContain('Up to 3 messages in this conversation.');
+    expect(text(fixture)).not.toContain('more message');
+
+    fixture.componentRef.setInput('chat', blueprintChatView({ remainingTurns: 1 }));
+    await fixture.whenStable();
+    expect(text(fixture)).toContain('Up to 1 message in this conversation.');
   });
 
   it('disables the composer at the limit, says so, and focuses the note', async () => {

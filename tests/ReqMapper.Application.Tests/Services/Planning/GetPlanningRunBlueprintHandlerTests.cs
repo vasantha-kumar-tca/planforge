@@ -1,7 +1,9 @@
 using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Planning;
+using ReqMapper.Application.Contracts.Models.BlueprintDiscussion;
 using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Repositories.Planning;
+using ReqMapper.Application.Models.BlueprintDiscussion;
 using ReqMapper.Application.Models.Planning;
 using ReqMapper.Application.Services.Planning;
 using ReqMapper.Application.Tests.TestData;
@@ -14,6 +16,7 @@ namespace ReqMapper.Application.Tests.Services.Planning;
 public sealed class GetPlanningRunBlueprintHandlerTests
 {
     private readonly IPlanningRunRepository _runs = Substitute.For<IPlanningRunRepository>();
+    private static readonly BlueprintChatLimits _limits = new(MaxTurns: 3, MaxMessageCharacters: 300);
     private readonly ProjectId _projectId = ProjectId.New();
 
     [Fact]
@@ -102,6 +105,40 @@ public sealed class GetPlanningRunBlueprintHandlerTests
     }
 
     [Fact]
+    public async Task A_blueprint_awaiting_review_carries_the_configured_discussion_limits()
+    {
+        PlanningRun run = Given(PlanningRunBuilder.AwaitingReview(_projectId));
+        _runs.FindBlueprintAsync(run.Id, Arg.Any<CancellationToken>()).Returns(new StoredBlueprint(PlanningUpdates.Blueprint, null, null));
+
+        Result<BlueprintResponse> result = await HandleAsync(run.Id.Value);
+
+        result.Value.DiscussionLimits.ShouldBe(new BlueprintDiscussionLimitsResponse(3, 300));
+    }
+
+    [Fact]
+    public async Task An_approved_blueprint_carries_no_discussion_limits()
+    {
+        PlanningRun run = Given(PlanningRunBuilder.Approved(_projectId));
+        _runs.FindBlueprintAsync(run.Id, Arg.Any<CancellationToken>()).Returns(
+            new StoredBlueprint(PlanningUpdates.Blueprint, PlanningUpdates.Blueprint, ProjectBuilder.Now));
+
+        Result<BlueprintResponse> result = await HandleAsync(run.Id.Value);
+
+        result.Value.DiscussionLimits.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_proposed_blueprint_of_a_run_still_running_carries_no_discussion_limits()
+    {
+        PlanningRun run = Given(PlanningRunBuilder.Running(_projectId));
+        _runs.FindBlueprintAsync(run.Id, Arg.Any<CancellationToken>()).Returns(new StoredBlueprint(PlanningUpdates.Blueprint, null, null));
+
+        Result<BlueprintResponse> result = await HandleAsync(run.Id.Value);
+
+        result.Value.DiscussionLimits.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task A_run_without_a_stored_blueprint_has_no_blueprint_yet()
     {
         PlanningRun run = Given(PlanningRunBuilder.Running(_projectId));
@@ -120,7 +157,7 @@ public sealed class GetPlanningRunBlueprintHandlerTests
     }
 
     private Task<Result<BlueprintResponse>> HandleAsync(Guid runId) =>
-        new GetPlanningRunBlueprintHandler(_runs).HandleAsync(
+        new GetPlanningRunBlueprintHandler(_runs, _limits).HandleAsync(
             new GetPlanningRunBlueprintQuery(_projectId.Value, runId), TestContext.Current.CancellationToken);
 
     private PlanningRun Given(PlanningRun run)

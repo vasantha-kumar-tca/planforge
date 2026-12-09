@@ -70,7 +70,11 @@ wide:   | 3 of 6 reviewed · 1 swap pending   [Give feedback] [Approve blueprint
 ```
 
 New output `discuss`; button **Give feedback** (secondary, before the primary in DOM and visual
-order), disabled while `busy` (applying). Below 600 px the bar wraps: the progress text takes the
+order), disabled while `busy` (applying). Input `discussionAvailable` (from the blueprint's
+`discussionLimits !== null`; plan [blueprint-chat-limits](../plans/blueprint-chat-limits.md)):
+when false and not busy, the button is `unavailable` (`aria-disabled`, stays focusable, ignores
+activation) and a note below the buttons, referenced by `aria-describedby`, reads "Feedback is
+available while the blueprint waits for review." Below 600 px the bar wraps: the progress text takes the
 full first line, the two buttons share the second line (each `flex: 1`, 44 px tall, labels wrap,
 never truncate). At 320 px: no horizontal scroll. On dialog close, focus returns to this button.
 
@@ -140,7 +144,8 @@ other cards for that layer then show **Accept** again. Cards of earlier replies 
 
 | State | When | Shown |
 |---|---|---|
-| Empty | no message yet | "No messages yet. For example: Why was Kubernetes chosen? or We cannot use Java; what else fits?" |
+| Unavailable | blueprint `discussionLimits` is null or missing | dialog not rendered; Give feedback unavailable with its note (§5.1); no guessed limits |
+| Empty | no message yet | "No messages yet. For example: Why was Kubernetes chosen? or We cannot use Java; what else fits?"; hint and `maxlength` from `discussionLimits.maxMessageCharacters`; turns note "Up to {maxTurns} messages in this conversation." |
 | Asking | request in flight | Send busy "Sending…"; row "ReqMapper is thinking…"; text area read-only; cards still usable |
 | Populated | 200 | answer + cards + left-out notes |
 | Answer only | 200, `proposedChanges: []` | answer, no cards |
@@ -161,7 +166,10 @@ The answer text is not announced in full. Targets ≥ 24 px (44 px below 600 px)
 wrap. No horizontal scroll at 320 px.
 
 **Copy**: button "Give feedback"; title "Discuss the blueprint"; Send / "Sending…"; "Start a new
-conversation"; turns note "{remainingTurns} more messages in this conversation." ("1 more message").
+conversation"; turns note before the first answer "Up to {remainingTurns} messages in this
+conversation." ("Up to 1 message …"), after an answer "{remainingTurns} more messages in this
+conversation." ("1 more message"); hint "Up to {maxMessageCharacters} characters." The limits
+come from the blueprint's `discussionLimits`, then from each answer; the web holds no default.
 
 ## 6. Acceptance checklist
 

@@ -512,6 +512,46 @@ describe('BlueprintTabPageComponent', () => {
       expect(dialog(fixture).querySelectorAll('rm-blueprint-change-card')).toHaveLength(1);
     });
 
+    it('shows the limits of the blueprint before the first message', async () => {
+      const fixture = await openReview(
+        blueprint(undefined, { discussionLimits: { maxTurns: 3, maxMessageCharacters: 300 } }),
+      );
+
+      await press(fixture, 'Give feedback');
+
+      const box = requireElement(dialog(fixture), 'textarea', HTMLTextAreaElement);
+      expect(box.maxLength).toBe(300);
+      expect(dialog(fixture).textContent).toContain('Up to 300 characters.');
+      expect(dialog(fixture).textContent).toContain('Up to 3 messages in this conversation.');
+    });
+
+    it('has no dialog and an unavailable Give feedback when the blueprint has no limits', async () => {
+      const fixture = await openReview(blueprint(undefined, { discussionLimits: null }));
+      const button = buttonNamed(fixture, 'Give feedback');
+
+      button.click();
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('rm-blueprint-discussion-dialog')).toBeNull();
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(root(fixture).textContent).toContain(
+        'Feedback is available while the blueprint waits for review.',
+      );
+    });
+
+    it('removes the open dialog and leaves the page usable when the new blueprint has no limits', async () => {
+      const fixture = await openReview();
+      await press(fixture, 'Give feedback');
+      expect(dialog(fixture).querySelector('dialog')?.open).toBe(true);
+
+      await loadBlueprint(blueprint(undefined, { discussionLimits: null }));
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('rm-blueprint-discussion-dialog')).toBeNull();
+      expect(document.querySelector('dialog[open]')).toBeNull();
+      expect(buttonNamed(fixture, 'Give feedback').getAttribute('aria-disabled')).toBe('true');
+    });
+
     it('adds an ordinary pending swap on Accept and removes it on Undo', async () => {
       const fixture = await openReview();
       await ask(fixture, 'Why PostgreSQL?');

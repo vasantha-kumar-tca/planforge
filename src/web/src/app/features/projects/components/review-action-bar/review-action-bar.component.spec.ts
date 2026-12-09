@@ -10,6 +10,7 @@ describe('ReviewActionBarComponent', () => {
     fixture.componentRef.setInput('reviewedCount', 1);
     fixture.componentRef.setInput('total', 4);
     fixture.componentRef.setInput('swapCount', 0);
+    fixture.componentRef.setInput('discussionAvailable', true);
     for (const [name, value] of Object.entries(inputs)) {
       fixture.componentRef.setInput(name, value);
     }
@@ -91,6 +92,37 @@ describe('ReviewActionBarComponent', () => {
 
     expect(names).toEqual(['Give feedback', 'Approve blueprint']);
     expect(discussed).toHaveBeenCalledOnce();
+  });
+
+  it('makes "Give feedback" unavailable with a linked note when there are no discussion limits', async () => {
+    const fixture = await render({ discussionAvailable: false });
+    const discussed = vi.fn();
+    fixture.componentInstance.discuss.subscribe(discussed);
+
+    const button = buttonNamed(fixture, 'Give feedback');
+    button.click();
+    const note = requireElement(root(fixture), '.note', HTMLElement);
+
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(note.textContent).toBe('Feedback is available while the blueprint waits for review.');
+    expect(button.getAttribute('aria-describedby')).toBe(note.id);
+    expect(discussed).not.toHaveBeenCalled();
+  });
+
+  it('is unavailable when the page forgets to say the discussion is available', async () => {
+    const fixture = TestBed.createComponent(ReviewActionBarComponent);
+    fixture.componentRef.setInput('reviewedCount', 1);
+    fixture.componentRef.setInput('total', 4);
+    await fixture.whenStable();
+
+    expect(buttonNamed(fixture, 'Give feedback').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('shows no feedback note while busy, when the Applying note already explains', async () => {
+    const fixture = await render({ discussionAvailable: false, busy: true });
+
+    expect(root(fixture).querySelector('.note')).toBeNull();
+    expect(buttonNamed(fixture, 'Give feedback').hasAttribute('aria-describedby')).toBe(false);
   });
 
   it('keeps "Give feedback" from firing while the decision is applied', async () => {

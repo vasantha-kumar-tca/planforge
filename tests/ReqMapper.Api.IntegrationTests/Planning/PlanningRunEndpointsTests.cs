@@ -293,6 +293,27 @@ public sealed class PlanningRunEndpointsTests(ReqMapperApiFactory factory) : ICl
     }
 
     [Fact]
+    public async Task A_run_waiting_for_the_review_serves_the_configured_discussion_limits_and_none_once_approved()
+    {
+        GatedPlanningWorkflow workflow = new();
+        using WebApplicationFactory<Program> host = HostWith(workflow).WithWebHostBuilder(builder => builder
+            .UseSetting("BlueprintChat:MaxTurns", "3")
+            .UseSetting("BlueprintChat:MaxMessageCharacters", "300"));
+        using HttpClient client = host.CreateClient();
+        (string projectId, string runId) = await RunWaitingForReviewAsync(client, workflow, "Discussion limits");
+
+        JsonElement waiting = await ReadAsync(await client.GetAsync(Route($"{RunRoute(projectId, runId)}/blueprint"), Cancellation));
+        await DecideAsync(client, projectId, runId, new { swaps = Array.Empty<object>() });
+        await WaitUntilStatusAsync(client, projectId, runId, "PlanReady");
+        JsonElement approved = await ReadAsync(await client.GetAsync(Route($"{RunRoute(projectId, runId)}/blueprint"), Cancellation));
+
+        JsonElement limits = waiting.GetProperty("discussionLimits");
+        limits.GetProperty("maxTurns").GetInt32().ShouldBe(3);
+        limits.GetProperty("maxMessageCharacters").GetInt32().ShouldBe(300);
+        approved.GetProperty("discussionLimits").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Fact]
     public async Task Approving_the_blueprint_returns_202_and_the_run_ends_approved_with_its_blueprint()
     {
         GatedPlanningWorkflow workflow = new();

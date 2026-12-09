@@ -53,7 +53,7 @@ public sealed class ExportPlanDeckHandler(
 
         PlanVersionResponse plan = await presenter.ViewAsync(stored, PlanBreakdownFilter.None, cancellationToken);
         StoredBlueprint? blueprint = await runs.FindBlueprintAsync(stored.Version.RunId, cancellationToken);
-        DeckRequest deck = DeckRequestMapper.Map(project.Value.Name, plan, blueprint?.ToResponse(stored.Version.RunId), tone);
+        DeckRequest deck = DeckRequestMapper.Map(project.Value.Name, plan, blueprint?.ToResponse(stored.Version.RunId, discussionLimits: null), tone);
 
         DeckResult result = await generator.GenerateAsync(deck, cancellationToken);
 

@@ -18,6 +18,20 @@
   font-size: var(--font-size-sm);
 }
 
+.controls {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .actions {
   display: flex;
   flex: none;
@@ -52,13 +66,18 @@
     flex-wrap: wrap;
   }
 
-  // The progress text takes the first line; the two buttons share the second.
+  // The progress text takes the first line; the two buttons share the next one, and the
+  // unavailable note, when shown, adds a line below them.
   .progress {
     flex: 1 0 100%;
   }
 
-  .actions {
+  .controls {
     flex: 1 0 100%;
+    align-items: stretch;
+  }
+
+  .actions {
     flex-wrap: nowrap;
     --size-control-height: var(--size-control-height-touch);
 
