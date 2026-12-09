@@ -7,10 +7,10 @@ description: Use when writing Vitest specs beyond a trivial case or running the 
 
 Run from `src/web`: `npm run test:ci`. Specs live next to the file under test.
 
-Layout audit (ADR 0036) when the brief asks or visual files changed: serve the app (`npm start`, bounded, stop it after), then
-`node .claude/tools/preview-shots/audit-app.mjs [url] [--routes /projects,/skills]` (first
-`npm ci --prefix .claude/tools/preview-shots`). Exit 1 lists failed checks C1-C12; report them under `Checks:`.
-Pass B (running state; C2 skipped on the blueprint route): `AUDIT_RUNNING=1 node .claude/tools/preview-shots/audit-app.mjs <baseUrl>`.
+Layout audit (ADR 0036) when the brief asks or visual files changed: from the repo root, serve the app (`npm run start --prefix src/web`, in the background, stop it after), then
+`node .claude/tools/preview-shots/audit-app.mjs [url] [--routes projects,skills]` (first
+`npm ci --prefix .claude/tools/preview-shots`). Write routes without the leading `/` (Git Bash rewrites it); fixtures also match by name: `--routes clarification,swap-suggestions` audits only the 320 px clarification panel and swap dialog. Never `ls`/`cat` a `node_modules` or lock file there: deny rules block it. Exit 1 lists failed checks C1-C12; report them under `Checks:`.
+Pass B (running state; C2 skipped on the blueprint route): `node .claude/tools/preview-shots/audit-app.mjs <baseUrl> --running`. Run the commands as written: no `cd`, no env prefix.
 
 ## 1. Find the gaps
 

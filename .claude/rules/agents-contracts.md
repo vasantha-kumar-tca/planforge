@@ -15,15 +15,15 @@ paths:
 
 - **Agent names** are `AgentNames` constants in Abstractions, and also the configuration keys
   (`Llm:Agents:<AgentName>`, `ExternalTools:Servers:<Name>:Agents:<AgentName>`):
-  `RequirementsAnalyst`, `SolutionArchitect`, `TaskDecomposer`, `ResourceMatcher`,
-  `GapRiskReviewer`, `SkillAliasSuggester`, `WhatIfParser`, plus `Presentation`.
+  `IntakeChecker`, `RequirementsAnalyst`, `SolutionArchitect`, `TaskDecomposer`, `ResourceMatcher`,
+  `GapRiskReviewer`, `SkillAliasSuggester`, `WhatIfParser`, `SwapSuggester`, plus `Presentation`.
 - Each agent has an `AgentDescriptor(string Name, bool RequiresToolCalling, bool
   AcceptsExternalTools)`, published through `AgentCatalog.All`. The host validates its
   configuration against the catalog and never declares these facts itself.
 - `RequiresToolCalling` is true for `SolutionArchitect`, `TaskDecomposer` and `ResourceMatcher`.
 - `AcceptsExternalTools` is true only for `SolutionArchitect` and `GapRiskReviewer`. The library
-  never asks `IExternalToolSource` for any other agent. `RequirementsAnalyst` never gets any
-  tool. Agents with external tools receive member IDs only, never display names.
+  never asks `IExternalToolSource` for any other agent. `IntakeChecker`, `RequirementsAnalyst`,
+  `SkillAliasSuggester`, `WhatIfParser` and `SwapSuggester` never get any tool. Agents with external tools receive member IDs only, never display names.
 - Catalogue of jobs, inputs and tools per agent:
   [plan §5](../../docs/plans/agentic-architecture.md#5-agent-and-tool-catalogues).
 
@@ -33,9 +33,12 @@ paths:
   (`StartAsync`, `ResumeWithBlueprintDecisionAsync`, `ResumeAfterInterruptionAsync`,
   `IAsyncEnumerable<PlanningUpdate> RetryFailedRunAsync(PlanningRunId runId,
   CancellationToken cancellationToken)`, and `int TopologyVersion { get; }`), `IReplanningService`, `ISkillAliasSuggester`,
-  `IWhatIfParser`, `IAllocationReviewer` (on-demand Resource Matcher review of a plan version:
+  `IWhatIfParser`, `ISwapSuggester` (`SuggestAsync(SwapSuggestionRequest, ct)` returns
+  `SwapSuggestions(Outcome, Suggestions)`, at most `SwapSuggestionLimits.MaxSuggestions`; the client holds the chat, ADR 0054), `IAllocationReviewer` (on-demand Resource Matcher review of a plan version:
   explanations and checked pin suggestions). Application never sees MAF types: the facade maps MAF events to
   `PlanningUpdate` records.
+  `IntakeChecker` is no facade: it is the first workflow step (`IntakeCheckExecutor`, ADR 0053). When the input is not
+  a build request it yields an `IntakeClarification` (summary + questions) and the run ends `NeedsClarification`.
   `IPlanAllocator` is the exception: pure and model-free, `Allocate(AllocationRequest)` returns an
   `AllocationResult` and throws `ArgumentException` on an invalid request (no outcome enum).
 - **Ports** (implemented by the host as adapters in `ReqMapper.Infrastructure/Agents/`):

@@ -1,7 +1,7 @@
 // Deterministic API answers for the layout audit (ADR 0036). Shapes mirror the DTO interfaces in
 // src/web/src/app/features/**/models; update them in the same change as a model.
 // Pure data, no I/O: `fixtureFor` maps a request (and a scenario) to { status, body } or null.
-// A scenario is { run: 'review' | 'planReady' | 'running', stage }: what state the planning run is in.
+// A scenario is { run: 'review' | 'planReady' | 'running' | 'clarify', stage }: what state the planning run is in.
 
 export const projectId = '11111111-1111-4111-8111-111111111111';
 export const runId = '22222222-2222-4222-8222-222222222222';
@@ -57,6 +57,17 @@ const reviewScenario = { run: 'review', stage: blueprintStage };
 const runStates = {
   review: { status: 'AwaitingBlueprintReview', stage: blueprintStage },
   planReady: { status: 'PlanReady', stage: planStage },
+  clarify: { status: 'NeedsClarification', stage: 'CheckingScope' },
+};
+
+// What the Intake checker asked (ADR 0053): the model's words, one long enough to wrap at 320 px.
+const clarification = {
+  summary: 'The documents describe a company history and a hiring plan, but no product or system to build.',
+  questions: [
+    'Which system or product should be built, and for whom?',
+    'Which business processes must the system support, for example onboarding of new customers across several regional offices?',
+    'Are there technologies the team is required to use?',
+  ],
 };
 
 function runFor(scenario) {
@@ -70,6 +81,7 @@ function runFor(scenario) {
     failure: null,
     canRetry: false,
     warnings: [],
+    clarification: scenario.run === 'clarify' ? clarification : null,
     createdAt: timestamp,
     updatedAt: timestamp,
   };
@@ -225,6 +237,28 @@ function runEvents(scenario) {
   }
   return sse(...events);
 }
+
+// The swap dialog (ADR 0054): the layer opened, and a reply that uses up the last turn of the conversation.
+export const swapLayer = 'Backend 1';
+const swapSuggestions = {
+  suggestions: [
+    {
+      technology: 'Spring Boot with Kotlin and the reactive web stack',
+      skillName: 'Kotlin',
+      reason: 'Keeps the JVM ecosystem while giving the team a lighter, more concise language than Java for the onboarding services.',
+      poolHolderCount: 2,
+    },
+    {
+      technology: 'Go with the Gin web framework and structured logging',
+      skillName: 'Go',
+      reason: 'A small static binary and fast start-up suit containers, but nobody in the pool holds it yet.',
+      poolHolderCount: 0,
+    },
+    { technology: 'Node.js', skillName: 'TypeScript', reason: 'Shares the language of the Angular frontend.', poolHolderCount: 1 },
+  ],
+  remainingTurns: 0,
+  maxMessageCharacters: 500,
+};
 
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 const round1 = (value) => Math.round(value * 10) / 10;
@@ -502,6 +536,7 @@ const routes = [
   ['GET', `${projectUrl}/planning-runs/${idPattern}$`, (scenario) => runFor(scenario)],
   ['GET', `${projectUrl}/planning-runs/${idPattern}/blueprint$`, () => blueprint],
   ['GET', `${projectUrl}/planning-runs/${idPattern}/events$`, (scenario) => runEvents(scenario)],
+  ['POST', `${projectUrl}/planning-runs/${idPattern}/blueprint/swap-suggestions$`, () => swapSuggestions],
   ['GET', `${projectUrl}/plan-versions$`, () => ({ versions: [versionSummary] })],
   ['GET', `${projectUrl}/plan-versions/latest$`, () => planVersion],
   ['GET', `${projectUrl}/plan-versions/${idPattern}$`, () => planVersion],
@@ -524,15 +559,29 @@ export function fixtureFor(method, pathname, scenario = reviewScenario) {
 }
 
 /**
- * The routes the audit visits. `kind: 'blueprint'` adds C2. `run` is the planning run state of Pass A;
+ * The routes the audit visits. Optional: `widths` (only these), `actions` (clicks `{ role, name }` before the checks), `fixedRun`.
+ * `kind: 'blueprint'` adds C2. `run` is the planning run state of Pass A;
  * `runningStage` the stage of the run in Pass B (AUDIT_RUNNING=1). Routes the app does not have yet fail C1 and the others.
  */
 export const auditRoutes = [
   { path: '/projects', kind: 'page' },
   { path: `/projects/${projectId}`, kind: 'page' },
   { path: `/projects/${projectId}/documents`, kind: 'page' },
+  // Fixture routes: the fragment names the state (the app ignores it), the run state is fixed in both passes, 320 px only.
+  { path: `/projects/${projectId}/documents#clarification`, kind: 'page', run: 'clarify', fixedRun: true, widths: [320] },
   { path: `/projects/${projectId}/blueprint`, kind: 'blueprint' },
   { path: `/projects/${projectId}/plan`, kind: 'page', run: 'planReady', runningStage: planStage },
+  {
+    path: `/projects/${projectId}/blueprint#swap-suggestions`,
+    kind: 'page',
+    run: 'review',
+    fixedRun: true,
+    widths: [320],
+    actions: [
+      { role: 'button', name: `Swap ${swapLayer}` },
+      { role: 'button', name: 'Get suggestions' },
+    ],
+  },
   { path: '/resource-pool', kind: 'page' },
   { path: '/skills', kind: 'page' },
   { path: '/settings', kind: 'page' },
@@ -540,6 +589,7 @@ export const auditRoutes = [
 
 /** The scenario a route is audited in: Pass A shows the finished state, Pass B (running) the live run. */
 export function scenarioFor(route, running) {
+  if (route.fixedRun) return { run: route.run, stage: blueprintStage };
   if (running) return { run: 'running', stage: route.runningStage ?? blueprintStage };
   return { run: route.run ?? 'review', stage: blueprintStage };
 }

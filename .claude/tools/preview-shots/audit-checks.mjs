@@ -325,7 +325,18 @@ export function parseArgs(argv, knownPaths) {
     throw new Error(`Base URL is not a URL: ${baseUrl}`);
   }
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error(`Base URL must be http or https: ${baseUrl}`);
-  const unknown = (routes ?? []).filter((route) => !knownPaths.includes(route));
+  const resolved = (routes ?? []).map((route) => ({ route, path: resolveRoute(route, knownPaths) }));
+  const unknown = resolved.filter((entry) => entry.path === null).map((entry) => entry.route);
   if (unknown.length > 0) throw new Error(`Unknown route(s): ${unknown.join(', ')}. Known: ${knownPaths.join(', ')}`);
-  return { baseUrl: url.origin, routes: routes ?? knownPaths };
+  return { baseUrl: url.origin, routes: routes ? [...new Set(resolved.map((entry) => entry.path))] : knownPaths };
+}
+
+/**
+ * Git Bash (MSYS) rewrites a leading `/` argument into a Windows path, so a route may also be given
+ * without the slash (`projects`) or by fixture name, the part after `#` (`swap-suggestions`).
+ */
+function resolveRoute(route, knownPaths) {
+  if (knownPaths.includes(route)) return route;
+  if (knownPaths.includes(`/${route}`)) return `/${route}`;
+  return knownPaths.find((known) => known.split('#')[1] === route) ?? null;
 }

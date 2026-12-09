@@ -1,7 +1,8 @@
 // Layout audit of the running Angular app in a real browser (ADR 0036). The app is served by you
 // (`npm start` in src/web, or any build on a URL); /api/** is answered from audit-fixtures.mjs.
-// Usage: node .claude/tools/preview-shots/audit-app.mjs [baseUrl=http://localhost:4200] [--routes /projects,/skills]
-// AUDIT_RUNNING=1 audits Pass B: the planning run is running and shows its live external calls.
+// Usage: node .claude/tools/preview-shots/audit-app.mjs [baseUrl=http://localhost:4200] [--routes projects,skills]
+// Routes may be written without the leading slash (Git Bash rewrites it) or by fixture name (swap-suggestions).
+// `--running` (or AUDIT_RUNNING=1) audits Pass B: the planning run is running and shows its live external calls.
 // Exit 0 = all checks pass, 1 = violations, 2 = could not run (usage, app unreachable, no browser).
 // Uses the installed Edge, else Chrome, through playwright-core. Never downloads a browser.
 import fs from 'node:fs';
@@ -19,7 +20,8 @@ const LoadTimeoutMs = 20_000;
 const SettleTimeoutMs = 5_000;
 const AxeTimeoutMs = 60_000;
 const SettleMs = 400;
-const running = process.env.AUDIT_RUNNING === '1';
+const runningFlag = '--running';
+const running = process.env.AUDIT_RUNNING === '1' || process.argv.includes(runningFlag);
 const channels = ['msedge', 'chrome'];
 const viewportHeights = { 320: 700, 390: 844, 1280: 800, 1920: 1080, 2560: 1440 };
 
@@ -30,7 +32,7 @@ function fail(message, code = 2) {
 
 let args;
 try {
-  args = parseArgs(process.argv.slice(2), auditRoutes.map((route) => route.path));
+  args = parseArgs(process.argv.slice(2).filter((arg) => arg !== runningFlag), auditRoutes.map((route) => route.path));
 } catch (error) {
   fail(error.message);
 }
@@ -246,7 +248,7 @@ const browser = await launchBrowser();
 try {
   const selected = auditRoutes.filter((route) => args.routes.includes(route.path));
   for (const route of selected) {
-    for (const width of widths) {
+    for (const width of route.widths ?? widths) {
       for (const scheme of colorSchemes) {
         const context = await browser.newContext({
           viewport: { width, height: viewportHeights[width] },
@@ -268,6 +270,10 @@ try {
           const page = await context.newPage();
           await page.goto(`${args.baseUrl}${route.path}`, { waitUntil: 'load', timeout: LoadTimeoutMs });
           await settle(page);
+          for (const action of route.actions ?? []) {
+            await page.getByRole(action.role, { name: action.name, exact: true }).click({ timeout: SettleTimeoutMs });
+            await settle(page);
+          }
           const snapshot = prepareSnapshot(await page.evaluate(collectSnapshot));
           snapshot.scrollRoot = selectScrollRoot(snapshot).box;
           if (width > 320) {

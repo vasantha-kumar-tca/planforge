@@ -20,7 +20,7 @@ import {
   parseArgs,
   runChecks,
 } from '../../tools/preview-shots/audit-checks.mjs';
-import { auditRoutes, blueprintChoices, fixtureFor, projectId, routeKindFor, runId, scenarioFor } from '../../tools/preview-shots/audit-fixtures.mjs';
+import { auditRoutes, blueprintChoices, fixtureFor, projectId, routeKindFor, runId, scenarioFor, swapLayer } from '../../tools/preview-shots/audit-fixtures.mjs';
 
 const box = (over = {}) => ({ scrollHeight: 100, clientHeight: 100, scrollWidth: 100, clientWidth: 100, ...over });
 const clean = () => ({
@@ -81,9 +81,19 @@ test('C3 flags translucent sticky surfaces and backdrop filters', () => {
 });
 
 test('C4 allows 1 px centre spread only', () => {
-  assert.deepEqual(checkRowCentres({ rows: [{ name: 'tr', centres: [10, 10.5, 11] }] }), []);
-  assert.equal(checkRowCentres({ rows: [{ name: 'tr', centres: [10, 12] }] }).length, 1);
-  assert.deepEqual(checkRowCentres({ rows: [{ name: 'tr', centres: [10] }, { name: 'tr', centres: [] }] }), []);
+  const row = (name, centres) => ({
+    name,
+    cells: centres.map((c) => ({ top: c - 10, bottom: c + 10 })),
+    display: 'table-row',
+    contentTop: 0,
+    contentHeight: 40,
+    tracks: [],
+    rowGap: 0,
+    alignContent: 'normal',
+  });
+  assert.deepEqual(checkRowCentres({ rows: [row('tr', [10, 10.5, 11])] }), []);
+  assert.equal(checkRowCentres({ rows: [row('tr', [10, 12])] }).length, 1);
+  assert.deepEqual(checkRowCentres({ rows: [row('tr', [10]), row('tr', [])] }), []);
 });
 
 test('C5 checks link decoration at rest, hover and focus', () => {
@@ -191,6 +201,14 @@ test('parseArgs handles defaults, base URL, routes and bad input', () => {
   assert.deepEqual(parseArgs(['http://localhost:4300/x'], known), { baseUrl: 'http://localhost:4300', routes: known });
   assert.deepEqual(parseArgs(['--routes', '/skills'], known).routes, ['/skills']);
   assert.deepEqual(parseArgs(['--routes=/projects, /skills'], known).routes, known);
+  assert.deepEqual(parseArgs(['--routes', 'skills,projects'], known).routes, ['/skills', '/projects']);
+  const withFragments = [...known, '/projects/1/documents#clarification', '/projects/1/blueprint#swap-suggestions'];
+  assert.deepEqual(parseArgs(['--routes', 'swap-suggestions,clarification'], withFragments).routes, [
+    '/projects/1/blueprint#swap-suggestions',
+    '/projects/1/documents#clarification',
+  ]);
+  assert.deepEqual(parseArgs(['--routes', 'skills,/skills'], known).routes, ['/skills']);
+  assert.throws(() => parseArgs(['--routes', 'nope'], withFragments), /Unknown route/);
   assert.throws(() => parseArgs(['--routes'], known), /comma-separated/);
   assert.throws(() => parseArgs(['--routes', '/nope'], known), /Unknown route/);
   assert.throws(() => parseArgs(['--wat'], known), /Unknown option/);
@@ -257,4 +275,43 @@ test('audit routes include /settings and a plan route in the planReady state', (
   assert.ok(auditRoutes.some((route) => route.path === '/settings'));
   assert.equal(scenarioFor(auditRoutes.find((route) => route.path.endsWith('/plan')), false).run, 'planReady');
   assert.equal(scenarioFor(auditRoutes[0], false).run, 'review');
+});
+
+const routeAt = (suffix) => auditRoutes.find((route) => route.path.endsWith(suffix));
+const runUrl = (suffix) => `/api/projects/${projectId}/planning-runs/${suffix}`;
+
+test('clarification fixture: a NeedsClarification run with the model words, audited at 320 px in both passes', () => {
+  const route = routeAt('#clarification');
+  assert.deepEqual(route.widths, [320]);
+  for (const running of [false, true]) {
+    const scenario = scenarioFor(route, running);
+    assert.equal(scenario.run, 'clarify');
+    const run = JSON.parse(fixtureFor('GET', runUrl('latest'), scenario).body);
+    assert.equal(run.status, 'NeedsClarification');
+    assert.equal(run.stage, 'CheckingScope');
+    assert.ok(run.clarification.summary.length > 0 && run.clarification.questions.length >= 2);
+  }
+  const normal = JSON.parse(fixtureFor('GET', runUrl('latest'), scenarioFor(auditRoutes[0], false)).body);
+  assert.equal(normal.clarification, null);
+});
+
+test('swap fixture: the dialog is opened by clicks, and the reply has a 0-holder card and no turns left', () => {
+  const route = routeAt('#swap-suggestions');
+  assert.deepEqual(route.widths, [320]);
+  assert.deepEqual(
+    route.actions.map((action) => action.name),
+    [`Swap ${swapLayer}`, 'Get suggestions'],
+  );
+  assert.equal(scenarioFor(route, true).run, 'review');
+  const blueprint = JSON.parse(fixtureFor('GET', runUrl(`${runId}/blueprint`)).body);
+  assert.ok(blueprint.choices.some((choice) => choice.layer === swapLayer));
+  const reply = JSON.parse(fixtureFor('POST', runUrl(`${runId}/blueprint/swap-suggestions`)).body);
+  assert.ok(reply.suggestions.length >= 1 && reply.suggestions.length <= 3);
+  assert.ok(reply.suggestions.some((suggestion) => suggestion.poolHolderCount === 0));
+  for (const suggestion of reply.suggestions) {
+    assert.deepEqual(Object.keys(suggestion).sort(), ['poolHolderCount', 'reason', 'skillName', 'technology']);
+  }
+  assert.equal(reply.remainingTurns, 0);
+  assert.equal(reply.maxMessageCharacters, 500);
+  assert.equal(fixtureFor('GET', runUrl(`${runId}/blueprint/swap-suggestions`)), null);
 });

@@ -14,6 +14,7 @@
       "Bash(dotnet list:*)",
       "Bash(dotnet package search:*)",
       "Bash(npm run:*)",
+      "Bash(npm ci --prefix .claude/tools/preview-shots)",
       "Bash(npx ng:*)",
       "Bash(npx prettier:*)",
       "Bash(npx eslint:*)",
