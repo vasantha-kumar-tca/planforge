@@ -23,9 +23,20 @@ interface MemberRow {
   readonly hours: string;
   /** The number with its unit, for the stacked list that has no column header. */
   readonly hoursLabel: string;
+  /** The total years for the table cell, or null when not recorded. */
+  readonly years: number | null;
+  /** The sentence for the stacked list, which has no column header. */
+  readonly yearsLabel: string;
   readonly skills: readonly MemberSkill[];
   readonly editLabel: string;
   readonly deleteLabel: string;
+}
+
+function yearsLabelOf(years: number | null): string {
+  if (years === null) {
+    return 'Experience not recorded';
+  }
+  return `${String(years)} ${years === 1 ? 'year' : 'years'} of experience`;
 }
 
 function toRow(member: TeamMember): MemberRow {
@@ -34,6 +45,8 @@ function toRow(member: TeamMember): MemberRow {
     name: member.name,
     hours: formatHours(member.weeklyCapacityHours),
     hoursLabel: `${formatHours(member.weeklyCapacityHours)} h per week`,
+    years: member.yearsOfExperience,
+    yearsLabel: yearsLabelOf(member.yearsOfExperience),
     skills: member.skills,
     editLabel: `Edit ${member.name}`,
     deleteLabel: `Delete ${member.name}`,

@@ -1,2 +1,6 @@
 <span class="name">{{ name() }}</span
 ><span class="visually-hidden">, proficiency </span><span class="level">{{ proficiency() }}</span>
+@if (shortYears(); as short) {
+  <span class="years" aria-hidden="true">· {{ short }}</span
+  ><span class="visually-hidden">, {{ longYears() }}</span>
+}

@@ -40,6 +40,7 @@ import {
   HOURS_KEY,
   NAME_KEY,
   SKILLS_KEY,
+  YEARS_KEY,
   buildSummaryItems,
   hoursFieldIdOf,
   nameFieldIdOf,
@@ -47,12 +48,21 @@ import {
   isSkillRowKey,
   rowErrorsOf,
   skillErrorKey,
+  yearsFieldIdOf,
 } from './team-member-form-errors';
+
+/** One click or arrow key changes the total years by this many. */
+const YEARS_STEP = 1;
 
 /** One click or arrow key changes the weekly capacity by this many hours. */
 const CAPACITY_STEP_HOURS = 1;
 
 export type TeamMemberFormMode = 'add' | 'edit';
+
+/** Blank when the years are not recorded. */
+function yearsText(years: number | null): string {
+  return years === null ? '' : String(years);
+}
 
 /** The hint under the hours field, from the API's limits: nothing in it is a literal limit. */
 function capacityHint(rules: TeamMemberRules, mode: TeamMemberFormMode): string {
@@ -69,9 +79,13 @@ function capacityHint(rules: TeamMemberRules, mode: TeamMemberFormMode): string 
   return `${start}${maximum}${precision}`;
 }
 
+function yearsHint(rules: TeamMemberRules): string {
+  return `Whole years from ${String(rules.minimumYearsOfExperience)} to ${String(rules.maximumYearsOfExperience)}. Leave blank if not known.`;
+}
+
 /**
- * The add and edit dialog. It owns only the draft while it is open, and makes the two checks the
- * API cannot (the hours are a number, every skill has a proficiency); everything else is the
+ * The add and edit dialog. It owns only the draft while it is open, and makes the checks the
+ * API cannot (the hours are a number, every skill has a proficiency, years are whole numbers); everything else is the
  * API's rule, shown back as the API's message under the matching field and in the error summary.
  * The page creates it when the dialog opens and destroys it when the dialog closes.
  */
@@ -103,6 +117,7 @@ export class TeamMemberFormComponent {
   protected readonly formId = nextUniqueId('rm-member-form');
   protected readonly nameFieldId = nameFieldIdOf(this.formId);
   protected readonly hoursFieldId = hoursFieldIdOf(this.formId);
+  protected readonly yearsFieldId = yearsFieldIdOf(this.formId);
   protected readonly introId = `${this.formId}-intro`;
   protected readonly title = computed(() => {
     const member = this.member();
@@ -111,6 +126,11 @@ export class TeamMemberFormComponent {
   protected readonly hoursHint = computed(() => capacityHint(this.rules(), this.mode()));
   /** Also the stepper's minimum: the API wants hours above 0, so stepping never goes below one step. */
   protected readonly capacityStep = CAPACITY_STEP_HOURS;
+  protected readonly yearsHint = computed(() => yearsHint(this.rules()));
+  protected readonly yearsChars = computed(() =>
+    numberFieldChars(this.rules().maximumYearsOfExperience, 0),
+  );
+  protected readonly yearsStep = YEARS_STEP;
   protected readonly hoursChars = computed(() =>
     numberFieldChars(
       this.rules().maximumWeeklyCapacityHours,
@@ -122,11 +142,18 @@ export class TeamMemberFormComponent {
   protected readonly hours = linkedSignal(() =>
     formatHours(this.member()?.weeklyCapacityHours ?? this.rules().defaultWeeklyCapacityHours),
   );
+  protected readonly years = linkedSignal(() =>
+    yearsText(this.member()?.yearsOfExperience ?? null),
+  );
   protected readonly rows = linkedSignal<readonly SkillRowDraft[]>(() => {
     const member = this.member();
     return member === null
-      ? [{ name: '', proficiency: null }]
-      : member.skills.map((skill) => ({ name: skill.name, proficiency: skill.proficiency }));
+      ? [{ name: '', proficiency: null, years: '' }]
+      : member.skills.map((skill) => ({
+          name: skill.name,
+          proficiency: skill.proficiency,
+          years: yearsText(skill.yearsOfExperience),
+        }));
   });
 
   /** What the user sees: the API's errors, with the UI's own shape errors over them. */
@@ -137,6 +164,7 @@ export class TeamMemberFormComponent {
   }));
   protected readonly nameErrors = computed(() => this.errors()[NAME_KEY] ?? []);
   protected readonly hoursErrors = computed(() => this.errors()[HOURS_KEY] ?? []);
+  protected readonly yearsErrors = computed(() => this.errors()[YEARS_KEY] ?? []);
   protected readonly skillsErrors = computed(() => this.errors()[SKILLS_KEY] ?? []);
   protected readonly rowErrors = computed(() => rowErrorsOf(this.errors(), this.rows().length));
 
@@ -176,7 +204,7 @@ export class TeamMemberFormComponent {
     if (this.saving()) {
       return;
     }
-    const check = checkFormShape(this.hours(), this.rows());
+    const check = checkFormShape(this.hours(), this.years(), this.rows());
     if (!check.valid) {
       this.shapeErrors.set(check.errors);
       this.showFailureSummary();
@@ -186,6 +214,7 @@ export class TeamMemberFormComponent {
     this.submitted.emit({
       name: this.name(),
       weeklyCapacityHours: check.hours,
+      yearsOfExperience: check.yearsOfExperience,
       skills: check.skills,
     });
   }
@@ -204,6 +233,11 @@ export class TeamMemberFormComponent {
   protected editHours(value: string): void {
     this.hours.set(value);
     this.markEdited(HOURS_KEY);
+  }
+
+  protected editYears(value: string): void {
+    this.years.set(value);
+    this.markEdited(YEARS_KEY);
   }
 
   protected onRowAdded(): void {

@@ -12,6 +12,10 @@ public sealed class PlanningPolicyOptionsValidator : IValidateOptions<PlanningPo
     private const string DefaultSetting = $"{PlanningPolicyOptions.SectionName}:{nameof(PlanningPolicyOptions.DefaultWeeklyCapacityHours)}";
     private const string MaximumSetting = $"{PlanningPolicyOptions.SectionName}:{nameof(PlanningPolicyOptions.MaximumWeeklyCapacityHours)}";
 
+    private const int LowestMaximumYears = 1;
+    private const int HighestMaximumYears = 100;
+    private const string YearsSetting = $"{PlanningPolicyOptions.SectionName}:{nameof(PlanningPolicyOptions.MaximumYearsOfExperience)}";
+
     private const decimal MaximumPercent = 100m;
     private const string OverloadSetting = $"{PlanningPolicyOptions.SectionName}:{nameof(PlanningPolicyOptions.OverloadThresholdPercent)}";
     private const string BottleneckSetting = $"{PlanningPolicyOptions.SectionName}:{nameof(PlanningPolicyOptions.BottleneckMinimumDependants)}";
@@ -43,6 +47,11 @@ public sealed class PlanningPolicyOptionsValidator : IValidateOptions<PlanningPo
         {
             failures.Add(
                 $"{DefaultSetting} ({Format(options.DefaultWeeklyCapacityHours)}) must not exceed {MaximumSetting} ({Format(options.MaximumWeeklyCapacityHours)}).");
+        }
+
+        if (options.MaximumYearsOfExperience is < LowestMaximumYears or > HighestMaximumYears)
+        {
+            failures.Add($"{YearsSetting} ({options.MaximumYearsOfExperience}) must be from {LowestMaximumYears} to {HighestMaximumYears}.");
         }
 
         if (options.OverloadThresholdPercent is <= 0m or > MaximumPercent)

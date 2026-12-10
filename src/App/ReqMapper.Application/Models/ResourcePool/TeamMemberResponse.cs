@@ -5,4 +5,5 @@ public sealed record TeamMemberResponse(
     Guid Id,
     string Name,
     decimal WeeklyCapacityHours,
+    int? YearsOfExperience,
     IReadOnlyList<MemberSkillResponse> Skills);

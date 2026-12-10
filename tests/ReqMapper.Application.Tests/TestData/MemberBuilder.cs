@@ -11,7 +11,17 @@ internal static class MemberBuilder
     public static TeamMember Valid(string name = "Rahul Mehta", decimal hours = 40m, params SkillEntry[] skills)
     {
         SkillEntry[] entries = skills.Length > 0 ? skills : [new SkillEntry("C#", 5)];
-        TeamMemberProfile profile = TeamMemberProfile.Create(name, hours, entries, TestPolicy.Standard).Value;
+        return Build(name, hours, null, entries);
+    }
+
+    /// <summary>A valid member with a recorded total, for tests about years of experience.</summary>
+    public static TeamMember WithYears(int? totalYears, params SkillEntry[] skills) =>
+        Build("Rahul Mehta", 40m, totalYears, skills);
+
+    private static TeamMember Build(string name, decimal hours, int? totalYears, SkillEntry[] skills)
+    {
+        TeamMemberProfile profile = TeamMemberProfile.Create(
+            name, hours, totalYears, skills, TestPolicy.Standard, TestPolicy.Experience).Value;
         return TeamMember.Create(Owner, profile);
     }
 }

@@ -13,10 +13,18 @@ const rules: TeamMemberRules = {
   maximumWeeklyCapacityDecimalPlaces: 2,
   minimumProficiency: 1,
   maximumProficiency: 5,
+  minimumYearsOfExperience: 0,
+  maximumYearsOfExperience: 50,
 };
 
 function member(id: string, name: string, hours = 40): TeamMember {
-  return { id, name, weeklyCapacityHours: hours, skills: [{ name: 'C#', proficiency: 4 }] };
+  return {
+    id,
+    name,
+    weeklyCapacityHours: hours,
+    yearsOfExperience: null,
+    skills: [{ name: 'C#', proficiency: 4, yearsOfExperience: null }],
+  };
 }
 
 const zoe = member('id-zoe', 'Zoe');
@@ -24,7 +32,8 @@ const adam = member('id-adam', 'Adam');
 const request = {
   name: 'Mei Lin',
   weeklyCapacityHours: 32,
-  skills: [{ name: 'Python', proficiency: 5 }],
+  yearsOfExperience: null,
+  skills: [{ name: 'Python', proficiency: 5, yearsOfExperience: null }],
 };
 
 function httpFailure(status: number, error: unknown = null): HttpErrorResponse {

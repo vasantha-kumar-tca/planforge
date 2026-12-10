@@ -11,6 +11,13 @@ internal static class ProfileBuilder
         params SkillEntry[] skills)
     {
         SkillEntry[] entries = skills.Length > 0 ? skills : [new SkillEntry("C#", 5)];
-        return TeamMemberProfile.Create(name, hours, entries, TestPolicy.Standard).Value;
+        return TeamMemberProfile.Create(name, hours, null, entries, TestPolicy.Standard, TestPolicy.Experience).Value;
+    }
+
+    /// <summary>A valid profile with a recorded total, for tests about years of experience.</summary>
+    public static TeamMemberProfile WithYears(int? totalYears, params SkillEntry[] skills)
+    {
+        return TeamMemberProfile.Create(
+            "Rahul Mehta", 40m, totalYears, skills, TestPolicy.Standard, TestPolicy.Experience).Value;
     }
 }

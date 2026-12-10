@@ -87,6 +87,35 @@ public sealed class EfResourcePoolSourceTests(PostgresDatabaseFixture database) 
     }
 
     [Fact]
+    public async Task Availability_and_snapshot_carry_total_and_skill_years_and_null_when_not_recorded()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        TeamMember recorded = TeamMember.Create(
+            _owner, MemberBuilder.ProfileWithYears("Asha Rao", 40m, 8, new SkillEntry(".NET", 4, 5), new SkillEntry("SQL", 3)));
+        await SaveAsync(recorded);
+
+        MemberAvailability availability = (await SourceFor(_owner).GetAvailabilityAsync(ct)).Members.ShouldHaveSingleItem();
+        PoolMemberSkills snapshot = (await SourceFor(_owner).GetSkillSnapshotAsync(ct)).Members.ShouldHaveSingleItem();
+
+        availability.YearsOfExperience.ShouldBe(8);
+        availability.Skills.Select(skill => (skill.SkillKey, skill.YearsOfExperience)).ShouldBe(
+            recorded.Skills.Select(skill => (skill.Name.Key, skill.Name.Key == ".NET" ? (int?)5 : null)), ignoreOrder: true);
+        snapshot.Skills.Select(skill => skill.YearsOfExperience).ShouldBe([5, null], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task Availability_has_no_years_for_a_member_without_recorded_years()
+    {
+        await SaveAsync(MemberBuilder.Valid(_owner));
+
+        MemberAvailability availability = (await SourceFor(_owner).GetAvailabilityAsync(TestContext.Current.CancellationToken))
+            .Members.ShouldHaveSingleItem();
+
+        availability.YearsOfExperience.ShouldBeNull();
+        availability.Skills.ShouldAllBe(skill => skill.YearsOfExperience == null);
+    }
+
+    [Fact]
     public async Task Availability_is_ordered_by_member_id_and_carries_no_names()
     {
         await SaveAsync(MemberBuilder.Valid(_owner, "Zainab Okafor"), MemberBuilder.Valid(_owner, "Li Wei"));

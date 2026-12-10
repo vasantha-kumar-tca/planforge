@@ -10,7 +10,8 @@ namespace ReqMapper.Application.Services.ResourcePool;
 public sealed class AddTeamMemberHandler(
     ITeamMemberRepository repository,
     ICurrentUser currentUser,
-    WeeklyCapacityPolicy policy)
+    WeeklyCapacityPolicy capacityPolicy,
+    ExperiencePolicy experiencePolicy)
 {
     public async Task<Result<TeamMemberResponse>> HandleAsync(
         AddTeamMemberRequest request, CancellationToken cancellationToken)
@@ -19,9 +20,11 @@ public sealed class AddTeamMemberHandler(
 
         Result<TeamMemberProfile> profile = TeamMemberProfile.Create(
             request.Name,
-            request.WeeklyCapacityHours ?? policy.DefaultHours,
+            request.WeeklyCapacityHours ?? capacityPolicy.DefaultHours,
+            request.YearsOfExperience,
             request.Skills.ToEntries(),
-            policy);
+            capacityPolicy,
+            experiencePolicy);
 
         if (profile.IsFailure)
         {

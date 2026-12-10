@@ -16,7 +16,7 @@ public sealed class UpdateTeamMemberHandlerTests
     public UpdateTeamMemberHandlerTests()
     {
         _repository.FindAsync(_member.Id, Arg.Any<CancellationToken>()).Returns(_member);
-        _handler = new UpdateTeamMemberHandler(_repository, TestPolicy.Standard);
+        _handler = new UpdateTeamMemberHandler(_repository, TestPolicy.Standard, TestPolicy.Experience);
     }
 
     [Fact]
@@ -31,8 +31,47 @@ public sealed class UpdateTeamMemberHandlerTests
         result.Value.Id.ShouldBe(_member.Id.Value);
         result.Value.Name.ShouldBe("Rahul M.");
         result.Value.WeeklyCapacityHours.ShouldBe(32m);
-        result.Value.Skills.ShouldBe([new MemberSkillResponse("Azure", 3), new MemberSkillResponse("SQL", 4)]);
+        result.Value.Skills.ShouldBe([new MemberSkillResponse("Azure", 3, null), new MemberSkillResponse("SQL", 4, null)]);
         await _repository.Received(1).SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Updating_a_member_saves_and_returns_the_years()
+    {
+        var request = new UpdateTeamMemberRequest("Rahul", 40m, [new SkillRequest("C#", 5, 6)], 8);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(
+            new UpdateTeamMemberCommand(_member.Id.Value, request), TestContext.Current.CancellationToken);
+
+        result.Value.YearsOfExperience.ShouldBe(8);
+        result.Value.Skills.ShouldBe([new MemberSkillResponse("C#", 5, 6)]);
+    }
+
+    [Fact]
+    public async Task Updating_a_member_without_years_clears_the_recorded_years()
+    {
+        TeamMember recorded = MemberBuilder.WithYears(8, new SkillEntry("C#", 5, 6));
+        _repository.FindAsync(recorded.Id, Arg.Any<CancellationToken>()).Returns(recorded);
+        var request = new UpdateTeamMemberRequest("Rahul", 40m, [new SkillRequest("C#", 5)]);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(
+            new UpdateTeamMemberCommand(recorded.Id.Value, request), TestContext.Current.CancellationToken);
+
+        result.Value.YearsOfExperience.ShouldBeNull();
+        result.Value.Skills.ShouldBe([new MemberSkillResponse("C#", 5, null)]);
+    }
+
+    [Fact]
+    public async Task Updating_a_member_with_total_years_outside_the_range_fails_and_saves_nothing()
+    {
+        var request = new UpdateTeamMemberRequest("Rahul", 40m, [new SkillRequest("C#", 5, 9)], 51);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(
+            new UpdateTeamMemberCommand(_member.Id.Value, request), TestContext.Current.CancellationToken);
+
+        result.Errors.Select(error => error.Target)
+            .ShouldBe(["YearsOfExperience"]);
+        await _repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

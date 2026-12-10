@@ -135,8 +135,16 @@ internal static class CapacityAllocator
         [.. qualified
             .OrderBy(member => ProficiencyGap(matcher, member, task))
             .ThenBy(member => qualifications[member.MemberId])
+            .ThenBy(member => SkillYears(matcher, member, task) is null)
+            .ThenBy(member => SkillYears(matcher, member, task))
+            .ThenBy(member => member.YearsOfExperience is null)
+            .ThenBy(member => member.YearsOfExperience)
             .ThenByDescending(member => free[member.MemberId])
             .ThenBy(member => OrdinalKey(member.MemberId), StringComparer.Ordinal)];
+
+    // Years only break ties (ADR 0058): fewer years first, and a recorded value before an unrecorded one.
+    private static int? SkillYears(SkillMatcher matcher, MemberAvailability member, PlanTask task) =>
+        matcher.HeldYears(new PoolMemberSkills(member.Skills), task.SkillKey);
 
     /// <summary>How far above the task minimum the member is. Qualified members are never below it, so the gap is zero or more.</summary>
     private static int ProficiencyGap(SkillMatcher matcher, MemberAvailability member, PlanTask task) =>

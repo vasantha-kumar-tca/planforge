@@ -149,6 +149,12 @@ public static class DependencyInjection
         services.AddSingleton(provider =>
         {
             PlanningPolicyOptions policy = provider.GetRequiredService<IOptions<PlanningPolicyOptions>>().Value;
+            return new ExperiencePolicy(policy.MaximumYearsOfExperience);
+        });
+
+        services.AddSingleton(provider =>
+        {
+            PlanningPolicyOptions policy = provider.GetRequiredService<IOptions<PlanningPolicyOptions>>().Value;
             return new RiskPolicy(policy.OverloadThresholdPercent, policy.BottleneckMinimumDependants);
         });
 

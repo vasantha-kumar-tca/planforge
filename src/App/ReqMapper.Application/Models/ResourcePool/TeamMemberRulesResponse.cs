@@ -6,4 +6,6 @@ public sealed record TeamMemberRulesResponse(
     decimal MaximumWeeklyCapacityHours,
     int MaximumWeeklyCapacityDecimalPlaces,
     int MinimumProficiency,
-    int MaximumProficiency);
+    int MaximumProficiency,
+    int MinimumYearsOfExperience,
+    int MaximumYearsOfExperience);

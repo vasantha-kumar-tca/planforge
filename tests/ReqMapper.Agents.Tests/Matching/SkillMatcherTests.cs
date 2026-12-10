@@ -174,4 +174,31 @@ public sealed class SkillMatcherTests
 
         matcher.HeldProficiency(Member(("Java", 5)), Key("C#")).ShouldBe(0);
     }
+
+    [Fact]
+    public void Held_years_are_those_of_the_entry_at_the_best_proficiency()
+    {
+        SkillMatcher matcher = MatcherWith(Group(".NET", "C#"));
+        PoolMemberSkills member = new([new SkillLevel(Key("C#"), 2, 9), new SkillLevel(Key(".NET"), 4, 3)]);
+
+        matcher.HeldYears(member, Key("C#")).ShouldBe(3);
+    }
+
+    [Fact]
+    public void Held_years_take_the_largest_value_when_entries_tie_on_proficiency()
+    {
+        SkillMatcher matcher = MatcherWith(Group(".NET", "C#"));
+        PoolMemberSkills member = new([new SkillLevel(Key("C#"), 4, 2), new SkillLevel(Key(".NET"), 4, 6), new SkillLevel(Key("ASP.NET Core"), 4)]);
+
+        matcher.HeldYears(member, Key(".NET")).ShouldBe(6);
+    }
+
+    [Fact]
+    public void Held_years_are_null_when_unrecorded_or_the_skill_is_not_held()
+    {
+        SkillMatcher matcher = MatcherWith();
+
+        matcher.HeldYears(Member(("C#", 4)), Key("C#")).ShouldBeNull();
+        matcher.HeldYears(Member(("C#", 4)), Key("Java")).ShouldBeNull();
+    }
 }

@@ -34,6 +34,11 @@
   in the interaction tables now means the page region is emptied; a visible toast is not
   closed by it and times out on its own. Errors stay inline (`role="alert"`), never a toast.
 
+- **Years of experience (Draft, for Gate 1, 2026-12-10)**: the member form, the member list and
+  the skill chip gain optional years of experience; specified in
+  [§9](#9-years-of-experience-draft-gate-1-2026-12-10), plan
+  [years-of-experience.md](../plans/years-of-experience.md). Where §9 differs from §5, §9 wins.
+
 Out of scope for this screen: the LLM endpoint status (API and logs only on Day 1) and
 projects. Skill aliases were added on Day 2 (§8).
 
@@ -179,7 +184,7 @@ unchanged. Token values come from the design system, in light and in dark.
 | ReqMapper (serif)     [Resource pool]  Projects                          56 px bar        |
 +------------------------------------------------------------------------------------------+
 |                                                              (--space-6 page padding)    |
-| h1 Resource pool (serif)  9 team members                           [Add team member]     |
+| h1 Resource pool (serif)  10 team members                          [Add team member]     |
 | The people, skills and weekly hours that planning assigns work to.                       |
 | Skill chips show proficiency: {min} is the lowest, {max} the highest.                    |
 |                                                              (--space-6)                 |
@@ -194,7 +199,7 @@ unchanged. Token values come from the design system, in light and in dark.
 | |                                  [MongoDB 3][Angular 2]            Edit Delete |      |
 | |--------------------------------------------------------------------------------|      |
 | | Daniel Okafor               40   [Java 5][Spring Boot 4] ...       Edit Delete |      |
-| | ... one row per member, in the order the API returns; 9 fit on a 1080p screen  |      |
+| | ... one row per member, in the order the API returns; 10 fit on a 1080p screen |      |
 | '--------------------------------------------------------------------------------'      |
 +------------------------------------------------------------------------------------------+
 ```
@@ -212,7 +217,7 @@ chips onto more lines.
 | ReqMapper   [Resource pool]  |
 +------------------------------+
 | h1 Resource pool             |
-| 9 team members               |
+| 10 team members              |
 | The people, skills and ...   |
 | Skill chips show ...         |
 | [      Add team member     ] |
@@ -257,7 +262,7 @@ chips onto more lines.
 | Member name (table row header, narrow `h3`, dialog titles, messages) | `TeamMember.name` |
 | Hours: "40" in the table (column header "Hours per week"); "40 h per week" in the narrow list | `TeamMember.weeklyCapacityHours`, formatted by the hours display rule below, with " h per week" added only in the narrow list |
 | Skill chips, in entry order | `TeamMember.skills[]`: `MemberSkill.name` and `MemberSkill.proficiency` |
-| "9 team members" | the number of members in the list the API returned (store `computed`, a list length; "1 team member" for one) |
+| "10 team members" | the number of members in the list the API returned (store `computed`, a list length; "1 team member" for one) |
 | Row order | the order of `GET /api/resource-pool/members` (the API orders by name, case-insensitive, then ID). A member added in this session is appended at the end and an edited member stays in place (D12); the next load shows the server's order. |
 | Capacity pre-fill, maximum and decimals limit (form) | `TeamMemberRules.defaultWeeklyCapacityHours`, `TeamMemberRules.maximumWeeklyCapacityHours`, `TeamMemberRules.maximumWeeklyCapacityDecimalPlaces` (D16) |
 | Proficiency scale ends (intro line 2, form hint, select options) | `TeamMemberRules.minimumProficiency`, `TeamMemberRules.maximumProficiency` (D10) |
@@ -303,7 +308,7 @@ does (plan D2).
 | Loading | `GET members` and `GET member-rules` in flight (both are loaded together; the screen needs both) | Page header with `h1` only; loading state "Loading the resource pool…" in the status region |
 | Error | either load request failed | Page header with `h1` only; error state: heading "Could not load the resource pool", message "The ReqMapper API did not respond. Check that it is running, then try again.", button "Try again" |
 | Empty | loaded, zero members (e.g. the user deleted everyone; the samples are not added again) | Page header with `h1` only; empty state: heading "No team members yet", message "Add the people you plan with, with their skills and weekly hours.", primary button "Add team member" |
-| Populated | loaded, one or more members (first start: the 9 sample members, AC 1) | The wireframe above |
+| Populated | loaded, one or more members (first start: the 10 sample members, AC 1) | The wireframe above |
 | Populated + status | after a successful add, edit or delete | As populated; the success message (copy below) is shown as a toast and written into the status region |
 
 **Interactions**
@@ -753,13 +758,13 @@ DOM-level test (test-engineer). Layout items are judged from code, not a rendere
       `loadPool()` again for both requests.
 - [ ] Empty: with zero members, "No team members yet", the message and an "Add team member"
       button render; the header count and header button do not.
-- [ ] Populated (AC 1), 600 px and up: with the 9 seeded members, a `<table>` renders with a
+- [ ] Populated (AC 1), 600 px and up: with the 10 seeded members, a `<table>` renders with a
       visually hidden caption, `<th scope="col">` headers "Name", "Hours per week", "Skills" and
-      a hidden "Actions", and 9 body rows; each row has the name as `<th scope="row">`, the
+      a hidden "Actions", and 10 body rows; each row has the name as `<th scope="row">`, the
       `weeklyCapacityHours` value in its shortest form (no unit) in a right-aligned
       `--font-numeric` cell, and one chip per skill in entry order whose text includes ",
-      proficiency {n}"; the count reads "9 team members". There is no per-member heading.
-- [ ] Populated (AC 1), below 600 px: 9 list items render, each with an `h3` name (S1: the list
+      proficiency {n}"; the count reads "10 team members". There is no per-member heading.
+- [ ] Populated (AC 1), below 600 px: 10 list items render, each with an `h3` name (S1: the list
       sits under the `h2` "Team members"), "{hours} h per week" and the chips. Only one of table
       and list is in the DOM at a time.
 - [ ] Every displayed value comes from `TeamMember`, `MemberSkill` or `TeamMemberRules` fields;
@@ -1685,3 +1690,151 @@ No open questions remain for §8.
 - **S7 Reject without confirmation** (user). Reject has no confirmation dialog. It acts at once;
   the status says the suggestion will not be suggested again, and the same group can still be
   created by hand.
+
+## 9. Years of experience (Draft, Gate 1, 2026-12-10)
+
+Backlog item "Years of experience in matching"; contract in the
+[plan §3](../plans/years-of-experience.md#3-contracts); allocator rule in
+[ADR 0058](../adr/0058-years-of-experience-as-an-allocator-tie-break.md). Same user (delivery
+manager, Q1), same page, same dialog; no new route, state or store method.
+
+**Job**: "When I know how long someone has worked, overall and in a skill, I want to record it, so
+that planning gives tied work to the less experienced person and keeps veterans free." Blank
+means "not recorded" and is always allowed.
+
+### 9.1 Member list changes (§5.1)
+
+**Wide and medium (table)**: a new column after Hours per week.
+
+```
+| Name            Hours per week   Years   Skills                                    (hdr) |
+|----------------------------------------------------------------------------------------|
+| Priya Nair                  40       7   [.NET 4 · 6 yrs][C# 4 · 6 yrs]                 |
+|                                          [Azure 3 · 3 yrs][SQL Server 3]   Edit Delete  |
+| Arjun Rao                   40       —   [.NET 4][C# 4][Azure 3]            Edit Delete  |
+```
+
+**Narrow (cards)**: one line under the hours line.
+
+```
+| h3 Priya Nair             |
+| 40 h per week             |
+| 7 years of experience     |      (or "Experience not recorded")
+| [.NET 4 · 6 yrs][C# 4 ... |
+```
+
+| On screen | Source |
+|---|---|
+| Years cell / narrow line | `TeamMember.yearsOfExperience` (`number \| null`) |
+| Chip years segment | `MemberSkill.yearsOfExperience` (`number \| null`); no segment when `null` |
+| Form hints, stepper bounds | `TeamMemberRules.minimumYearsOfExperience`, `TeamMemberRules.maximumYearsOfExperience` |
+
+- **Not recorded** in the table: an em dash "—" with `aria-hidden="true"` plus visually hidden
+  text "Not recorded", so a screen reader never says "dash". The dash is muted text
+  (`--color-text-muted`); the meaning is in the text, not the colour.
+- **Column**: header "Years", right-aligned, `--font-numeric`, width `5rem` (wide) and `4rem`
+  (medium). Values are whole numbers shown as sent.
+- **Skill chip** (shared pattern change, [design system](design-system.md#skill-chip)): optional
+  `years` input. Visible "· {n} yrs" ("1 yr") after the proficiency badge, in
+  `--color-text-muted`; accessible text "{skill}, proficiency {p}, {n} years" ("1 year").
+  `null` renders the chip exactly as today.
+- **Intro line 3** (populated state only): "Years of experience break ties in planning: of
+  equally qualified people, the one with fewer years gets the task. A dash means not recorded."
+
+### 9.2 Form changes (§5.2)
+
+```
+| Fields marked (optional) can be left blank.                 |
+| Name                                                         |
+| [______________________________________]                     |
+| Weekly capacity (hours)                                      |
+| [ 40      ]                                                  |
+| Total years of experience (optional)                         |
+| Whole years from 0 to 50. Leave blank if not known.          |
+| Error: Years of experience must be a whole number from 0 ... |
+| [ 8  ] [-][+]                                                |
+| Skills (legend)                                              |
+| Proficiency: 1 is the lowest, 5 the highest. Years in a      |
+| skill cannot be more than the total years.                   |
+|  Skill 1                                                     |
+|  Name                 Proficiency   Years (optional)         |
+|  [ .NET          ]    [ 4    v ]    [ 5  ][-][+]   [Remove]  |
+|  Error: Years in this skill cannot be more than the ...      |
+|  [Add skill]                                                 |
+```
+
+| Field | Control | Starts with (add / edit) | Sent as |
+|---|---|---|---|
+| Total years of experience (optional) | `rm-number-field`, `inputMode="numeric"`, `chars` 2, `min` = `minimumYearsOfExperience`, `max` = `maximumYearsOfExperience`, `step` 1 | empty / `TeamMember.yearsOfExperience` (`null` → empty) | `yearsOfExperience`: the whole number typed, or `null` when blank (always sent) |
+| Skill row *n*: Years (optional) | same control, inside the row after Proficiency | empty / `skills[n-1].yearsOfExperience` | `skills[n-1].yearsOfExperience`, number or `null` |
+
+**UI shape checks** (added to §5.2's table; blank is valid):
+
+| Field | Problem | Message |
+|---|---|---|
+| Total years, skill years | not a whole number ("5.5", "five", "1e2") | Enter whole years, for example 5. |
+
+"-1" and "51" are whole numbers, so they are sent and the API reports the range (AC 4). The UI
+does not compare a skill's years with the total: the API does (AC 3).
+
+**API errors** (shown verbatim; text from the plan's §3):
+
+| `errors` key | Shown under | Summary item |
+|---|---|---|
+| `yearsOfExperience` | Total years of experience | {message} |
+| `skills[i].yearsOfExperience` | row *i + 1*, Years | Skill {i + 1}: {message} |
+
+Summary order: Name, capacity, total years, Skills group, then per row Name, Proficiency, Years.
+Editing the total does not clear a row's "more than the total" error; it clears on the next Save
+(same rule as every field: only the edited field's error is cleared).
+
+**Keyboard and focus**: Name → Weekly capacity → Total years of experience → per row: Name,
+Proficiency, Years, Remove → Add skill → Cancel → Save. Stepper buttons stay out of the tab order
+(shared number field); ArrowUp/ArrowDown step by 1 within the rules' bounds. On an empty field
+the first step follows the shared number field's rule. A summary item moves focus to its field.
+
+**Responsive**: wide and medium, a row is a grid `1fr 8rem 7rem auto` (Name, Proficiency, Years,
+Remove) with `--space-3` gaps. Narrow (< 600 px): Name full width; Proficiency and Years share the
+next line at equal width; Remove on its own line, start-aligned. Nothing scrolls sideways at
+320 px.
+
+**Accessibility**: each Years field has a visible label inside the row fieldset ("Skill {n}"
+legend gives context); hint and error are linked by `aria-describedby` (shared field shell);
+"(optional)" is part of the visible label, so required/optional is never colour or a symbol
+alone; stepper targets stay at least 24 px (2.5.8).
+
+### 9.3 Copy
+
+| Element | Text |
+|---|---|
+| Form intro (replaces "All fields are required.") | Fields marked (optional) can be left blank. |
+| Total label | Total years of experience (optional) |
+| Total hint | Whole years from {minimumYearsOfExperience} to {maximumYearsOfExperience}. Leave blank if not known. |
+| Skills hint (appended sentence) | Years in a skill cannot be more than the total years. |
+| Row label | Years (optional) |
+| Shape message | Enter whole years, for example 5. |
+| API range message (reference) | Years of experience must be a whole number from 0 to {max}. |
+| API skill-above-total message (reference) | Years in this skill cannot be more than the member's total years of experience ({total}). |
+| Table header | Years |
+| Table caption (hidden) | Team members with weekly hours, years of experience and skills |
+| Not recorded (table) | — (hidden text "Not recorded") |
+| Narrow line | {n} years of experience · 1 year of experience · Experience not recorded |
+| Chip | visible "· {n} yrs" / "· 1 yr"; hidden ", {n} years" / ", 1 year" |
+| Intro line 3 | Years of experience break ties in planning: of equally qualified people, the one with fewer years gets the task. A dash means not recorded. |
+
+### 9.4 Acceptance checklist (§9)
+
+- [ ] Form: Total years field after Weekly capacity and a Years field in every skill row, each with
+      the "(optional)" label; hints from `TeamMemberRules`, no literal 0 or 50 in
+      `features/resource-pool/` or `shared/` (outside specs).
+- [ ] Form: blank years are sent as `null`; "8" is sent as `8`; "5.5" shows the shape message and
+      sends nothing; "-1" and "51" are sent.
+- [ ] Form: `errors.yearsOfExperience` and `errors["skills[i].yearsOfExperience"]` show under
+      their fields and in the summary in the order above; edit mode pre-fills both from the member.
+- [ ] Form: tab order as in §9.2; Remove row clears row errors including years.
+- [ ] List: table has the "Years" column (right-aligned, `--font-numeric`); `null` renders the
+      hidden "Not recorded" text and an `aria-hidden` dash; the narrow card shows the years line.
+- [ ] Chip: `years` input renders "· {n} yrs" and accessible ", {n} years"; `null` renders today's
+      chip; singular "1 yr" / "1 year".
+- [ ] Layout: row grid and narrow stacking as in §9.2; nothing scrolls sideways at 320 px; the
+      layout audit passes on the Resource pool page and dialog.

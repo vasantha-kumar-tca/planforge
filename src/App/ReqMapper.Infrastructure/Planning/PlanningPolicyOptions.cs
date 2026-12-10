@@ -14,6 +14,9 @@ public sealed class PlanningPolicyOptions
     /// <summary>The most weekly hours a team member can have.</summary>
     public decimal MaximumWeeklyCapacityHours { get; init; } = 60m;
 
+    /// <summary>The most years of experience a member can have, in total or in one skill. From 1 to 100.</summary>
+    public int MaximumYearsOfExperience { get; init; } = 50;
+
     /// <summary>A person whose assigned hours reach this share of their available hours is overloaded. Above 0, at most 100.</summary>
     public decimal OverloadThresholdPercent { get; init; } = 95m;
 

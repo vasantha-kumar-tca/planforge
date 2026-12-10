@@ -21,5 +21,7 @@ public sealed class TeamMemberRulesEndpointTests(ReqMapperApiFactory factory) : 
         rules.GetProperty("maximumWeeklyCapacityDecimalPlaces").GetInt32().ShouldBe(2);
         rules.GetProperty("minimumProficiency").GetInt32().ShouldBe(1);
         rules.GetProperty("maximumProficiency").GetInt32().ShouldBe(5);
+        rules.GetProperty("minimumYearsOfExperience").GetInt32().ShouldBe(0);
+        rules.GetProperty("maximumYearsOfExperience").GetInt32().ShouldBe(50);
     }
 }

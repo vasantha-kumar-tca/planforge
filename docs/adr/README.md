@@ -62,3 +62,4 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0055 | [Blueprint discussion through an advisor agent whose changes become swaps](0055-blueprint-discussion-through-an-advisor-agent-whose-changes-become-swaps.md) (extends 0014, 0023, 0052, 0053, 0054) | Accepted |
 | 0056 | [Deck slide types, native charts and a measured text fit](0056-deck-slide-types-native-charts-and-measured-text-fit.md) (extends 0051) | Proposed |
 | 0057 | [Closest-fit proficiency in the allocator](0057-closest-fit-proficiency-in-the-allocator.md) (extends 0014) | Accepted |
+| 0058 | [Years of experience as an allocator tie-break](0058-years-of-experience-as-an-allocator-tie-break.md) (extends 0057) | Accepted |

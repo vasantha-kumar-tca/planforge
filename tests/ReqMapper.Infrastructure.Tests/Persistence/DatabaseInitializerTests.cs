@@ -20,7 +20,7 @@ namespace ReqMapper.Infrastructure.Tests.Persistence;
 /// </summary>
 public sealed class DatabaseInitializerTests
 {
-    private const int SampleTeamSize = 9;
+    private const int SampleTeamSize = 10;
 
     [Fact]
     public async Task An_empty_database_gets_migrated_and_receives_the_sample_team()
@@ -137,6 +137,7 @@ public sealed class DatabaseInitializerTests
             .AddDbContext<ReqMapperDbContext>(options => options.UseNpgsql(connectionString))
             .AddSingleton(TestOwners.CurrentUser(TestOwners.Alice))
             .AddSingleton(TestPolicy.Standard)
+            .AddSingleton(TestPolicy.Experience)
             .AddScoped<ITeamMemberRepository, TeamMemberRepository>()
             .AddScoped<SampleTeamSeeder>()
             .BuildServiceProvider();

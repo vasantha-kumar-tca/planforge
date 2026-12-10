@@ -7,7 +7,7 @@ namespace ReqMapper.Application.Tests.Services.ResourcePool;
 
 public sealed class GetTeamMemberRulesHandlerTests
 {
-    private readonly GetTeamMemberRulesHandler _handler = new(TestPolicy.Standard);
+    private readonly GetTeamMemberRulesHandler _handler = new(TestPolicy.Standard, TestPolicy.Experience);
 
     [Fact]
     public void The_rules_report_the_default_and_maximum_weekly_hours_of_the_policy()
@@ -25,5 +25,14 @@ public sealed class GetTeamMemberRulesHandlerTests
 
         rules.MinimumProficiency.ShouldBe(Proficiency.Minimum);
         rules.MaximumProficiency.ShouldBe(Proficiency.Maximum);
+    }
+
+    [Fact]
+    public void The_rules_report_the_years_range_from_zero_to_the_policy_maximum()
+    {
+        TeamMemberRulesResponse rules = _handler.Handle();
+
+        rules.MinimumYearsOfExperience.ShouldBe(0);
+        rules.MaximumYearsOfExperience.ShouldBe(50);
     }
 }

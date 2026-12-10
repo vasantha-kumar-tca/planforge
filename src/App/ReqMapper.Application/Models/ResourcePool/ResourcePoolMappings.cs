@@ -9,9 +9,11 @@ internal static class ResourcePoolMappings
         member.Id.Value,
         member.Name,
         member.WeeklyCapacity.Hours,
-        [.. member.Skills.Select(skill => new MemberSkillResponse(skill.Name.DisplayName, skill.Proficiency.Value))]);
+        member.YearsOfExperience?.Value,
+        [.. member.Skills.Select(skill => new MemberSkillResponse(
+            skill.Name.DisplayName, skill.Proficiency.Value, skill.YearsOfExperience?.Value))]);
 
     /// <summary>A missing list becomes an empty one, so the domain reports "add at least one skill" instead of failing with a null reference.</summary>
     public static IReadOnlyList<SkillEntry> ToEntries(this IReadOnlyList<SkillRequest>? skills) =>
-        skills is null ? [] : [.. skills.Select(skill => new SkillEntry(skill.Name, skill.Proficiency))];
+        skills is null ? [] : [.. skills.Select(skill => new SkillEntry(skill.Name, skill.Proficiency, skill.YearsOfExperience))];
 }

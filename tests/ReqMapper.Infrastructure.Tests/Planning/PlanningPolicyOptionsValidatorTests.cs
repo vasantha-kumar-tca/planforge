@@ -149,6 +149,33 @@ public sealed class PlanningPolicyOptionsValidatorTests
         result.FailureMessage.ShouldContain("BottleneckMinimumDependants");
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(50)]
+    [InlineData(100)]
+    public void A_maximum_years_of_experience_from_one_to_one_hundred_is_accepted(int years)
+    {
+        _validator.Validate(name: null, new PlanningPolicyOptions { MaximumYearsOfExperience = years }).Succeeded.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(101)]
+    public void A_maximum_years_of_experience_outside_one_to_one_hundred_is_rejected_and_the_message_names_the_setting(int years)
+    {
+        ValidateOptionsResult result = _validator.Validate(name: null, new PlanningPolicyOptions { MaximumYearsOfExperience = years });
+
+        result.Failed.ShouldBeTrue();
+        result.FailureMessage.ShouldBe($"PlanningPolicy:MaximumYearsOfExperience ({years}) must be from 1 to 100.");
+    }
+
+    [Fact]
+    public void The_default_maximum_years_of_experience_is_fifty()
+    {
+        new PlanningPolicyOptions().MaximumYearsOfExperience.ShouldBe(50);
+    }
+
     private ValidateOptionsResult Validate(double defaultHours, double maximumHours) =>
         _validator.Validate(
             name: null,

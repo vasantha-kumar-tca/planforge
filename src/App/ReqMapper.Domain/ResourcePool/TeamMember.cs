@@ -17,6 +17,7 @@ public sealed class TeamMember
         OwnerId = ownerId;
         Name = profile.Name;
         WeeklyCapacity = profile.WeeklyCapacity;
+        YearsOfExperience = profile.YearsOfExperience;
         _skills.AddRange(profile.Skills);
     }
 
@@ -37,6 +38,9 @@ public sealed class TeamMember
 
     public WeeklyCapacity WeeklyCapacity { get; private set; }
 
+    /// <summary>Total years of experience; <c>null</c> when not recorded.</summary>
+    public YearsOfExperience? YearsOfExperience { get; private set; }
+
     /// <summary>The skills in the order they were entered.</summary>
     public IReadOnlyList<MemberSkill> Skills => _skills;
 
@@ -51,13 +55,14 @@ public sealed class TeamMember
         return new TeamMember(MemberId.New(), ownerId, profile);
     }
 
-    /// <summary>Replaces name, capacity and skills. The owner and ID stay as they are.</summary>
+    /// <summary>Replaces name, capacity, years and skills. The owner and ID stay as they are.</summary>
     public void Update(TeamMemberProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
 
         Name = profile.Name;
         WeeklyCapacity = profile.WeeklyCapacity;
+        YearsOfExperience = profile.YearsOfExperience;
         _skills.Clear();
         _skills.AddRange(profile.Skills);
     }

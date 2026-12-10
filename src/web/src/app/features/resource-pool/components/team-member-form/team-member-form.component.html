@@ -11,7 +11,7 @@
     </p>
   } @else {
     <form class="form" novalidate [id]="formId" (submit)="submit($event)">
-      <p class="intro" [id]="introId">All fields are required.</p>
+      <p class="intro" [id]="introId">Fields marked (optional) can be left blank.</p>
       <rm-error-summary heading="The team member was not saved" [items]="summaryItems()" />
       <rm-text-field
         label="Name"
@@ -33,10 +33,25 @@
         [value]="hours()"
         (valueChange)="editHours($event)"
       />
+      <rm-number-field
+        label="Total years of experience (optional)"
+        inputMode="numeric"
+        [fieldId]="yearsFieldId"
+        [chars]="yearsChars()"
+        [min]="rules().minimumYearsOfExperience"
+        [max]="rules().maximumYearsOfExperience"
+        [step]="yearsStep"
+        [hint]="yearsHint()"
+        [errors]="yearsErrors()"
+        [value]="years()"
+        (valueChange)="editYears($event)"
+      />
       <rm-skill-rows-editor
         [idPrefix]="formId"
         [minimumProficiency]="rules().minimumProficiency"
         [maximumProficiency]="rules().maximumProficiency"
+        [minimumYears]="rules().minimumYearsOfExperience"
+        [maximumYears]="rules().maximumYearsOfExperience"
         [groupErrors]="skillsErrors()"
         [rowErrors]="rowErrors()"
         [(rows)]="rows"

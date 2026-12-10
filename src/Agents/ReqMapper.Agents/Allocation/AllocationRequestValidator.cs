@@ -98,6 +98,11 @@ internal static class AllocationRequestValidator
                 throw new ArgumentException($"Member '{member.MemberId.Value}' must not have negative capacity or leave.", nameof(members));
             }
 
+            if (member.YearsOfExperience < 0 || member.Skills.Any(skill => skill.YearsOfExperience < 0))
+            {
+                throw new ArgumentException($"Member '{member.MemberId.Value}' must not have negative years of experience.", nameof(members));
+            }
+
             if (!seen.Add(member.MemberId))
             {
                 throw new ArgumentException($"Member '{member.MemberId.Value}' appears more than once.", nameof(members));

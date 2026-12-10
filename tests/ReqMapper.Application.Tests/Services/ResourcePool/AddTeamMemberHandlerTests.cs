@@ -17,7 +17,7 @@ public sealed class AddTeamMemberHandlerTests
     public AddTeamMemberHandlerTests()
     {
         _currentUser.Id.Returns(MemberBuilder.Owner);
-        _handler = new AddTeamMemberHandler(_repository, _currentUser, TestPolicy.Standard);
+        _handler = new AddTeamMemberHandler(_repository, _currentUser, TestPolicy.Standard, TestPolicy.Experience);
     }
 
     [Fact]
@@ -51,7 +51,74 @@ public sealed class AddTeamMemberHandlerTests
 
         result.Value.Id.ShouldNotBe(Guid.Empty);
         result.Value.Name.ShouldBe("Rahul Mehta");
-        result.Value.Skills.ShouldBe([new MemberSkillResponse("C#", 5), new MemberSkillResponse("Azure", 3)]);
+        result.Value.Skills.ShouldBe([new MemberSkillResponse("C#", 5, null), new MemberSkillResponse("Azure", 3, null)]);
+    }
+
+    [Fact]
+    public async Task Adding_a_member_with_years_saves_and_returns_the_total_and_the_skill_years()
+    {
+        var request = new AddTeamMemberRequest(
+            "Rahul Mehta", 40m, [new SkillRequest(".NET", 4, 5), new SkillRequest("SQL", 3)], YearsOfExperience: 8);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(request, TestContext.Current.CancellationToken);
+
+        result.Value.YearsOfExperience.ShouldBe(8);
+        result.Value.Skills.ShouldBe([new MemberSkillResponse(".NET", 4, 5), new MemberSkillResponse("SQL", 3, null)]);
+    }
+
+    [Fact]
+    public async Task Adding_a_member_without_years_keeps_them_not_recorded()
+    {
+        var request = new AddTeamMemberRequest("Rahul Mehta", 40m, [new SkillRequest("C#", 5)]);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(request, TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.YearsOfExperience.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(51)]
+    public async Task Adding_a_member_with_total_years_outside_the_range_fails_at_the_total(int years)
+    {
+        var request = new AddTeamMemberRequest("Rahul Mehta", 40m, [new SkillRequest("C#", 5)], years);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(request, TestContext.Current.CancellationToken);
+
+        AssertFailedWith(result, "ResourcePool.YearsOfExperienceOutOfRange", "YearsOfExperience");
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(51)]
+    public async Task Adding_a_member_with_skill_years_outside_the_range_fails_at_that_skill(int years)
+    {
+        var request = new AddTeamMemberRequest("Rahul Mehta", 40m, [new SkillRequest("C#", 5, years)]);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(request, TestContext.Current.CancellationToken);
+
+        AssertFailedWith(result, "ResourcePool.YearsOfExperienceOutOfRange", "Skills[0].YearsOfExperience");
+    }
+
+    [Fact]
+    public async Task Adding_a_member_whose_skill_years_exceed_the_total_fails_at_that_skill()
+    {
+        var request = new AddTeamMemberRequest("Rahul Mehta", 40m, [new SkillRequest(".NET", 4, 9)], 8);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(request, TestContext.Current.CancellationToken);
+
+        AssertFailedWith(result, "ResourcePool.SkillYearsAboveTotal", "Skills[0].YearsOfExperience");
+    }
+
+    [Fact]
+    public async Task Skill_years_above_the_total_are_reported_on_the_entered_row_after_an_invalid_row()
+    {
+        var request = new AddTeamMemberRequest("Rahul Mehta", 40m, [new SkillRequest("", 3), new SkillRequest(".NET", 4, 9)], 8);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(request, TestContext.Current.CancellationToken);
+
+        result.Errors.Select(error => error.Target).ShouldBe(["Skills[0].Name", "Skills[1].YearsOfExperience"]);
     }
 
     [Fact]

@@ -9,10 +9,15 @@ namespace ReqMapper.Domain.ResourcePool;
 /// </summary>
 public sealed record TeamMemberProfile
 {
-    private TeamMemberProfile(string name, WeeklyCapacity weeklyCapacity, IReadOnlyList<MemberSkill> skills)
+    private TeamMemberProfile(
+        string name,
+        WeeklyCapacity weeklyCapacity,
+        YearsOfExperience? yearsOfExperience,
+        IReadOnlyList<MemberSkill> skills)
     {
         Name = name;
         WeeklyCapacity = weeklyCapacity;
+        YearsOfExperience = yearsOfExperience;
         Skills = skills;
     }
 
@@ -20,29 +25,36 @@ public sealed record TeamMemberProfile
 
     public WeeklyCapacity WeeklyCapacity { get; }
 
+    /// <summary>Total years of experience; <c>null</c> when not recorded.</summary>
+    public YearsOfExperience? YearsOfExperience { get; }
+
     /// <summary>The skills in the order they were entered.</summary>
     public IReadOnlyList<MemberSkill> Skills { get; }
 
     public static Result<TeamMemberProfile> Create(
         string name,
         decimal weeklyCapacityHours,
+        int? yearsOfExperience,
         IReadOnlyList<SkillEntry> skills,
-        WeeklyCapacityPolicy policy)
+        WeeklyCapacityPolicy capacityPolicy,
+        ExperiencePolicy experiencePolicy)
     {
         ArgumentNullException.ThrowIfNull(skills);
-        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(capacityPolicy);
+        ArgumentNullException.ThrowIfNull(experiencePolicy);
 
         var errors = new List<ResultError>();
         string? validName = ValidateName(name, errors);
-        WeeklyCapacity? capacity = ValidateCapacity(weeklyCapacityHours, policy, errors);
-        IReadOnlyList<MemberSkill> validSkills = ValidateSkills(skills, errors);
+        WeeklyCapacity? capacity = ValidateCapacity(weeklyCapacityHours, capacityPolicy, errors);
+        YearsOfExperience? totalYears = ValidateYears(yearsOfExperience, experiencePolicy, errors);
+        IReadOnlyList<MemberSkill> validSkills = ValidateSkills(skills, totalYears, experiencePolicy, errors);
 
         if (errors.Count > 0 || validName is null || capacity is null)
         {
             return Result.Failure<TeamMemberProfile>(errors);
         }
 
-        return Result.Success(new TeamMemberProfile(validName, capacity, validSkills));
+        return Result.Success(new TeamMemberProfile(validName, capacity, totalYears, validSkills));
     }
 
     private static string? ValidateName(string name, List<ResultError> errors)
@@ -76,7 +88,24 @@ public sealed record TeamMemberProfile
         return result.Value;
     }
 
-    private static List<MemberSkill> ValidateSkills(IReadOnlyList<SkillEntry> entries, List<ResultError> errors)
+    // A blank value is "not recorded", not an error.
+    private static YearsOfExperience? ValidateYears(int? years, ExperiencePolicy policy, List<ResultError> errors)
+    {
+        if (years is null)
+        {
+            return null;
+        }
+
+        Result<YearsOfExperience> result = YearsOfExperience.Create(years.Value, policy);
+        errors.AddRange(result.Errors);
+        return result.IsSuccess ? result.Value : null;
+    }
+
+    private static List<MemberSkill> ValidateSkills(
+        IReadOnlyList<SkillEntry> entries,
+        YearsOfExperience? totalYears,
+        ExperiencePolicy experiencePolicy,
+        List<ResultError> errors)
     {
         if (entries.Count == 0)
         {
@@ -92,7 +121,7 @@ public sealed record TeamMemberProfile
 
         for (int position = 0; position < entries.Count; position++)
         {
-            MemberSkill? skill = ValidateSkill(entries[position], position, errors);
+            MemberSkill? skill = ValidateSkill(entries[position], position, experiencePolicy, errors);
             if (skill is null)
             {
                 continue;
@@ -106,22 +135,56 @@ public sealed record TeamMemberProfile
 
             firstByKey.Add(skill.Name.Key, skill.Name);
             skills.Add(skill);
+            ValidateSkillYearsAgainstTotal(skill, totalYears, position, errors);
         }
 
         return skills;
     }
 
-    private static MemberSkill? ValidateSkill(SkillEntry entry, int position, List<ResultError> errors)
+    // Only valid values are compared, so a bad total or skill value reports one error, not two.
+    // The position is the entry index, so the error lands on the row the user typed.
+    private static void ValidateSkillYearsAgainstTotal(
+        MemberSkill skill,
+        YearsOfExperience? total,
+        int position,
+        List<ResultError> errors)
+    {
+        if (total is not null && skill.YearsOfExperience is not null && skill.YearsOfExperience.Value > total.Value)
+        {
+            errors.Add(ResourcePoolErrors.SkillYearsAboveTotal(position, total.Value));
+        }
+    }
+
+    private static MemberSkill? ValidateSkill(
+        SkillEntry entry,
+        int position,
+        ExperiencePolicy experiencePolicy,
+        List<ResultError> errors)
     {
         Result<SkillName> name = SkillName.Create(entry.Name);
         Result<Proficiency> proficiency = Proficiency.Create(entry.Proficiency);
+        YearsOfExperience? years = ValidateSkillYears(entry.YearsOfExperience, position, experiencePolicy, errors);
 
         errors.AddRange(name.Errors.Select(error => AtSkill(error, position)));
         errors.AddRange(proficiency.Errors.Select(error => AtSkill(error, position)));
 
-        return name.IsSuccess && proficiency.IsSuccess
-            ? new MemberSkill(name.Value, proficiency.Value)
+        bool yearsValid = entry.YearsOfExperience is null || years is not null;
+
+        return name.IsSuccess && proficiency.IsSuccess && yearsValid
+            ? new MemberSkill(name.Value, proficiency.Value, years)
             : null;
+    }
+
+    private static YearsOfExperience? ValidateSkillYears(
+        int? years,
+        int position,
+        ExperiencePolicy policy,
+        List<ResultError> errors)
+    {
+        var skillErrors = new List<ResultError>();
+        YearsOfExperience? valid = ValidateYears(years, policy, skillErrors);
+        errors.AddRange(skillErrors.Select(error => AtSkill(error, position)));
+        return valid;
     }
 
     // SkillName and Proficiency name only their own property; the position is known only here.

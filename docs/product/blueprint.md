@@ -232,6 +232,7 @@ contain them as rules to follow.
 | Utilisation ceiling | 80 % | FR-12 |
 | Default weekly capacity for a new member | 40 h | FR-1 |
 | Maximum weekly capacity | 60 h | FR-1 |
+| Maximum years of experience (total and per skill; tie-break only, ADR 0058) | 50 | FR-1, FR-12 |
 | Minimum split portion | 4 h | FR-12 |
 | Maximum chunks per document | 500 | FR-6 |
 | Parallel chunk analysis (map parallelism) | 4 | FR-8 |

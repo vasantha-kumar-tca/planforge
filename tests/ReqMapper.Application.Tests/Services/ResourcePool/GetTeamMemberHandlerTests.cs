@@ -26,7 +26,7 @@ public sealed class GetTeamMemberHandlerTests
         result.Value.Id.ShouldBe(member.Id.Value);
         result.Value.Name.ShouldBe("Sofia Rossi");
         result.Value.WeeklyCapacityHours.ShouldBe(36m);
-        result.Value.Skills.ShouldBe([new MemberSkillResponse("Angular", 5), new MemberSkillResponse("CSS", 4)]);
+        result.Value.Skills.ShouldBe([new MemberSkillResponse("Angular", 5, null), new MemberSkillResponse("CSS", 4, null)]);
     }
 
     [Fact]

@@ -8,7 +8,8 @@ namespace ReqMapper.Infrastructure.Persistence.Seeding;
 public sealed class SampleTeamSeeder(
     ITeamMemberRepository repository,
     ICurrentUser currentUser,
-    WeeklyCapacityPolicy policy)
+    WeeklyCapacityPolicy capacityPolicy,
+    ExperiencePolicy experiencePolicy)
 {
     /// <returns>How many members were added.</returns>
     public async Task<int> SeedAsync(CancellationToken cancellationToken)
@@ -19,7 +20,7 @@ public sealed class SampleTeamSeeder(
             return 0;
         }
 
-        IReadOnlyList<TeamMemberProfile> profiles = SampleTeam.CreateProfiles(policy);
+        IReadOnlyList<TeamMemberProfile> profiles = SampleTeam.CreateProfiles(capacityPolicy, experiencePolicy);
         foreach (TeamMemberProfile profile in profiles)
         {
             repository.Add(TeamMember.Create(currentUser.Id, profile));

@@ -20,7 +20,7 @@ public sealed class SampleTeamRiskDemoTests
 {
     private const int ProjectWeeks = 4;
 
-    private readonly IReadOnlyList<TeamMemberProfile> _profiles = SampleTeam.CreateProfiles(TestPolicy.Standard);
+    private readonly IReadOnlyList<TeamMemberProfile> _profiles = SampleTeam.CreateProfiles(TestPolicy.Standard, TestPolicy.Experience);
     private readonly RiskFindings _findings;
 
     public SampleTeamRiskDemoTests()

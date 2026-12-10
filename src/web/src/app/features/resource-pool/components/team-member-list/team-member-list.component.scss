@@ -31,6 +31,18 @@
     }
   }
 
+  .years-column {
+    width: 4rem;
+
+    @media (min-width: bp.$breakpoint-wide) {
+      width: 5rem;
+    }
+  }
+
+  .not-recorded {
+    color: var(--color-text-muted);
+  }
+
   .row-actions {
     @include data-table.row-actions;
   }
@@ -73,15 +85,16 @@
 }
 
 .name,
-.hours {
+.hours,
+.years {
   margin: 0;
 }
 
 .name {
   overflow-wrap: anywhere;
 }
-
-.hours {
+.hours,
+.years {
   color: var(--color-text-muted);
   font-variant-numeric: var(--font-numeric);
 }

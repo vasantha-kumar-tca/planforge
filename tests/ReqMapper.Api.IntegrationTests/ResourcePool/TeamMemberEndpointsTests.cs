@@ -15,7 +15,7 @@ public sealed class TeamMemberEndpointsTests(ReqMapperApiFactory factory) : ICla
     private static readonly string[] _sampleNames =
     [
         "Rahul Mehta", "Sofia Rossi", "Daniel Okafor", "Mei Lin", "Lukas Weber",
-        "Aisha Khan", "Tomás García", "Priya Nair", "Emma Johansson",
+        "Aisha Khan", "Tomás García", "Priya Nair", "Emma Johansson", "Arjun Rao",
     ];
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
@@ -29,7 +29,8 @@ public sealed class TeamMemberEndpointsTests(ReqMapperApiFactory factory) : ICla
         skills = skills.Length > 0 ? skills : [Skill("C#", 4)],
     };
 
-    private static object Skill(string name, int proficiency) => new { name, proficiency };
+    private static object Skill(string name, int proficiency, int? yearsOfExperience = null) =>
+        new { name, proficiency, yearsOfExperience };
 
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
@@ -95,6 +96,79 @@ public sealed class TeamMemberEndpointsTests(ReqMapperApiFactory factory) : ICla
         loaded.GetProperty("weeklyCapacityHours").GetDecimal().ShouldBe(32m);
         loaded.GetProperty("skills").EnumerateArray().Select(skill => skill.GetProperty("name").GetString())
             .ShouldBe(["Go", "Rust"]);
+    }
+
+    [Fact]
+    public async Task Adding_a_member_with_years_returns_and_lists_them()
+    {
+        using HttpClient client = factory.CreateClient();
+        var request = new { name = "Years Person", skills = new[] { Skill(".NET", 4, 5), Skill("SQL", 3) }, yearsOfExperience = 8 };
+
+        HttpResponseMessage response = await client.PostAsJsonAsync(Route(MembersRoute), request, Cancellation);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        JsonElement created = await ReadAsync(response);
+        created.GetProperty("yearsOfExperience").GetInt32().ShouldBe(8);
+        JsonElement[] skills = [.. created.GetProperty("skills").EnumerateArray()];
+        skills[0].GetProperty("yearsOfExperience").GetInt32().ShouldBe(5);
+        skills[1].GetProperty("yearsOfExperience").ValueKind.ShouldBe(JsonValueKind.Null);
+        JsonElement loaded = await client.GetFromJsonAsync<JsonElement>(
+            Route($"{MembersRoute}/{created.GetProperty("id").GetString()}"), Cancellation);
+        loaded.GetProperty("yearsOfExperience").GetInt32().ShouldBe(8);
+    }
+
+    [Fact]
+    public async Task A_body_without_the_years_fields_is_accepted_and_returns_null_years()
+    {
+        using HttpClient client = factory.CreateClient();
+
+        JsonElement created = await AddValidAsync(client, "No Years Person");
+
+        created.GetProperty("yearsOfExperience").ValueKind.ShouldBe(JsonValueKind.Null);
+        created.GetProperty("skills")[0].GetProperty("yearsOfExperience").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(51)]
+    public async Task Total_years_outside_the_range_are_rejected_under_the_years_key(int years)
+    {
+        using HttpClient client = factory.CreateClient();
+        var request = new { name = "Out Of Range Years", skills = new[] { Skill("C#", 4) }, yearsOfExperience = years };
+
+        HttpResponseMessage response = await client.PostAsJsonAsync(Route(MembersRoute), request, Cancellation);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        ErrorsAt(await ReadAsync(response), "yearsOfExperience")
+            .ShouldBe(["Years of experience must be a whole number from 0 to 50."]);
+    }
+
+    [Fact]
+    public async Task Skill_years_above_the_total_are_rejected_on_the_skill_row()
+    {
+        using HttpClient client = factory.CreateClient();
+        var request = new { name = "Too Senior Skill", skills = new[] { Skill(".NET", 4, 9) }, yearsOfExperience = 8 };
+
+        HttpResponseMessage response = await client.PostAsJsonAsync(Route(MembersRoute), request, Cancellation);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        ErrorsAt(await ReadAsync(response), "skills[0].yearsOfExperience")
+            .ShouldBe(["Years in this skill cannot be more than the member's total years of experience (8)."]);
+    }
+
+    [Fact]
+    public async Task Updating_a_member_without_years_clears_them()
+    {
+        using HttpClient client = factory.CreateClient();
+        var create = new { name = "Clear Years", skills = new[] { Skill("C#", 4, 3) }, yearsOfExperience = 8 };
+        string id = (await ReadAsync(await client.PostAsJsonAsync(Route(MembersRoute), create, Cancellation)))
+            .GetProperty("id").GetString()!;
+
+        HttpResponseMessage update = await client.PutAsJsonAsync(
+            Route($"{MembersRoute}/{id}"), Member("Clear Years", 40m), Cancellation);
+
+        update.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ReadAsync(update)).GetProperty("yearsOfExperience").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
     [Theory]

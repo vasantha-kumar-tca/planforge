@@ -186,7 +186,7 @@ element use `min-height`.
 | `--size-option-list-max-height` | `20rem` (320 px) | tallest an opened *Option list* grows (about 7 options at 40 px plus padding); shorter when the viewport leaves less room, then it scrolls (new, 2026-12-08, *Option list*) |
 
 A row with buttons (44 px) leaves 6 px above and below a 32 px compact action, so buttons never
-touch the hairlines. On a 1080p screen all 9 seeded team members fit with the page header.
+touch the hairlines. Measured in the layout audit: at 1920 × 1080 all 10 seeded team members fit with no scroll, including chips like "C# 5 · 10 yrs" (each row is 56 px; the last row ends at y=915). At 1366 × 768 rows wrap to 56-73 px and the list scrolls (last row at y=1006).
 
 **Breakpoints.** CSS custom properties cannot be used in media queries, so the breakpoints are
 Sass variables in one partial (location is frontend-dev's choice), used by every component:
@@ -758,6 +758,11 @@ and documents ([projects.md §5.2](projects.md#52-project-detail-projectsproject
   keyboard rules first.
 - **Rules**: chips wrap; they are never truncated. A chip list is a `<ul role="list">` with a
   visually hidden label ("Skills").
+- **Years (optional, Draft 2026-12-10)**: an optional `years` input (`number | null`). When set,
+  "· {n} yrs" ("· 1 yr") follows the badge in `--color-text-muted` (5.9:1 / 6.3:1 on
+  `--color-surface-muted`), `--font-numeric`, `aria-hidden`; the accessible text gains ", {n}
+  years" (", 1 year"), visually hidden. `null` renders the chip unchanged. The chip never shows
+  "not recorded"; the screen that uses it explains blanks once.
 - **Implementation**: `shared/ui/skill-chip/`. **Changed**: shape, size, edge, badge.
 
 ### External source badge
@@ -1116,4 +1121,5 @@ New (Draft, Day 10, [deck export](presentation-deck.md)). The icon-only overflow
 | 2026-12-08 | Draft (Gate 1): *Fit-to-screen panel* retired (one scroll root per view, ADR 0035); `rm-fit-panel` becomes a plain panel with `overflow: clip`; tokens `--size-fit-content-min`, `--size-sticky-head-offset` and `$breakpoint-fit-height` removed; *Data table* sticky header sticks to the view's scroll root. Links: no change to the rule, two components that override it are fixed. No new tokens. | [Layout audit fixes](../plans/layout-audit-fixes.md) |
 | 2026-12-09 | Draft (Gate 1): new pattern *Menu button* (labelled trigger, `busy` and `disabled` states for `rm-overflow-menu`); *Inline alert* gains a warning kind (`role="status"`, `warning` icon); *Icon* gains `download` (Lucide). Deck slides reuse the light colour tokens and Source Sans 3 (plan §5). No new tokens. | [Presentation deck](presentation-deck.md) |
 | 2026-12-09 | Approved (Gate 1): *Icon* gains `users` (Lucide `users`, the same paths as `nav-pool`) for the people-in-the-pool count on a swap suggestion. *Text field* gains `readOnly` and `disabled` inputs (both default `false`; the chat composer is read-only while asking and disabled at the turn limit). No new tokens. | [Swap suggestions](swap-suggestions.md) |
+| 2026-12-10 | Draft (Gate 1): *Skill chip* gains an optional years segment ("· 6 yrs", muted, hidden ", 6 years"). No new tokens. | [Resource pool §9](resource-pool.md#9-years-of-experience-draft-gate-1-2026-12-10) |
 | 2026-11-30 | Draft (Gate 1): new pattern *Fit-to-screen panel* (`shared/ui/fit-panel/`); fit-to-screen media query `(min-width: 1024px) and (min-height: 640px)` with `$breakpoint-fit-height`; new size tokens `--size-fit-content-min` and `--size-sticky-head-offset`; App shell gains the "Skills" link and a fit-mode grid; Data table gains a sticky header inside a fit panel. No new colours. | [Skills](skills.md), [Resource pool](resource-pool.md), [Projects](projects.md) |

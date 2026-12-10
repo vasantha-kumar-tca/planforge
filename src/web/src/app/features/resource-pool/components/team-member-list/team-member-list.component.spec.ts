@@ -6,7 +6,8 @@ import { TeamMemberListComponent } from './team-member-list.component';
 function member(overrides: Partial<TeamMember> & Pick<TeamMember, 'id' | 'name'>): TeamMember {
   return {
     weeklyCapacityHours: 40,
-    skills: [{ name: 'C#', proficiency: 5 }],
+    yearsOfExperience: null,
+    skills: [{ name: 'C#', proficiency: 5, yearsOfExperience: null }],
     ...overrides,
   };
 }
@@ -16,9 +17,9 @@ const rahul = member({
   name: 'Rahul Mehta',
   weeklyCapacityHours: 40,
   skills: [
-    { name: 'C#', proficiency: 5 },
-    { name: 'ASP.NET Core', proficiency: 5 },
-    { name: 'Angular', proficiency: 3 },
+    { name: 'C#', proficiency: 5, yearsOfExperience: null },
+    { name: 'ASP.NET Core', proficiency: 5, yearsOfExperience: null },
+    { name: 'Angular', proficiency: 3, yearsOfExperience: null },
   ],
 });
 const mei = member({ id: 'id-mei', name: 'Mei Lin', weeklyCapacityHours: 37.5 });
@@ -55,6 +56,20 @@ describe('TeamMemberListComponent', () => {
     fixture.componentRef.setInput('members', members);
     await fixture.whenStable();
   }
+
+  it('shows the years of experience line on a card, or that it is not recorded', async () => {
+    await render([
+      { ...rahul, yearsOfExperience: 7 },
+      { ...mei, yearsOfExperience: 1 },
+      member({ id: 'z', name: 'Zed' }),
+    ]);
+
+    expect(items().map((item) => item.querySelector('.years')?.textContent)).toEqual([
+      '7 years of experience',
+      '1 year of experience',
+      'Experience not recorded',
+    ]);
+  });
 
   it('renders one list item per member, in the order given, each with an h3 name', async () => {
     await render([rahul, mei]);
@@ -197,11 +212,11 @@ describe('TeamMemberListComponent', () => {
 
       expect(root().querySelector('ul.members')).toBeNull();
       expect(root().querySelector('caption')?.textContent.trim()).toBe(
-        'Team members with weekly hours and skills',
+        'Team members with weekly hours, years of experience and skills',
       );
       expect(
         Array.from(root().querySelectorAll('thead th')).map((cell) => cell.textContent.trim()),
-      ).toEqual(['Name', 'Hours per week', 'Skills', 'Actions']);
+      ).toEqual(['Name', 'Hours per week', 'Years', 'Skills', 'Actions']);
     });
 
     it('names each row in a row header and shows bare, right-aligned hours', async () => {
@@ -213,8 +228,34 @@ describe('TeamMemberListComponent', () => {
         ),
       ).toEqual(['Rahul Mehta', 'Mei Lin']);
       expect(
-        Array.from(root().querySelectorAll('td.numeric')).map((cell) => cell.textContent.trim()),
+        Array.from(root().querySelectorAll('td.numeric:nth-child(2)')).map((cell) =>
+          cell.textContent.trim(),
+        ),
       ).toEqual(['40', '37.5']);
+    });
+
+    it('shows the total years, and a hidden "Not recorded" with an aria-hidden dash when blank', async () => {
+      await render([{ ...rahul, yearsOfExperience: 7 }, mei]);
+
+      const cells = Array.from(root().querySelectorAll('tbody tr')).map(
+        (row) => row.querySelectorAll('td')[1],
+      );
+
+      expect(cells[0]?.textContent.trim()).toBe('7');
+      expect(cells[1]?.querySelector('[aria-hidden="true"]')?.textContent).toBe('—');
+      expect(cells[1]?.querySelector('.visually-hidden')?.textContent).toBe('Not recorded');
+    });
+
+    it('shows skill years in the chips', async () => {
+      await render([
+        member({
+          id: 'a',
+          name: 'Asha',
+          skills: [{ name: 'C#', proficiency: 4, yearsOfExperience: 6 }],
+        }),
+      ]);
+
+      expect(root().querySelector('rm-skill-chip .years')?.textContent).toBe('· 6 yrs');
     });
 
     it('keeps Edit and Delete together in one actions wrapper so they can be spaced', async () => {

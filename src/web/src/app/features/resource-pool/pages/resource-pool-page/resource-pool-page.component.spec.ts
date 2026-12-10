@@ -15,10 +15,18 @@ const rules: TeamMemberRules = {
   maximumWeeklyCapacityDecimalPlaces: 2,
   minimumProficiency: 1,
   maximumProficiency: 5,
+  minimumYearsOfExperience: 0,
+  maximumYearsOfExperience: 50,
 };
 
 function member(id: string, name: string): TeamMember {
-  return { id, name, weeklyCapacityHours: 40, skills: [{ name: 'C#', proficiency: 4 }] };
+  return {
+    id,
+    name,
+    weeklyCapacityHours: 40,
+    yearsOfExperience: null,
+    skills: [{ name: 'C#', proficiency: 4, yearsOfExperience: null }],
+  };
 }
 
 const zoe = member('id-zoe', 'Zoe');

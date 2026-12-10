@@ -41,6 +41,55 @@ public sealed class TeamMemberRepositoryTests(PostgresDatabaseFixture database) 
         loaded.Skills[2].Name.Key.ShouldBe("C#");
     }
 
+    [Fact]
+    public async Task Total_and_skill_years_are_stored_and_read_back()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        TeamMember member = TeamMember.Create(
+            _owner, MemberBuilder.ProfileWithYears("Rahul Mehta", 40m, 8, new SkillEntry(".NET", 4, 5), new SkillEntry("SQL", 3), new SkillEntry("Go", 2, 0)));
+        await Save(member, ct);
+
+        TeamMember? loaded = await Find(member.Id, ct);
+
+        loaded.ShouldNotBeNull();
+        loaded.YearsOfExperience.ShouldNotBeNull().Value.ShouldBe(8);
+        loaded.Skills.Select(skill => skill.YearsOfExperience?.Value).ShouldBe([5, null, 0]);
+    }
+
+    [Fact]
+    public async Task Years_that_are_not_recorded_are_read_back_as_null()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        TeamMember member = MemberBuilder.Valid(_owner, "Alex", 40m, new SkillEntry("C#", 5));
+        await Save(member, ct);
+
+        TeamMember? loaded = await Find(member.Id, ct);
+
+        loaded.ShouldNotBeNull().YearsOfExperience.ShouldBeNull();
+        loaded.Skills.ShouldHaveSingleItem().YearsOfExperience.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Updating_a_member_without_years_clears_the_stored_years()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        TeamMember member = TeamMember.Create(
+            _owner, MemberBuilder.ProfileWithYears("Alex", 40m, 8, new SkillEntry("C#", 5, 6)));
+        await Save(member, ct);
+
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            TeamMember stored = await context.TeamMembers.SingleAsync(candidate => candidate.Id == member.Id, ct);
+            stored.Update(MemberBuilder.Profile("Alex", 40m, new SkillEntry("C#", 5)));
+            await context.SaveChangesAsync(ct);
+        }
+
+        TeamMember? loaded = await Find(member.Id, ct);
+
+        loaded.ShouldNotBeNull().YearsOfExperience.ShouldBeNull();
+        loaded.Skills.ShouldHaveSingleItem().YearsOfExperience.ShouldBeNull();
+    }
+
     [Theory]
     [InlineData("37.5")]
     [InlineData("37.25")]
@@ -62,7 +111,8 @@ public sealed class TeamMemberRepositoryTests(PostgresDatabaseFixture database) 
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
         var weekLongPolicy = new WeeklyCapacityPolicy(defaultHours: 40m, maximumHours: 168m);
-        TeamMemberProfile profile = TeamMemberProfile.Create("Alex", 168m, [new SkillEntry("C#", 5)], weekLongPolicy).Value;
+        TeamMemberProfile profile = TeamMemberProfile.Create(
+            "Alex", 168m, null, [new SkillEntry("C#", 5)], weekLongPolicy, TestPolicy.Experience).Value;
         TeamMember member = TeamMember.Create(_owner, profile);
         await Save(member, ct);
 

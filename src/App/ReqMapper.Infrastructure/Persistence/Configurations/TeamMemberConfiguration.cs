@@ -45,6 +45,8 @@ internal sealed class TeamMemberConfiguration : IEntityTypeConfiguration<TeamMem
                 .HasColumnName("WeeklyCapacityHours")
                 .HasPrecision(WeeklyCapacityHoursPrecision, ResourcePoolLimits.MaxWeeklyCapacityDecimalPlaces));
 
+        builder.OwnsOne(member => member.YearsOfExperience, ConfigureYearsColumn);
+
         builder.OwnsMany(member => member.Skills, ConfigureSkills);
         builder.Navigation(member => member.Skills).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
@@ -75,5 +77,18 @@ internal sealed class TeamMemberConfiguration : IEntityTypeConfiguration<TeamMem
         });
         skills.OwnsOne(skill => skill.Proficiency, proficiency =>
             proficiency.Property(p => p.Value).HasColumnName("Proficiency").IsRequired());
+        skills.OwnsOne(skill => skill.YearsOfExperience, years =>
+        {
+            years.WithOwner().HasForeignKey(TeamMemberIdColumn, SkillIdColumn);
+            ConfigureYearsColumn(years);
+        });
+    }
+
+    // Optional owned value: a nullable integer column in the owner row, null when not recorded. The
+    // upper bound is a policy value, so the database holds no check for it.
+    private static void ConfigureYearsColumn<TOwner>(OwnedNavigationBuilder<TOwner, YearsOfExperience> years)
+        where TOwner : class
+    {
+        years.Property(y => y.Value).HasColumnName(nameof(YearsOfExperience));
     }
 }

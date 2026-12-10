@@ -21,15 +21,18 @@ const defaultRules: TeamMemberRules = {
   maximumWeeklyCapacityDecimalPlaces: 2,
   minimumProficiency: 1,
   maximumProficiency: 5,
+  minimumYearsOfExperience: 0,
+  maximumYearsOfExperience: 50,
 };
 
 const mei: TeamMember = {
   id: 'id-mei',
   name: 'Mei Lin',
   weeklyCapacityHours: 37.5,
+  yearsOfExperience: null,
   skills: [
-    { name: 'Python', proficiency: 5 },
-    { name: 'Docker', proficiency: 3 },
+    { name: 'Python', proficiency: 5, yearsOfExperience: null },
+    { name: 'Docker', proficiency: 3, yearsOfExperience: null },
   ],
 };
 
@@ -77,6 +80,18 @@ describe('TeamMemberFormComponent', () => {
 
   function hoursInput(): HTMLInputElement {
     return requireElement(root(), 'input[id$="-hours"]', HTMLInputElement);
+  }
+
+  function totalYearsInput(): HTMLInputElement {
+    return requireElement(root(), 'input[id$="-years"]', HTMLInputElement);
+  }
+
+  function rowYearsInput(row: number): HTMLInputElement {
+    return requireElement(
+      root(),
+      `input[id$="-skill-${String(row)}-yearsOfExperience"]`,
+      HTMLInputElement,
+    );
   }
 
   function rowNameInput(row: number): HTMLInputElement {
@@ -162,13 +177,15 @@ describe('TeamMemberFormComponent', () => {
       await render();
     });
 
-    it('is a dialog titled "Add team member" with the "all fields are required" intro', () => {
+    it('is a dialog titled "Add team member" with the "optional fields" intro', () => {
       const dialog = requireElement(root(), 'dialog', HTMLDialogElement);
 
       expect(dialog.open).toBe(true);
       expect(root().querySelector('h2')?.textContent).toBe('Add team member');
       expect(dialog.getAttribute('aria-labelledby')).toBe(root().querySelector('h2')?.id);
-      expect(root().querySelector('.intro')?.textContent).toBe('All fields are required.');
+      expect(root().querySelector('.intro')?.textContent).toBe(
+        'Fields marked (optional) can be left blank.',
+      );
     });
 
     it('starts with the cursor in Name', () => {
@@ -187,7 +204,14 @@ describe('TeamMemberFormComponent', () => {
     it('labels every field', () => {
       const labels = Array.from(root().querySelectorAll('label')).map((label) => label.textContent);
 
-      expect(labels).toEqual(['Name', 'Weekly capacity (hours)', 'Name', 'Proficiency']);
+      expect(labels).toEqual([
+        'Name',
+        'Weekly capacity (hours)',
+        'Total years of experience (optional)',
+        'Name',
+        'Proficiency',
+        'Years (optional)',
+      ]);
       for (const control of Array.from(root().querySelectorAll('input, select'))) {
         expect(root().querySelector(`label[for="${control.id}"]`)).not.toBeNull();
       }
@@ -285,7 +309,7 @@ describe('TeamMemberFormComponent', () => {
       const options = optionLabels(rowProficiency(1));
 
       expect(options).toEqual(['Select', '1', '2', '3']);
-      expect(root().querySelector('.group .hint')?.textContent.trim()).toBe(
+      expect(root().querySelector('.group .hint')?.textContent.trim()).toContain(
         'Proficiency: 1 is the lowest, 3 the highest.',
       );
     });
@@ -330,12 +354,109 @@ describe('TeamMemberFormComponent', () => {
         {
           name: 'Mei Lin-Wong',
           weeklyCapacityHours: 30,
+          yearsOfExperience: null,
           skills: [
-            { name: 'Python', proficiency: 5 },
-            { name: 'Docker', proficiency: 4 },
+            { name: 'Python', proficiency: 5, yearsOfExperience: null },
+            { name: 'Docker', proficiency: 4, yearsOfExperience: null },
           ],
         },
       ]);
+    });
+  });
+
+  describe('years of experience', () => {
+    beforeEach(async () => {
+      await render();
+      await type(nameInput(), 'Mei Lin');
+      await type(rowNameInput(1), 'Python');
+      await choose(rowProficiency(1), '5');
+    });
+
+    it('hints the range from the rules and starts empty', () => {
+      expect(totalYearsInput().value).toBe('');
+      expect(root().textContent).toContain('Whole years from 0 to 50. Leave blank if not known.');
+    });
+
+    it('sends the years typed, in total and per skill', async () => {
+      await type(totalYearsInput(), '8');
+      await type(rowYearsInput(1), '5');
+
+      await save();
+
+      expect(host.submissions()[0]?.yearsOfExperience).toBe(8);
+      expect(host.submissions()[0]?.skills[0]?.yearsOfExperience).toBe(5);
+    });
+
+    it('sends null for blank years', async () => {
+      await save();
+
+      expect(host.submissions()[0]?.yearsOfExperience).toBeNull();
+      expect(host.submissions()[0]?.skills[0]?.yearsOfExperience).toBeNull();
+    });
+
+    it('sends out-of-range whole numbers for the API to judge', async () => {
+      await type(totalYearsInput(), '51');
+      await type(rowYearsInput(1), '-1');
+
+      await save();
+
+      expect(host.submissions()[0]?.yearsOfExperience).toBe(51);
+      expect(host.submissions()[0]?.skills[0]?.yearsOfExperience).toBe(-1);
+    });
+
+    it('rejects years that are not whole numbers and sends nothing', async () => {
+      await type(totalYearsInput(), '5.5');
+      await type(rowYearsInput(1), 'five');
+
+      await save();
+
+      expect(host.submissions()).toEqual([]);
+      expect(errorTexts(totalYearsInput().closest('rm-number-field'))).toEqual([
+        'Error: Enter whole years, for example 5.',
+      ]);
+      expect(errorTexts(rowYearsInput(1).closest('rm-number-field'))).toEqual([
+        'Error: Enter whole years, for example 5.',
+      ]);
+      expect(summaryItems()).toEqual([
+        'Enter whole years, for example 5.',
+        'Skill 1: Enter whole years, for example 5.',
+      ]);
+    });
+
+    it('shows the API range and skill-above-total messages under their fields and in order', async () => {
+      await failSave({
+        'skills[0].yearsOfExperience': ['row'],
+        yearsOfExperience: ['total'],
+        name: ['name'],
+      });
+
+      expect(errorTexts(totalYearsInput().closest('rm-number-field'))).toEqual(['Error: total']);
+      expect(errorTexts(rowYearsInput(1).closest('rm-number-field'))).toEqual(['Error: row']);
+      expect(summaryItems()).toEqual(['name', 'total', 'Skill 1: row']);
+    });
+
+    it('drops the total years message when that field is edited', async () => {
+      await failSave({ yearsOfExperience: ['total'] });
+
+      await type(totalYearsInput(), '3');
+
+      expect(host.edited()).toEqual(['yearsOfExperience']);
+    });
+
+    it('pre-fills both from the member in edit mode', async () => {
+      await render((current) => {
+        current.mode.set('edit');
+        current.member.set({
+          id: 'm',
+          name: 'Mei Lin',
+          weeklyCapacityHours: 40,
+          yearsOfExperience: 8,
+          skills: [{ name: 'Python', proficiency: 5, yearsOfExperience: 3 }],
+        });
+      });
+
+      expect(totalYearsInput().value).toBe('8');
+      expect(rowYearsInput(1).value).toBe('3');
     });
   });
 
@@ -351,7 +472,12 @@ describe('TeamMemberFormComponent', () => {
       await save();
 
       expect(host.submissions()).toEqual([
-        { name: 'Mei Lin', weeklyCapacityHours: 40, skills: [{ name: 'Python', proficiency: 5 }] },
+        {
+          name: 'Mei Lin',
+          weeklyCapacityHours: 40,
+          yearsOfExperience: null,
+          skills: [{ name: 'Python', proficiency: 5, yearsOfExperience: null }],
+        },
       ]);
     });
 
@@ -416,8 +542,8 @@ describe('TeamMemberFormComponent', () => {
       await save();
 
       expect(host.submissions()[0]?.skills).toEqual([
-        { name: 'Python', proficiency: 5 },
-        { name: ' python ', proficiency: 2 },
+        { name: 'Python', proficiency: 5, yearsOfExperience: null },
+        { name: ' python ', proficiency: 2, yearsOfExperience: null },
       ]);
     });
 

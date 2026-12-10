@@ -9,7 +9,10 @@ public sealed class TeamMemberProfileTests
     private static readonly SkillEntry[] _oneSkill = [new SkillEntry("C#", 4)];
 
     private static Result<TeamMemberProfile> Create(string name, decimal hours, params SkillEntry[] skills) =>
-        TeamMemberProfile.Create(name, hours, skills, TestPolicy.Standard);
+        TeamMemberProfile.Create(name, hours, null, skills, TestPolicy.Standard, TestPolicy.Experience);
+
+    private static Result<TeamMemberProfile> CreateWithYears(int? totalYears, params SkillEntry[] skills) =>
+        TeamMemberProfile.Create("Alex", 40m, totalYears, skills, TestPolicy.Standard, TestPolicy.Experience);
 
     private static string[] TargetsOf(Result<TeamMemberProfile> result) =>
         [.. result.Errors.Select(error => error.Target ?? "(none)")];
@@ -191,7 +194,98 @@ public sealed class TeamMemberProfileTests
     public void A_null_skills_list_is_a_programmer_error()
     {
         Should.Throw<ArgumentNullException>(
-            () => TeamMemberProfile.Create("Alex", 40m, null!, TestPolicy.Standard));
+            () => TeamMemberProfile.Create("Alex", 40m, null, null!, TestPolicy.Standard, TestPolicy.Experience));
+    }
+
+    [Fact]
+    public void Total_and_skill_years_are_stored()
+    {
+        TeamMemberProfile profile = CreateWithYears(8, new SkillEntry(".NET", 4, 5), new SkillEntry("SQL", 3)).Value;
+
+        profile.YearsOfExperience.ShouldNotBeNull().Value.ShouldBe(8);
+        profile.Skills[0].YearsOfExperience.ShouldNotBeNull().Value.ShouldBe(5);
+        profile.Skills[1].YearsOfExperience.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Blank_years_are_not_recorded()
+    {
+        TeamMemberProfile profile = CreateWithYears(null, new SkillEntry("C#", 4)).Value;
+
+        profile.YearsOfExperience.ShouldBeNull();
+        profile.Skills[0].YearsOfExperience.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(51)]
+    public void Total_years_outside_the_policy_target_the_total(int years)
+    {
+        Result<TeamMemberProfile> result = CreateWithYears(years, _oneSkill);
+
+        ResultError error = result.Errors.ShouldHaveSingleItem();
+        error.Target.ShouldBe("YearsOfExperience");
+        error.Message.ShouldBe("Years of experience must be a whole number from 0 to 50.");
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(51)]
+    public void Skill_years_outside_the_policy_target_that_skill_row(int years)
+    {
+        Result<TeamMemberProfile> result = CreateWithYears(null, new SkillEntry("C#", 4), new SkillEntry("SQL", 3, years));
+
+        ResultError error = result.Errors.ShouldHaveSingleItem();
+        error.Target.ShouldBe("Skills[1].YearsOfExperience");
+        error.Message.ShouldBe("Years of experience must be a whole number from 0 to 50.");
+    }
+
+    [Fact]
+    public void Skill_years_above_the_total_target_that_skill_row()
+    {
+        Result<TeamMemberProfile> result = CreateWithYears(8, new SkillEntry(".NET", 4, 9));
+
+        ResultError error = result.Errors.ShouldHaveSingleItem();
+        error.Code.ShouldBe("ResourcePool.SkillYearsAboveTotal");
+        error.Target.ShouldBe("Skills[0].YearsOfExperience");
+        error.Message.ShouldBe("Years in this skill cannot be more than the member's total years of experience (8).");
+    }
+
+    [Fact]
+    public void Skill_years_above_the_total_are_reported_on_the_entered_row_after_an_invalid_row()
+    {
+        Result<TeamMemberProfile> result = CreateWithYears(8, new SkillEntry("", 3), new SkillEntry(".NET", 4, 9));
+
+        TargetsOf(result).ShouldBe(["Skills[0].Name", "Skills[1].YearsOfExperience"]);
+    }
+
+    [Fact]
+    public void Skill_years_equal_to_the_total_are_accepted()
+    {
+        CreateWithYears(8, new SkillEntry(".NET", 4, 8)).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Skill_years_with_a_blank_total_are_accepted()
+    {
+        CreateWithYears(null, new SkillEntry(".NET", 4, 30)).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void An_invalid_total_skips_the_cross_check()
+    {
+        Result<TeamMemberProfile> result = CreateWithYears(51, new SkillEntry(".NET", 4, 60));
+
+        TargetsOf(result).ShouldBe(["YearsOfExperience", "Skills[0].YearsOfExperience"]);
+    }
+
+    [Fact]
+    public void Year_errors_are_reported_together_with_the_other_broken_rules()
+    {
+        Result<TeamMemberProfile> result = TeamMemberProfile.Create(
+            " ", 40m, 5, [new SkillEntry("C#", 4, 6)], TestPolicy.Standard, TestPolicy.Experience);
+
+        TargetsOf(result).ShouldBe(["Name", "Skills[0].YearsOfExperience"]);
     }
 
     private static SkillEntry[] ManySkills(int count) =>

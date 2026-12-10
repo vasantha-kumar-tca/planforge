@@ -14,6 +14,8 @@ import {
 } from '@angular/core';
 import { Button } from '../../../../shared/ui/button/button';
 import { describedByOf, errorIdOf, hintIdOf } from '../../../../shared/ui/field-shell/field-shell';
+import { NumberField } from '../../../../shared/ui/number-field/number-field';
+import { numberFieldChars } from '../../../../shared/ui/number-field/number-step';
 import { SelectField, type SelectOption } from '../../../../shared/ui/select-field/select-field';
 import { TextField } from '../../../../shared/ui/text-field/text-field';
 
@@ -21,14 +23,17 @@ import { TextField } from '../../../../shared/ui/text-field/text-field';
 export interface SkillRowDraft {
   readonly name: string;
   readonly proficiency: number | null;
+  /** The years as typed; blank means not recorded. */
+  readonly years: string;
 }
 
-export type SkillRowProperty = 'name' | 'proficiency';
+export type SkillRowProperty = 'name' | 'proficiency' | 'yearsOfExperience';
 
 /** The messages to show in one row, already sorted by field. */
 export interface SkillRowErrors {
   readonly name: readonly string[];
   readonly proficiency: readonly string[];
+  readonly yearsOfExperience: readonly string[];
 }
 
 /** Which field of which row (0-based) the user changed. */
@@ -52,12 +57,17 @@ interface SkillRowView {
   readonly removeLabel: string;
   readonly name: string;
   readonly proficiency: string;
+  readonly years: string;
   readonly nameId: string;
   readonly proficiencyId: string;
+  readonly yearsId: string;
   readonly errors: SkillRowErrors;
 }
 
-const NO_ERRORS: SkillRowErrors = { name: [], proficiency: [] };
+const NO_ERRORS: SkillRowErrors = { name: [], proficiency: [], yearsOfExperience: [] };
+
+/** One click or arrow key changes a skill's years by this many. */
+const YEARS_STEP = 1;
 
 /**
  * The "Skills" group of the team member form: one row per skill (name and proficiency), an Add
@@ -67,7 +77,7 @@ const NO_ERRORS: SkillRowErrors = { name: [], proficiency: [] };
  */
 @Component({
   selector: 'rm-skill-rows-editor',
-  imports: [Button, SelectField, TextField],
+  imports: [Button, NumberField, SelectField, TextField],
   templateUrl: './skill-rows-editor.component.html',
   styleUrl: './skill-rows-editor.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -78,6 +88,8 @@ export class SkillRowsEditorComponent {
   readonly rows = model.required<readonly SkillRowDraft[]>();
   readonly minimumProficiency = input.required<number>();
   readonly maximumProficiency = input.required<number>();
+  readonly minimumYears = input.required<number>();
+  readonly maximumYears = input.required<number>();
   /** Messages for the group as a whole, such as "Add at least one skill." */
   readonly groupErrors = input<readonly string[]>([]);
   /** Messages per row, by position; a missing entry means no messages. */
@@ -94,6 +106,8 @@ export class SkillRowsEditorComponent {
   protected readonly describedBy = computed(() =>
     describedByOf(this.groupId(), true, this.groupErrors().length > 0),
   );
+  protected readonly yearsStep = YEARS_STEP;
+  protected readonly yearsChars = computed(() => numberFieldChars(this.maximumYears(), 0));
   protected readonly options = computed<readonly SelectOption[]>(() => {
     const first = this.minimumProficiency();
     const count = this.maximumProficiency() - first + 1;
@@ -108,8 +122,10 @@ export class SkillRowsEditorComponent {
       removeLabel: `Remove skill ${String(index + 1)}`,
       name: row.name,
       proficiency: row.proficiency === null ? '' : String(row.proficiency),
+      years: row.years,
       nameId: skillFieldId(this.idPrefix(), index, 'name'),
       proficiencyId: skillFieldId(this.idPrefix(), index, 'proficiency'),
+      yearsId: skillFieldId(this.idPrefix(), index, 'yearsOfExperience'),
       errors: this.rowErrors().at(index) ?? NO_ERRORS,
     })),
   );
@@ -121,7 +137,7 @@ export class SkillRowsEditorComponent {
   });
 
   protected addRow(): void {
-    this.rows.update((rows) => [...rows, { name: '', proficiency: null }]);
+    this.rows.update((rows) => [...rows, { name: '', proficiency: null, years: '' }]);
     this.rowAdded.emit();
     afterNextRender(
       () => {
@@ -150,6 +166,11 @@ export class SkillRowsEditorComponent {
   protected editProficiency(index: number, value: string): void {
     this.changeRow(index, { proficiency: value === '' ? null : Number(value) });
     this.rowEdited.emit({ index, property: 'proficiency' });
+  }
+
+  protected editYears(index: number, years: string): void {
+    this.changeRow(index, { years });
+    this.rowEdited.emit({ index, property: 'yearsOfExperience' });
   }
 
   private changeRow(index: number, change: Partial<SkillRowDraft>): void {

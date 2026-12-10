@@ -108,7 +108,7 @@ interface does not exist yet).
 
 | Port | Status | Provides | Decision |
 |---|---|---|---|
-| `IResourcePoolSource` | required | The resource pool: members, skills, capacity; `GetAvailabilityAsync` adds weekly capacity, leave and confirmed aliases for the allocator | [ADR 0002](../../../docs/adr/0002-reusable-agents-library.md) |
+| `IResourcePoolSource` | required | The resource pool: members, skills, capacity; `GetAvailabilityAsync` adds weekly capacity, leave and confirmed aliases for the allocator. Optional `YearsOfExperience` on `MemberAvailability` and `SkillLevel` (`null` = not recorded) breaks ties between equally fitting members: fewer years first, recorded before unrecorded; new defaulted constructor parameters, so compiled consumers must rebuild | [ADR 0002](../../../docs/adr/0002-reusable-agents-library.md) |
 | `IPlanningCheckpointStore` | required | Saves workflow checkpoints after every superstep and loads the latest one to resume | [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
 | `IRequirementsDocumentSource` | required | Paged reads of a project's requirements chunks (`CountChunksAsync`, `ReadChunksAsync`) | [ADR 0011](../../../docs/adr/0011-large-document-ingestion-pipeline.md), [ADR 0014](../../../docs/adr/0014-deterministic-planning-workflow-with-csharp-allocation.md) |
 | `IExternalToolSource` | optional | Optional. Allow-listed external tools (e.g. MCP) as `ExternalTool(SourceName, AIFunction, AllowedUrlHosts)`. The Null Object default, `NoExternalToolSource`, offers none | [ADR 0015](../../../docs/adr/0015-external-mcp-tools-through-a-host-port.md) |

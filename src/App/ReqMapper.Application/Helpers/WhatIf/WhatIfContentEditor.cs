@@ -37,9 +37,10 @@ public sealed class WhatIfContentEditor(ISkillNameNormaliser skillNames)
             TeamMember member = team.First(candidate => candidate.Id.Value == addition.MemberId);
             members.Add(new MemberAvailability(
                 new MemberId(addition.MemberId),
-                [.. member.Skills.Select(skill => new SkillLevel(skill.Name.Key, skill.Proficiency.Value))],
+                [.. member.Skills.Select(skill => new SkillLevel(skill.Name.Key, skill.Proficiency.Value, skill.YearsOfExperience?.Value))],
                 addition.ToWeeklyHours ?? 0m,
-                0m));
+                0m,
+                member.YearsOfExperience?.Value));
         }
 
         foreach (WhatIfVerdict placeholder in ready.Where(verdict => verdict.Change?.Kind == WhatIfChangeKind.AddPlaceholder))

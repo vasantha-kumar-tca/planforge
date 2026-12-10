@@ -44,13 +44,14 @@
   color: var(--color-danger);
 }
 
-// Narrow: Name on its own line, then Proficiency and Remove together.
+// Narrow: Name on its own line, Proficiency and Years at equal width, Remove on its own line.
 .row-fields {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr 1fr;
   grid-template-areas:
     'name name'
-    'proficiency remove';
+    'proficiency years'
+    'remove remove';
   gap: var(--space-3);
   align-items: end;
 }
@@ -63,8 +64,13 @@
   grid-area: proficiency;
 }
 
+.field-years {
+  grid-area: years;
+}
+
 .remove {
   grid-area: remove;
+  justify-self: start;
 }
 
 .add {
@@ -73,7 +79,7 @@
 
 @media (min-width: bp.$breakpoint-medium) {
   .row-fields {
-    grid-template-columns: 1fr 8rem auto;
-    grid-template-areas: 'name proficiency remove';
+    grid-template-columns: 1fr 8rem 7rem auto;
+    grid-template-areas: 'name proficiency years remove';
   }
 }

@@ -385,6 +385,22 @@ public sealed class PlanAllocatorTests
     }
 
     [Fact]
+    public void A_member_with_negative_total_years_is_rejected()
+    {
+        MemberAvailability member = new(Id(1), [new SkillLevel(PoolBuilder.Key("Angular"), 3)], 40m, 0m, -1);
+
+        Should.Throw<ArgumentException>(() => Allocate(Pool(member)));
+    }
+
+    [Fact]
+    public void A_member_with_negative_skill_years_is_rejected()
+    {
+        MemberAvailability member = new(Id(1), [new SkillLevel(PoolBuilder.Key("Angular"), 3, -1)], 40m, 0m);
+
+        Should.Throw<ArgumentException>(() => Allocate(Pool(member)));
+    }
+
+    [Fact]
     public void A_member_with_negative_leave_is_rejected()
     {
         Should.Throw<ArgumentException>(() => Allocate(Pool(Person(1, 40m, -1m, ("Angular", 3)))));

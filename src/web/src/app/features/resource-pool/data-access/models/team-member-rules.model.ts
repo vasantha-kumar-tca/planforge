@@ -8,4 +8,6 @@ export interface TeamMemberRules {
   maximumWeeklyCapacityDecimalPlaces: number;
   minimumProficiency: number;
   maximumProficiency: number;
+  minimumYearsOfExperience: number;
+  maximumYearsOfExperience: number;
 }

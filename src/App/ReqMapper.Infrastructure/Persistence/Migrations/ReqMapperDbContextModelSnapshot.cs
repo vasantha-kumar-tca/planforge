@@ -638,14 +638,55 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                                         .HasForeignKey("TeamMemberId", "Id");
                                 });
 
+                            b1.OwnsOne("ReqMapper.Domain.ResourcePool.YearsOfExperience", "YearsOfExperience", b2 =>
+                                {
+                                    b2.Property<Guid>("TeamMemberId")
+                                        .HasColumnType("uuid");
+
+                                    b2.Property<int>("Id")
+                                        .HasColumnType("integer");
+
+                                    b2.Property<int>("Value")
+                                        .HasColumnType("integer")
+                                        .HasColumnName("YearsOfExperience");
+
+                                    b2.HasKey("TeamMemberId", "Id");
+
+                                    b2.ToTable("TeamMemberSkills");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("TeamMemberId", "Id");
+                                });
+
                             b1.Navigation("Name")
                                 .IsRequired();
 
                             b1.Navigation("Proficiency")
                                 .IsRequired();
+
+                            b1.Navigation("YearsOfExperience");
+                        });
+
+                    b.OwnsOne("ReqMapper.Domain.ResourcePool.YearsOfExperience", "YearsOfExperience", b1 =>
+                        {
+                            b1.Property<Guid>("TeamMemberId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("Value")
+                                .HasColumnType("integer")
+                                .HasColumnName("YearsOfExperience");
+
+                            b1.HasKey("TeamMemberId");
+
+                            b1.ToTable("TeamMembers");
+
+                            b1.WithOwner()
+                                .HasForeignKey("TeamMemberId");
                         });
 
                     b.Navigation("Skills");
+
+                    b.Navigation("YearsOfExperience");
                 });
 
             modelBuilder.Entity("ReqMapper.Domain.SkillAliases.SkillAliasGroup", b =>

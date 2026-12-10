@@ -37,6 +37,19 @@ public sealed class WhatIfContentEditorTests
     }
 
     [Fact]
+    public void Adding_a_member_copies_the_total_years_and_the_years_per_skill()
+    {
+        TeamMember arjun = MemberBuilder.WithYears(10, new SkillEntry("C#", 5, 7), new SkillEntry("SQL", 3));
+        PlanContent content = PlanVersionBuilder.First(memberId: _rahul.Id.Value).Content;
+
+        PlanContent edited = Editor().Edit(content, [Ready(WhatIfChange.AddMember(arjun.Id.Value, 40m))], [_rahul, arjun]);
+
+        MemberAvailability added = edited.Pool.Members.Single(member => member.MemberId.Value == arjun.Id.Value);
+        added.YearsOfExperience.ShouldBe(10);
+        added.Skills.Select(skill => skill.YearsOfExperience).ShouldBe([7, null]);
+    }
+
+    [Fact]
     public void Removing_a_placeholder_takes_it_out_of_the_pool_the_placeholder_list_and_the_pins()
     {
         Guid placeholderId = Guid.NewGuid();

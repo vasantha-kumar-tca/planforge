@@ -61,6 +61,23 @@ internal sealed class SkillMatcher
         return member.Skills.Where(skill => keys.Contains(skill.SkillKey)).Select(skill => skill.Proficiency).DefaultIfEmpty(0).Max();
     }
 
+    /// <summary>
+    /// The years <paramref name="member"/> has in <paramref name="skillKey"/> or one of its aliases: among the entries at the best
+    /// proficiency, the largest recorded years, or <c>null</c> when none of them has years. Taking the largest never shows the
+    /// member as more junior than an entry says, and it does not depend on entry order.
+    /// </summary>
+    public int? HeldYears(PoolMemberSkills member, string skillKey)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(skillKey);
+
+        HashSet<string> keys = KeysThatCountAs(skillKey);
+        List<SkillLevel> held = [.. member.Skills.Where(skill => keys.Contains(skill.SkillKey))];
+        int best = held.Select(skill => skill.Proficiency).DefaultIfEmpty(0).Max();
+
+        return held.Where(skill => skill.Proficiency == best).Max(skill => skill.YearsOfExperience);
+    }
+
     private HashSet<string> KeysThatCountAs(string skillKey) =>
         _groupOfKey.TryGetValue(skillKey, out HashSet<string>? group) ? group : [skillKey];
 

@@ -28,7 +28,7 @@ public sealed class EfResourcePoolSource(
         PoolMemberSkills[] memberSkills =
         [
             .. members.Select(member => new PoolMemberSkills(
-                [.. member.Skills.Select(skill => new SkillLevel(skill.Name.Key, skill.Proficiency.Value))])),
+                [.. member.Skills.Select(ToSkillLevel)])),
         ];
 
         // One entry per key; the display name is the first in name order, so the result never depends on the database.
@@ -46,6 +46,9 @@ public sealed class EfResourcePoolSource(
         return new PoolSkillSnapshot(memberSkills, skillNames);
     }
 
+    private static SkillLevel ToSkillLevel(MemberSkill skill) =>
+        new(skill.Name.Key, skill.Proficiency.Value, skill.YearsOfExperience?.Value);
+
     public async ValueTask<PoolAvailability> GetAvailabilityAsync(CancellationToken cancellationToken)
     {
         await using ReqMapperDbContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
@@ -58,9 +61,10 @@ public sealed class EfResourcePoolSource(
                 .OrderBy(member => member.Id.Value)
                 .Select(member => new MemberAvailability(
                     new LibraryMemberId(member.Id.Value),
-                    [.. member.Skills.Select(skill => new SkillLevel(skill.Name.Key, skill.Proficiency.Value))],
+                    [.. member.Skills.Select(ToSkillLevel)],
                     member.WeeklyCapacity.Hours,
-                    NoLeaveHours)),
+                    NoLeaveHours,
+                    member.YearsOfExperience?.Value)),
         ];
 
         return new PoolAvailability(availability, await aliasSource.GetConfirmedGroupsAsync(cancellationToken));

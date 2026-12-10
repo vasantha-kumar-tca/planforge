@@ -54,4 +54,24 @@ public sealed class TeamMemberTests
         member.Skills.Select(skill => skill.Name.DisplayName).ShouldBe(["Go", "Angular", "Azure"]);
         member.Skills.Select(skill => skill.Proficiency.Value).ShouldBe([2, 4, 1]);
     }
+
+    [Fact]
+    public void A_new_member_carries_the_recorded_years()
+    {
+        TeamMember member = TeamMember.Create(_owner, ProfileBuilder.WithYears(8, new SkillEntry(".NET", 4, 5)));
+
+        member.YearsOfExperience.ShouldNotBeNull().Value.ShouldBe(8);
+        member.Skills[0].YearsOfExperience.ShouldNotBeNull().Value.ShouldBe(5);
+    }
+
+    [Fact]
+    public void Update_with_a_profile_without_years_clears_them()
+    {
+        TeamMember member = TeamMember.Create(_owner, ProfileBuilder.WithYears(8, new SkillEntry(".NET", 4, 5)));
+
+        member.Update(ProfileBuilder.WithYears(null, new SkillEntry(".NET", 4)));
+
+        member.YearsOfExperience.ShouldBeNull();
+        member.Skills[0].YearsOfExperience.ShouldBeNull();
+    }
 }

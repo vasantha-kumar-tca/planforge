@@ -2,6 +2,7 @@
   <legend class="legend">Skills</legend>
   <p class="hint" [id]="hintId()">
     Proficiency: {{ minimumProficiency() }} is the lowest, {{ maximumProficiency() }} the highest.
+    Years in a skill cannot be more than the total years.
   </p>
   @if (groupErrors().length > 0) {
     <div class="errors" [id]="errorId()">
@@ -33,6 +34,19 @@
           [options]="options()"
           [value]="row.proficiency"
           (valueChange)="editProficiency($index, $event)"
+        />
+        <rm-number-field
+          class="field-years"
+          label="Years (optional)"
+          inputMode="numeric"
+          [fieldId]="row.yearsId"
+          [chars]="yearsChars()"
+          [min]="minimumYears()"
+          [max]="maximumYears()"
+          [step]="yearsStep"
+          [errors]="row.errors.yearsOfExperience"
+          [value]="row.years"
+          (valueChange)="editYears($index, $event)"
         />
         <button
           rmButton

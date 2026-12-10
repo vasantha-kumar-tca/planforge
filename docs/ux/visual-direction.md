@@ -36,7 +36,7 @@ too little: about 5 team members fit on a laptop screen.
 The goal is a **calm, information-first** look, without losing any accessibility rule:
 
 - tables with hairline dividers in soft-cornered panels, instead of stacks of cards;
-- rows of 44 px instead of about 72 px, so all 9 team members fit on one 1080p screen, with
+- rows of 44 px instead of about 72 px, so all 10 team members fit on one 1080p screen, with
   enough air between rows, fields and panels that the screen never feels cramped;
 - numbers that scan: tabular figures, right-aligned, units in the column header;
 - colour used on purpose, for status and utilisation only, always paired with text or an icon;
@@ -174,7 +174,7 @@ accent, serif headings, Inter for everything else. Panels have 12 px corners, a 
 and the faintest shadow; rows are 44 px with hairline dividers; fields and sections have room
 to breathe. At night the same document turns into warm charcoal paper with cream ink and a
 soft periwinkle accent. It reads like a well-set report, which suits the executive demo and the
-cited-evidence checkpoints, and still shows a 9-person pool on one screen.
+cited-evidence checkpoints, and still shows a 10-person pool on one screen.
 
 **Borrows from**: Observable notebooks and the Financial Times data tables (warm paper, serif
 titles, tabular figures), Airtable and Height (soft grid with clear hairlines), Linear and
@@ -272,8 +272,7 @@ the panel edge), panel gaps from 24 to 32 px, fields from 16 to 24 px apart, dia
 | `--size-target-min` | 24 px | 24 px | 24 px |
 
 A row with buttons (44 px) leaves 6 px above and below its 32 px compact row actions, so they
-never touch the hairlines; a row without buttons is 40 px. On a 1080p screen (about 950 px of viewport), all 9 team members fit with the page
-header; on a 1366 × 768 laptop about 6 rows show before scrolling.
+never touch the hairlines; a row without buttons is 40 px. Measured in the layout audit (with the later 56 px rows that carry skill chips): at 1920 × 1080 all 10 team members fit with no scroll, including chips like "C# 5 · 10 yrs" (last row ends at y=915); at 1366 × 768 rows wrap to 56-73 px and the list scrolls (last row at y=1006).
 
 ### 6.5 Typography
 
@@ -363,7 +362,7 @@ Resource pool:
 |                       ‾‾‾‾‾‾‾‾‾‾‾‾‾ (fill + 2 px underline + semibold)                     |
 +------------------------------------------------------------------------------------------+
 |                                                              (32 px page padding)        |
-|   h1 Resource pool (serif, 28 px)   9 team members                 [Add team member]     |
+|   h1 Resource pool (serif, 28 px)   10 team members                [Add team member]     |
 |   The people, skills and weekly hours that planning assigns work to.                     |
 |   Proficiency: 1 is the lowest, 5 the highest.                                           |
 |                                                              (32 px)                     |
@@ -376,7 +375,7 @@ Resource pool:
 |   |  Sofia Rossi                    40   [Angular 5] [TypeScript 5] [RxJS 4]     Edit  Delete |
 |   |--------------------------------------------------------------------------------|     |
 |   |  Daniel Okafor                  40   [Java 5] [Spring Boot 4] [PostgreSQL 4] Edit  Delete |
-|   |  ... 6 more rows; all 9 visible on a 1080p screen                              |     |
+|   |  ... 7 more rows; all 10 visible on a 1080p screen                             |     |
 |   '--------------------------------------------------------------------------------'     |
 |     (12 px panel corners; 24 px inset on first and last column; 8 px chip corners)       |
 +------------------------------------------------------------------------------------------+

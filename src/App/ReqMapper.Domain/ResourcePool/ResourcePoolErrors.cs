@@ -15,6 +15,7 @@ public static class ResourcePoolErrors
     public const string WeeklyCapacityHoursProperty = "WeeklyCapacityHours";
     public const string SkillsProperty = "Skills";
     public const string ProficiencyProperty = "Proficiency";
+    public const string YearsOfExperienceProperty = "YearsOfExperience";
 
     public static ResultError NameRequired { get; } = new(
         "ResourcePool.NameRequired", "Enter a name.", ErrorType.Validation, NameProperty);
@@ -60,6 +61,20 @@ public static class ResourcePoolErrors
         $"Weekly capacity can have at most {ResourcePoolLimits.MaxWeeklyCapacityDecimalPlaces} decimal places.",
         ErrorType.Validation,
         WeeklyCapacityHoursProperty);
+
+    /// <summary>Used for the member total and, prefixed with the skill position, for one skill.</summary>
+    public static ResultError YearsOfExperienceOutOfRange(int maximumYears) => new(
+        "ResourcePool.YearsOfExperienceOutOfRange",
+        $"Years of experience must be a whole number from {YearsOfExperience.Minimum} to {maximumYears}.",
+        ErrorType.Validation,
+        YearsOfExperienceProperty);
+
+    /// <summary>The skill at the zero-based <paramref name="skillPosition"/> claims more years than the member has in total.</summary>
+    public static ResultError SkillYearsAboveTotal(int skillPosition, int totalYears) => new(
+        "ResourcePool.SkillYearsAboveTotal",
+        $"Years in this skill cannot be more than the member's total years of experience ({totalYears}).",
+        ErrorType.Validation,
+        SkillTarget(skillPosition, YearsOfExperienceProperty));
 
     /// <summary>The later skill (at the zero-based <paramref name="skillPosition"/>) repeats the <paramref name="first"/>.</summary>
     public static ResultError DuplicateSkill(SkillName duplicate, SkillName first, int skillPosition) => new(

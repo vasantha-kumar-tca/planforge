@@ -9,7 +9,8 @@ const member: TeamMember = {
   id: '11111111-1111-1111-1111-111111111111',
   name: 'Mei Lin',
   weeklyCapacityHours: 32,
-  skills: [{ name: 'Python', proficiency: 5 }],
+  yearsOfExperience: null,
+  skills: [{ name: 'Python', proficiency: 5, yearsOfExperience: null }],
 };
 
 describe('ResourcePoolApiService', () => {
@@ -51,7 +52,12 @@ describe('ResourcePoolApiService', () => {
   });
 
   it('adds a member with POST and the request as the body, hours included when given', () => {
-    const body = { name: 'Mei Lin', weeklyCapacityHours: 37.25, skills: member.skills };
+    const body = {
+      name: 'Mei Lin',
+      weeklyCapacityHours: 37.25,
+      yearsOfExperience: null,
+      skills: member.skills,
+    };
     api.addMember(body).subscribe();
 
     const request = http.expectOne('/api/resource-pool/members');
@@ -62,11 +68,15 @@ describe('ResourcePoolApiService', () => {
   });
 
   it('adds a member without hours when the request leaves them out', () => {
-    api.addMember({ name: 'Mei Lin', skills: member.skills }).subscribe();
+    api.addMember({ name: 'Mei Lin', yearsOfExperience: null, skills: member.skills }).subscribe();
 
     const request = http.expectOne('/api/resource-pool/members');
 
-    expect(request.request.body).toEqual({ name: 'Mei Lin', skills: member.skills });
+    expect(request.request.body).toEqual({
+      name: 'Mei Lin',
+      yearsOfExperience: null,
+      skills: member.skills,
+    });
     request.flush(member);
   });
 
@@ -74,6 +84,7 @@ describe('ResourcePoolApiService', () => {
     const body: UpdateTeamMemberRequest = {
       name: 'Mei Lin',
       weeklyCapacityHours: 30,
+      yearsOfExperience: null,
       skills: member.skills,
     };
     api.updateMember(member.id, body).subscribe();

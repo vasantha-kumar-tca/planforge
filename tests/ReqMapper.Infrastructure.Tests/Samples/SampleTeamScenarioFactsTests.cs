@@ -10,7 +10,7 @@ namespace ReqMapper.Infrastructure.Tests.Samples;
 /// </summary>
 public sealed class SampleTeamScenarioFactsTests
 {
-    private readonly IReadOnlyList<TeamMemberProfile> _profiles = SampleTeam.CreateProfiles(TestPolicy.Standard);
+    private readonly IReadOnlyList<TeamMemberProfile> _profiles = SampleTeam.CreateProfiles(TestPolicy.Standard, TestPolicy.Experience);
 
     [Fact]
     public void Nobody_on_the_team_holds_Go_so_the_payments_ledger_task_has_nobody()
@@ -38,6 +38,24 @@ public sealed class SampleTeamScenarioFactsTests
     {
         HoldersOf(skill).Count.ShouldBeGreaterThanOrEqualTo(2);
     }
+
+    [Fact]
+    public void Arjun_Rao_ties_with_Sofia_Rossi_on_level_and_specialisation_but_has_fewer_Angular_years()
+    {
+        TeamMemberProfile sofia = Member("Sofia Rossi");
+        TeamMemberProfile arjun = Member("Arjun Rao");
+
+        arjun.WeeklyCapacity.ShouldBe(sofia.WeeklyCapacity);
+        arjun.Skills.Select(entry => (entry.Name.Key, entry.Proficiency.Value))
+            .ShouldBe(sofia.Skills.Select(entry => (entry.Name.Key, entry.Proficiency.Value)), ignoreOrder: true);
+        arjun.Skills.Count.ShouldBe(sofia.Skills.Count);
+        YearsIn(arjun, "Angular").ShouldBeLessThan(YearsIn(sofia, "Angular"));
+    }
+
+    private TeamMemberProfile Member(string name) => _profiles.Single(profile => profile.Name == name);
+
+    private static int YearsIn(TeamMemberProfile profile, string skill) =>
+        profile.Skills.Single(entry => entry.Name.Key == SkillName.ToKey(skill)).YearsOfExperience.ShouldNotBeNull().Value;
 
     private List<string> HoldersOf(string skill)
     {
