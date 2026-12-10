@@ -3,12 +3,15 @@ using ReqMapper.Agents.Abstractions.Presentation;
 namespace ReqMapper.Agents.Presentation.Planning;
 
 /// <summary>
-/// Decides the slides of a deck: which sections the tone has, how tables split into pages, what is left out and what is cut
-/// at the slide cap (ADR 0051). Pure C#: the same request always gives the same outline, and no figure is computed here,
-/// only copied and formatted.
+/// Decides the slides of a deck: which sections the tone has, how tables and charts split into pages, what is left out and what is
+/// cut at the slide cap (ADR 0051, ADR 0056). Pure C#: the same request always gives the same outline, and no figure is computed
+/// here, only copied, sorted and formatted.
 /// </summary>
 internal static class DeckPlanner
 {
+    private const string ExecutiveLabel = "Executive plan";
+    private const string TechnicalLabel = "Technical plan";
+
     public static DeckOutline Plan(DeckRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -20,7 +23,8 @@ internal static class DeckPlanner
         return new DeckOutline([.. sections.SelectMany(section => section.Finish())]);
     }
 
-    // The cap is met by removing one page at a time from the section with the most pages; on a tie, from the later section.
+    // The cap counts every slide. It is met by removing one page at a time from the section with the most pages; on a tie, from the
+    // later section. A section of one page (cover, divider, summary, none-found) is never touched.
     private static void FitToCap(List<DeckSection> sections, int cap)
     {
         while (sections.Sum(section => section.PageCount) > cap)
@@ -34,135 +38,30 @@ internal static class DeckPlanner
     {
         List<DeckSection> sections =
         [
-            TitleSection(request, "Executive plan", showsSummary: false),
-            new DeckSection("Summary", "figures", [new DeckSlide(SlideKind.Content, "Executive summary") { ShowsSummary = true, Figures = SummaryFigures(request.Totals) }], hasNarrative: false),
+            Fixed(FigureSlides.Cover(request, ExecutiveLabel)),
+            Fixed(FigureSlides.Summary(request, "Executive summary")),
         ];
 
-        AddIfAny(sections, StackAtAGlance(request.Stack));
-        sections.Add(Single(DeckSections.Timeline, "figures", new DeckSlide(SlideKind.Content, "Timeline and effort") { Figures = TimelineFigures(request) }));
-        sections.Add(Utilisation(request.Members));
-        AddIfAny(sections, TopRisksAndGaps(request));
+        AddIfAny(sections, Section(DeckSections.Stack, "technology", "technologies", TableSections.StackAtAGlance(request.Stack)));
+        sections.Add(new DeckSection(DeckSections.Timeline, "figure", "figures", [FigureSlides.Timeline(request)]));
+        AddIfAny(sections, Section(DeckSections.Utilisation, "team member", "team members", ChartSlides.Utilisation(request, executive: true)));
+        sections.Add(ExecutiveRisksAndGaps(request));
         AddIfAny(sections, Decisions(request.SkillGaps));
 
         return sections;
     }
 
-    private static List<DeckSection> TechnicalSections(DeckRequest request)
+    private static DeckSection ExecutiveRisksAndGaps(DeckRequest request)
     {
-        List<DeckSection> sections = [TitleSection(request, "Technical plan", showsSummary: true)];
+        bool hasGaps = request.SkillGaps.Count > 0;
+        DeckSlide gaps = hasGaps ? ChartSlides.SkillGaps(request, executive: true) : FigureSlides.NoSkillGaps("Skill gaps");
+        IReadOnlyList<DeckSlide> risks = TableSections.Risks([.. request.Risks.Take(DeckLimits.ExecutiveRiskRows)], TableStyle.Executive, "Top risks", narrativeOnFirstPage: !hasGaps);
+        int hidden = request.Risks.Count - DeckLimits.ExecutiveRiskRows;
+        DeckSlide risksSlide = risks.Count == 0
+            ? FigureSlides.NoRisks("Top risks")
+            : risks[0] with { MoreLine = hidden > 0 ? DeckSection.MoreLine(hidden, "risk", "risks") : null };
 
-        AddIfAny(sections, Blueprint(request.Stack));
-        sections.Add(Breakdown(request.Epics));
-        AddIfAny(sections, Assignments(request));
-        sections.Add(Utilisation(request.Members));
-        AddIfAny(sections, SkillGaps(request.SkillGaps));
-        AddIfAny(sections, Risks(request.Risks));
-        sections.Add(Single(DeckSections.Assumptions, "assumptions", new DeckSlide(SlideKind.Content, "Assumptions") { Lines = AssumptionLines(request) }));
-
-        return sections;
-    }
-
-    private static void AddIfAny(List<DeckSection> sections, DeckSection? section)
-    {
-        if (section is not null)
-        {
-            sections.Add(section);
-        }
-    }
-
-    private static DeckSection TitleSection(DeckRequest request, string kind, bool showsSummary) =>
-        new("Title", "slides", [new DeckSlide(SlideKind.Title, request.ProjectName)
-        {
-            Subtitle = $"{kind} · Version {DeckFormat.Count(request.VersionNumber)} · {DeckFormat.Date(request.VersionCreatedAt)}",
-            ShowsSummary = showsSummary,
-        }], hasNarrative: false);
-
-    private static DeckSection Single(string name, string rowNoun, DeckSlide slide) => new(name, rowNoun, [slide]);
-
-    private static List<DeckFigure> SummaryFigures(DeckTotals totals) =>
-    [
-        new("Tasks", DeckFormat.Count(totals.TaskCount)),
-        new("Estimated hours", DeckFormat.Hours(totals.EstimatedHours)),
-        new("Assigned hours", DeckFormat.Hours(totals.AssignedHours)),
-        new("Skill gap hours", DeckFormat.Hours(totals.SkillGapHours)),
-    ];
-
-    private static List<DeckFigure> TimelineFigures(DeckRequest request) =>
-    [
-        new("Project weeks", DeckFormat.Number(request.ProjectWeeks)),
-        new("Estimated hours", DeckFormat.Hours(request.Totals.EstimatedHours)),
-        new("Assigned hours", DeckFormat.Hours(request.Totals.AssignedHours)),
-        new("Unassigned hours", DeckFormat.Hours(request.Totals.UnassignedHours)),
-        new("Skill gap hours", DeckFormat.Hours(request.Totals.SkillGapHours)),
-    ];
-
-    private static DeckSection? StackAtAGlance(IReadOnlyList<DeckStackChoice> stack)
-    {
-        if (stack.Count == 0)
-        {
-            return null;
-        }
-
-        string[] mandated = [.. stack.Where(StackOrigin.IsMandated).Select(StackLabel)];
-        string[] proposed = [.. stack.Where(choice => !StackOrigin.IsMandated(choice)).Select(StackLabel)];
-        int rowCount = Math.Max(mandated.Length, proposed.Length);
-        List<IReadOnlyList<string>> rows = [.. Enumerable.Range(0, rowCount).Select(index => (IReadOnlyList<string>)[CellAt(mandated, index), CellAt(proposed, index)])];
-
-        return new DeckSection(
-            DeckSections.Stack,
-            "technologies",
-            Paged(rows, DeckLimits.ExecutiveStackRowsPerSlide, ["Mandated", "Proposed"], "Technology stack at a glance"));
-    }
-
-    private static string StackLabel(DeckStackChoice choice) =>
-        $"{choice.Layer}: {choice.Technology}" + (choice.PotentialGap ? " (Potential gap)" : string.Empty);
-
-    private static string CellAt(string[] cells, int index) => index < cells.Length ? cells[index] : string.Empty;
-
-    private static DeckSection Utilisation(IReadOnlyList<DeckMember> members)
-    {
-        List<IReadOnlyList<string>> rows =
-        [
-            .. members.Select(member => (IReadOnlyList<string>)
-            [
-                member.Name,
-                DeckFormat.Hours(member.AvailableHours),
-                DeckFormat.Hours(member.AssignedHours),
-                DeckFormat.Percent(member.UtilisationPercent),
-            ]),
-        ];
-
-        return new DeckSection(
-            DeckSections.Utilisation,
-            "team members",
-            Paged(rows, DeckLimits.MemberRowsPerSlide, ["Member", "Available hours", "Assigned hours", "Utilisation"], "Team utilisation"));
-    }
-
-    private static DeckSection? TopRisksAndGaps(DeckRequest request)
-    {
-        List<IReadOnlyList<string>> gaps =
-        [
-            .. request.SkillGaps.Take(DeckLimits.ExecutiveGapRows).Select(gap => (IReadOnlyList<string>)
-                ["Skill gap", gap.SkillName, $"{DeckFormat.Count(gap.TaskCount)} tasks, {DeckFormat.Hours(gap.Hours)} h"]),
-        ];
-        List<IReadOnlyList<string>> risks =
-        [
-            .. request.Risks.Take(DeckLimits.ExecutiveRiskRows).Select(risk => (IReadOnlyList<string>)[risk.Kind, risk.Subject, risk.Recommendation]),
-        ];
-        List<IReadOnlyList<string>> rows = [.. gaps, .. risks];
-        if (rows.Count == 0)
-        {
-            return null;
-        }
-
-        int hidden = request.SkillGaps.Count - gaps.Count + request.Risks.Count - risks.Count;
-        DeckSlide slide = new(SlideKind.Content, "Top risks and skill gaps")
-        {
-            Table = new DeckTable(["Area", "Subject", "Detail"], rows),
-            MoreLine = hidden > 0 ? DeckSection.MoreLine(hidden, "gaps and risks") : null,
-        };
-
-        return Single(DeckSections.RisksAndGaps, "gaps and risks", slide);
+        return new DeckSection(DeckSections.RisksAndGaps, "gap or risk", "gaps and risks", [gaps, risksSlide], hasNarrative: hasGaps || risks.Count > 0);
     }
 
     private static DeckSection? Decisions(IReadOnlyList<DeckSkillGap> gaps)
@@ -173,137 +72,80 @@ internal static class DeckPlanner
             return null;
         }
 
+        DeckSlide slide = FigureSlides.List("Decisions needed", [.. decisions.Take(DeckLimits.ExecutiveDecisionLines)]);
         int hidden = decisions.Length - DeckLimits.ExecutiveDecisionLines;
-        DeckSlide slide = new(SlideKind.Content, "Decisions needed")
-        {
-            Lines = [.. decisions.Take(DeckLimits.ExecutiveDecisionLines)],
-            MoreLine = hidden > 0 ? DeckSection.MoreLine(hidden, "decisions") : null,
-        };
 
-        return Single(DeckSections.Decisions, "decisions", slide);
+        return new DeckSection(DeckSections.Decisions, "decision", "decisions", [hidden > 0 ? slide with { MoreLine = DeckSection.MoreLine(hidden, "decision", "decisions") } : slide]);
     }
 
-    private static DeckSection? Blueprint(IReadOnlyList<DeckStackChoice> stack)
+    private static List<DeckSection> TechnicalSections(DeckRequest request)
     {
-        if (stack.Count == 0)
+        List<DeckSection> sections = [Fixed(FigureSlides.Cover(request, TechnicalLabel)), Fixed(FigureSlides.Summary(request, "Plan summary"))];
+        int dividers = 0;
+
+        DeckSection? blueprint = Section(DeckSections.Blueprint, "technology choice", "technology choices", TableSections.Blueprint(request.Stack));
+        AddGroup(sections, ref dividers, "Technology blueprint", DeckFormat.Count(request.Stack.Count, "technology choice", "technology choices"), [blueprint]);
+
+        DeckSection? breakdown = Section(DeckSections.Breakdown, "task", "tasks", TableSections.Breakdown(request.Epics));
+        DeckSection? assignments = Section(DeckSections.Assignments, "assignment", "assignments", TableSections.Assignments(request));
+        AddGroup(sections, ref dividers, "Delivery plan", $"{DeckFormat.Count(request.Totals.EpicCount, "epic", "epics")} · {DeckFormat.Count(request.Totals.TaskCount, "task", "tasks")}", [breakdown, assignments]);
+
+        DeckSection? utilisation = Section(DeckSections.Utilisation, "team member", "team members", ChartSlides.Utilisation(request, executive: false));
+        AddGroup(
+            sections,
+            ref dividers,
+            "Team and capacity",
+            $"{DeckFormat.Count(request.Members.Count, "team member", "team members")} · {DeckFormat.Count(request.SkillGaps.Count, "skill gap", "skill gaps")}",
+            [utilisation, TechnicalSkillGaps(request)]);
+
+        AddGroup(sections, ref dividers, "Risks and assumptions", DeckFormat.Count(request.Risks.Count, "risk", "risks"), [TechnicalRisks(request), new DeckSection(DeckSections.Assumptions, "assumption", "assumptions", [FigureSlides.Assumptions(request)])]);
+
+        return sections;
+    }
+
+    private static DeckSection TechnicalSkillGaps(DeckRequest request)
+    {
+        if (request.SkillGaps.Count == 0)
         {
-            return null;
+            return new DeckSection(DeckSections.SkillGaps, "skill gap", "skill gaps", [FigureSlides.NoSkillGaps("Skill gaps")], hasNarrative: false);
         }
 
-        List<IReadOnlyList<string>> rows = [.. stack.Select(BlueprintRow)];
-
-        return new DeckSection(
-            DeckSections.Blueprint,
-            "technology choices",
-            Paged(rows, DeckLimits.BlueprintChoicesPerSlide, ["Layer", "Technology", "Origin", "Evidence"], "Technology blueprint", roomy: true));
+        return new DeckSection(DeckSections.SkillGaps, "skill gap", "skill gaps", [ChartSlides.SkillGaps(request, executive: false), .. TableSections.SkillGapDetails(request.SkillGaps)]);
     }
 
-    private static IReadOnlyList<string> BlueprintRow(DeckStackChoice choice)
+    private static DeckSection TechnicalRisks(DeckRequest request)
     {
-        string origin = choice.PotentialGap ? $"{choice.Origin} · Potential gap" : choice.Origin;
+        IReadOnlyList<DeckSlide> pages = TableSections.Risks(request.Risks, TableStyle.Technical, "Risks", narrativeOnFirstPage: true);
 
-        return [choice.Layer, choice.Technology, origin, EvidenceText(choice)];
+        return pages.Count == 0
+            ? new DeckSection(DeckSections.Risks, "risk", "risks", [FigureSlides.NoRisks("Risks")], hasNarrative: false)
+            : new DeckSection(DeckSections.Risks, "risk", "risks", pages);
     }
 
-    private static string EvidenceText(DeckStackChoice choice) =>
-        choice.Evidence.Count == 0
-            ? choice.Rationale
-            : $"“{choice.Evidence[0].Quote}” — {choice.Evidence[0].DocumentName}, {choice.Evidence[0].Location}";
-
-    private static DeckSection Breakdown(IReadOnlyList<DeckEpic> epics)
+    // A divider and its sections; a group whose sections are all empty has no divider either.
+    private static void AddGroup(List<DeckSection> sections, ref int dividers, string title, string teaser, IEnumerable<DeckSection?> members)
     {
-        List<IReadOnlyList<string>> rows =
-        [
-            .. epics.SelectMany(epic => epic.Tasks.Select(task => (IReadOnlyList<string>)
-            [
-                epic.Title,
-                task.Title,
-                task.SkillName,
-                DeckFormat.Hours(task.EstimatedHours),
-                AssigneeText(task),
-            ])),
-        ];
-
-        return new DeckSection(
-            DeckSections.Breakdown,
-            "tasks",
-            Paged(rows, DeckLimits.TaskRowsPerSlide, ["Epic", "Task", "Skill", "Hours", "Assignee"], "Epic and task breakdown"));
-    }
-
-    private static string AssigneeText(DeckTask task) =>
-        task.Assignments.Count switch
+        DeckSection[] present = [.. members.OfType<DeckSection>()];
+        if (present.Length == 0)
         {
-            0 => "Unassigned",
-            1 => task.Assignments[0].MemberName,
-            _ => string.Join(", ", task.Assignments.Select(assignment => $"{assignment.MemberName} ({DeckFormat.Hours(assignment.Hours)} h)")),
-        };
-
-    // One slide per member, several when the member has more rows than a slide holds; each slide's title names the member.
-    private static DeckSection? Assignments(DeckRequest request)
-    {
-        List<DeckSlide> pages = [];
-        foreach (DeckMember member in request.Members)
-        {
-            List<IReadOnlyList<string>> rows =
-            [
-                .. request.Epics.SelectMany(epic => epic.Tasks)
-                    .SelectMany(task => task.Assignments.Where(a => a.MemberName == member.Name).Select(a => (IReadOnlyList<string>)[task.Title, DeckFormat.Hours(a.Hours)])),
-            ];
-            pages.AddRange(Paged(rows, DeckLimits.AssignmentRowsPerSlide, ["Task", "Hours"], $"Assignments: {member.Name}"));
+            return;
         }
 
-        List<DeckSlide> withRows = [.. pages.Where(page => page.RowCount > 0)];
-
-        return withRows.Count == 0 ? null : new DeckSection(DeckSections.Assignments, "assignments", withRows);
+        dividers++;
+        sections.Add(Fixed(FigureSlides.Divider(dividers, title, teaser, [.. present.Select(section => section.Label)])));
+        sections.AddRange(present);
     }
 
-    private static DeckSection? SkillGaps(IReadOnlyList<DeckSkillGap> gaps)
+    private static DeckSection Fixed(DeckSlide slide) => new(slide.Kind.ToString(), "slide", "slides", [slide], hasNarrative: false);
+
+    private static DeckSection? Section(string name, string singular, string plural, IReadOnlyList<DeckSlide> pages) =>
+        pages.Count == 0 ? null : new DeckSection(name, singular, plural, pages);
+
+    private static void AddIfAny(List<DeckSection> sections, DeckSection? section)
     {
-        if (gaps.Count == 0)
+        if (section is not null)
         {
-            return null;
+            sections.Add(section);
         }
-
-        List<IReadOnlyList<string>> rows =
-        [
-            .. gaps.Select(gap => (IReadOnlyList<string>)[gap.SkillName, DeckFormat.Count(gap.TaskCount), DeckFormat.Hours(gap.Hours), gap.Recommendation]),
-        ];
-
-        return new DeckSection(
-            DeckSections.SkillGaps,
-            "skill gaps",
-            Paged(rows, DeckLimits.GapRowsPerSlide, ["Skill", "Tasks", "Hours", "Recommendation"], "Skill gaps"));
-    }
-
-    private static DeckSection? Risks(IReadOnlyList<DeckRisk> risks)
-    {
-        if (risks.Count == 0)
-        {
-            return null;
-        }
-
-        List<IReadOnlyList<string>> rows = [.. risks.Select(risk => (IReadOnlyList<string>)[risk.Kind, risk.Subject, risk.Recommendation])];
-
-        return new DeckSection(DeckSections.Risks, "risks", Paged(rows, DeckLimits.RiskRowsPerSlide, ["Kind", "Subject", "Recommendation"], "Risks"));
-    }
-
-    private static List<string> AssumptionLines(DeckRequest request) =>
-    [
-        $"Capacity ceiling: {DeckFormat.Number(request.Policy.CapacityCeiling * 100)}% of a member's available hours",
-        $"Smallest split of a task: {DeckFormat.Hours(request.Policy.MinimumSplitHours)} h",
-        $"Largest task: {DeckFormat.Hours(request.Policy.MaxTaskHours)} h",
-        $"Project duration: {DeckFormat.Number(request.ProjectWeeks)} weeks",
-        $"Plan version {DeckFormat.Count(request.VersionNumber)} created on {DeckFormat.Date(request.VersionCreatedAt)}",
-    ];
-
-    // Splits rows into slides of at most pageSize rows. No rows still gives one slide, with the header only.
-    private static List<DeckSlide> Paged(List<IReadOnlyList<string>> rows, int pageSize, string[] columns, string title, bool roomy = false)
-    {
-        if (rows.Count == 0)
-        {
-            return [new DeckSlide(SlideKind.Content, title) { Table = new DeckTable(columns, []) { Roomy = roomy } }];
-        }
-
-        return [.. rows.Chunk(pageSize).Select(chunk => new DeckSlide(SlideKind.Content, title) { Table = new DeckTable(columns, chunk) { Roomy = roomy } })];
     }
 }

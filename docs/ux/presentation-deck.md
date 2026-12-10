@@ -124,4 +124,6 @@ hint "Export is available once a plan exists."; toast and alerts as in §4.
 
 ## 7. Open questions
 
-None for UX. The deck's slide design is in the plan §5 (slides are not a web screen).
+None for UX. The deck's slide design is in the plan §5 (slides are not a web screen). The
+redesign is in [deck-redesign.md](../plans/deck-redesign.md) with a
+[preview of the key slides](visual-directions/deck-redesign.html).

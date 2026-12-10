@@ -60,3 +60,4 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0053 | [Intake scope check as the first planning workflow stage](0053-intake-scope-check-as-first-workflow-stage.md) (extends 0010, 0014) | Accepted |
 | 0054 | [Swap suggestions from an on-demand agent with a client-held conversation](0054-swap-suggestions-from-an-on-demand-agent-with-a-client-held-conversation.md) (extends 0013, 0023, 0052, 0053) | Accepted |
 | 0055 | [Blueprint discussion through an advisor agent whose changes become swaps](0055-blueprint-discussion-through-an-advisor-agent-whose-changes-become-swaps.md) (extends 0014, 0023, 0052, 0053, 0054) | Accepted |
+| 0056 | [Deck slide types, native charts and a measured text fit](0056-deck-slide-types-native-charts-and-measured-text-fit.md) (extends 0051) | Proposed |

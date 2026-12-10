@@ -1,25 +1,19 @@
 using System.Globalization;
 using System.Text;
+using ReqMapper.Agents.Presentation.Fitting;
 using ReqMapper.Agents.Presentation.Planning;
 
 namespace ReqMapper.Agents.Presentation.Rendering;
 
-/// <summary>Writes the XML of the shapes on one slide. Every text goes through <see cref="Escape"/>; every size comes from <see cref="DeckTheme"/>.</summary>
+/// <summary>How a paragraph looks: its font size in points, colour, weight and alignment ("l", "ctr" or "r").</summary>
+internal sealed record TextStyle(double Size, string Color, bool Bold = false, bool Italic = false, string Align = "l");
+
+/// <summary>
+/// Writes the XML of the shapes on one slide. Every text goes through <see cref="Escape"/>; every size comes from
+/// <see cref="DeckTheme"/>; every text body is <c>noAutofit</c> because the planner and the composers have measured the text.
+/// </summary>
 internal sealed class SlideXml
 {
-    private const int TitleMaxLength = 70;
-    private const int CellMaxLength = 70;
-    private const int RoomyCellMaxLength = 220;
-    private const int MinimumColumnWeight = 6;
-    private const int MaximumColumnWeight = 40;
-    private const double TableRowHeight = 0.32;
-    private const double RoomyTableRowHeight = 1.1;
-    private const double TileHeight = 1.1;
-    private const double TileGap = 0.2;
-    private const double LineHeight = 0.45;
-    private const double TextHeight = 0.9;
-    private const string Ellipsis = "…";
-
     private readonly StringBuilder _shapes = new();
     private int _nextId = 2;
 
@@ -27,85 +21,86 @@ internal sealed class SlideXml
     public string Build() =>
         $"<p:sld {DeckTheme.Namespaces}><p:cSld><p:spTree>{DeckTheme.GroupHeader}{_shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>";
 
-    public void AddTitle(string text, bool opening)
+    public int NextId() => _nextId++;
+
+    public void AddRaw(string shapeXml) => Append(shapeXml);
+
+    private void Append(string shapeXml) => _shapes.Append(shapeXml);
+
+    /// <summary>A title placeholder ("title" or "ctrTitle") with its own box; the text sits at <paramref name="anchor"/> ("t", "ctr" or "b") in it.</summary>
+    public void AddTitle(string type, string text, TextStyle style, Box box, string anchor = "ctr")
     {
-        string type = opening ? "ctrTitle" : "title";
-        _shapes.Append(Placeholder(type, string.Empty, "Title", Run(Clip(text, TitleMaxLength), null, null, false)));
+        Append(
+            $"<p:sp><p:nvSpPr><p:cNvPr id=\"{NextId()}\" name=\"Title\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"{type}\"/></p:nvPr></p:nvSpPr>"
+            + $"<p:spPr>{Transform(box)}</p:spPr>"
+            + $"<p:txBody><a:bodyPr wrap=\"square\" anchor=\"{anchor}\"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p>{Paragraph(text, style)}</a:p></p:txBody></p:sp>");
     }
 
-    public void AddSubtitle(string text) =>
-        _shapes.Append(Placeholder("subTitle", " idx=\"1\"", "Subtitle", Run(text, null, null, false)));
-
-    /// <summary>The narrative text under the title, in the body placeholder.</summary>
-    public void AddText(string text, double top, double height = TextHeight)
+    /// <summary>A filled rectangle without text.</summary>
+    public void AddRectangle(string name, Box box, string fill, string? border = null)
     {
-        _shapes.Append(Placeholder(
-            "body",
-            " idx=\"1\"",
-            "Text",
-            Run(text, DeckTheme.SmallBodySize, DeckTheme.TextColor, false),
-            DeckTheme.Margin,
-            top,
-            DeckTheme.ContentWidth,
-            height));
+        string line = border is null ? "<a:ln><a:noFill/></a:ln>" : $"<a:ln w=\"12700\"><a:solidFill><a:srgbClr val=\"{border}\"/></a:solidFill></a:ln>";
+        Append(
+            $"<p:sp><p:nvSpPr><p:cNvPr id=\"{NextId()}\" name=\"{name}\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>"
+            + $"<p:spPr>{Transform(box)}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val=\"{fill}\"/></a:solidFill>{line}</p:spPr>"
+            + "<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"en-US\"/></a:p></p:txBody></p:sp>");
     }
 
-    /// <summary>The narrative summary on the opening slide, a text box under the subtitle.</summary>
-    public void AddOpeningSummary(string text) =>
-        AddTextBox("Summary", DeckTheme.SmallBodySize, DeckTheme.TextColor, [text], 0.9, 4.9, 11.5, 1.6, bulleted: false);
-
-    public double AddFigures(IReadOnlyList<DeckFigure> figures, double top)
+    /// <summary>A text box; <paramref name="anchor"/> is "t", "ctr" or "b". Its insets are the ones <see cref="TableFit"/> measures with.</summary>
+    public void AddText(string name, Box box, IReadOnlyList<string> paragraphs, TextStyle style, string anchor = "t")
     {
-        double width = (DeckTheme.ContentWidth - (TileGap * (figures.Count - 1))) / figures.Count;
-        for (int index = 0; index < figures.Count; index++)
-        {
-            double left = DeckTheme.Margin + (index * (width + TileGap));
-            _shapes.Append(Tile(figures[index], left, top, width));
-        }
-
-        return top + TileHeight + 0.2;
+        string body = string.Concat(paragraphs.Select(text => $"<a:p>{Paragraph(text, style)}</a:p>"));
+        Append(
+            $"<p:sp><p:nvSpPr><p:cNvPr id=\"{NextId()}\" name=\"{name}\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr>"
+            + $"<p:spPr>{Transform(box)}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>"
+            + $"<p:txBody><a:bodyPr wrap=\"square\" anchor=\"{anchor}\"><a:noAutofit/></a:bodyPr><a:lstStyle/>{body}</p:txBody></p:sp>");
     }
 
-    public double AddLines(IReadOnlyList<string> lines, double top)
+    /// <summary>
+    /// A text box as tall as <paramref name="text"/> is when wrapped to <paramref name="textWidth"/> (the box adds the insets).
+    /// </summary>
+    /// <returns>The bottom of the box.</returns>
+    public double AddBlock(string name, double left, double top, double textWidth, string text, TextStyle style)
     {
-        double height = lines.Count * LineHeight;
-        AddTextBox("Lines", DeckTheme.SmallBodySize, DeckTheme.TextColor, lines, DeckTheme.Margin, top, DeckTheme.ContentWidth, height, bulleted: true);
+        int lines = Math.Max(1, TextMeasure.LineCount(text, style.Size, style.Bold, textWidth));
+        double height = TextMeasure.LinesHeight(lines, style.Size) + (2 * TableFit.InsetY);
+        AddText(name, new Box(left, top, textWidth + (2 * TableFit.InsetX), height), [text], style);
 
-        return top + height + 0.1;
+        return top + height;
     }
 
+    /// <summary>A dashed vertical line, drawn behind the shapes that follow it only if it is added before them.</summary>
+    public void AddVerticalLine(string name, double left, double top, double height, string color)
+    {
+        Append(
+            $"<p:cxnSp><p:nvCxnSpPr><p:cNvPr id=\"{NextId()}\" name=\"{name}\"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>"
+            + $"<p:spPr>{Transform(new Box(left, top, 0, height))}<a:prstGeom prst=\"line\"><a:avLst/></a:prstGeom>"
+            + $"<a:ln w=\"19050\"><a:solidFill><a:srgbClr val=\"{color}\"/></a:solidFill><a:prstDash val=\"dash\"/></a:ln></p:spPr></p:cxnSp>");
+    }
+
+    /// <summary>A table at <paramref name="top"/>, with the measured column widths and row heights.</summary>
+    /// <returns>The bottom of the table.</returns>
     public double AddTable(DeckTable table, double top)
     {
-        double rowHeight = table.Roomy ? RoomyTableRowHeight : TableRowHeight;
-        int size = table.Roomy ? DeckTheme.RoomyTableSize : DeckTheme.TableSize;
-        int maxLength = table.Roomy ? RoomyCellMaxLength : CellMaxLength;
-        double[] widths = ColumnWidths(table);
-
-        StringBuilder grid = new();
-        foreach (double width in widths)
+        TableLayout layout = table.Layout();
+        string grid = string.Concat(layout.ColumnWidths.Select(width => $"<a:gridCol w=\"{DeckTheme.Emu(width)}\"/>"));
+        StringBuilder rows = new(TableRow(table.Columns.Select(column => new DeckCell(column.Header)).ToArray(), table, layout.HeaderHeight, header: true, 0));
+        string? previousGroup = null;
+        for (int index = 0; index < table.Rows.Count; index++)
         {
-            grid.Append(CultureInfo.InvariantCulture, $"<a:gridCol w=\"{DeckTheme.Emu(width)}\"/>");
+            IReadOnlyList<DeckCell> cells = table.Rows[index];
+            IReadOnlyList<DeckCell> shown = table.GroupFirstColumn && cells[0].Text == previousGroup ? [cells[0] with { Text = string.Empty }, .. cells.Skip(1)] : cells;
+            previousGroup = cells[0].Text;
+            rows.Append(TableRow(shown, table, layout.RowHeights[index], header: false, index));
         }
 
-        StringBuilder rows = new();
-        rows.Append(TableRow(table.Columns, TableRowHeight, size, maxLength, header: true));
-        foreach (IReadOnlyList<string> row in table.Rows)
-        {
-            rows.Append(TableRow(row, rowHeight, size, maxLength, header: false));
-        }
+        Append(
+            $"<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"{NextId()}\" name=\"Table\"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>"
+            + $"<p:xfrm><a:off x=\"{DeckTheme.Emu(DeckTheme.Margin)}\" y=\"{DeckTheme.Emu(top)}\"/><a:ext cx=\"{DeckTheme.Emu(layout.TotalWidth)}\" cy=\"{DeckTheme.Emu(layout.TotalHeight)}\"/></p:xfrm>"
+            + $"<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><a:tbl><a:tblPr firstRow=\"1\" bandRow=\"1\"/><a:tblGrid>{grid}</a:tblGrid>{rows}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>");
 
-        double height = TableRowHeight + (table.Rows.Count * rowHeight);
-        int id = _nextId++;
-        _shapes.Append(CultureInfo.InvariantCulture,
-            $"<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"{id}\" name=\"Table\"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>");
-        _shapes.Append(CultureInfo.InvariantCulture, $"<p:xfrm><a:off x=\"{DeckTheme.Emu(DeckTheme.Margin)}\" y=\"{DeckTheme.Emu(top)}\"/><a:ext cx=\"{DeckTheme.Emu(DeckTheme.ContentWidth)}\" cy=\"{DeckTheme.Emu(height)}\"/></p:xfrm>");
-        _shapes.Append(CultureInfo.InvariantCulture, $"<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><a:tbl><a:tblPr firstRow=\"1\"/><a:tblGrid>{grid}</a:tblGrid>{rows}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>");
-
-        return top + height + 0.05;
+        return top + layout.TotalHeight;
     }
-
-    public void AddMoreLine(string text, double top) =>
-        AddTextBox("More", DeckTheme.TableSize, DeckTheme.MutedColor, [text], DeckTheme.Margin, top, DeckTheme.ContentWidth, 0.3, bulleted: false, italic: true);
 
     public static string Escape(string text) =>
         StripInvalidCharacters(text).Replace("&", "&amp;", StringComparison.Ordinal)
@@ -117,6 +112,9 @@ internal sealed class SlideXml
     /// <summary>Removes the characters XML 1.0 cannot hold, so a name with a control character cannot break the file.</summary>
     public static string StripInvalidCharacters(string text) => string.Concat(text.Where(IsXmlCharacter));
 
+    public static string Transform(Box box) =>
+        $"<a:xfrm><a:off x=\"{DeckTheme.Emu(box.Left)}\" y=\"{DeckTheme.Emu(box.Top)}\"/><a:ext cx=\"{DeckTheme.Emu(box.Width)}\" cy=\"{DeckTheme.Emu(box.Height)}\"/></a:xfrm>";
+
     // XML 1.0 allows tab, line feed, carriage return and everything from space up, except the surrogate halves and the two non-characters.
     private static bool IsXmlCharacter(char character) =>
         character is '\t' or '\n' or '\r'
@@ -124,94 +122,45 @@ internal sealed class SlideXml
         || char.IsSurrogate(character)
         || (character >= '' && character <= '�');
 
-    private static string Clip(string text, int maxLength) =>
-        text.Length <= maxLength ? text : text[..(maxLength - 1)].TrimEnd() + Ellipsis;
+    private static string Paragraph(string text, TextStyle style) =>
+        $"<a:pPr algn=\"{style.Align}\"/>{Run(text, style)}";
 
-    private static string Run(string text, int? size, string? color, bool bold, bool italic = false)
+    private static string Run(string text, TextStyle style)
     {
-        string attributes = (size is null ? string.Empty : $" sz=\"{size}\"") + (bold ? " b=\"1\"" : string.Empty) + (italic ? " i=\"1\"" : string.Empty);
-        string fill = color is null ? string.Empty : $"<a:solidFill><a:srgbClr val=\"{color}\"/></a:solidFill>";
-        string font = color is null ? string.Empty : $"<a:latin typeface=\"{DeckTheme.FontName}\"/>";
+        string attributes = $" sz=\"{DeckTheme.Hundredths(style.Size)}\"" + (style.Bold ? " b=\"1\"" : string.Empty) + (style.Italic ? " i=\"1\"" : string.Empty);
 
-        return $"<a:r><a:rPr lang=\"en-US\"{attributes} dirty=\"0\">{fill}{font}</a:rPr><a:t>{Escape(text)}</a:t></a:r>";
+        return $"<a:r><a:rPr lang=\"en-US\"{attributes} dirty=\"0\"><a:solidFill><a:srgbClr val=\"{style.Color}\"/></a:solidFill></a:rPr><a:t>{Escape(text)}</a:t></a:r>";
     }
 
-    private string Placeholder(string type, string index, string name, string run, double? left = null, double? top = null, double? width = null, double? height = null)
-    {
-        int id = _nextId++;
-        string transform = left is null || top is null || width is null || height is null
-            ? "<p:spPr/>"
-            : $"<p:spPr><a:xfrm><a:off x=\"{DeckTheme.Emu(left.Value)}\" y=\"{DeckTheme.Emu(top.Value)}\"/><a:ext cx=\"{DeckTheme.Emu(width.Value)}\" cy=\"{DeckTheme.Emu(height.Value)}\"/></a:xfrm></p:spPr>";
-
-        return $"<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{name}\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"{type}\"{index}/></p:nvPr></p:nvSpPr>{transform}"
-            + $"<p:txBody><a:bodyPr/><a:lstStyle/><a:p>{run}</a:p></p:txBody></p:sp>";
-    }
-
-    private void AddTextBox(string name, int size, string color, IReadOnlyList<string> paragraphs, double left, double top, double width, double height, bool bulleted, bool italic = false)
-    {
-        int id = _nextId++;
-        string properties = bulleted
-            ? "<a:pPr marL=\"285750\" indent=\"-285750\"><a:buFont typeface=\"Arial\"/><a:buChar char=\"&#8226;\"/></a:pPr>"
-            : string.Empty;
-        StringBuilder body = new();
-        foreach (string paragraph in paragraphs)
-        {
-            body.Append(CultureInfo.InvariantCulture, $"<a:p>{properties}{Run(paragraph, size, color, false, italic)}</a:p>");
-        }
-
-        _shapes.Append(CultureInfo.InvariantCulture,
-            $"<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{name}\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr>");
-        _shapes.Append(CultureInfo.InvariantCulture, $"<p:spPr><a:xfrm><a:off x=\"{DeckTheme.Emu(left)}\" y=\"{DeckTheme.Emu(top)}\"/><a:ext cx=\"{DeckTheme.Emu(width)}\" cy=\"{DeckTheme.Emu(height)}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>");
-        _shapes.Append(CultureInfo.InvariantCulture, $"<p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" rIns=\"0\"><a:normAutofit/></a:bodyPr><a:lstStyle/>{body}</p:txBody></p:sp>");
-    }
-
-    private string Tile(DeckFigure figure, double left, double top, double width)
-    {
-        int id = _nextId++;
-
-        return $"<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"Figure\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>"
-            + $"<p:spPr><a:xfrm><a:off x=\"{DeckTheme.Emu(left)}\" y=\"{DeckTheme.Emu(top)}\"/><a:ext cx=\"{DeckTheme.Emu(width)}\" cy=\"{DeckTheme.Emu(TileHeight)}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>"
-            + $"<a:solidFill><a:srgbClr val=\"{DeckTheme.BackgroundColor}\"/></a:solidFill><a:ln w=\"12700\"><a:solidFill><a:srgbClr val=\"{DeckTheme.BorderColor}\"/></a:solidFill></a:ln></p:spPr>"
-            + "<p:txBody><a:bodyPr wrap=\"square\" anchor=\"ctr\"><a:normAutofit/></a:bodyPr><a:lstStyle/>"
-            + $"<a:p><a:pPr algn=\"ctr\"/>{Run(figure.Value, 2400, DeckTheme.PrimaryColor, true)}</a:p>"
-            + $"<a:p><a:pPr algn=\"ctr\"/>{Run(figure.Label, DeckTheme.TableSize, DeckTheme.MutedColor, false)}</a:p></p:txBody></p:sp>";
-    }
-
-    private static double[] ColumnWidths(DeckTable table)
-    {
-        double[] weights = new double[table.Columns.Count];
-        for (int column = 0; column < weights.Length; column++)
-        {
-            int longest = table.Rows.Select(row => row[column].Length).Prepend(table.Columns[column].Length).Max();
-            weights[column] = Math.Clamp(longest, MinimumColumnWeight, MaximumColumnWeight);
-        }
-
-        double total = weights.Sum();
-
-        return [.. weights.Select(weight => DeckTheme.ContentWidth * weight / total)];
-    }
-
-    private static string TableRow(IReadOnlyList<string> cells, double height, int size, int maxLength, bool header)
+    private static string TableRow(IReadOnlyList<DeckCell> cells, DeckTable table, double height, bool header, int index)
     {
         StringBuilder row = new(string.Create(CultureInfo.InvariantCulture, $"<a:tr h=\"{DeckTheme.Emu(height)}\">"));
-        foreach (string cell in cells)
+        for (int column = 0; column < cells.Count; column++)
         {
-            row.Append(TableCell(Clip(cell, maxLength), size, header));
+            row.Append(TableCell(cells[column], table.Columns[column].Numeric, table.FontSize, header, index));
         }
 
         return row.Append("</a:tr>").ToString();
     }
 
-    private static string TableCell(string text, int size, bool header)
+    private static string TableCell(DeckCell cell, bool numeric, double size, bool header, int index)
     {
-        bool gap = !header && text.Contains("Potential gap", StringComparison.Ordinal);
-        string color = gap ? DeckTheme.GapColor : DeckTheme.TextColor;
-        string fill = header ? DeckTheme.BackgroundColor : gap ? DeckTheme.GapSurfaceColor : DeckTheme.SurfaceColor;
-        string border = $"<a:solidFill><a:srgbClr val=\"{DeckTheme.BorderColor}\"/></a:solidFill>";
-        string line(string side) => $"<a:{side} w=\"12700\">{border}</a:{side}>";
+        bool gap = !header && cell.Tone == CellTone.Gap;
+        string color = header ? DeckTheme.OnDarkColor : gap ? DeckTheme.GapColor : DeckTheme.TextColor;
+        string fill = header ? DeckTheme.PrimaryDeepColor : gap ? DeckTheme.GapSurfaceColor : index % 2 == 1 ? DeckTheme.BackgroundColor : DeckTheme.SurfaceColor;
+        TextStyle style = new(size, color, Bold: header, Align: numeric ? "r" : "l");
+        string none = "<a:{0} w=\"0\"><a:noFill/></a:{0}>";
+        string bottom = $"<a:lnB w=\"12700\"><a:solidFill><a:srgbClr val=\"{DeckTheme.BorderColor}\"/></a:solidFill></a:lnB>";
 
-        return $"<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p>{Run(text, size, color, header)}</a:p></a:txBody>"
-            + $"<a:tcPr marL=\"{DeckTheme.Emu(0.08)}\" marR=\"{DeckTheme.Emu(0.08)}\" marT=\"{DeckTheme.Emu(0.03)}\" marB=\"{DeckTheme.Emu(0.03)}\" anchor=\"ctr\">"
-            + $"{line("lnL")}{line("lnR")}{line("lnT")}{line("lnB")}<a:solidFill><a:srgbClr val=\"{fill}\"/></a:solidFill></a:tcPr></a:tc>";
+        return $"<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p>{Paragraph(cell.Text, style)}</a:p></a:txBody>"
+            + $"<a:tcPr marL=\"{DeckTheme.Emu(TableFit.InsetX)}\" marR=\"{DeckTheme.Emu(TableFit.InsetX)}\" marT=\"{DeckTheme.Emu(TableFit.InsetY)}\" marB=\"{DeckTheme.Emu(TableFit.InsetY)}\" anchor=\"ctr\">"
+            + $"{string.Format(CultureInfo.InvariantCulture, none, "lnL")}{string.Format(CultureInfo.InvariantCulture, none, "lnR")}{string.Format(CultureInfo.InvariantCulture, none, "lnT")}{bottom}"
+            + $"<a:solidFill><a:srgbClr val=\"{fill}\"/></a:solidFill></a:tcPr></a:tc>";
     }
+}
+
+/// <summary>A rectangle on the slide, in inches.</summary>
+internal readonly record struct Box(double Left, double Top, double Width, double Height)
+{
+    public double Bottom => Top + Height;
 }

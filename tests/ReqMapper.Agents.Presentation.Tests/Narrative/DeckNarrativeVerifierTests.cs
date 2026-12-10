@@ -42,10 +42,10 @@ public sealed class DeckNarrativeVerifierTests
     public void A_narrative_that_uses_the_figures_of_each_section_is_accepted()
     {
         DeckNarrative narrative = new(
-            "Version 3 has 3 tasks, 24 hours estimated and 8 assigned.",
+            "Version 3 has 3 tasks, 24 hours estimated and 24 assigned.",
             [
-                new DeckSectionText(DeckSections.Timeline, "The plan spans 6.5 weeks and leaves 16 hours unassigned."),
-                new DeckSectionText(DeckSections.Utilisation, "Asha is at 75% and Ben at 50%, of 160 available hours each."),
+                new DeckSectionText(DeckSections.Timeline, "The plan spans 6.5 weeks and has 16 skill gap hours."),
+                new DeckSectionText(DeckSections.Utilisation, "Asha is at 75% and Ben at 50%, with 200 of 320 available hours assigned."),
                 new DeckSectionText(DeckSections.RisksAndGaps, "1 skill gap and 1 risk need attention."),
             ]);
 
@@ -126,7 +126,7 @@ public sealed class DeckNarrativeVerifierTests
     [Fact]
     public void The_summary_may_use_only_its_own_figures()
     {
-        Problem(new DeckNarrative("The plan has 24 hours estimated, 8 assigned and 16 in skill gap.", [])).ShouldBeNull();
+        Problem(new DeckNarrative("The plan has 24 hours estimated, 24 assigned and 16 in skill gap.", [])).ShouldBeNull();
         Problem(new DeckNarrative("The team is at 75% utilisation.", [])).ShouldNotBeNull();
         Problem(new DeckNarrative("The plan spans 6.5 weeks.", [])).ShouldNotBeNull();
     }

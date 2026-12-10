@@ -18,8 +18,6 @@ internal static class PptxDeckRenderer
     private const long SlideHeightEmu = 6858000;
     private const long NotesWidthEmu = 6858000;
     private const long NotesHeightEmu = 9144000;
-    private const double TextGap = 1.0;
-    private const double FigureRowGap = 0.1;
 
     /// <summary>Renders the deck.</summary>
     /// <returns>The bytes of the .pptx file.</returns>
@@ -32,9 +30,9 @@ internal static class PptxDeckRenderer
             DeckLayouts layouts = DeckTheme.Install(presentation);
 
             List<string> slideIds = [];
-            foreach (DeckSlide slide in outline.Slides)
+            for (int index = 0; index < outline.Slides.Count; index++)
             {
-                slideIds.Add(AddSlide(presentation, layouts, slide, narrative));
+                slideIds.Add(AddSlide(presentation, layouts, outline.Slides[index], narrative, request.ProjectName, index + 1, outline.Slides.Count));
             }
 
             presentation.Presentation = new Pml.Presentation(PresentationXml(DeckTheme.MasterId(presentation), slideIds));
@@ -44,74 +42,23 @@ internal static class PptxDeckRenderer
         return stream.ToArray();
     }
 
-    private static string AddSlide(PresentationPart presentation, DeckLayouts layouts, DeckSlide slide, DeckNarrative narrative)
+    private static string AddSlide(PresentationPart presentation, DeckLayouts layouts, DeckSlide slide, DeckNarrative narrative, string projectName, int number, int total)
     {
         SlidePart part = presentation.AddNewPart<SlidePart>();
-        SlideLayoutPart layout = slide.Kind == SlideKind.Title ? layouts.Title : slide.Table is null ? layouts.TitleAndBody : layouts.TitleAndTable;
-        part.AddPart(layout);
-        part.Slide = new Pml.Slide(Compose(slide, narrative));
+        part.AddPart(LayoutOf(layouts, slide.Kind));
+        string? chartId = slide.Chart is null ? null : ChartXml.AddChart(part, slide.Chart);
+        part.Slide = new Pml.Slide(SlideComposer.Compose(slide, narrative, projectName, number, total, chartId));
 
         return presentation.GetIdOfPart(part);
     }
 
-    private static string Compose(DeckSlide slide, DeckNarrative narrative)
-    {
-        SlideXml xml = new();
-        if (slide.Kind == SlideKind.Title)
+    private static SlideLayoutPart LayoutOf(DeckLayouts layouts, SlideKind kind) =>
+        kind switch
         {
-            xml.AddTitle(slide.Title, opening: true);
-            xml.AddSubtitle(slide.Subtitle ?? string.Empty);
-            if (slide.ShowsSummary)
-            {
-                xml.AddOpeningSummary(narrative.Summary);
-            }
-
-            return xml.Build();
-        }
-
-        xml.AddTitle(slide.Title, opening: false);
-        double top = DeckTheme.ContentTop;
-        string? text = TextFor(slide, narrative);
-        if (text is not null)
-        {
-            xml.AddText(text, top);
-            top += TextGap;
-        }
-
-        if (slide.Figures.Count > 0)
-        {
-            top = xml.AddFigures(slide.Figures, top) + FigureRowGap;
-        }
-
-        if (slide.Lines.Count > 0)
-        {
-            top = xml.AddLines(slide.Lines, top);
-        }
-
-        if (slide.Table is not null)
-        {
-            top = xml.AddTable(slide.Table, top);
-        }
-
-        if (slide.MoreLine is not null)
-        {
-            xml.AddMoreLine(slide.MoreLine, top);
-        }
-
-        return xml.Build();
-    }
-
-    private static string? TextFor(DeckSlide slide, DeckNarrative narrative)
-    {
-        if (slide.ShowsSummary)
-        {
-            return narrative.Summary;
-        }
-
-        return slide.Section is null
-            ? null
-            : narrative.Sections.FirstOrDefault(section => string.Equals(section.Section, slide.Section, StringComparison.Ordinal))?.Text;
-    }
+            SlideKind.Cover => layouts.Cover,
+            SlideKind.Divider => layouts.Divider,
+            _ => layouts.Content,
+        };
 
     private static string PresentationXml(string masterRelationshipId, IReadOnlyList<string> slideRelationshipIds)
     {

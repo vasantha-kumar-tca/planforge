@@ -8,8 +8,8 @@ internal sealed record DeckOutline(IReadOnlyList<DeckSlide> Slides)
     public IReadOnlyList<string> Sections => [.. Slides.Select(slide => slide.Section).OfType<string>().Distinct(StringComparer.Ordinal)];
 
     /// <summary>
-    /// The slides a section's text sits on: the slide that carries the section and the pages that follow it. Pages after the first
-    /// carry no section, and the sections without a narrative (title, summary) come before every section with one.
+    /// The slides a section's text sits on: the slide that carries the section and the slides that follow it without a section of
+    /// their own. A divider ends a section, so its slides never run into the next group.
     /// </summary>
     public IReadOnlyList<DeckSlide> SlidesOf(string section)
     {
@@ -19,6 +19,6 @@ internal sealed record DeckOutline(IReadOnlyList<DeckSlide> Slides)
             return [];
         }
 
-        return [.. Slides.Skip(start).Take(1).Concat(Slides.Skip(start + 1).TakeWhile(slide => slide.Section is null))];
+        return [.. Slides.Skip(start).Take(1).Concat(Slides.Skip(start + 1).TakeWhile(slide => slide.Section is null && slide.Kind != SlideKind.Divider))];
     }
 }

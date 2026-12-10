@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deck redesign: key slide types</title>
+<style>
+  /* Page chrome follows the OS theme. Slides do not: a .pptx has one fixed look. */
+  :root {
+    color-scheme: light dark;
+    --page: #f5f3ff; --page-text: #1a1530; --page-muted: #57536b; --page-border: #e6e3f2;
+    /* Deck tokens (DeckTheme.cs). New ones are marked "new". */
+    --ink: #1a1530;          /* Text; also the dark cover and divider fill (new role) */
+    --muted: #57536b;
+    --primary: #7c3aed;
+    --primary-deep: #5b21b6; /* new: table header fill, white text 8.6:1 */
+    --on-dark: #ffffff;
+    --on-dark-accent: #c4b5fd; /* new: accent text on ink, 10:1 */
+    --on-dark-muted: #a9a3bf;  /* new: secondary text on ink, 7.4:1 */
+    --surface: #ffffff;
+    --band: #f5f3ff;           /* Background; zebra rows and panels */
+    --border: #e6e3f2;
+    --gap: #9a3412; --gap-surface: #ffedd5;
+    --over: #b3261e;           /* new: bar over the ceiling, 6.5:1 on white */
+    --font: Aptos, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #0f0d17; --page-text: #eeebf8; --page-muted: #a9a3bf; --page-border: #2a2539; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--page); color: var(--page-text); font: 16px/1.5 var(--font); }
+  main { height: 100%; overflow-y: auto; padding: 24px clamp(12px, 3vw, 40px) 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .intro { color: var(--page-muted); margin: 0 0 24px; max-width: 75ch; }
+  .grid { display: grid; gap: 32px; grid-template-columns: 1fr; }
+  @media (min-width: 1000px) { .grid { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 2200px) { .grid { grid-template-columns: 1fr 1fr 1fr; } }
+  figure { margin: 0; }
+  figcaption { color: var(--page-muted); font-size: 14px; margin-top: 8px; max-width: 80ch; }
+  figcaption b { color: var(--page-text); }
+
+  /* A slide: 13.333 x 7.5 in. 1 in = 7.5cqw, 1 pt = 7.5cqw / 72. */
+  .frame { container-type: inline-size; border: 1px solid var(--page-border); }
+  .slide { position: relative; width: 100%; aspect-ratio: 13.333 / 7.5; overflow: hidden;
+    background: var(--surface); color: var(--ink); font-family: var(--font);
+    --in: 7.5cqw; --pt: calc(7.5cqw / 72); }
+  .abs { position: absolute; }
+  .dark { background: var(--ink); color: var(--on-dark); }
+
+  /* Cover */
+  .cover-band { left: 0; top: 0; bottom: 0; width: calc(var(--in) * 0.28); background: var(--primary); }
+  .cover-block { right: 0; top: 0; bottom: 0; width: calc(var(--in) * 3.9); background: var(--primary); }
+  .cover-block::after { content: ""; position: absolute; left: 0; bottom: calc(var(--in) * 1.2);
+    width: calc(var(--in) * 2.2); height: calc(var(--in) * 2.2); background: var(--primary-deep); }
+  .cover-text { left: calc(var(--in) * 0.9); right: calc(var(--in) * 4.6); top: calc(var(--in) * 2.3); }
+  .cover-kind { font-size: calc(var(--pt) * 20); color: var(--on-dark-accent); font-weight: 600; margin: 0; }
+  .cover-title { font-size: calc(var(--pt) * 48); line-height: 1.08; font-weight: 700; margin: calc(var(--in) * .12) 0 calc(var(--in) * .3); }
+  .cover-meta { font-size: calc(var(--pt) * 16); color: var(--on-dark-muted); margin: 0; }
+  .wordmark { font-size: calc(var(--pt) * 12); font-weight: 700; letter-spacing: .02em; }
+  .cover .wordmark { left: calc(var(--in) * .9); bottom: calc(var(--in) * .55); color: var(--on-dark); }
+
+  /* Divider */
+  .div-num { left: calc(var(--in) * .9); top: calc(var(--in) * 1.6); font-size: calc(var(--pt) * 110);
+    font-weight: 700; line-height: 1; color: var(--on-dark-accent); }
+  .div-rule { left: calc(var(--in) * .9); top: calc(var(--in) * 3.35); width: calc(var(--in) * 1.4);
+    height: calc(var(--in) * .1); background: var(--primary); }
+  .div-title { left: calc(var(--in) * .9); top: calc(var(--in) * 3.65); right: calc(var(--in) * .9);
+    font-size: calc(var(--pt) * 44); font-weight: 700; margin: 0; line-height: 1.1; }
+  .div-teaser { left: calc(var(--in) * .9); top: calc(var(--in) * 4.6); font-size: calc(var(--pt) * 20);
+    color: var(--on-dark-muted); margin: 0; }
+  .div-list { right: calc(var(--in) * .9); bottom: calc(var(--in) * .9); text-align: right;
+    font-size: calc(var(--pt) * 16); color: var(--on-dark-accent); line-height: 1.6; margin: 0; padding: 0; list-style: none; }
+
+  /* Content chrome */
+  .title-bar { left: 0; top: calc(var(--in) * .5); width: calc(var(--in) * .28); height: calc(var(--in) * .62); background: var(--primary); }
+  .title { left: calc(var(--in) * .6); top: calc(var(--in) * .42); right: calc(var(--in) * .6);
+    font-size: calc(var(--pt) * 28); font-weight: 700; line-height: 1.2; margin: 0; }
+  .subtitle { left: calc(var(--in) * .6); top: calc(var(--in) * .98); font-size: calc(var(--pt) * 14); color: var(--muted); margin: 0; }
+  .footer { left: calc(var(--in) * .6); right: calc(var(--in) * .6); top: calc(var(--in) * 7.0);
+    display: flex; justify-content: space-between; font-size: calc(var(--pt) * 10); color: var(--muted);
+    border-top: 1px solid var(--border); padding-top: calc(var(--in) * .08); }
+  .footer .wordmark { font-size: calc(var(--pt) * 10); color: var(--primary-deep); }
+
+  /* KPI cards */
+  .kpis { left: calc(var(--in) * .6); right: calc(var(--in) * .6); top: calc(var(--in) * 1.55);
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--in) * .25); }
+  .kpi { height: calc(var(--in) * 1.7); background: var(--band); border-left: calc(var(--in) * .08) solid var(--primary);
+    padding: calc(var(--in) * .2) calc(var(--in) * .22); }
+  .kpi.lead { background: var(--primary-deep); color: var(--on-dark); border-left-color: var(--on-dark-accent); }
+  .kpi.gap { background: var(--gap-surface); border-left-color: var(--gap); }
+  .kpi-value { font-size: calc(var(--pt) * 40); font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .kpi-label { font-size: calc(var(--pt) * 14); margin-top: calc(var(--in) * .1); color: var(--muted); }
+  .kpi.lead .kpi-label { color: var(--on-dark-accent); }
+  .kpi.gap .kpi-value, .kpi.gap .kpi-label { color: var(--gap); }
+  .summary { left: calc(var(--in) * .6); width: calc(var(--in) * 8.2); top: calc(var(--in) * 3.65);
+    font-size: calc(var(--pt) * 16); line-height: 1.35; margin: 0; }
+  .summary-side { left: calc(var(--in) * 9.25); right: calc(var(--in) * .6); top: calc(var(--in) * 3.65);
+    border-top: calc(var(--in) * .04) solid var(--primary); padding-top: calc(var(--in) * .12); font-size: calc(var(--pt) * 14); }
+  .summary-side dt { color: var(--muted); }
+  .summary-side dd { margin: 0 0 calc(var(--in) * .12); font-weight: 600; }
+
+  /* Chart */
+  .chart { left: calc(var(--in) * .6); width: calc(var(--in) * 8.4); top: calc(var(--in) * 1.55); height: calc(var(--in) * 5.2); }
+  /* Value axis 0-125 % over 6.0 in: one percent is 0.048 in. */
+  .bars { --u: calc(var(--in) * 0.048); position: absolute; left: calc(var(--in) * 1.7); right: calc(var(--in) * .7); top: 0; bottom: calc(var(--in) * .4); }
+  .bar-row { position: absolute; left: calc(var(--in) * -1.7); right: 0; height: calc(var(--in) * .42); display: flex; align-items: center; }
+  .bar-name { flex: 0 0 calc(var(--in) * 1.7); white-space: nowrap; text-align: right; padding-right: calc(var(--in) * .12); font-size: calc(var(--pt) * 13); }
+  .bar { height: calc(var(--in) * .3); background: var(--primary); }
+  .bar.over { background: var(--over); }
+  .bar { flex: 0 0 auto; }
+  .bar-val { white-space: nowrap; margin-left: calc(var(--in) * .04); padding: 0 calc(var(--in) * .04);
+    background: var(--surface); position: relative; z-index: 1; font-size: calc(var(--pt) * 12); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bar-val.over { color: var(--over); }
+  .ceiling { position: absolute; top: calc(var(--in) * -.1); bottom: 0; border-left: 2px dashed var(--ink); }
+  .ceiling span { position: absolute; bottom: calc(var(--in) * -.32); left: calc(var(--in) * -.5); width: calc(var(--in) * 1.2);
+    text-align: center; font-size: calc(var(--pt) * 11); color: var(--ink); }
+  .axis { position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid var(--border); }
+  .side { left: calc(var(--in) * 9.35); right: calc(var(--in) * .6); top: calc(var(--in) * 1.55); bottom: calc(var(--in) * .75);
+    background: var(--band); padding: calc(var(--in) * .25); font-size: calc(var(--pt) * 14); }
+  .side h3 { font-size: calc(var(--pt) * 16); margin: 0 0 calc(var(--in) * .08); }
+  .side p, .side ul { margin: 0 0 calc(var(--in) * .2); padding: 0; list-style: none; }
+  .side .big { font-size: calc(var(--pt) * 28); font-weight: 700; display: block; line-height: 1.1; }
+  .side .over-txt { color: var(--over); font-weight: 600; }
+
+  /* Dense table */
+  .table { left: calc(var(--in) * .6); right: calc(var(--in) * .6); top: calc(var(--in) * 1.45);
+    border-collapse: collapse; font-size: calc(var(--pt) * 12); line-height: 1.2; table-layout: fixed; width: calc(var(--in) * 12.1); }
+  .table th { background: var(--primary-deep); color: var(--on-dark); text-align: left; font-weight: 700;
+    padding: calc(var(--in) * .06) calc(var(--in) * .1); }
+  .table td { padding: calc(var(--in) * .05) calc(var(--in) * .1); vertical-align: top; }
+  .table tbody tr:nth-child(even) td { background: var(--band); }
+  .table .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table .gapcell { background: var(--gap-surface) !important; color: var(--gap); font-weight: 600; }
+  .table .epic td { border-top: 1px solid var(--border-strong, #77718c); }
+  .table .epic td:first-child { font-weight: 700; }
+  .more { left: calc(var(--in) * .6); top: calc(var(--in) * 6.62); font-size: calc(var(--pt) * 11); color: var(--muted); margin: 0; }
+</style>
+</head>
+<body>
+<main data-scroll-root>
+  <h1>Deck redesign: key slide types</h1>
+  <p class="intro">Five slides from the TalentPool plan at the real 13.333 x 7.5 in size, scaled to the
+  window. The page follows your light or dark setting; the slides do not, because a deck has one fixed
+  look. Fonts fall back to Arial, as on a PC without Aptos. Every figure names its DTO field.</p>
+
+  <div class="grid">
+  <figure>
+    <div class="frame"><div class="slide dark cover" role="img" aria-label="Cover slide: TalentPool hiring platform, Executive deck, plan version 3">
+      <div class="abs cover-band"></div>
+      <div class="abs cover-block"></div>
+      <div class="abs cover-text">
+        <p class="cover-kind">Executive deck</p>
+        <p class="cover-title">TalentPool hiring platform</p>
+        <p class="cover-meta">Plan version 3 · 2026-12-09</p>
+      </div>
+      <div class="abs wordmark">ReqMapper</div>
+    </div></div>
+    <figcaption><b>Cover.</b> Ink fill, purple band and block (decoration only). Title is
+    <code>ProjectName</code> at 48 pt, stepping to 40 then 32 pt by the fit rule before any wrap past
+    3 lines; kind from <code>Tone</code>; meta from <code>VersionNumber</code>, <code>VersionCreatedAt</code>.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="frame"><div class="slide dark" role="img" aria-label="Section divider 02: Delivery plan">
+      <div class="abs div-num">02</div>
+      <div class="abs div-rule"></div>
+      <p class="abs div-title">Delivery plan</p>
+      <p class="abs div-teaser">6 epics · 48 tasks · 3,480 h estimated</p>
+      <ul class="abs div-list"><li>Work breakdown</li><li>Assignments by member</li></ul>
+      <div class="abs wordmark" style="left:calc(var(--in)*.9);bottom:calc(var(--in)*.55)">ReqMapper</div>
+    </div></div>
+    <figcaption><b>Section divider</b> (Technical only). Number is the section's place in the
+    sequence. Teaser counts from <code>Epics.Count</code>, <code>Totals.TaskCount</code>,
+    <code>Totals.EstimatedHours</code>; the list names the slides that follow.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="frame"><div class="slide" role="img" aria-label="Summary slide with four KPI cards and the narrative summary">
+      <div class="abs title-bar"></div>
+      <p class="abs title">Summary</p>
+      <div class="abs kpis">
+        <div class="kpi lead"><div class="kpi-value">3,480 h</div><div class="kpi-label">Estimated effort</div></div>
+        <div class="kpi"><div class="kpi-value">94 %</div><div class="kpi-label">Of hours assigned</div></div>
+        <div class="kpi gap"><div class="kpi-value">212 h</div><div class="kpi-label">Skill gap · 6 tasks</div></div>
+        <div class="kpi"><div class="kpi-value">18 wk</div><div class="kpi-label">Planned duration</div></div>
+      </div>
+      <p class="abs summary">The plan covers six epics and 48 tasks over 18 weeks. The team can take almost all
+      of the work within its 90 % capacity ceiling. Six tasks need skills nobody on the team has, mainly
+      Kubernetes operations and accessibility testing; hiring one contractor for eight weeks or upskilling two
+      members closes the gap. Two members run over the ceiling during the integration epic, so rebalancing
+      before kick-off is advised.</p>
+      <dl class="abs summary-side">
+        <dt>Team</dt><dd>7 members</dd>
+        <dt>Unassigned</dt><dd>212 h</dd>
+        <dt>Over the ceiling</dt><dd>2 members</dd>
+      </dl>
+      <div class="abs footer"><span><span class="wordmark">ReqMapper</span> · TalentPool hiring platform</span><span>2 / 8</span></div>
+    </div></div>
+    <figcaption><b>KPI summary.</b> One emphasised card (estimated effort). The gap card uses the gap
+    colour <em>and</em> the words "Skill gap". Values: <code>Totals.EstimatedHours</code>,
+    <code>Totals.AssignedHours / EstimatedHours</code> (C#), <code>Totals.SkillGapHours</code> and
+    <code>SkillGapTaskCount</code>, <code>ProjectWeeks</code>. Summary text is the narrative (cap 600
+    characters), measured to fit at 16 pt, else 14 pt.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="frame"><div class="slide" role="img" aria-label="Team utilisation bar chart with a 90 percent ceiling line; two members over the ceiling">
+      <div class="abs title-bar"></div>
+      <p class="abs title">Team utilisation</p>
+      <p class="abs subtitle">Assigned hours as a share of available hours, per member</p>
+      <div class="abs chart">
+        <div class="bars">
+          <div class="bar-row" style="top:calc(var(--in)*.1)"><span class="bar-name">Priya Raman</span><span class="bar over" style="width:calc(var(--u)*112)"></span><span class="bar-val over">112 % over</span></div>
+          <div class="bar-row" style="top:calc(var(--in)*.75)"><span class="bar-name">Tomas Novak</span><span class="bar over" style="width:calc(var(--u)*104)"></span><span class="bar-val over">104 % over</span></div>
+          <div class="bar-row" style="top:calc(var(--in)*1.4)"><span class="bar-name">Amara Okafor</span><span class="bar" style="width:calc(var(--u)*88)"></span><span class="bar-val">88 %</span></div>
+          <div class="bar-row" style="top:calc(var(--in)*2.05)"><span class="bar-name">Lena Fischer</span><span class="bar" style="width:calc(var(--u)*85)"></span><span class="bar-val">85 %</span></div>
+          <div class="bar-row" style="top:calc(var(--in)*2.7)"><span class="bar-name">Diego Alvarez</span><span class="bar" style="width:calc(var(--u)*76)"></span><span class="bar-val">76 %</span></div>
+          <div class="bar-row" style="top:calc(var(--in)*3.35)"><span class="bar-name">Mei Tanaka</span><span class="bar" style="width:calc(var(--u)*61)"></span><span class="bar-val">61 %</span></div>
+          <div class="bar-row" style="top:calc(var(--in)*4.0)"><span class="bar-name">Sam Byrne</span><span class="bar" style="width:calc(var(--u)*40)"></span><span class="bar-val">40 %</span></div>
+          <div class="ceiling" style="left:calc(var(--u)*90)"><span>Ceiling 90 %</span></div>
+          <div class="axis"></div>
+        </div>
+      </div>
+      <div class="abs side">
+        <p><span class="big">1,744 h</span>assigned of 1,920 h available</p>
+        <h3>Over the ceiling (2)</h3>
+        <ul><li class="over-txt">Priya Raman 112 %</li><li class="over-txt">Tomas Novak 104 %</li></ul>
+        <h3>No capacity set (0)</h3>
+        <p>Every member has available hours.</p>
+      </div>
+      <div class="abs footer"><span><span class="wordmark">ReqMapper</span> · TalentPool hiring platform</span><span>5 / 8</span></div>
+    </div></div>
+    <figcaption><b>Chart slide</b> (native, editable bar chart). Bars: <code>Members[].UtilisationPercent</code>,
+    sorted high to low; over the ceiling is red <em>and</em> labelled "over". Ceiling from
+    <code>Policy.CapacityCeiling</code>; side totals sum <code>AssignedHours</code> and
+    <code>AvailableHours</code> in C#. Members with no <code>UtilisationPercent</code> are listed, not
+    charted. Skill gaps use the same layout with <code>SkillGaps[].Hours</code>.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="frame"><div class="slide" role="img" aria-label="Work breakdown table, page 1 of 4, with an unassigned task highlighted">
+      <div class="abs title-bar"></div>
+      <p class="abs title">Work breakdown (1 of 4)</p>
+      <table class="abs table">
+        <colgroup><col style="width:22%"><col style="width:38%"><col style="width:16%"><col style="width:8%"><col style="width:16%"></colgroup>
+        <thead><tr><th scope="col">Epic</th><th scope="col">Task</th><th scope="col">Skill</th><th scope="col" class="num">Hours</th><th scope="col">Assignee</th></tr></thead>
+        <tbody>
+          <tr class="epic"><td>Candidate profiles</td><td>Design the candidate profile schema and migration for skills, experience and certifications</td><td>PostgreSQL</td><td class="num">16</td><td>Amara Okafor</td></tr>
+          <tr><td></td><td>Build the profile editor with validation and autosave</td><td>Angular</td><td class="num">24</td><td>Lena Fischer</td></tr>
+          <tr><td></td><td>Expose profile read and update endpoints with ProblemDetails errors</td><td>ASP.NET Core</td><td class="num">12</td><td>Diego Alvarez</td></tr>
+          <tr><td></td><td>Import CVs from PDF and Word uploads into draft profiles</td><td>Document parsing</td><td class="num">20</td><td>Priya Raman, Mei Tanaka</td></tr>
+          <tr class="epic"><td>Job matching</td><td>Score candidates against a job's required and nice-to-have skills</td><td>C#</td><td class="num">18</td><td>Tomas Novak</td></tr>
+          <tr><td></td><td>Show ranked matches with the reasons for each score</td><td>Angular</td><td class="num">14</td><td>Lena Fischer</td></tr>
+          <tr><td></td><td>Run the matching job on a schedule in the cluster with alerts on failure</td><td>Kubernetes operations</td><td class="num">10</td><td class="gapcell">Unassigned: skill gap</td></tr>
+          <tr><td></td><td>Audit the matching screens against WCAG 2.2 AA with a screen reader</td><td>Accessibility testing</td><td class="num">8</td><td class="gapcell">Unassigned: skill gap</td></tr>
+          <tr class="epic"><td>Interview scheduling</td><td>Sync interviewer calendars and propose free slots</td><td>Microsoft Graph</td><td class="num">22</td><td>Diego Alvarez</td></tr>
+          <tr><td></td><td>Send invitations and reminders by email with time zones handled</td><td>ASP.NET Core</td><td class="num">10</td><td>Amara Okafor</td></tr>
+          <tr><td></td><td>Let candidates pick, move or cancel a slot from a link</td><td>Angular</td><td class="num">16</td><td>Sam Byrne</td></tr>
+          <tr><td></td><td>Record interview feedback with a structured scorecard</td><td>Angular</td><td class="num">12</td><td>Mei Tanaka</td></tr>
+        </tbody>
+      </table>
+      <div class="abs footer"><span><span class="wordmark">ReqMapper</span> · TalentPool hiring platform</span><span>9 / 31</span></div>
+    </div></div>
+    <figcaption><b>Dense table.</b> Rows are measured, not counted: the page ends when the next row
+    would cross the content bottom (6.85 in). Epic shown once per group. Hours right-aligned. A gap cell
+    uses the gap colour <em>and</em> the words "Unassigned: skill gap". Values: <code>Epics[].Title</code>,
+    <code>Tasks[].Title</code>, <code>SkillName</code>, <code>EstimatedHours</code>,
+    <code>Assignments[].MemberName</code> or <code>UnassignedReason</code>.</figcaption>
+  </figure>
+  </div>
+</main>
+</body>
+</html>

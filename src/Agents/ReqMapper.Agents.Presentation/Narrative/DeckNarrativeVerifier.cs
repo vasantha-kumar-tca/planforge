@@ -14,6 +14,8 @@ namespace ReqMapper.Agents.Presentation.Narrative;
 /// </summary>
 internal static partial class DeckNarrativeVerifier
 {
+    private const decimal PercentPerFraction = 100m;
+
     /// <summary>Number words that would let a figure pass unchecked. "one" is left out: it is mostly a pronoun in plain prose.</summary>
     private static readonly string[] _numberWords =
     [
@@ -132,14 +134,32 @@ internal static partial class DeckNarrativeVerifier
             _ => [],
         };
 
+    // Every string a slide shows, so a narrative may quote any figure the audience can read on its slides.
     private static IEnumerable<string> SlideStrings(DeckSlide slide)
     {
-        IEnumerable<string?> own = [slide.Title, slide.Subtitle, slide.MoreLine];
+        IEnumerable<string?> own = [slide.Title, slide.Subtitle, slide.Teaser, slide.Number, slide.NoneFoundHeading, slide.NoneFoundText, slide.MoreLine];
         IEnumerable<string> figures = slide.Figures.SelectMany(figure => new[] { figure.Label, figure.Value });
-        IEnumerable<string> table = slide.Table is null ? [] : [.. slide.Table.Columns, .. slide.Table.Rows.SelectMany(row => row)];
+        IEnumerable<string> table = slide.Table is null ? [] : [.. slide.Table.Columns.Select(column => column.Header), .. slide.Table.Rows.SelectMany(row => row.Select(cell => cell.Text))];
 
-        return [.. own.OfType<string>(), .. figures, .. slide.Lines, .. table];
+        return [.. own.OfType<string>(), .. figures, .. slide.Lines, .. table, .. ChartStrings(slide.Chart)];
     }
+
+    private static IEnumerable<string> ChartStrings(DeckChart? chart)
+    {
+        if (chart is null)
+        {
+            return [];
+        }
+
+        IEnumerable<string> bars = chart.Bars.SelectMany(bar => new[] { bar.Category, ChartValue(chart.Kind, bar.Value) });
+        IEnumerable<string> ceiling = chart.Ceiling is { } value ? [DeckFormat.Number(value * PercentPerFraction)] : [];
+        IEnumerable<string> side = chart.Side.SelectMany(figure => new[] { figure.Label, figure.Value });
+
+        return [.. bars, .. ceiling, .. side, .. chart.SideHeading is null ? [] : new[] { chart.SideHeading }, .. chart.SideLines];
+    }
+
+    private static string ChartValue(ChartKind kind, decimal value) =>
+        kind == ChartKind.Utilisation ? DeckFormat.Percent(value * PercentPerFraction) : DeckFormat.Hours(value);
 
     /// <summary>The numbers written in a text, normalised: "1,200", "1 200" and "1200" are one number; "12.5%" is 12.5.</summary>
     private static IEnumerable<decimal> NumbersIn(string text) =>
