@@ -164,8 +164,9 @@ Requirements are numbered so plans, tests and reviews can refer to them.
   someone.
 
   Assignments are made by a deterministic C# allocator, never by the LLM. Pinned tasks go
-  first. Specialists are chosen before multi-skilled members, so multi-skilled people stay free
-  for tasks only they can do. A task is assigned in full or left unassigned; it is never partly
+  first. The member whose proficiency is closest to the task's minimum is chosen first
+  ([ADR 0057](../adr/0057-closest-fit-proficiency-in-the-allocator.md)), then specialists before
+  multi-skilled members, so senior and multi-skilled people stay free for tasks only they can do. A task is assigned in full or left unassigned; it is never partly
   assigned. The same inputs always give the same allocation. The exact order of tasks and
   candidates, the tie-breaks and the split rule are in the
   [allocation rule](../plans/agentic-architecture.md#43-the-allocation-rule-deterministic-adr-0014).

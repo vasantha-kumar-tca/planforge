@@ -492,9 +492,11 @@ precedent citations and `TaskBreakdownVerifier` computes the hours range. Insert
 2. Pins first. A pinned member who does not qualify or lacks hours makes the task unassigned
    with `PinnedMemberNotQualified` / `PinnedMemberOverCapacity` (never silently ignored).
 3. Remaining tasks ordered by: fewest qualified members, then most hours, then `TaskId` (ordinal).
-4. Candidates for a task: qualified members (`SkillMatcher`, FR-3) ordered by fewest
-   qualifications across the plan's required skills (specialists first, so multi-skilled people
-   stay free), then most remaining hours, then `MemberId` (ordinal).
+4. Candidates for a task: qualified members (`SkillMatcher`, FR-3) ordered by smallest
+   proficiency gap (held proficiency, highest across the alias group, minus the task's
+   `MinimumProficiency`; [ADR 0057](../adr/0057-closest-fit-proficiency-in-the-allocator.md)),
+   then fewest qualifications across the plan's required skills (specialists first, so
+   multi-skilled people stay free), then most remaining hours, then `MemberId` (ordinal).
 5. Whole task to the first candidate whose free hours cover it. Otherwise, if the task has at
    least twice the minimum split portion (`min`), split it. A task under `2 × min` is never
    split. The split walks the candidates in order with `remaining` = the task's hours. For a

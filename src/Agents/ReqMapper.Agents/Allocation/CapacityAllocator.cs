@@ -6,11 +6,13 @@ using ReqMapper.Agents.Matching;
 namespace ReqMapper.Agents.Allocation;
 
 /// <summary>
-/// The deterministic assignment rule (ADR 0014, plan 4.3). Tasks with the fewest qualified members go first, and
-/// each goes to specialists before multi-skilled members, so those stay free for other work. A task is given whole to
-/// the first candidate with enough hours, or split when it is at least twice the minimum portion. It is all or
-/// nothing: a task that cannot be covered completely consumes no hours and is reported unassigned.
-/// Pinned tasks are placed first (see <c>AllocatePinned</c>) and are never split. The result does not depend on the order of the input.
+/// The deterministic assignment rule (ADR 0014, plan 4.3). Tasks with the fewest qualified members go first. Each task
+/// tries its qualified members in this order: closest fit first (held proficiency nearest the task minimum, so senior
+/// members stay free for work only they can do), then specialists before multi-skilled members, then most free hours,
+/// then member id. A task is given whole to the first candidate with enough hours, or split in the same order when it
+/// is at least twice the minimum portion. It is all or nothing: a task that cannot be covered completely consumes no
+/// hours and is reported unassigned. Pinned tasks are placed first (see <c>AllocatePinned</c>) and are never split.
+/// The result does not depend on the order of the input.
 /// </summary>
 internal static class CapacityAllocator
 {
@@ -33,7 +35,7 @@ internal static class CapacityAllocator
 
         foreach ((PlanTask task, IReadOnlyList<MemberAvailability> qualified) in InAllocationOrder(unpinned, pool.Members, matcher))
         {
-            List<Assignment>? portions = TryAssign(task, InCandidateOrder(qualified, qualifications, free), free, policy.MinimumSplitHours);
+            List<Assignment>? portions = TryAssign(task, InCandidateOrder(task, qualified, qualifications, free, matcher), free, policy.MinimumSplitHours);
 
             if (portions is null)
             {
@@ -125,11 +127,20 @@ internal static class CapacityAllocator
             .ThenBy(entry => entry.Task.TaskId, StringComparer.Ordinal);
 
     private static List<MemberAvailability> InCandidateOrder(
-        IReadOnlyList<MemberAvailability> qualified, Dictionary<MemberId, int> qualifications, Dictionary<MemberId, decimal> free) =>
+        PlanTask task,
+        IReadOnlyList<MemberAvailability> qualified,
+        Dictionary<MemberId, int> qualifications,
+        Dictionary<MemberId, decimal> free,
+        SkillMatcher matcher) =>
         [.. qualified
-            .OrderBy(member => qualifications[member.MemberId])
+            .OrderBy(member => ProficiencyGap(matcher, member, task))
+            .ThenBy(member => qualifications[member.MemberId])
             .ThenByDescending(member => free[member.MemberId])
             .ThenBy(member => OrdinalKey(member.MemberId), StringComparer.Ordinal)];
+
+    /// <summary>How far above the task minimum the member is. Qualified members are never below it, so the gap is zero or more.</summary>
+    private static int ProficiencyGap(SkillMatcher matcher, MemberAvailability member, PlanTask task) =>
+        matcher.HeldProficiency(new PoolMemberSkills(member.Skills), task.SkillKey) - task.MinimumProficiency;
 
     private static List<Assignment>? TryAssign(
         PlanTask task, List<MemberAvailability> candidates, Dictionary<MemberId, decimal> free, decimal minimumSplit)
