@@ -19,6 +19,10 @@ public static class TestPostgresServer
     private const string StartCommand = "docker compose up -d --wait";
     private const int ConnectTimeoutSeconds = 5;
 
+    // DROP DATABASE forces a checkpoint, and the test classes of the whole solution drop their databases at about the same
+    // time, so the checkpoints queue up. The default 30 s command timeout is too short for that queue on a Docker volume.
+    private const int CommandTimeoutSeconds = 120;
+
     // One check per test process: when the server is down, every later test class fails at once
     // with the same message instead of waiting for its own connection attempt.
     private static readonly Lazy<Task> _reachableCheck = new(CheckReachableAsync);
@@ -35,7 +39,7 @@ public static class TestPostgresServer
         string? fromEnvironment = Environment.GetEnvironmentVariable(ConnectionStringVariable);
         string connectionString = string.IsNullOrWhiteSpace(fromEnvironment) ? DefaultConnectionString : fromEnvironment;
 
-        return new NpgsqlConnectionStringBuilder(connectionString) { Timeout = ConnectTimeoutSeconds }.ConnectionString;
+        return new NpgsqlConnectionStringBuilder(connectionString) { Timeout = ConnectTimeoutSeconds, CommandTimeout = CommandTimeoutSeconds }.ConnectionString;
     }
 
     private static async Task CheckReachableAsync()
