@@ -198,7 +198,7 @@ public sealed class SampleScenarioTests(ReqMapperApiFactory factory) : IClassFix
     }
 
     [Fact]
-    public async Task The_large_portal_plan_makes_a_longer_technical_deck_than_the_small_library_plan()
+    public async Task The_large_portal_plan_makes_a_fuller_technical_deck_than_the_small_library_plan()
     {
         using WebApplicationFactory<Program> host = HostFor(SampleScenario.Northmere);
         using HttpClient client = host.CreateClient();
@@ -212,7 +212,12 @@ public sealed class SampleScenarioTests(ReqMapperApiFactory factory) : IClassFix
 
         portal.Count.ShouldBeInRange(3, 40);
         small.Count.ShouldBeInRange(3, 40);
-        portal.Count.ShouldBeGreaterThan(small.Count);
+
+        // Tables now pack many rows per slide (ADR 0056), so four tasks and two tasks both fit one page: the slide count is the
+        // same, and a bigger plan shows as more rows and more text on the same slides.
+        portal.Sum(slide => slide.Texts.Count).ShouldBeGreaterThan(small.Sum(slide => slide.Texts.Count));
+        portal.ShouldContain(slide => slide.AllText.Contains("Case and account services", StringComparison.Ordinal));
+        small.ShouldNotContain(slide => slide.AllText.Contains("Case and account services", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -225,9 +230,10 @@ public sealed class SampleScenarioTests(ReqMapperApiFactory factory) : IClassFix
         IReadOnlyList<DeckSlideText> slides = await ReadDeckAsync(client, projectId, "executive");
 
         slides.Count.ShouldBeInRange(3, 12);
-        DeckSlideText gaps = slides.Single(slide => slide.Title == "Top risks and skill gaps");
-        gaps.Texts.ShouldContain("Go");
-        gaps.AllText.ShouldContain("hire", Case.Insensitive);
+        // The gap chart's bars are chart data; the recommendation is in its side panel, one line per skill: "Go: <recommendation>".
+        DeckSlideText gaps = slides.Single(slide => slide.Title == "Skill gaps");
+        string goLine = gaps.Texts.Single(text => text.StartsWith("Go: ", StringComparison.Ordinal));
+        goLine.ShouldContain("hire", Case.Insensitive);
     }
 
     [Fact]
