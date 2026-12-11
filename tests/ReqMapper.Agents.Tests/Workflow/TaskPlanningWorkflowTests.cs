@@ -54,12 +54,12 @@ public sealed class TaskPlanningWorkflowTests
         return updates;
     }
 
-    private static async Task<InMemoryCheckpointStore> PausedAsync(IResourcePoolSource? pool = null, bool decomposerConfigured = true)
+    private static async Task<InMemoryCheckpointStore> PausedAsync(IResourcePoolSource? pool = null, bool decomposerConfigured = true, PlanningPoolScope? scope = null)
     {
         InMemoryCheckpointStore store = new();
         await Drive(
             store, null, pool ?? PoolHolding("Azure"), decomposerConfigured,
-            workflow => workflow.StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default), Token));
+            workflow => workflow.StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default, scope ?? PlanningPoolScope.EntirePool), Token));
 
         return store;
     }
@@ -320,18 +320,63 @@ public sealed class TaskPlanningWorkflowTests
     {
         private bool _failed;
 
-        public ValueTask<PoolSkillSnapshot> GetSkillSnapshotAsync(CancellationToken cancellationToken) =>
-            inner.GetSkillSnapshotAsync(cancellationToken);
+        public ValueTask<PoolSkillSnapshot> GetSkillSnapshotAsync(IReadOnlyList<MemberId>? memberIds, CancellationToken cancellationToken) =>
+            inner.GetSkillSnapshotAsync(memberIds, cancellationToken);
 
-        public ValueTask<PoolAvailability> GetAvailabilityAsync(CancellationToken cancellationToken)
+        public ValueTask<PoolAvailability> GetAvailabilityAsync(IReadOnlyList<MemberId>? memberIds, CancellationToken cancellationToken)
         {
             if (_failed)
             {
-                return inner.GetAvailabilityAsync(cancellationToken);
+                return inner.GetAvailabilityAsync(memberIds, cancellationToken);
             }
 
             _failed = true;
             throw new InvalidOperationException("The pool cannot be read.");
         }
+    }
+
+    private static InMemoryResourcePoolSource JavaAndAzurePool() =>
+        new(PoolBuilder.DemoTeam.Snapshot, AllocationBuilder.Pool(AllocationBuilder.Person(1, 40, "Java"), AllocationBuilder.Person(2, 40, "Azure")));
+
+    [Fact]
+    public async Task A_run_scoped_to_one_member_allocates_only_among_that_member_after_the_approval()
+    {
+        InMemoryResourcePoolSource pool = JavaAndAzurePool();
+        PlanningPoolScope scope = new([AllocationBuilder.Id(1)], BlueprintStrategy.PreferPoolSkills);
+        InMemoryCheckpointStore store = await PausedAsync(pool, scope: scope);
+
+        List<PlanningUpdate> updates = await Approve(store, null, pool);
+
+        PlanProposal plan = updates[^1].ShouldBeOfType<PlanProposed>().Proposal;
+        plan.Allocation.Assignments.ShouldBeEmpty();
+        plan.Allocation.Unassigned.Count.ShouldBe(2);
+        pool.AvailabilityRequests.ShouldNotBeEmpty();
+        pool.AvailabilityRequests.ShouldAllBe(request => request != null && request.SequenceEqual(new[] { AllocationBuilder.Id(1) }));
+    }
+
+    [Fact]
+    public async Task The_entire_pool_scope_allocates_among_every_member()
+    {
+        InMemoryResourcePoolSource pool = JavaAndAzurePool();
+        InMemoryCheckpointStore store = await PausedAsync(pool);
+
+        List<PlanningUpdate> updates = await Approve(store, null, pool);
+
+        PlanProposal plan = updates[^1].ShouldBeOfType<PlanProposed>().Proposal;
+        plan.Allocation.Unassigned.ShouldBeEmpty();
+        plan.Allocation.Assignments.ShouldNotBeEmpty();
+        pool.AvailabilityRequests.ShouldAllBe(request => request == null);
+    }
+
+    [Fact]
+    public async Task The_best_technical_fit_still_allocates_over_the_whole_pool()
+    {
+        InMemoryResourcePoolSource pool = JavaAndAzurePool();
+        InMemoryCheckpointStore store = await PausedAsync(pool, scope: new PlanningPoolScope(null, BlueprintStrategy.BestTechnicalFit));
+
+        List<PlanningUpdate> updates = await Approve(store, null, pool);
+
+        updates[^1].ShouldBeOfType<PlanProposed>().Proposal.Allocation.Unassigned.ShouldBeEmpty();
+        pool.AvailabilityRequests.ShouldAllBe(request => request == null);
     }
 }

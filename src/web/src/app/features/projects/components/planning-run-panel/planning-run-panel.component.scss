@@ -14,10 +14,12 @@
 .title,
 .message,
 .stream-text,
+.scope,
 .quiet {
   margin: 0;
 }
 
+.scope,
 .quiet {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);

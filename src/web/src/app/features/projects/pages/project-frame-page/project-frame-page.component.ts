@@ -41,6 +41,7 @@ import { PlanVersionsStore } from '../../data-access/plan-versions.store';
 import { PlanChartViewsStore } from '../../data-access/plan-chart-views.store';
 import { PlanStore } from '../../data-access/plan.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
+import { PlanningScopeStore } from '../../data-access/planning-scope.store';
 import { ProjectDetailStore } from '../../data-access/project-detail.store';
 import { ProjectFormStore } from '../../data-access/project-form.store';
 import { UploadLeaveGuard } from '../../data-access/upload-leave-guard.store';
@@ -98,6 +99,7 @@ function blueprintNote(run: PlanningRun | null): RouteTabNote | undefined {
     UploadLeaveGuard,
     ProjectFocus,
     PlanningRunStore,
+    PlanningScopeStore,
     BlueprintReviewStore,
     PlanStore,
     PlanChartViewsStore,

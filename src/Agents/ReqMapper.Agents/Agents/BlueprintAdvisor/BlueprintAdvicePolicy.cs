@@ -84,7 +84,7 @@ internal static class BlueprintAdvicePolicy
             item.SkillName,
             item.Reason,
             holders,
-            OriginTagPolicy.Derive(documentTechnology: null, holders),
+            OriginTagPolicy.Derive(documentTechnology: null, holders, pool.Strategy),
             OriginTagPolicy.IsPotentialGap(holders));
     }
 

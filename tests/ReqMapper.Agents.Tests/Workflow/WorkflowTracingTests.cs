@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Tests.TestData;
 using ReqMapper.Agents.Tests.TestDoubles;
@@ -38,7 +39,7 @@ public sealed class WorkflowTracingTests
         using Activity parent = recorder.StartParent();
         InMemoryCheckpointStore store = new();
 
-        await DriveAsync(store, workflow => workflow.StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default), Token));
+        await DriveAsync(store, workflow => workflow.StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default, PlanningPoolScope.EntirePool), Token));
         await DriveAsync(store, workflow => workflow.ResumeWithBlueprintDecisionAsync(new ResumePlanning(_run, Parallelism), new BlueprintDecision([]), Token));
 
         List<Dictionary<string, string?>> stages = [.. recorder.Spans.Where(span => span.OperationName == StageSpan).Select(Tags)];
@@ -56,7 +57,7 @@ public sealed class WorkflowTracingTests
         using ActivityRecorder recorder = new();
         using Activity parent = recorder.StartParent();
 
-        await DriveAsync(new InMemoryCheckpointStore(), workflow => workflow.StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default), Token));
+        await DriveAsync(new InMemoryCheckpointStore(), workflow => workflow.StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default, PlanningPoolScope.EntirePool), Token));
 
         List<Dictionary<string, string?>> steps = [.. recorder.Spans.Where(span => span.OperationName is "RequirementsAnalyst" or "SolutionArchitect").Select(Tags)];
         steps.ShouldNotBeEmpty();
@@ -68,6 +69,6 @@ public sealed class WorkflowTracingTests
     {
         InMemoryCheckpointStore store = new();
 
-        await Should.NotThrowAsync(() => DriveAsync(store, workflow => workflow.StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default), Token)));
+        await Should.NotThrowAsync(() => DriveAsync(store, workflow => workflow.StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default, PlanningPoolScope.EntirePool), Token)));
     }
 }

@@ -10,9 +10,10 @@ namespace ReqMapper.Application.Tests.Services.ResourcePool;
 public sealed class GetTeamMemberHandlerTests
 {
     private readonly ITeamMemberRepository _repository = Substitute.For<ITeamMemberRepository>();
+    private readonly ITeamRepository _teams = Substitute.For<ITeamRepository>();
     private readonly GetTeamMemberHandler _handler;
 
-    public GetTeamMemberHandlerTests() => _handler = new GetTeamMemberHandler(_repository);
+    public GetTeamMemberHandlerTests() => _handler = new GetTeamMemberHandler(_repository, _teams);
 
     [Fact]
     public async Task Getting_a_known_member_returns_it_with_its_skills()
@@ -27,6 +28,22 @@ public sealed class GetTeamMemberHandlerTests
         result.Value.Name.ShouldBe("Sofia Rossi");
         result.Value.WeeklyCapacityHours.ShouldBe(36m);
         result.Value.Skills.ShouldBe([new MemberSkillResponse("Angular", 5, null), new MemberSkillResponse("CSS", 4, null)]);
+    }
+
+    [Fact]
+    public async Task Getting_a_member_in_a_team_returns_the_team_name()
+    {
+        Team platform = Team.Create(MemberBuilder.Owner, TeamName.Create("Platform").Value);
+        TeamMember member = MemberBuilder.Valid("Sofia Rossi");
+        member.AssignToTeam(platform.Id);
+        _repository.FindAsync(member.Id, Arg.Any<CancellationToken>()).Returns(member);
+        _teams.FindAsync(platform.Id, Arg.Any<CancellationToken>()).Returns(platform);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(
+            new GetTeamMemberQuery(member.Id.Value), TestContext.Current.CancellationToken);
+
+        result.Value.TeamId.ShouldBe(platform.Id.Value);
+        result.Value.TeamName.ShouldBe("Platform");
     }
 
     [Fact]

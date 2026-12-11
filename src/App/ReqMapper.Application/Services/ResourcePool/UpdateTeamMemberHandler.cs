@@ -6,9 +6,10 @@ using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Application.Services.ResourcePool;
 
-/// <summary>Replaces a member's name, capacity, years and skills. Nothing is saved unless every rule passes.</summary>
+/// <summary>Replaces a member's name, capacity, years, skills and team. Nothing is saved unless every rule passes.</summary>
 public sealed class UpdateTeamMemberHandler(
     ITeamMemberRepository repository,
+    ITeamRepository teams,
     WeeklyCapacityPolicy capacityPolicy,
     ExperiencePolicy experiencePolicy)
 {
@@ -37,9 +38,16 @@ public sealed class UpdateTeamMemberHandler(
             return Result.Failure<TeamMemberResponse>(profile.Errors);
         }
 
+        Result<MemberTeam> team = await teams.FindForMemberAsync(request.TeamId, cancellationToken);
+        if (team.IsFailure)
+        {
+            return Result.Failure<TeamMemberResponse>(team.Errors);
+        }
+
         found.Value.Update(profile.Value);
+        found.Value.AssignToTeam(team.Value.Team?.Id);
         await repository.SaveChangesAsync(cancellationToken);
 
-        return Result.Success(found.Value.ToResponse());
+        return Result.Success(found.Value.ToResponse(team.Value.Team?.Name.DisplayName));
     }
 }

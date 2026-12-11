@@ -41,7 +41,7 @@ public sealed class ExportPlanDeckHandlerTests
             .Returns(new DeckResult(DeckOutcome.Created, _deckBytes, DeckNarrativeSource.Agent, DeckFallbackReason.None));
         PlanRiskFinder finder = PlanRiskFinderBuilder.Create();
         _handler = new ExportPlanDeckHandler(
-            _projects, _plans, _runs, new PlanVersionPresenter(_members, FakeSkillAliasGroups.Empty(), _plans, finder), _generator);
+            _projects, _plans, _runs, new PlanVersionPresenter(_members, FakeSkillAliasGroups.Empty(), _plans, FakePlanningRunScopes.Empty(), finder), _generator);
     }
 
     [Fact]

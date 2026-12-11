@@ -1,5 +1,6 @@
 // Mirrors the API's plan version history DTOs (plans day7a-plan-versions, section 3).
 
+import { type PlanningScope } from './planning.model';
 import { type EstimateChange, type PlanVersionOrigin, type TaskAssignment } from './plan.model';
 import { type WhatIfChangeSummary } from './what-if.model';
 
@@ -17,6 +18,7 @@ export interface PlanVersionSummary {
   readonly appliedSuggestionId: string | null;
   /** The changes of a What-If version; empty for any other origin. */
   readonly whatIfChanges: readonly WhatIfChangeSummary[];
+  readonly scope: PlanningScope;
 }
 
 /** `PlanVersionListResponse`: newest first; empty when the project has no plan. */

@@ -26,7 +26,7 @@ internal sealed class CapacityAllocatorExecutor(ActivityContext traceParent, IPl
         await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.AllocatingCapacity, agentName: null, 0, StepCount), cancellationToken);
 
         RunContext run = await RunContexts.ReadAsync(context, cancellationToken);
-        PoolAvailability availability = await pool.GetAvailabilityAsync(cancellationToken);
+        PoolAvailability availability = await pool.GetAvailabilityAsync(run.EffectiveScope.MemberIds, cancellationToken);
         AllocationResult allocation = allocator.Allocate(new AllocationRequest(message.Tasks, availability, run.Policy, run.ProjectWeeks, []));
 
         await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.AllocatingCapacity, agentName: null, StepCount, StepCount), cancellationToken);

@@ -1,5 +1,6 @@
 // Mirrors the API's plan version DTOs (plans day5a-tasks-allocator and day5b-matcher-suggestions, section 3.2).
 
+import { type PlanningScope } from './planning.model';
 import { type PlanRisks } from './risk.model';
 import { type PlanPlaceholder } from './what-if.model';
 
@@ -288,6 +289,7 @@ export interface PlanVersion {
   readonly isCurrent: boolean;
   readonly origin: PlanVersionOrigin;
   readonly restoredFromVersionNumber: number | null;
+  readonly scope: PlanningScope;
   readonly estimateChange: EstimateChange | null;
   /** The pin changes that made this version, or null when it was made by something else. */
   readonly pinChanges: readonly TaskPinChange[] | null;

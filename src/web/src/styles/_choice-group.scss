@@ -1,0 +1,67 @@
+// Shared look of the Choice group pattern (docs/ux/design-system.md, "Choice group"): a fieldset
+// with a legend and one row per native radio or checkbox.
+// Use: @use 'choice-group'; then @include choice-group.fieldset; ... legend; ... row.
+
+@mixin fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+@mixin legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+// Input and label share a line; the hint sits under the label, in the label's column.
+@mixin row {
+  display: grid;
+  grid-template-columns: var(--size-target-min) 1fr;
+  column-gap: var(--space-2);
+  align-items: start;
+
+  input {
+    width: var(--size-target-min);
+    height: var(--size-target-min);
+    margin: 0;
+    accent-color: var(--color-primary);
+  }
+
+  .label {
+    align-self: center;
+    font-size: var(--font-size-md);
+    cursor: pointer;
+  }
+
+  .trailing {
+    margin-left: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  .hint {
+    grid-column: 2;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  &.is-disabled .label {
+    color: var(--color-text-muted);
+    cursor: default;
+  }
+}
+
+@mixin errors {
+  .error {
+    margin: 0;
+    color: var(--color-danger);
+    font-size: var(--font-size-sm);
+  }
+}

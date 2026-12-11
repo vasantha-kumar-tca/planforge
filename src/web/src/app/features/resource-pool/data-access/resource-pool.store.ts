@@ -181,6 +181,36 @@ export class ResourcePoolStore {
     }
   }
 
+  /** A team was renamed: the members in it carry the new name. */
+  reflectTeamRenamed(teamId: string, name: string): void {
+    this.patch({
+      members: this.members().map((member) =>
+        member.teamId === teamId ? { ...member, teamName: name } : member,
+      ),
+    });
+  }
+
+  /** A team was deleted: its members have no team. */
+  reflectTeamDeleted(teamId: string): void {
+    this.patch({
+      members: this.members().map((member) =>
+        member.teamId === teamId ? { ...member, teamId: null, teamName: null } : member,
+      ),
+    });
+  }
+
+  /** A team's members were set: the listed members are in it, its other former members are not. */
+  reflectTeamMembers(teamId: string, teamName: string, memberIds: readonly string[]): void {
+    this.patch({
+      members: this.members().map((member) => {
+        if (memberIds.includes(member.id)) {
+          return { ...member, teamId, teamName };
+        }
+        return member.teamId === teamId ? { ...member, teamId: null, teamName: null } : member;
+      }),
+    });
+  }
+
   /** Forgets the errors of the last save, for example when a form opens or closes. */
   clearSaveErrors(): void {
     this.patch({ fieldErrors: {}, saveFailure: null });

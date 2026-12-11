@@ -349,6 +349,35 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ReqMapper.Domain.ResourcePool.Team", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("Name");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("OwnerId", "NameKey")
+                        .IsUnique();
+
+                    b.ToTable("Teams", (string)null);
+                });
+
             modelBuilder.Entity("ReqMapper.Domain.ResourcePool.TeamMember", b =>
                 {
                     b.Property<Guid>("Id")
@@ -360,6 +389,9 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TeamId")
                         .HasColumnType("uuid");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "WeeklyCapacity", "ReqMapper.Domain.ResourcePool.TeamMember.WeeklyCapacity#WeeklyCapacity", b1 =>
@@ -375,6 +407,8 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("OwnerId");
+
+                    b.HasIndex("TeamId");
 
                     b.ToTable("TeamMembers", (string)null);
                 });
@@ -550,7 +584,39 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
                                 .HasForeignKey("PlanningRunId");
                         });
 
+                    b.OwnsOne("ReqMapper.Domain.Planning.PlanningScope", "Scope", b1 =>
+                        {
+                            b1.Property<Guid>("PlanningRunId");
+
+                            b1.PrimitiveCollection<string>("MemberIds")
+                                .IsRequired();
+
+                            b1.Property<string>("Mode")
+                                .IsRequired()
+                                .HasMaxLength(32);
+
+                            b1.PrimitiveCollection<string>("TeamIds")
+                                .IsRequired();
+
+                            b1.PrimitiveCollection<string>("TeamNames")
+                                .IsRequired();
+
+                            b1.HasKey("PlanningRunId");
+
+                            b1.ToTable("PlanningRuns");
+
+                            b1
+                                .ToJson("Scope")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("PlanningRunId");
+                        });
+
                     b.Navigation("Clarification");
+
+                    b.Navigation("Scope")
+                        .IsRequired();
 
                     b.Navigation("Warnings");
                 });
@@ -566,6 +632,11 @@ namespace ReqMapper.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("ReqMapper.Domain.ResourcePool.TeamMember", b =>
                 {
+                    b.HasOne("ReqMapper.Domain.ResourcePool.Team", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.OwnsMany("ReqMapper.Domain.ResourcePool.MemberSkill", "Skills", b1 =>
                         {
                             b1.Property<Guid>("TeamMemberId")

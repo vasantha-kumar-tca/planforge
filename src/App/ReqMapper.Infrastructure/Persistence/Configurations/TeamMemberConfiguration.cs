@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.ResourcePool;
 
@@ -46,6 +47,15 @@ internal sealed class TeamMemberConfiguration : IEntityTypeConfiguration<TeamMem
                 .HasPrecision(WeeklyCapacityHoursPrecision, ResourcePoolLimits.MaxWeeklyCapacityDecimalPlaces));
 
         builder.OwnsOne(member => member.YearsOfExperience, ConfigureYearsColumn);
+
+        // Zero or one team. Deleting a team leaves its members with no team (the use case clears them; this is the backstop).
+        builder.Property(member => member.TeamId)
+            .HasConversion(new ValueConverter<TeamId, Guid>(id => id.Value, value => new TeamId(value)));
+        builder.HasOne<Team>()
+            .WithMany()
+            .HasForeignKey(member => member.TeamId)
+            .OnDelete(DeleteBehavior.SetNull);
+        builder.HasIndex(member => member.TeamId);
 
         builder.OwnsMany(member => member.Skills, ConfigureSkills);
         builder.Navigation(member => member.Skills).UsePropertyAccessMode(PropertyAccessMode.Field);

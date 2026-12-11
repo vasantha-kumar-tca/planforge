@@ -19,6 +19,10 @@ public interface IPlanningRunRepository
     /// <summary>The project's newest run, or <see langword="null"/> when it has none.</summary>
     Task<PlanningRun?> FindLatestAsync(ProjectId projectId, CancellationToken cancellationToken);
 
+    /// <summary>The scope of each of these runs, as it was when the run started. A run that does not exist (or is another owner's) is missing from the result. Not tracked.</summary>
+    Task<IReadOnlyDictionary<PlanningRunId, PlanningScope>> FindScopesAsync(
+        IReadOnlyCollection<PlanningRunId> runIds, CancellationToken cancellationToken);
+
     /// <summary>Whether the project has a run that is still running.</summary>
     Task<bool> HasRunningRunAsync(ProjectId projectId, CancellationToken cancellationToken);
 

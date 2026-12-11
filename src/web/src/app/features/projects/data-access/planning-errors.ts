@@ -18,10 +18,11 @@ import {
  * What the planning section does after a failed action besides showing `message`:
  * `reload` asks the API for the latest run, `gone` shows the empty state, `projectGone` says the
  * project itself is gone (the message gets a link back to the projects), `notResumable` replaces
- * Retry by Start new run, `refreshBlueprint` offers Refresh blueprint.
+ * Retry by Start new run, `refreshBlueprint` offers Refresh blueprint, `inDialog` keeps the planning
+ * scope dialog open to show the message.
  */
 export type PlanningErrorEffect =
-  'none' | 'reload' | 'gone' | 'projectGone' | 'notResumable' | 'refreshBlueprint';
+  'none' | 'reload' | 'gone' | 'projectGone' | 'notResumable' | 'refreshBlueprint' | 'inDialog';
 
 export interface PlanningActionError {
   readonly message: string;
@@ -39,7 +40,13 @@ function validationMessageOf(error: HttpErrorResponse): string | null {
   return isValidationProblem(problem) ? (Object.values(problem.errors).at(0)?.at(0) ?? null) : null;
 }
 
-/** Start planning and Start new run: 404, 409 and 422 carry the API's message. */
+/** The API code of a start refused because the chosen scope has no members to plan with. */
+const SCOPE_HAS_NO_MEMBERS_CODE = 'Planning.ScopeHasNoMembers';
+
+/**
+ * Start planning and Start new run: 404, 409 and 422 carry the API's message. A refused scope
+ * (400, or 422 with no members) and an unreachable API stay in the scope dialog.
+ */
 export function classifyStartError(error: unknown): PlanningActionError {
   if (error instanceof HttpErrorResponse) {
     if (error.status === 404) {
@@ -48,11 +55,17 @@ export function classifyStartError(error: unknown): PlanningActionError {
     if (error.status === 409) {
       return { message: apiMessageOf(error, START_FAILED_MESSAGE), effect: 'reload' };
     }
+    if (error.status === 400 || problemCodeFrom(error) === SCOPE_HAS_NO_MEMBERS_CODE) {
+      return {
+        message: validationMessageOf(error) ?? apiMessageOf(error, START_FAILED_MESSAGE),
+        effect: 'inDialog',
+      };
+    }
     if (error.status === 422) {
       return { message: apiMessageOf(error, START_FAILED_MESSAGE), effect: 'none' };
     }
   }
-  return { message: START_FAILED_MESSAGE, effect: 'none' };
+  return { message: START_FAILED_MESSAGE, effect: 'inDialog' };
 }
 
 export function classifyRetryError(error: unknown): PlanningActionError {

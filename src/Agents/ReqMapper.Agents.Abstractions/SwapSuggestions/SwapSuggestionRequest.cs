@@ -1,3 +1,5 @@
+using ReqMapper.Agents.Abstractions.Matching;
+
 namespace ReqMapper.Agents.Abstractions.SwapSuggestions;
 
 /// <summary>One turn of the swap conversation. Every text in it is untrusted data.</summary>
@@ -8,6 +10,7 @@ namespace ReqMapper.Agents.Abstractions.SwapSuggestions;
 /// <param name="MandatedTechnologies">The blueprint technologies that the requirements mandate.</param>
 /// <param name="EarlierTurns">The turns before this one, oldest first.</param>
 /// <param name="Message">What the user wrote this turn; may be empty.</param>
+/// <param name="Scope">The pool scope of the run the plan came from, or <see langword="null"/> for the whole pool.</param>
 public sealed record SwapSuggestionRequest(
     string Layer,
     string CurrentTechnology,
@@ -15,4 +18,5 @@ public sealed record SwapSuggestionRequest(
     IReadOnlyList<BlueprintLayerChoice> OtherChoices,
     IReadOnlyList<string> MandatedTechnologies,
     IReadOnlyList<SwapChatTurn> EarlierTurns,
-    string Message);
+    string Message,
+    PlanningPoolScope? Scope = null);

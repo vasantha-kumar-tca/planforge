@@ -15,6 +15,7 @@ const rules: TeamMemberRules = {
   maximumProficiency: 5,
   minimumYearsOfExperience: 0,
   maximumYearsOfExperience: 50,
+  maxTeamNameLength: 60,
 };
 
 function member(id: string, name: string, hours = 40): TeamMember {
@@ -23,6 +24,8 @@ function member(id: string, name: string, hours = 40): TeamMember {
     name,
     weeklyCapacityHours: hours,
     yearsOfExperience: null,
+    teamId: null,
+    teamName: null,
     skills: [{ name: 'C#', proficiency: 4, yearsOfExperience: null }],
   };
 }
@@ -33,6 +36,7 @@ const request = {
   name: 'Mei Lin',
   weeklyCapacityHours: 32,
   yearsOfExperience: null,
+  teamId: null,
   skills: [{ name: 'Python', proficiency: 5, yearsOfExperience: null }],
 };
 
@@ -411,6 +415,33 @@ describe('ResourcePoolStore', () => {
 
       expect(outcome).toBe('saved');
       expect(store.statusMessage()).toBe('Added Mei Lin to the resource pool.');
+    });
+  });
+  describe('keeping members in step with team changes', () => {
+    const inTeam = { ...zoe, teamId: 'team-1', teamName: 'Platform' };
+
+    it('renames the team on its members only', async () => {
+      await loadPoolWith(inTeam, adam);
+
+      store.reflectTeamRenamed('team-1', 'Core');
+
+      expect(store.members().map((m) => m.teamName)).toEqual(['Core', null]);
+    });
+
+    it('leaves the members of a deleted team without a team', async () => {
+      await loadPoolWith(inTeam, adam);
+
+      store.reflectTeamDeleted('team-1');
+
+      expect(store.members().map((m) => m.teamId)).toEqual([null, null]);
+    });
+
+    it('moves the listed members in and the other former members out', async () => {
+      await loadPoolWith(inTeam, adam);
+
+      store.reflectTeamMembers('team-1', 'Platform', [adam.id]);
+
+      expect(store.members().map((m) => m.teamId)).toEqual([null, 'team-1']);
     });
   });
 });

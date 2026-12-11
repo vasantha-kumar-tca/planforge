@@ -42,8 +42,10 @@ import {
 } from '../../data-access/planning-messages';
 import { SwapSuggestionsStore } from '../../data-access/swap-suggestions.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
+import { NewRunScopeComponent } from '../new-run-scope/new-run-scope.component';
 import { blueprintPhaseOf } from '../../blueprint-phase';
 import { type ChoiceSwap } from '../../models/planning.model';
+import { BEST_TECHNOLOGY_NOTE } from '../../planning-scope-line';
 import { type ProjectTabPage } from '../../project-tab-page';
 
 type BlueprintView = 'loading' | 'failed' | 'empty' | 'run' | 'blueprint';
@@ -70,6 +72,7 @@ const SKELETON_ROWS = 6;
     EmptyState,
     ErrorState,
     PlanningRunPanelComponent,
+    NewRunScopeComponent,
     ReviewActionBarComponent,
     RouterLink,
     RunWarningsComponent,
@@ -107,6 +110,9 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
       this.blueprint.approving() || (run?.status === 'Running' && run.stage === 'ApplyingDecision')
     );
   });
+  protected readonly bestTechnologyNote = computed(() =>
+    this.planning.run()?.scope.mode === 'BestTechnology' ? BEST_TECHNOLOGY_NOTE : null,
+  );
   protected readonly isApproved = computed(() => {
     const run = this.planning.run();
     return run !== null && blueprintPhaseOf(run) === 'approved';
@@ -266,16 +272,13 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
 
   protected async retryRun(): Promise<void> {
     await this.planning.retry();
-    this.focusRunPanelUnless(this.planning.error());
+    this.focusRunPanelUnless(this.planning.error() !== null);
   }
 
-  protected async startNew(): Promise<void> {
-    await this.planning.startNewRun();
-    // A 409 has shown the active run by now (the store waits for the reload), so the run panel
-    // takes focus; any other refusal leaves the view as it was and focus on the button.
-    if (this.planning.error() === null || this.view() === 'run') {
-      this.focusRunPanelUnless(null);
-    }
+  protected afterNewRunStarted(): void {
+    // A 409 has shown the active run by now, so the run panel takes focus; any other refusal keeps the view.
+    const refused = this.planning.error() !== null && this.view() !== 'run';
+    this.focusRunPanelUnless(refused);
   }
 
   private async submitApproval(): Promise<void> {
@@ -303,8 +306,8 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
     });
   }
 
-  private focusRunPanelUnless(error: string | null): void {
-    if (error !== null) {
+  private focusRunPanelUnless(refused: boolean): void {
+    if (refused) {
       return;
     }
     this.afterRender(() => {

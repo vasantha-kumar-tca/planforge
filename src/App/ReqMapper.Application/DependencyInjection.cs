@@ -34,6 +34,11 @@ public static class DependencyInjection
         services.AddScoped<UpdateTeamMemberHandler>();
         services.AddScoped<DeleteTeamMemberHandler>();
         services.AddScoped<GetTeamMemberRulesHandler>();
+        services.AddScoped<ListTeamsHandler>();
+        services.AddScoped<CreateTeamHandler>();
+        services.AddScoped<RenameTeamHandler>();
+        services.AddScoped<DeleteTeamHandler>();
+        services.AddScoped<SetTeamMembersHandler>();
         services.AddScoped<GetLlmEndpointStatusHandler>();
         services.AddScoped<GetExternalToolsStatusHandler>();
 
@@ -54,6 +59,7 @@ public static class DependencyInjection
         services.AddScoped<DocumentContentInspector>();
         services.AddScoped<DocumentExtractorSelector>();
 
+        services.AddScoped<PlanningScopeResolver>();
         services.AddScoped<StartPlanningRunHandler>();
         services.AddScoped<IRunPlanningJobHandler, RunPlanningJobHandler>();
         services.AddScoped<IRecoverInterruptedPlanningRunHandler, RecoverInterruptedPlanningRunHandler>();

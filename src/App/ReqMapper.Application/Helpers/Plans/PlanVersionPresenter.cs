@@ -2,10 +2,12 @@ using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
+using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Application.Contracts.Repositories.Plans;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
 using ReqMapper.Application.Contracts.Repositories.SkillAliases;
 using ReqMapper.Application.Helpers.WhatIf;
+using ReqMapper.Application.Models.Planning;
 using ReqMapper.Application.Models.Plans;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.ResourcePool;
@@ -20,7 +22,11 @@ namespace ReqMapper.Application.Helpers.Plans;
 /// the tasks, members, totals, filter options, commentary and risks always cover the whole plan. The tree and its roll-ups come from <see cref="PlanBreakdownBuilder"/>.
 /// </summary>
 public sealed class PlanVersionPresenter(
-    ITeamMemberRepository members, ISkillAliasGroupRepository aliases, IPlanVersionRepository plans, PlanRiskFinder riskFinder)
+    ITeamMemberRepository members,
+    ISkillAliasGroupRepository aliases,
+    IPlanVersionRepository plans,
+    IPlanningRunRepository runs,
+    PlanRiskFinder riskFinder)
 {
     public async Task<PlanVersionResponse> ViewAsync(StoredPlanVersion stored, PlanBreakdownFilter filter, CancellationToken cancellationToken)
     {
@@ -65,7 +71,15 @@ public sealed class PlanVersionPresenter(
             PlanChartsBuilder.Build(content, inScope, names),
             PlanCommentaryBuilder.Build(version.Id.Value, stored.Commentary, content, groups, names),
             ViewRisks(stored, names),
-            [.. content.Placeholders.Select(placeholder => ViewPlaceholder(placeholder, content))]);
+            [.. content.Placeholders.Select(placeholder => ViewPlaceholder(placeholder, content))],
+            (await ScopeOfAsync(version, cancellationToken)).ToResponse());
+    }
+
+    // The scope is the run's snapshot, so a later team change or rename does not show here (ADR 0060).
+    private async Task<PlanningScope> ScopeOfAsync(PlanVersion version, CancellationToken cancellationToken)
+    {
+        var scopes = await runs.FindScopesAsync([version.RunId], cancellationToken);
+        return scopes.GetValueOrDefault(version.RunId) ?? PlanningScope.EntirePool;
     }
 
     // The current version is the latest one, so no version has a higher number than it.

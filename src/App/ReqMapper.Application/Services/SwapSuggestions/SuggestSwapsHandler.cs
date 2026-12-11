@@ -4,6 +4,7 @@ using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Models.SwapSuggestions;
 using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Application.Helpers.Planning;
+using ReqMapper.Application.Models.Planning;
 using ReqMapper.Application.Models.SwapSuggestions;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Results;
@@ -53,7 +54,7 @@ public sealed class SuggestSwapsHandler(IPlanningRunRepository runs, ISwapSugges
             return Result.Failure<SwapSuggestionsResponse>(PlanningRunErrors.UnknownBlueprintLayer(command.Layer ?? string.Empty));
         }
 
-        SwapSuggestionResult answer = await suggester.SuggestAsync(RequestFor(command, current, blueprint.Proposed), cancellationToken);
+        SwapSuggestionResult answer = await suggester.SuggestAsync(RequestFor(command, current, blueprint.Proposed, run.Scope), cancellationToken);
 
         ResultError? failure = ToError(answer.Outcome);
         return failure is null
@@ -61,7 +62,7 @@ public sealed class SuggestSwapsHandler(IPlanningRunRepository runs, ISwapSugges
             : Result.Failure<SwapSuggestionsResponse>(failure);
     }
 
-    private static SwapSuggestionRequest RequestFor(SuggestSwapsCommand command, TechChoice current, TechBlueprint proposed) =>
+    private static SwapSuggestionRequest RequestFor(SuggestSwapsCommand command, TechChoice current, TechBlueprint proposed, PlanningScope scope) =>
         new(
             current.Layer,
             current.Technology,
@@ -72,7 +73,8 @@ public sealed class SuggestSwapsHandler(IPlanningRunRepository runs, ISwapSugges
                 turn.Message.Trim(),
                 [.. turn.Suggestions.Select(alternative => new SwapAlternative(
                     alternative.Technology.Trim(), alternative.SkillName.Trim(), alternative.Reason.Trim()))]))],
-            command.Message.Trim());
+            command.Message.Trim(),
+            scope.ToPoolScope());
 
     private SwapSuggestionsResponse ResponseFor(SwapSuggestionResult answer, SuggestSwapsCommand command) =>
         new(

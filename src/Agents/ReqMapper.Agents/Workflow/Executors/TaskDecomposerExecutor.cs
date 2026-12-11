@@ -40,7 +40,7 @@ internal sealed class TaskDecomposerExecutor(
         await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.DecomposingTasks, AgentNames.TaskDecomposer, 0, StepCount), cancellationToken);
 
         RunContext run = await RunContexts.ReadAsync(context, cancellationToken);
-        SkillVocabulary vocabulary = new(message.Blueprint, await pools.CreateAsync(cancellationToken));
+        SkillVocabulary vocabulary = new(message.Blueprint, await pools.CreateAsync(run.EffectiveScope, cancellationToken));
         DecompositionAttempt attempt = await TryDecomposeAsync(
             message, vocabulary, run.Policy, new WorkflowEventTextSink(context, PlanningStage.DecomposingTasks), cancellationToken);
 

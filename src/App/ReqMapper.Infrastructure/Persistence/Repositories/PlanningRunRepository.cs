@@ -35,6 +35,18 @@ public sealed class PlanningRunRepository(ReqMapperDbContext context, TimeProvid
             .ThenByDescending(run => run.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
+    public async Task<IReadOnlyDictionary<PlanningRunId, PlanningScope>> FindScopesAsync(
+        IReadOnlyCollection<PlanningRunId> runIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(runIds);
+
+        return await context.PlanningRuns
+            .AsNoTracking()
+            .Where(run => runIds.Contains(run.Id))
+            .Select(run => new { run.Id, run.Scope })
+            .ToDictionaryAsync(row => row.Id, row => row.Scope, cancellationToken);
+    }
+
     public Task<bool> HasRunningRunAsync(ProjectId projectId, CancellationToken cancellationToken) =>
         context.PlanningRuns.AnyAsync(
             run => run.ProjectId == projectId && run.Status == PlanningRunStatus.Running, cancellationToken);

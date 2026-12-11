@@ -14,6 +14,7 @@ import { PlanTreeStore } from '../../data-access/plan-tree.store';
 import { PlanVersionsStore } from '../../data-access/plan-versions.store';
 import { PlanStore } from '../../data-access/plan.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
+import { PlanningScopeStore } from '../../data-access/planning-scope.store';
 import { WhatIfStore } from '../../data-access/what-if.store';
 import { FakeEventSources } from '../../testing/fake-event-source.testing';
 import { VERSION_ID, planVersion, planningRun } from '../../testing/planning.testing';
@@ -33,6 +34,7 @@ describe('PlanTabPageComponent, deck export', () => {
     TestBed.configureTestingModule({
       providers: [
         PlanningRunStore,
+        PlanningScopeStore,
         PlanStore,
         PlanChartViewsStore,
         PlanVersionsStore,

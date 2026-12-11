@@ -2,7 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  type ElementRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   input,
@@ -19,6 +21,7 @@ import { FileDropZone } from '../../../../shared/ui/file-drop-zone/file-drop-zon
 import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
 import { ClarificationPanelComponent } from '../../components/clarification-panel/clarification-panel.component';
 import { DocumentListComponent } from '../../components/document-list/document-list.component';
+import { PlanningScopeDialogComponent } from '../../components/planning-scope-dialog/planning-scope-dialog.component';
 import { PasteTextFormComponent } from '../../components/paste-text-form/paste-text-form.component';
 import { DocumentsSummaryComponent } from '../../components/documents-summary/documents-summary.component';
 import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
@@ -28,8 +31,10 @@ import { isProcessing } from '../../data-access/document-row';
 import { DocumentRowsStore } from '../../data-access/document-rows.store';
 import { PLANNING_LOAD_FAILED_MESSAGE } from '../../data-access/planning-messages';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
+import { PlanningScopeStore } from '../../data-access/planning-scope.store';
 import { ProjectDetailStore } from '../../data-access/project-detail.store';
 import { ProjectFormStore } from '../../data-access/project-form.store';
+import { type StartPlanningRunRequest } from '../../models/planning.model';
 import { formatSize } from '../../format-size';
 import { type ProjectTabPage } from '../../project-tab-page';
 import { ProjectFocus } from '../../project-focus';
@@ -52,6 +57,7 @@ import { ProjectFocus } from '../../project-focus';
     EmptyState,
     FileDropZone,
     PasteTextFormComponent,
+    PlanningScopeDialogComponent,
     RouterLink,
     ViewLayout,
   ],
@@ -68,9 +74,11 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
   protected readonly intake = inject(DocumentIntakeStore);
   protected readonly rows = inject(DocumentRowsStore);
   protected readonly planning = inject(PlanningRunStore);
+  protected readonly scope = inject(PlanningScopeStore);
 
   protected readonly clearPaste = signal(0);
   protected readonly deletingKey = signal<string | null>(null);
+  protected readonly isScopeDialogOpen = signal(false);
 
   /** Planning needs at least one document whose text is ready. */
   protected readonly hasReadyDocuments = computed(() =>
@@ -122,10 +130,14 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
   private readonly live = inject(DocumentLiveProgressStore);
   private readonly focus = inject(ProjectFocus);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
   private readonly dropZone = viewChild(FileDropZone);
   private readonly pasteForm = viewChild(PasteTextFormComponent);
   private readonly documentList = viewChild(DocumentListComponent);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly startButton = viewChild<string, ElementRef<HTMLElement>>('startButton', {
+    read: ElementRef,
+  });
 
   constructor() {
     this.focus.attach({
@@ -217,10 +229,26 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
     await this.planning.loadLatest(this.projectId());
   }
 
-  protected async startPlanning(): Promise<void> {
-    await this.planning.startRun();
+  /** Start planning asks for the scope first; the run starts from the dialog. */
+  protected openScopeDialog(): void {
+    this.planning.dismissError();
+    this.isScopeDialogOpen.set(true);
+    void this.scope.loadTeams();
+  }
+
+  protected closeScopeDialog(): void {
+    this.isScopeDialogOpen.set(false);
+    this.planning.dismissError();
+    afterNextRender(() => this.startButton()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected async startPlanning(request: StartPlanningRunRequest): Promise<void> {
+    await this.planning.startRun(request);
     if (this.planning.error() === null) {
+      this.isScopeDialogOpen.set(false);
       await this.router.navigate(['/projects', this.projectId(), 'blueprint']);
+    } else if (!this.planning.startErrorInDialog()) {
+      this.isScopeDialogOpen.set(false);
     }
   }
 

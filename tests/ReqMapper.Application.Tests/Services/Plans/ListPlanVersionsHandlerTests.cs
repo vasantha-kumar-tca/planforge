@@ -1,4 +1,6 @@
+using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
+using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Application.Contracts.Repositories.Plans;
 using ReqMapper.Application.Contracts.Repositories.Projects;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
@@ -16,6 +18,7 @@ public sealed class ListPlanVersionsHandlerTests
 {
     private readonly IProjectRepository _projects = Substitute.For<IProjectRepository>();
     private readonly IPlanVersionRepository _plans = Substitute.For<IPlanVersionRepository>();
+    private readonly IPlanningRunRepository _runs = FakePlanningRunScopes.Empty();
     private readonly ITeamMemberRepository _team = Substitute.For<ITeamMemberRepository>();
     private readonly StoredPlanVersion _first = PlanVersionBuilder.First();
     private readonly ListPlanVersionsHandler _handler;
@@ -24,7 +27,7 @@ public sealed class ListPlanVersionsHandlerTests
     {
         _projects.FindAsync(_first.Version.ProjectId, Arg.Any<CancellationToken>()).Returns(ProjectBuilder.Valid());
         _team.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
-        _handler = new ListPlanVersionsHandler(_projects, _plans, _team);
+        _handler = new ListPlanVersionsHandler(_projects, _plans, _runs, _team);
     }
 
     [Fact]
@@ -94,9 +97,37 @@ public sealed class ListPlanVersionsHandlerTests
         await _plans.DidNotReceive().ListAsync(Arg.Any<ProjectId>(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task A_version_shows_the_scope_snapshot_of_its_run()
+    {
+        PlanningScope scope = PlanningScope.ForTeams([TeamId.New()], ["Platform"], [new MemberId(PlanVersionBuilder.MemberId)]).Value;
+        _runs.FindScopesAsync(Arg.Any<IReadOnlyCollection<PlanningRunId>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<PlanningRunId, PlanningScope> { [_first.Version.RunId] = scope });
+        _plans.ListAsync(_first.Version.ProjectId, Arg.Any<CancellationToken>()).Returns([Entry(_first.Version)]);
+
+        Result<PlanVersionListResponse> result = await ListAsync();
+
+        PlanningScopeResponse shown = result.Value.Versions.ShouldHaveSingleItem().Scope;
+        shown.Mode.ShouldBe("Teams");
+        shown.TeamNames.ShouldBe(["Platform"]);
+    }
+
+    [Fact]
+    public async Task A_version_whose_run_has_no_scope_on_record_reads_as_the_entire_pool()
+    {
+        _plans.ListAsync(_first.Version.ProjectId, Arg.Any<CancellationToken>()).Returns([Entry(_first.Version)]);
+
+        Result<PlanVersionListResponse> result = await ListAsync();
+
+        PlanningScopeResponse shown = result.Value.Versions.ShouldHaveSingleItem().Scope;
+        shown.Mode.ShouldBe("EntirePool");
+        shown.TeamNames.ShouldBeEmpty();
+    }
+
     private static PlanVersionHistoryEntry Entry(PlanVersion version) =>
         new(
             version.Id,
+            version.RunId,
             version.Number,
             version.CreatedAt,
             version.BasedOnVersionId,

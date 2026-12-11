@@ -101,6 +101,28 @@ export interface PlanningWarning {
   readonly message: string;
 }
 
+/** How a run picks the people it plans for (`PlanningScopeResponse.Mode`). */
+export type PlanningScopeMode = 'EntirePool' | 'Teams' | 'BestTechnology';
+
+/** `PlanningScopeResponse`: the scope a run was started with; `teamNames` is empty unless the mode is Teams. */
+export interface PlanningScope {
+  readonly mode: PlanningScopeMode;
+  readonly teamNames: readonly string[];
+}
+
+/** `StartPlanningRunRequest`: `teamIds` is empty unless the mode is Teams. */
+export interface StartPlanningRunRequest {
+  readonly mode: PlanningScopeMode;
+  readonly teamIds: readonly string[];
+}
+
+/** A team the scope dialog can offer; the projects feature owns its copy of the shape. */
+export interface TeamOption {
+  readonly id: string;
+  readonly name: string;
+  readonly memberCount: number;
+}
+
 export interface PlanningRun {
   readonly runId: string;
   readonly projectId: string;
@@ -115,6 +137,7 @@ export interface PlanningRun {
   readonly clarification: PlanningClarification | null;
   readonly createdAt: string;
   readonly updatedAt: string;
+  readonly scope: PlanningScope;
 }
 
 /**

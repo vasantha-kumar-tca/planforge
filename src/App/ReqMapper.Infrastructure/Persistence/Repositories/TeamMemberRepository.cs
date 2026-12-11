@@ -17,6 +17,16 @@ public sealed class TeamMemberRepository(ReqMapperDbContext context) : ITeamMemb
     public Task<TeamMember?> FindAsync(MemberId id, CancellationToken cancellationToken) =>
         WithSkillsInEntryOrder().FirstOrDefaultAsync(member => member.Id == id, cancellationToken);
 
+    public async Task<IReadOnlyList<TeamMember>> ListByTeamAsync(TeamId teamId, CancellationToken cancellationToken) =>
+        await WithSkillsInEntryOrder().Where(member => member.TeamId == teamId).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<TeamMember>> ListByIdsAsync(IReadOnlyList<MemberId> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        return await WithSkillsInEntryOrder().Where(member => ids.Contains(member.Id)).ToListAsync(cancellationToken);
+    }
+
     public void Add(TeamMember member) => context.TeamMembers.Add(member);
 
     public void Remove(TeamMember member) => context.TeamMembers.Remove(member);

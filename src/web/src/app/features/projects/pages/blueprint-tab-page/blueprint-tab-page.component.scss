@@ -33,3 +33,9 @@
     outline-offset: var(--size-focus-offset);
   }
 }
+
+.scope-note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

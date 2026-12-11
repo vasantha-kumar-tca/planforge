@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using ReqMapper.Agents.Abstractions;
+using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.Risk;
 using ReqMapper.Agents.Abstractions.Streaming;
@@ -14,6 +15,7 @@ using ReqMapper.Application.Tests.TestData;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
 using ReqMapper.Domain.Results;
+using DomainMemberId = ReqMapper.Domain.ResourcePool.MemberId;
 using DomainRunId = ReqMapper.Domain.Planning.PlanningRunId;
 using LibraryRunId = ReqMapper.Agents.Abstractions.Planning.PlanningRunId;
 
@@ -70,6 +72,49 @@ public sealed class RunPlanningJobHandlerTests
         seen.ProjectWeeks.ShouldBe(9);
         seen.MapParallelism.ShouldBe(_run.MapParallelism);
         seen.Policy.ShouldBe(PlanningUpdates.Policy);
+    }
+
+    [Fact]
+    public async Task A_start_job_of_an_entire_pool_run_asks_for_every_member()
+    {
+        StartPlanning seen = await StartedWithScopeAsync(PlanningScope.EntirePool);
+
+        seen.Scope.ShouldBe(PlanningPoolScope.EntirePool);
+    }
+
+    [Fact]
+    public async Task A_start_job_of_a_best_technology_run_asks_for_the_best_technical_fit_over_every_member()
+    {
+        StartPlanning seen = await StartedWithScopeAsync(PlanningScope.BestTechnology);
+
+        seen.Scope.MemberIds.ShouldBeNull();
+        seen.Scope.Strategy.ShouldBe(BlueprintStrategy.BestTechnicalFit);
+    }
+
+    [Fact]
+    public async Task A_start_job_of_a_teams_run_asks_for_exactly_the_snapshot_members_and_prefers_pool_skills()
+    {
+        DomainMemberId first = DomainMemberId.New();
+        DomainMemberId second = DomainMemberId.New();
+        PlanningScope scope = PlanningScope.ForTeams([Domain.ResourcePool.TeamId.New()], ["Platform"], [first, second]).Value;
+
+        StartPlanning seen = await StartedWithScopeAsync(scope);
+
+        seen.Scope.MemberIds.ShouldNotBeNull().Select(id => id.Value).ShouldBe([first.Value, second.Value]);
+        seen.Scope.Strategy.ShouldBe(BlueprintStrategy.PreferPoolSkills);
+    }
+
+    private async Task<StartPlanning> StartedWithScopeAsync(PlanningScope scope)
+    {
+        PlanningRun run = PlanningRunBuilder.Running(_project.Id, scope: scope);
+        _runs.FindAsync(run.Id, Arg.Any<CancellationToken>()).Returns(run);
+        StartPlanning? seen = null;
+        _workflow.StartAsync(Arg.Do<StartPlanning>(request => seen = request), Arg.Any<CancellationToken>())
+            .Returns(PlanningUpdates.Stream([PlanningUpdates.Progress(1, 2)]));
+
+        await _handler.HandleAsync(new RunPlanningJobCommand(run.Id.Value, PlanningJobKind.Start, null), TestContext.Current.CancellationToken);
+
+        return seen.ShouldNotBeNull();
     }
 
     [Fact]

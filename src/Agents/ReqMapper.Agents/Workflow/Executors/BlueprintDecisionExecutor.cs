@@ -31,7 +31,8 @@ internal sealed class BlueprintDecisionExecutor(ActivityContext traceParent, Poo
                 PlanningTopology.ProposedBlueprintKey, PlanningTopology.SharedStateScope, cancellationToken)
             ?? throw new InvalidOperationException("The proposed blueprint is missing from the workflow state.");
 
-        PoolSkillIndex pool = await pools.CreateAsync(cancellationToken);
+        RunContext run = await RunContexts.ReadAsync(context, cancellationToken);
+        PoolSkillIndex pool = await pools.CreateAsync(run.EffectiveScope, cancellationToken);
         DecisionOutcome outcome = BlueprintDecisionApplier.Apply(proposed, message, pool);
 
         if (outcome.Blueprint is { } approved)

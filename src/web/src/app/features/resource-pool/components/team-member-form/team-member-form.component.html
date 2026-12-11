@@ -21,6 +21,15 @@
         [value]="name()"
         (valueChange)="editName($event)"
       />
+      <rm-select-field
+        label="Team"
+        hint="A member can be in one team."
+        [fieldId]="teamFieldId"
+        [options]="teamOptions()"
+        [errors]="teamErrors()"
+        [value]="team()"
+        (valueChange)="editTeam($event)"
+      />
       <rm-number-field
         label="Weekly capacity (hours)"
         [fieldId]="hoursFieldId"

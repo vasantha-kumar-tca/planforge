@@ -18,6 +18,7 @@ import { PlanChartViewsStore } from '../../data-access/plan-chart-views.store';
 import { PlanVersionsStore } from '../../data-access/plan-versions.store';
 import { PlanStore } from '../../data-access/plan.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
+import { PlanningScopeStore } from '../../data-access/planning-scope.store';
 import { START_FAILED_MESSAGE } from '../../data-access/planning-messages';
 import { type PlanningRun, type PlanningStage } from '../../models/planning.model';
 import { FakeEventSources } from '../../testing/fake-event-source.testing';
@@ -40,6 +41,7 @@ const LATEST_RUN_URL = `${RUNS_URL}/latest`;
 const LATEST_PLAN_URL = `/api/projects/${PROJECT_ID}/plan-versions/latest`;
 const COMMENTARY_URL = `/api/projects/${PROJECT_ID}/plan-versions/${VERSION_ID}/commentary`;
 const RISK_REVIEW_URL = `/api/projects/${PROJECT_ID}/plan-versions/${VERSION_ID}/risk-review`;
+const TEAMS_URL = '/api/resource-pool/teams';
 const SERVER_ERROR = { status: 500, statusText: 'Error' };
 const CONFLICT = { status: 409, statusText: 'Conflict' };
 
@@ -54,6 +56,7 @@ describe('PlanTabPageComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         PlanningRunStore,
+        PlanningScopeStore,
         PlanStore,
         PlanChartViewsStore,
         PlanVersionsStore,
@@ -431,12 +434,70 @@ describe('PlanTabPageComponent', () => {
   });
 
   describe('starting a new run', () => {
-    it('goes to the blueprint tab once the new run has started', async () => {
+    async function openDialog(): Promise<ComponentFixture<PlanTabPageComponent>> {
       const fixture = await openPlan();
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      button(fixture, 'Start new run').click();
+      http.expectOne(TEAMS_URL).flush([
+        { id: 'team-payments', name: 'Payments', memberCount: 3 },
+        { id: 'team-mobile', name: 'Mobile', memberCount: 2 },
+      ]);
+      await fixture.whenStable();
+      return fixture;
+    }
+
+    function dialogButton(fixture: ComponentFixture<unknown>, label: string): HTMLButtonElement {
+      const found = Array.from(
+        root(fixture).querySelectorAll<HTMLButtonElement>('rm-planning-scope-dialog button'),
+      ).find((candidate) => candidate.textContent.trim() === label);
+      if (found === undefined) {
+        throw new Error(`No dialog button "${label}".`);
+      }
+      return found;
+    }
+
+    it('asks for the scope, starting from the scope of the latest run', async () => {
+      await loadRun(
+        planningRun({
+          status: 'PlanReady',
+          stage: 'AllocatingCapacity',
+          scope: { mode: 'Teams', teamNames: ['Mobile', 'Deleted team'] },
+        }),
+      );
+      const loading = plan.loadLatest(PROJECT_ID);
+      http.expectOne(LATEST_PLAN_URL).flush(planVersion());
+      await loading;
+      const fixture = await open();
 
       button(fixture, 'Start new run').click();
-      http.expectOne({ method: 'POST', url: RUNS_URL }).flush({ runId: 'next' });
+      http.expectOne(TEAMS_URL).flush([
+        { id: 'team-payments', name: 'Payments', memberCount: 3 },
+        { id: 'team-mobile', name: 'Mobile', memberCount: 2 },
+      ]);
+      await fixture.whenStable();
+
+      const checked = Array.from(
+        root(fixture).querySelectorAll<HTMLInputElement>('dialog input:checked'),
+      ).map((input) => root(fixture).querySelector(`label[for="${input.id}"]`)?.textContent.trim());
+      expect(checked).toEqual(['Teams', expect.stringContaining('Mobile')]);
+    });
+
+    it('sends nothing when the dialog is cancelled', async () => {
+      const fixture = await openDialog();
+
+      dialogButton(fixture, 'Cancel').click();
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('rm-planning-scope-dialog')).toBeNull();
+    });
+
+    it('goes to the blueprint tab once the new run has started with the confirmed scope', async () => {
+      const fixture = await openDialog();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      dialogButton(fixture, 'Start planning').click();
+      const post = http.expectOne({ method: 'POST', url: RUNS_URL });
+      expect(post.request.body).toEqual({ mode: 'EntirePool', teamIds: [] });
+      post.flush({ runId: 'next' });
       await settle();
       http.expectOne(`${RUNS_URL}/next`).flush(planningRun({ runId: 'next', stage: 'Analysing' }));
       await settle();
@@ -445,10 +506,10 @@ describe('PlanTabPageComponent', () => {
     });
 
     it('stays on the plan and shows the message when starting fails', async () => {
-      const fixture = await openPlan();
+      const fixture = await openDialog();
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-      button(fixture, 'Start new run').click();
+      dialogButton(fixture, 'Start planning').click();
       http.expectOne({ method: 'POST', url: RUNS_URL }).flush(null, SERVER_ERROR);
       await settle();
       await fixture.whenStable();

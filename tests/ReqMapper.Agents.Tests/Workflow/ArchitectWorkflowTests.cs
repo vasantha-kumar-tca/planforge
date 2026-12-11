@@ -5,6 +5,7 @@ using ReqMapper.Agents.Abstractions.ExternalTools;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.Streaming;
+using ReqMapper.Agents.Tests.TestData;
 using ReqMapper.Agents.Tests.TestDoubles;
 
 namespace ReqMapper.Agents.Tests.Workflow;
@@ -47,8 +48,9 @@ public sealed class ArchitectWorkflowTests
         IChatClient architect,
         Action<PlanningUpdate>? onUpdate = null,
         IResourcePoolSource? pool = null,
-        IExternalToolSource? externalTools = null) =>
-        Drive(store, analyst, architect, workflow => workflow.StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default), Token), onUpdate, pool, externalTools);
+        IExternalToolSource? externalTools = null,
+        PlanningPoolScope? scope = null) =>
+        Drive(store, analyst, architect, workflow => workflow.StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default, scope ?? PlanningPoolScope.EntirePool), Token), onUpdate, pool, externalTools);
 
     private static Task<List<PlanningUpdate>> ResumeWith(InMemoryCheckpointStore store, IChatClient analyst, IChatClient architect, BlueprintDecision decision) =>
         Drive(store, analyst, architect, workflow => workflow.ResumeWithBlueprintDecisionAsync(new ResumePlanning(_run, Parallelism), decision, Token));
@@ -499,7 +501,7 @@ public sealed class ArchitectWorkflowTests
 
         List<PlanningUpdate> updates = [];
         await foreach (PlanningUpdate update in scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>()
-            .StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default), Token))
+            .StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default, PlanningPoolScope.EntirePool), Token))
         {
             updates.Add(update);
         }
@@ -508,4 +510,58 @@ public sealed class ArchitectWorkflowTests
         failed.Code.ShouldBe(FailureCode.LlmNotConfigured);
         failed.Stage.ShouldBe(PlanningStage.DesigningBlueprint);
     }
+
+    [Fact]
+    public async Task A_team_scope_reads_the_skills_of_only_those_members()
+    {
+        InMemoryResourcePoolSource pool = new(PoolBuilder.DemoTeam.Snapshot);
+        MemberId[] members = [new(Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001"))];
+
+        await StartAsync(new InMemoryCheckpointStore(), new AnalystChatClient(), new ArchitectChatClient(), pool: pool, scope: new PlanningPoolScope(members, BlueprintStrategy.PreferPoolSkills));
+
+        pool.SnapshotRequests.ShouldNotBeEmpty();
+        pool.SnapshotRequests.ShouldAllBe(request => request != null && request.SequenceEqual(members));
+    }
+
+    [Fact]
+    public async Task The_entire_pool_scope_reads_every_member()
+    {
+        InMemoryResourcePoolSource pool = new(PoolBuilder.DemoTeam.Snapshot);
+
+        await StartAsync(new InMemoryCheckpointStore(), new AnalystChatClient(), new ArchitectChatClient(), pool: pool);
+
+        pool.SnapshotRequests.ShouldNotBeEmpty();
+        pool.SnapshotRequests.ShouldAllBe(request => request == null);
+    }
+
+    [Fact]
+    public async Task The_best_technical_fit_gives_the_architect_no_pool_tools_and_never_tags_pool_aligned()
+    {
+        ArchitectChatClient architect = new();
+
+        List<PlanningUpdate> updates = await StartAsync(
+            new InMemoryCheckpointStore(), new AnalystChatClient(), architect, scope: new PlanningPoolScope(null, BlueprintStrategy.BestTechnicalFit));
+
+        ChatRequest request = architect.Requests.ShouldHaveSingleItem();
+        (request.Options?.Tools ?? []).ShouldBeEmpty();
+        request.SystemText.ShouldNotContain("list_pool_skills");
+        TechChoice choice = updates[^1].ShouldBeOfType<BlueprintAwaitingReview>().Blueprint.Choices.ShouldHaveSingleItem();
+        choice.Origin.ShouldBe(OriginTag.Recommended);
+    }
+
+    [Fact]
+    public async Task The_best_technical_fit_still_flags_a_skill_nobody_holds_as_a_potential_gap()
+    {
+        ArchitectChatClient architect = new() { DefaultAnswer = ValidAnswerFor("Cobol") };
+
+        List<PlanningUpdate> updates = await StartAsync(
+            new InMemoryCheckpointStore(), new AnalystChatClient(), architect, scope: new PlanningPoolScope(null, BlueprintStrategy.BestTechnicalFit));
+
+        TechChoice choice = updates[^1].ShouldBeOfType<BlueprintAwaitingReview>().Blueprint.Choices.ShouldHaveSingleItem();
+        choice.PotentialGap.ShouldBeTrue();
+        choice.Origin.ShouldBe(OriginTag.Recommended);
+    }
+
+    private static string ValidAnswerFor(string skill) =>
+        ArchitectChatClient.ValidAnswer.Replace("\"Azure\"", $"\"{skill}\"");
 }

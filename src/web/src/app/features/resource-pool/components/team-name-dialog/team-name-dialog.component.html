@@ -1,0 +1,45 @@
+<rm-dialog
+  size="sm"
+  [open]="true"
+  [heading]="heading()"
+  [busy]="saving()"
+  (cancelRequested)="cancel()"
+>
+  @if (teamGone()) {
+    <p class="gone" role="alert">{{ goneMessage }}</p>
+  } @else {
+    <form class="form" novalidate [id]="formId" (submit)="submit($event)">
+      <rm-text-field
+        label="Name"
+        autocomplete="off"
+        [fieldId]="fieldId"
+        [hint]="hint()"
+        [errors]="allErrors()"
+        [value]="name()"
+        (valueChange)="edit($event)"
+      />
+    </form>
+  }
+
+  @if (teamGone()) {
+    <ng-container rmDialogFooter>
+      <button #closeButton rmButton type="button" variant="primary" (click)="cancelled.emit()">
+        Close
+      </button>
+    </ng-container>
+  } @else {
+    <ng-container rmDialogFooter>
+      <button rmButton type="button" variant="secondary" (click)="cancel()">Cancel</button>
+      <button
+        rmButton
+        type="submit"
+        variant="primary"
+        busyLabel="Saving…"
+        [attr.form]="formId"
+        [busy]="saving()"
+      >
+        {{ submitLabel() }}
+      </button>
+    </ng-container>
+  }
+</rm-dialog>

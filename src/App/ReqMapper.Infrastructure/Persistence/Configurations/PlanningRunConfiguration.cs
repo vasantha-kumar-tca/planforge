@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
+using ReqMapper.Domain.ResourcePool;
 
 namespace ReqMapper.Infrastructure.Persistence.Configurations;
 
@@ -88,6 +90,20 @@ internal sealed class PlanningRunConfiguration : IEntityTypeConfiguration<Planni
 
         // The clarification is a summary and a few questions read with the run, so it is one nullable jsonb column.
         builder.OwnsOne(run => run.Clarification, clarification => clarification.ToJson("Clarification"));
+
+        // The scope snapshot (ADR 0060) is one jsonb column: the mode as text, and the picked teams and their members as they were.
+        // A run saved before scopes existed gets the column default "{}", which reads as the entire pool (the first mode,
+        // with no teams or members); the migration's default comes from EF's required JSON column.
+        builder.OwnsOne(run => run.Scope, scope =>
+        {
+            scope.ToJson("Scope");
+            scope.Property(value => value.Mode).HasConversion<string>().HasMaxLength(EnumTextMaxLength);
+            scope.PrimitiveCollection(value => value.TeamIds).ElementType().HasConversion(
+                new ValueConverter<TeamId, Guid>(id => id.Value, value => new TeamId(value)));
+            scope.PrimitiveCollection(value => value.MemberIds).ElementType().HasConversion(
+                new ValueConverter<MemberId, Guid>(id => id.Value, value => new MemberId(value)));
+        });
+        builder.Navigation(run => run.Scope).IsRequired();
 
         builder.Property(run => run.CreatedAt).IsRequired();
         builder.Property(run => run.UpdatedAt).IsRequired();

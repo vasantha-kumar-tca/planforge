@@ -1,0 +1,86 @@
+<rm-fit-panel>
+  <h2 fitPanelHeader #teamsHeadingElement id="teams-heading" class="panel-title" tabindex="-1">
+    {{ teamsHeading() }}
+  </h2>
+
+  @switch (teamStore.loadStatus()) {
+    @case ('loaded') {
+      @if (hasTeams()) {
+        <rm-team-list
+          [teams]="teamStore.teams()"
+          (manageMembers)="openMembersDialog($event)"
+          (rename)="openRenameDialog($event)"
+          (delete)="openDeleteTeamDialog($event)"
+        />
+      } @else {
+        <div class="panel-body">
+          <rm-empty-state
+            [headingLevel]="3"
+            heading="No teams yet"
+            message="Group members into teams to plan for one team."
+          >
+            <button rmButton type="button" variant="primary" (click)="openNewTeamDialog($event)">
+              New team
+            </button>
+          </rm-empty-state>
+        </div>
+      }
+    }
+    @case ('failed') {
+      <div class="panel-body">
+        <rm-error-state
+          [headingLevel]="3"
+          heading="Could not load teams"
+          message="The ReqMapper API did not respond to the teams request. The members are still shown."
+          (retry)="retryTeams()"
+        />
+      </div>
+    }
+    @default {
+      <div class="panel-body">
+        <rm-skeleton-rows [count]="3" label="Loading teams" />
+      </div>
+    }
+  }
+</rm-fit-panel>
+
+@if (nameTarget() !== null) {
+  @if (store.rules(); as rules) {
+    <rm-team-name-dialog
+      [mode]="nameDialogMode()"
+      [initialName]="nameDialogInitial()"
+      [maxLength]="rules.maxTeamNameLength"
+      [saving]="teamStore.isSaving()"
+      [errors]="teamStore.nameErrors()"
+      [formError]="teamStore.formError()"
+      [teamGone]="teamStore.isTeamGone()"
+      (submitted)="saveTeamName($event)"
+      (cancelled)="cancelNameDialog()"
+      (nameEdited)="clearTeamNameErrors()"
+    />
+  }
+}
+
+@if (membersTeam(); as team) {
+  <rm-team-members-dialog
+    [team]="team"
+    [members]="store.members()"
+    [saving]="teamStore.isSaving()"
+    [formError]="teamStore.formError()"
+    [teamGone]="teamStore.isTeamGone()"
+    (save)="saveTeamMembers($event)"
+    (cancelled)="cancelMembersDialog()"
+  />
+}
+
+<rm-confirm-dialog
+  confirmLabel="Delete team"
+  busyLabel="Deleting…"
+  [open]="deletingTeam() !== undefined"
+  [heading]="deleteTeamHeading()"
+  [message]="deleteTeamMessage()"
+  [busy]="teamStore.isDeleting()"
+  [error]="teamStore.deleteError()"
+  (confirmed)="confirmDeleteTeam()"
+  (cancelled)="cancelDeleteTeam()"
+/>

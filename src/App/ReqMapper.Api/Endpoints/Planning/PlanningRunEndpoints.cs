@@ -50,10 +50,11 @@ internal static class PlanningRunEndpoints
     }
 
     private static async Task<Results<AcceptedAtRoute<StartPlanningRunResponse>, ProblemHttpResult>> StartRunAsync(
-        Guid projectId, StartPlanningRunHandler handler, CancellationToken cancellationToken)
+        Guid projectId, StartPlanningRunRequest? request, StartPlanningRunHandler handler, CancellationToken cancellationToken)
     {
+        // The body is optional: a start without one plans for the entire pool.
         Result<StartPlanningRunResponse> result = await handler.HandleAsync(
-            new StartPlanningRunCommand(projectId), cancellationToken);
+            new StartPlanningRunCommand(projectId, request), cancellationToken);
 
         return result.IsSuccess
             ? TypedResults.AcceptedAtRoute(result.Value, GetRunName, RunRoute(projectId, result.Value.RunId))

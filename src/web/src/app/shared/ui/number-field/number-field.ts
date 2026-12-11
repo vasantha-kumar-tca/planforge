@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { describedByOf, FieldShell } from '../field-shell/field-shell';
+import { IconButton } from '../icon-button/icon-button';
 import { Icon } from '../icon/icon';
 import { parseNumberText, stepNumber, type StepDirection } from './number-step';
 
@@ -24,7 +25,7 @@ const MINIMUM_CHARS = 2;
  */
 @Component({
   selector: 'rm-number-field',
-  imports: [FieldShell, Icon],
+  imports: [FieldShell, Icon, IconButton],
   templateUrl: './number-field.html',
   styleUrl: './number-field.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

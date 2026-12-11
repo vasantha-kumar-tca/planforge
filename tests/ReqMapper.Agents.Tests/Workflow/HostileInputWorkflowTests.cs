@@ -1,5 +1,6 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Tests.TestDoubles;
 
@@ -17,7 +18,7 @@ public sealed class HostileInputWorkflowTests
     {
         await using ServiceProvider provider = AgentServices.Planning(client, source, new InMemoryCheckpointStore());
         using IServiceScope scope = provider.CreateScope();
-        StartPlanning start = new(new PlanningRunId(Guid.NewGuid()), InMemoryDocumentSource.Project, 12, 2, TestAllocationPolicy.Default);
+        StartPlanning start = new(new PlanningRunId(Guid.NewGuid()), InMemoryDocumentSource.Project, 12, 2, TestAllocationPolicy.Default, PlanningPoolScope.EntirePool);
 
         List<PlanningUpdate> updates = [];
         await foreach (PlanningUpdate update in scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>().StartAsync(start, TestContext.Current.CancellationToken))

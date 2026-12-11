@@ -7,8 +7,10 @@ import {
   type BlueprintDiscussionResponse,
   type PlanningRun,
   type PlanningRunAccepted,
+  type StartPlanningRunRequest,
   type SwapSuggestionsRequest,
   type SwapSuggestionsResponse,
+  type TeamOption,
   type TechBlueprint,
 } from '../models/planning.model';
 
@@ -26,8 +28,13 @@ export class PlanningApiService {
     return this.http.get<PlanningRun>(`${runsUrl(projectId)}/${runId}`);
   }
 
-  startRun(projectId: string): Observable<PlanningRunAccepted> {
-    return this.http.post<PlanningRunAccepted>(runsUrl(projectId), null);
+  startRun(projectId: string, request: StartPlanningRunRequest): Observable<PlanningRunAccepted> {
+    return this.http.post<PlanningRunAccepted>(runsUrl(projectId), request);
+  }
+
+  /** The teams the scope dialog offers. */
+  listTeams(): Observable<TeamOption[]> {
+    return this.http.get<TeamOption[]>('/api/resource-pool/teams');
   }
 
   getBlueprint(projectId: string, runId: string): Observable<TechBlueprint> {

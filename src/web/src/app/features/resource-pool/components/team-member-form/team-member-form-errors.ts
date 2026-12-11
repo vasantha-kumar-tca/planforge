@@ -12,6 +12,7 @@ import {
 
 // The `errors` keys the API sends (plan section 3.4).
 export const NAME_KEY = 'name';
+export const TEAM_KEY = 'teamId';
 export const HOURS_KEY = 'weeklyCapacityHours';
 export const SKILLS_KEY = 'skills';
 export const YEARS_KEY = 'yearsOfExperience';
@@ -117,6 +118,10 @@ export function nameFieldIdOf(formId: string): string {
   return `${formId}-name`;
 }
 
+export function teamFieldIdOf(formId: string): string {
+  return `${formId}-team`;
+}
+
 export function hoursFieldIdOf(formId: string): string {
   return `${formId}-hours`;
 }
@@ -137,6 +142,7 @@ export function buildSummaryItems(
 ): ErrorSummaryItem[] {
   const items: ErrorSummaryItem[] = [
     ...itemsFor(errors[NAME_KEY], nameFieldIdOf(formId)),
+    ...itemsFor(errors[TEAM_KEY], teamFieldIdOf(formId)),
     ...itemsFor(errors[HOURS_KEY], hoursFieldIdOf(formId)),
     ...itemsFor(errors[YEARS_KEY], yearsFieldIdOf(formId)),
     ...itemsFor(errors[SKILLS_KEY], skillAddButtonId(formId)),
@@ -171,7 +177,7 @@ function itemsFor(
 }
 
 function knownKeys(rowCount: number): ReadonlySet<string> {
-  const keys = new Set([NAME_KEY, HOURS_KEY, YEARS_KEY, SKILLS_KEY]);
+  const keys = new Set([NAME_KEY, TEAM_KEY, HOURS_KEY, YEARS_KEY, SKILLS_KEY]);
   for (let index = 0; index < rowCount; index += 1) {
     keys.add(skillErrorKey(index, 'name'));
     keys.add(skillErrorKey(index, 'proficiency'));

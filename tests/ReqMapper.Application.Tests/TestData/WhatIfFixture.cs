@@ -48,7 +48,7 @@ internal sealed class WhatIfFixture
             Plans,
             Allocator,
             PlanRiskFinderBuilder.Create(),
-            new PlanVersionPresenter(TeamRepository, FakeSkillAliasGroups.Empty(), Plans, PlanRiskFinderBuilder.Create()),
+            new PlanVersionPresenter(TeamRepository, FakeSkillAliasGroups.Empty(), Plans, FakePlanningRunScopes.Empty(), PlanRiskFinderBuilder.Create()),
             Time);
         var loader = new WhatIfBaseVersionLoader(writer, Plans);
         Parse = new ParseWhatIfHandler(loader, builder, Parser);

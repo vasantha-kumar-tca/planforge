@@ -573,6 +573,119 @@ public sealed class PlanningRunEndpointsTests(ReqMapperApiFactory factory) : ICl
         (await ReadAsync(project)).GetProperty("code").GetString().ShouldBe("Planning.ProjectHasActiveRun");
     }
 
+    [Fact]
+    public async Task A_run_started_without_a_body_uses_the_entire_pool()
+    {
+        using WebApplicationFactory<Program> host = HostWith(new GatedPlanningWorkflow());
+        using HttpClient client = host.CreateClient();
+        string projectId = await ProjectWithReadyDocumentAsync(client, "Scope default");
+
+        string runId = await StartRunAsync(client, projectId);
+
+        JsonElement scope = (await GetRunAsync(client, projectId, runId)).GetProperty("scope");
+        scope.GetProperty("mode").GetString().ShouldBe("EntirePool");
+        scope.GetProperty("teamNames").GetArrayLength().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_run_started_for_the_best_technology_keeps_that_scope()
+    {
+        using WebApplicationFactory<Program> host = HostWith(new GatedPlanningWorkflow());
+        using HttpClient client = host.CreateClient();
+        string projectId = await ProjectWithReadyDocumentAsync(client, "Scope best technology");
+
+        HttpResponseMessage response = await StartWithScopeAsync(client, projectId, new { mode = "BestTechnology" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        string runId = (await ReadAsync(response)).RequiredString("runId");
+        (await GetRunAsync(client, projectId, runId)).GetProperty("scope").GetProperty("mode").GetString().ShouldBe("BestTechnology");
+    }
+
+    [Fact]
+    public async Task A_run_started_for_a_team_snapshots_the_team_name()
+    {
+        using WebApplicationFactory<Program> host = HostWith(new GatedPlanningWorkflow());
+        using HttpClient client = host.CreateClient();
+        string projectId = await ProjectWithReadyDocumentAsync(client, "Scope teams");
+        (string teamId, string teamName) = await TeamWithMemberAsync(client, hasMember: true);
+
+        HttpResponseMessage response = await StartWithScopeAsync(client, projectId, new { mode = "Teams", teamIds = new[] { teamId } });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        string runId = (await ReadAsync(response)).RequiredString("runId");
+        JsonElement scope = (await GetRunAsync(client, projectId, runId)).GetProperty("scope");
+        scope.GetProperty("mode").GetString().ShouldBe("Teams");
+        scope.GetProperty("teamNames").EnumerateArray().Select(name => name.GetString()).ShouldBe([teamName]);
+    }
+
+    [Fact]
+    public async Task A_team_without_members_returns_422_and_starts_no_run()
+    {
+        using WebApplicationFactory<Program> host = HostWith(new GatedPlanningWorkflow());
+        using HttpClient client = host.CreateClient();
+        string projectId = await ProjectWithReadyDocumentAsync(client, "Scope empty team");
+        (string teamId, _) = await TeamWithMemberAsync(client, hasMember: false);
+
+        HttpResponseMessage response = await StartWithScopeAsync(client, projectId, new { mode = "Teams", teamIds = new[] { teamId } });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await ReadAsync(response)).GetProperty("code").GetString().ShouldBe("Planning.ScopeHasNoMembers");
+    }
+
+    [Fact]
+    public async Task A_bad_mode_or_missing_teams_or_an_unknown_team_return_400()
+    {
+        using WebApplicationFactory<Program> host = HostWith(new GatedPlanningWorkflow());
+        using HttpClient client = host.CreateClient();
+        string projectId = await ProjectWithReadyDocumentAsync(client, "Scope invalid");
+
+        (await StartWithScopeAsync(client, projectId, new { mode = "Everything" })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await StartWithScopeAsync(client, projectId, new { mode = "Teams", teamIds = Array.Empty<string>() })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await StartWithScopeAsync(client, projectId, new { mode = "Teams", teamIds = new[] { Guid.NewGuid().ToString() } })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("EntirePool,Teams")]
+    public async Task A_numeric_or_combined_mode_returns_400_with_the_mode_code(string mode)
+    {
+        using WebApplicationFactory<Program> host = HostWith(new GatedPlanningWorkflow());
+        using HttpClient client = host.CreateClient();
+        string projectId = await ProjectWithReadyDocumentAsync(client, "Scope numeric mode");
+
+        HttpResponseMessage response = await StartWithScopeAsync(client, projectId, new { mode });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ReadAsync(response)).GetProperty("errors").GetProperty("mode").GetArrayLength().ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task An_empty_team_id_returns_400_not_500()
+    {
+        using WebApplicationFactory<Program> host = HostWith(new GatedPlanningWorkflow());
+        using HttpClient client = host.CreateClient();
+        string projectId = await ProjectWithReadyDocumentAsync(client, "Scope empty id");
+
+        HttpResponseMessage response = await StartWithScopeAsync(client, projectId, new { mode = "Teams", teamIds = new[] { Guid.Empty.ToString() } });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ReadAsync(response)).GetProperty("errors").GetProperty("teamIds").GetArrayLength().ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task More_teams_than_a_run_can_pick_returns_400()
+    {
+        using WebApplicationFactory<Program> host = HostWith(new GatedPlanningWorkflow());
+        using HttpClient client = host.CreateClient();
+        string projectId = await ProjectWithReadyDocumentAsync(client, "Scope too many teams");
+        string[] teamIds = [.. Enumerable.Range(0, ReqMapper.Domain.ResourcePool.ResourcePoolLimits.MaxTeamsPerPlanningRun + 1).Select(_ => Guid.NewGuid().ToString())];
+
+        HttpResponseMessage response = await StartWithScopeAsync(client, projectId, new { mode = "Teams", teamIds });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ReadAsync(response)).GetProperty("errors").GetProperty("teamIds").GetArrayLength().ShouldBeGreaterThan(0);
+    }
+
     // The real worker runs against a fake workflow, so no LLM is needed and the test decides when a run finishes.
     private WebApplicationFactory<Program> HostWith(GatedPlanningWorkflow workflow) =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -580,6 +693,24 @@ public sealed class PlanningRunEndpointsTests(ReqMapperApiFactory factory) : ICl
             services.RemoveAll<IPlanningWorkflow>();
             services.AddSingleton<IPlanningWorkflow>(workflow);
         }));
+
+    private static Task<HttpResponseMessage> StartWithScopeAsync(HttpClient client, string projectId, object body) =>
+        client.PostAsJsonAsync(Route(RunsRoute(projectId)), body, Cancellation);
+
+    private static async Task<(string TeamId, string TeamName)> TeamWithMemberAsync(HttpClient client, bool hasMember)
+    {
+        string teamName = $"Scope {Guid.NewGuid().ToString("N")[..12]}";
+        HttpResponseMessage team = await client.PostAsJsonAsync(Route("/api/resource-pool/teams"), new { name = teamName }, Cancellation);
+        team.StatusCode.ShouldBe(HttpStatusCode.Created);
+        string teamId = (await ReadAsync(team)).RequiredString("id");
+        if (hasMember)
+        {
+            var member = new { name = "Scoped Member", weeklyCapacityHours = (decimal?)null, teamId, skills = new[] { new { name = "C#", proficiency = 4 } } };
+            (await client.PostAsJsonAsync(Route("/api/resource-pool/members"), member, Cancellation)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        }
+
+        return (teamId, teamName);
+    }
 
     private static async Task<string> UploadReadyDocumentAsync(HttpClient client, string projectId)
     {

@@ -5,10 +5,12 @@ import { clarifiedRun } from '../testing/clarification.testing';
 import { FakeEventSources } from '../testing/fake-event-source.testing';
 import { agentText, externalCall, planningRun, RUN_ID } from '../testing/planning.testing';
 import { PROJECT_ID } from '../testing/projects.testing';
+import { type StartPlanningRunRequest } from '../models/planning.model';
 import { DocumentAnnouncer } from './document-announcer.store';
 import { EVENT_SOURCE_FACTORY, MAX_RECONNECT_FAILURES } from './document-events.service';
 import { PlanningRunStore } from './planning-run.store';
 
+const ENTIRE_POOL: StartPlanningRunRequest = { mode: 'EntirePool', teamIds: [] };
 const RUNS_URL = `/api/projects/${PROJECT_ID}/planning-runs`;
 const EVENTS_URL = `${RUNS_URL}/${RUN_ID}/events`;
 
@@ -376,9 +378,12 @@ describe('PlanningRunStore', () => {
     });
 
     it('posts, reads the new run and follows it', async () => {
-      const starting = store.startRun();
+      const request: StartPlanningRunRequest = { mode: 'Teams', teamIds: ['t-1'] };
+      const starting = store.startRun(request);
       expect(store.busy()).toBe('starting');
-      http.expectOne({ method: 'POST', url: RUNS_URL }).flush({ runId: RUN_ID });
+      const post = http.expectOne({ method: 'POST', url: RUNS_URL });
+      expect(post.request.body).toEqual(request);
+      post.flush({ runId: RUN_ID });
       await settle();
       http.expectOne(`${RUNS_URL}/${RUN_ID}`).flush(planningRun({ chunkTotal: 0 }));
       await starting;
@@ -390,7 +395,7 @@ describe('PlanningRunStore', () => {
     });
 
     it('shows the API message for 422 (no ready documents)', async () => {
-      const starting = store.startRun();
+      const starting = store.startRun(ENTIRE_POOL);
       http
         .expectOne(RUNS_URL)
         .flush(
@@ -404,7 +409,7 @@ describe('PlanningRunStore', () => {
     });
 
     it('shows the API message for 409 and reloads the latest run', async () => {
-      const starting = store.startRun();
+      const starting = store.startRun(ENTIRE_POOL);
       http
         .expectOne(RUNS_URL)
         .flush(
@@ -424,7 +429,7 @@ describe('PlanningRunStore', () => {
     });
 
     it('says the project is gone for 404', async () => {
-      const starting = store.startRun();
+      const starting = store.startRun(ENTIRE_POOL);
       http.expectOne(RUNS_URL).flush(null, { status: 404, statusText: 'Not Found' });
       await starting;
 
@@ -433,11 +438,11 @@ describe('PlanningRunStore', () => {
     });
 
     it('forgets that the project was gone when a start is tried again', async () => {
-      const first = store.startRun();
+      const first = store.startRun(ENTIRE_POOL);
       http.expectOne(RUNS_URL).flush(null, { status: 404, statusText: 'Not Found' });
       await first;
 
-      const second = store.startRun();
+      const second = store.startRun(ENTIRE_POOL);
 
       expect(store.projectGone()).toBe(false);
       http.expectOne(RUNS_URL).error(new ProgressEvent('error'));
@@ -445,11 +450,59 @@ describe('PlanningRunStore', () => {
     });
 
     it('asks to try again when the network fails', async () => {
-      const starting = store.startRun();
+      const starting = store.startRun(ENTIRE_POOL);
       http.expectOne(RUNS_URL).error(new ProgressEvent('error'));
       await starting;
 
       expect(store.error()).toBe('Could not start planning. Try again.');
+      expect(store.startErrorInDialog()).toBe(true);
+    });
+
+    it('keeps a refused scope in the dialog with the API message (400)', async () => {
+      const starting = store.startRun({ mode: 'Teams', teamIds: [] });
+      http.expectOne(RUNS_URL).flush(
+        {
+          title: 'Validation failed',
+          status: 400,
+          errors: { teamIds: ['Pick at least one team.'] },
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      await starting;
+
+      expect(store.error()).toBe('Pick at least one team.');
+      expect(store.startErrorInDialog()).toBe(true);
+    });
+
+    it('keeps a scope without members in the dialog (422 ScopeHasNoMembers)', async () => {
+      const starting = store.startRun({ mode: 'Teams', teamIds: ['t-1'] });
+      http.expectOne(RUNS_URL).flush(
+        {
+          title: 'Unprocessable',
+          status: 422,
+          detail: 'The chosen teams have no members.',
+          code: 'Planning.ScopeHasNoMembers',
+        },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+      await starting;
+
+      expect(store.error()).toBe('The chosen teams have no members.');
+      expect(store.startErrorInDialog()).toBe(true);
+    });
+
+    it('does not keep the dialog open when there is no ready document (422)', async () => {
+      const starting = store.startRun(ENTIRE_POOL);
+      http
+        .expectOne(RUNS_URL)
+        .flush(
+          { title: 'Unprocessable', status: 422, detail: 'Add a ready document first.' },
+          { status: 422, statusText: 'Unprocessable Entity' },
+        );
+      await starting;
+
+      expect(store.error()).toBe('Add a ready document first.');
+      expect(store.startErrorInDialog()).toBe(false);
     });
   });
 

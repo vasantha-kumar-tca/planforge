@@ -14,6 +14,9 @@ export interface TeamMember {
   weeklyCapacityHours: number;
   /** Total years of experience; `null` when it is not recorded. */
   yearsOfExperience: number | null;
+  /** The team the member is in; `null` when the member has no team. */
+  teamId: string | null;
+  teamName: string | null;
   skills: MemberSkill[];
 }
 
@@ -23,6 +26,8 @@ export interface AddTeamMemberRequest {
   weeklyCapacityHours?: number;
   /** Always sent; `null` when the field is blank. */
   yearsOfExperience: number | null;
+  /** Always sent; `null` for no team. */
+  teamId: string | null;
   skills: MemberSkill[];
 }
 
@@ -31,5 +36,7 @@ export interface UpdateTeamMemberRequest {
   weeklyCapacityHours: number;
   /** Always sent; `null` clears the stored value (a PUT replaces the member). */
   yearsOfExperience: number | null;
+  /** Always sent; `null` removes the member from its team. */
+  teamId: string | null;
   skills: MemberSkill[];
 }

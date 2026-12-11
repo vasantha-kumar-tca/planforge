@@ -19,6 +19,11 @@ export class ResourcePoolStatusStore {
     this.toast.show(text);
   }
 
+  /** Says something in the status region without a toast, for a change the user can already see. */
+  announce(text: string): void {
+    this.current.set(text);
+  }
+
   clear(): void {
     this.current.set(null);
   }

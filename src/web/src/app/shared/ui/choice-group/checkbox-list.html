@@ -1,0 +1,33 @@
+<fieldset class="group" [attr.aria-describedby]="invalid() ? errorId : null">
+  <legend class="legend" [class.visually-hidden]="legendHidden()">{{ legend() }}</legend>
+  @if (invalid()) {
+    <div class="errors" [id]="errorId">
+      @for (error of errors(); track $index) {
+        <p class="error"><span class="visually-hidden">Error: </span>{{ error }}</p>
+      }
+    </div>
+  }
+  @for (row of rows(); track row.option.value) {
+    <div class="row" [class.is-disabled]="row.option.disabled === true">
+      <input
+        type="checkbox"
+        [id]="row.inputId"
+        [value]="row.option.value"
+        [checked]="row.checked"
+        [disabled]="row.option.disabled === true"
+        [attr.aria-invalid]="invalid() ? 'true' : null"
+        [attr.aria-describedby]="row.hasHint ? row.hintId : null"
+        (change)="onChange(row.option.value, $event)"
+      />
+      <label class="label" [for]="row.inputId">
+        {{ row.option.label }}
+        @if (row.option.trailing; as trailing) {
+          <span class="trailing">{{ trailing }}</span>
+        }
+      </label>
+      @if (row.hasHint) {
+        <p class="hint" [id]="row.hintId">{{ row.option.hint }}</p>
+      }
+    </div>
+  }
+</fieldset>

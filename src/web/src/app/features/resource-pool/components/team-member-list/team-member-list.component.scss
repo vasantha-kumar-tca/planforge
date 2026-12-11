@@ -31,6 +31,10 @@
     }
   }
 
+  .team-column {
+    width: 9rem;
+  }
+
   .years-column {
     width: 4rem;
 
@@ -85,6 +89,7 @@
 }
 
 .name,
+.team,
 .hours,
 .years {
   margin: 0;
@@ -93,6 +98,7 @@
 .name {
   overflow-wrap: anywhere;
 }
+.team,
 .hours,
 .years {
   color: var(--color-text-muted);

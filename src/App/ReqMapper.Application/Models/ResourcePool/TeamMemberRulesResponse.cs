@@ -8,4 +8,5 @@ public sealed record TeamMemberRulesResponse(
     int MinimumProficiency,
     int MaximumProficiency,
     int MinimumYearsOfExperience,
-    int MaximumYearsOfExperience);
+    int MaximumYearsOfExperience,
+    int MaxTeamNameLength);

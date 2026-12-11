@@ -1,0 +1,71 @@
+<rm-dialog
+  size="md"
+  heading="Plan with"
+  [open]="true"
+  [busy]="busy()"
+  (cancelRequested)="requestCancel()"
+>
+  <form class="form" novalidate [id]="formId" (submit)="submit($event)">
+    <p class="intro">
+      Choose who this plan is for. You cannot change it during the run; start again to use another
+      scope.
+    </p>
+
+    @if (error(); as message) {
+      <p #errorSummary class="error" role="alert" tabindex="-1">
+        <span class="visually-hidden">Error: </span>{{ message }}
+      </p>
+    }
+
+    <rm-radio-group legend="Plan with" nestedFor="Teams" [options]="modeOptions()" [(value)]="mode">
+      @if (isTeamsMode()) {
+        @switch (teamsState()) {
+          @case ('loading') {
+            <p class="note" role="status">Loading teams…</p>
+          }
+          @case ('error') {
+            <div class="teams-error" role="alert">
+              <p class="note">Could not load teams.</p>
+              <button rmButton type="button" size="compact" (click)="retryTeams.emit()">
+                Try again
+              </button>
+            </div>
+          }
+          @default {
+            <rm-checkbox-list
+              legend="Teams"
+              [legendHidden]="true"
+              [options]="teamOptions()"
+              [(values)]="pickedTeamIds"
+            />
+          }
+        }
+      }
+    </rm-radio-group>
+
+    @if (hasNoTeams()) {
+      <p class="note">
+        No teams yet. <a routerLink="/resource-pool">Create teams on the Resource pool page.</a>
+      </p>
+    }
+  </form>
+
+  <ng-container rmDialogFooter>
+    @if (needsTeam()) {
+      <p [id]="reasonId" class="reason">Pick at least one team to start.</p>
+    }
+    <button rmButton type="button" variant="secondary" (click)="requestCancel()">Cancel</button>
+    <button
+      rmButton
+      type="submit"
+      variant="primary"
+      busyLabel="Starting…"
+      [attr.form]="formId"
+      [busy]="busy()"
+      [unavailable]="needsTeam()"
+      [attr.aria-describedby]="needsTeam() ? reasonId : null"
+    >
+      Start planning
+    </button>
+  </ng-container>
+</rm-dialog>

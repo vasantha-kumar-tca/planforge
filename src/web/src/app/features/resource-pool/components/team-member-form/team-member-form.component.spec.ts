@@ -7,6 +7,7 @@ import {
   optionLabels,
   selectOption,
 } from '../../../../shared/ui/testing/option-list.testing';
+import { type Team } from '../../data-access/models/team.model';
 import { type FieldErrors } from '../../data-access/models/field-errors.model';
 import {
   type TeamMember,
@@ -23,6 +24,7 @@ const defaultRules: TeamMemberRules = {
   maximumProficiency: 5,
   minimumYearsOfExperience: 0,
   maximumYearsOfExperience: 50,
+  maxTeamNameLength: 60,
 };
 
 const mei: TeamMember = {
@@ -30,6 +32,8 @@ const mei: TeamMember = {
   name: 'Mei Lin',
   weeklyCapacityHours: 37.5,
   yearsOfExperience: null,
+  teamId: null,
+  teamName: null,
   skills: [
     { name: 'Python', proficiency: 5, yearsOfExperience: null },
     { name: 'Docker', proficiency: 3, yearsOfExperience: null },
@@ -43,6 +47,7 @@ const mei: TeamMember = {
       [mode]="mode()"
       [member]="member()"
       [rules]="rules()"
+      [teams]="teams()"
       [fieldErrors]="fieldErrors()"
       [formError]="formError()"
       [memberGone]="memberGone()"
@@ -57,6 +62,10 @@ class Host {
   readonly mode = signal<TeamMemberFormMode>('add');
   readonly member = signal<TeamMember | null>(null);
   readonly rules = signal(defaultRules);
+  readonly teams = signal<readonly Team[]>([
+    { id: 't-pay', name: 'Payments', memberCount: 2 },
+    { id: 't-mob', name: 'Mobile', memberCount: 1 },
+  ]);
   readonly fieldErrors = signal<FieldErrors>({});
   readonly formError = signal<string | null>(null);
   readonly memberGone = signal(false);
@@ -206,6 +215,7 @@ describe('TeamMemberFormComponent', () => {
 
       expect(labels).toEqual([
         'Name',
+        'Team',
         'Weekly capacity (hours)',
         'Total years of experience (optional)',
         'Name',
@@ -227,10 +237,14 @@ describe('TeamMemberFormComponent', () => {
   });
 
   describe('the weekly capacity field', () => {
+    function hoursHintText(): string | undefined {
+      return root().querySelector(`#${hoursInput().id}-hint`)?.textContent;
+    }
+
     it('shows the default, maximum and decimals limit from the rules in its hint (add)', async () => {
       await render();
 
-      expect(root().querySelector('.hint')?.textContent).toBe(
+      expect(hoursHintText()).toBe(
         'New members start at 40 hours. Up to 60 hours, with at most 2 decimal places, for example 37.5.',
       );
     });
@@ -241,7 +255,7 @@ describe('TeamMemberFormComponent', () => {
         current.member.set(mei);
       });
 
-      expect(root().querySelector('.hint')?.textContent).toBe(
+      expect(hoursHintText()).toBe(
         'Up to 60 hours, with at most 2 decimal places, for example 37.5.',
       );
     });
@@ -251,9 +265,7 @@ describe('TeamMemberFormComponent', () => {
         current.rules.set({ ...defaultRules, maximumWeeklyCapacityDecimalPlaces: 1 });
       });
 
-      expect(root().querySelector('.hint')?.textContent).toContain(
-        'with at most 1 decimal place, for example',
-      );
+      expect(hoursHintText()).toContain('with at most 1 decimal place, for example');
     });
 
     it('says "whole hours only" for a limit of 0, and drops the example', async () => {
@@ -261,7 +273,7 @@ describe('TeamMemberFormComponent', () => {
         current.rules.set({ ...defaultRules, maximumWeeklyCapacityDecimalPlaces: 0 });
       });
 
-      expect(root().querySelector('.hint')?.textContent).toBe(
+      expect(hoursHintText()).toBe(
         'New members start at 40 hours. Up to 60 hours, whole hours only.',
       );
     });
@@ -277,7 +289,7 @@ describe('TeamMemberFormComponent', () => {
       });
 
       expect(hoursInput().value).toBe('35');
-      expect(root().querySelector('.hint')?.textContent).toBe(
+      expect(hoursHintText()).toBe(
         'New members start at 35 hours. Up to 48 hours, with at most 3 decimal places, for example 37.5.',
       );
     });
@@ -353,6 +365,7 @@ describe('TeamMemberFormComponent', () => {
       expect(host.submissions()).toEqual([
         {
           name: 'Mei Lin-Wong',
+          teamId: null,
           weeklyCapacityHours: 30,
           yearsOfExperience: null,
           skills: [
@@ -361,6 +374,61 @@ describe('TeamMemberFormComponent', () => {
           ],
         },
       ]);
+    });
+  });
+
+  describe('team', () => {
+    function teamField(): HTMLElement {
+      const control = requireElement(root(), '[id$="-team"][role="combobox"]', HTMLElement);
+      return control.closest<HTMLElement>('rm-select-field') ?? control;
+    }
+
+    it('offers No team first, then each team by name, with a hint', async () => {
+      await render();
+      await openOptionList(teamField());
+
+      expect(optionLabels(teamField())).toEqual(['No team', 'Payments', 'Mobile']);
+      expect(teamField().textContent).toContain('A member can be in one team.');
+    });
+
+    it('starts on No team and sends null for it', async () => {
+      await render();
+      await type(nameInput(), 'Mei Lin');
+      await type(rowNameInput(1), 'Python');
+      await choose(rowProficiency(1), '5');
+
+      await save();
+
+      expect(comboboxOf(teamField()).textContent.trim()).toBe('No team');
+      expect(host.submissions()[0]?.teamId).toBeNull();
+    });
+
+    it('sends the id of the chosen team', async () => {
+      await render();
+      await type(nameInput(), 'Mei Lin');
+      await type(rowNameInput(1), 'Python');
+      await choose(rowProficiency(1), '5');
+      await selectOption(teamField(), 'Mobile');
+
+      await save();
+
+      expect(host.submissions()[0]?.teamId).toBe('t-mob');
+    });
+
+    it('starts on the team of the member being edited', async () => {
+      await render((current) => {
+        current.mode.set('edit');
+        current.member.set({ ...mei, teamId: 't-pay', teamName: 'Payments' });
+      });
+
+      expect(comboboxOf(teamField()).textContent.trim()).toBe('Payments');
+    });
+
+    it('shows an API error on the team under the field', async () => {
+      await render();
+      await failSave({ teamId: ['This team no longer exists.'] });
+
+      expect(errorTexts(teamField())).toEqual(['Error: This team no longer exists.']);
     });
   });
 
@@ -449,6 +517,8 @@ describe('TeamMemberFormComponent', () => {
         current.member.set({
           id: 'm',
           name: 'Mei Lin',
+          teamId: null,
+          teamName: null,
           weeklyCapacityHours: 40,
           yearsOfExperience: 8,
           skills: [{ name: 'Python', proficiency: 5, yearsOfExperience: 3 }],
@@ -474,6 +544,7 @@ describe('TeamMemberFormComponent', () => {
       expect(host.submissions()).toEqual([
         {
           name: 'Mei Lin',
+          teamId: null,
           weeklyCapacityHours: 40,
           yearsOfExperience: null,
           skills: [{ name: 'Python', proficiency: 5, yearsOfExperience: null }],
@@ -720,8 +791,9 @@ describe('TeamMemberFormComponent', () => {
       expect(summaryItems()).toEqual(['Skill 1: Proficiency must be from 1 to 5.']);
     });
 
-    it('lists the summary in the form order: name, hours, skills, rows', async () => {
+    it('lists the summary in the form order: name, team, hours, skills, rows', async () => {
       await failSave({
+        teamId: ['team'],
         'skills[1].name': ['row 2'],
         skills: ['group'],
         weeklyCapacityHours: ['hours'],
@@ -731,6 +803,7 @@ describe('TeamMemberFormComponent', () => {
 
       expect(summaryItems()).toEqual([
         'name',
+        'team',
         'hours',
         'group',
         'Skill 1: row 1',

@@ -54,6 +54,7 @@ import { PlanRisksStore } from '../../data-access/plan-risks.store';
 import { PlanCommentaryStore } from '../../data-access/plan-commentary.store';
 import { PlanStore } from '../../data-access/plan.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
+import { NewRunScopeComponent } from '../new-run-scope/new-run-scope.component';
 import { type EstimateChangeRequest, type PlanFilterQuery } from '../../models/plan.model';
 import { PLAN_LAYOUT_OPTIONS, type PlanView, planViewOf, layoutOf } from '../../plan-page-view';
 import { type ProjectTabPage } from '../../project-tab-page';
@@ -100,6 +101,7 @@ const SKELETON_ROWS = 6;
     PlanVersionsDialogComponent,
     WhatIfDialogComponent,
     PlanningRunPanelComponent,
+    NewRunScopeComponent,
     ReadOnlyVersionBannerComponent,
     RiskFindingsListComponent,
     RouterLink,
@@ -267,8 +269,7 @@ export class PlanTabPageComponent implements ProjectTabPage {
   }
 
   /** The new run is followed on the Blueprint tab, which shows every run that is not a plan. */
-  protected async startNew(): Promise<void> {
-    await this.planning.startNewRun();
+  protected async afterNewRunStarted(): Promise<void> {
     if (this.planning.error() === null || this.planning.run()?.status !== 'PlanReady') {
       await this.router.navigate(['/projects', this.projectId(), 'blueprint']);
     }

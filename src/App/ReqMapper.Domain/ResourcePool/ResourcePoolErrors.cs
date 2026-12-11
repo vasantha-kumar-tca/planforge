@@ -16,6 +16,8 @@ public static class ResourcePoolErrors
     public const string SkillsProperty = "Skills";
     public const string ProficiencyProperty = "Proficiency";
     public const string YearsOfExperienceProperty = "YearsOfExperience";
+    public const string TeamIdProperty = "TeamId";
+    public const string MemberIdsProperty = "MemberIds";
 
     public static ResultError NameRequired { get; } = new(
         "ResourcePool.NameRequired", "Enter a name.", ErrorType.Validation, NameProperty);
@@ -82,6 +84,47 @@ public static class ResourcePoolErrors
         $"'{duplicate.DisplayName}' is the same skill as '{first.DisplayName}'.",
         ErrorType.Validation,
         SkillTarget(skillPosition, NameProperty));
+
+    public static ResultError TeamNameRequired { get; } = new(
+        "ResourcePool.TeamNameRequired", "Enter a team name.", ErrorType.Validation, NameProperty);
+
+    public static ResultError TeamNameTooLong { get; } = new(
+        "ResourcePool.TeamNameTooLong",
+        $"A team name can have at most {ResourcePoolLimits.MaxTeamNameLength} characters.",
+        ErrorType.Validation,
+        NameProperty);
+
+    public static ResultError TooManyTeamMembers { get; } = new(
+        "ResourcePool.TooManyTeamMembers",
+        $"A team can have at most {ResourcePoolLimits.MaxMembersPerTeam} members.",
+        ErrorType.Validation,
+        MemberIdsProperty);
+
+    public static ResultError DuplicateTeamName(TeamName name) => new(
+        "ResourcePool.DuplicateTeamName",
+        $"A team named '{name.DisplayName}' already exists.",
+        ErrorType.Validation,
+        NameProperty);
+
+    /// <summary>For a team route: no team has this ID, or it is another owner's.</summary>
+    public static ResultError TeamNotFound(Guid id) => new(
+        "ResourcePool.TeamNotFound",
+        $"No team with ID {id} was found.",
+        ErrorType.NotFound);
+
+    /// <summary>For a member form that names a team that does not exist.</summary>
+    public static ResultError MemberTeamNotFound(Guid id) => new(
+        "ResourcePool.TeamNotFound",
+        $"No team with ID {id} was found.",
+        ErrorType.Validation,
+        TeamIdProperty);
+
+    /// <summary>For a team's member list that names a member that does not exist.</summary>
+    public static ResultError UnknownTeamMember(Guid id) => new(
+        "ResourcePool.TeamMemberNotFound",
+        $"No team member with ID {id} was found.",
+        ErrorType.Validation,
+        MemberIdsProperty);
 
     public static ResultError TeamMemberNotFound(MemberId id) => TeamMemberNotFound(id.Value);
 

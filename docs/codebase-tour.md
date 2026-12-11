@@ -141,6 +141,9 @@ A planning run reads a project's documents with the Requirements Analyst and sto
 evidence. Read the domain first, then the use cases, then the worker and the endpoints.
 
 - [PlanningRun.cs](../src/App/ReqMapper.Domain/Planning/PlanningRun.cs): the run aggregate, with its status and stage.
+- [PlanningScope.cs](../src/App/ReqMapper.Domain/Planning/PlanningScope.cs): the pool scope a run is planned for (entire pool, picked teams or best technology), stored as a snapshot on the run (ADR 0060).
+- [PlanningScopeResolver.cs](../src/App/ReqMapper.Application/Helpers/Planning/PlanningScopeResolver.cs): turns the start request into that snapshot and rejects teams without members.
+- [PlanningPoolScope.cs](../src/Agents/ReqMapper.Agents.Abstractions/Matching/PlanningPoolScope.cs): the library-side scope: the member ids to read and the blueprint strategy (ADR 0059).
 - [StartPlanningRunHandler.cs](../src/App/ReqMapper.Application/Services/Planning/StartPlanningRunHandler.cs): creates the run and queues its planning job.
 - [RunPlanningJobHandler.cs](../src/App/ReqMapper.Application/Services/Planning/RunPlanningJobHandler.cs): runs the planning workflow for one queued job.
 - [RecoverInterruptedPlanningRunHandler.cs](../src/App/ReqMapper.Application/Services/Planning/RecoverInterruptedPlanningRunHandler.cs): resumes a run that a restart interrupted.
@@ -161,6 +164,8 @@ evidence. Read the domain first, then the use cases, then the worker and the end
 - [PlanningJobWorker.cs](../src/App/ReqMapper.Infrastructure/Planning/PlanningJobWorker.cs): runs one planning job at a time as the run's owner.
 - [PlanningRecoveryService.cs](../src/App/ReqMapper.Infrastructure/Planning/PlanningRecoveryService.cs): at startup, re-queues the planning runs that were interrupted.
 - [PlanningRecoveryQueries.cs](../src/App/ReqMapper.Infrastructure/Planning/PlanningRecoveryQueries.cs): the one query that finds interrupted runs across owners, used only by recovery.
+- [Team.cs](../src/App/ReqMapper.Domain/ResourcePool/Team.cs): a named group of pool members; a member is in zero or one team.
+- [TeamEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/ResourcePool/TeamEndpoints.cs): the routes that list, create, rename and delete teams and set a team's members.
 - [PlanningRunEndpoints.cs](../src/App/ReqMapper.Api/Endpoints/Planning/PlanningRunEndpoints.cs): the routes that start a run, read a run, its evidence and its blueprint, decide the blueprint, retry a run and watch it live.
 - [PlanningRunPanel](../src/web/src/app/features/projects/components/planning-run-panel/planning-run-panel.component.ts): shows a run's status and live progress.
 - [run-warnings component](../src/web/src/app/features/projects/components/run-warnings/run-warnings.component.ts) and [source-links component](../src/web/src/app/features/projects/components/source-links/source-links.component.ts): the warnings under the run heading, and the cited documentation links shown in choice details and risk explanations.

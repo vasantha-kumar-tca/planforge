@@ -1,0 +1,26 @@
+@use 'choice-group';
+
+:host {
+  display: block;
+}
+
+.group {
+  @include choice-group.fieldset;
+}
+
+.legend {
+  @include choice-group.legend;
+}
+
+.row {
+  @include choice-group.row;
+}
+
+.errors {
+  @include choice-group.errors;
+}
+
+// A group that belongs to one radio, indented and following it in the DOM.
+.nested {
+  margin-left: var(--space-6);
+}

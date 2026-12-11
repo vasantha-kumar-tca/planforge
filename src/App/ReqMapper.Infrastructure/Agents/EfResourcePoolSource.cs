@@ -20,10 +20,9 @@ public sealed class EfResourcePoolSource(
     /// </summary>
     private const decimal NoLeaveHours = 0m;
 
-    public async ValueTask<PoolSkillSnapshot> GetSkillSnapshotAsync(CancellationToken cancellationToken)
+    public async ValueTask<PoolSkillSnapshot> GetSkillSnapshotAsync(IReadOnlyList<LibraryMemberId>? memberIds, CancellationToken cancellationToken)
     {
-        await using ReqMapperDbContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        List<TeamMember> members = await context.TeamMembers.AsNoTracking().ToListAsync(cancellationToken);
+        List<TeamMember> members = await ReadMembersAsync(memberIds, cancellationToken);
 
         PoolMemberSkills[] memberSkills =
         [
@@ -46,13 +45,27 @@ public sealed class EfResourcePoolSource(
         return new PoolSkillSnapshot(memberSkills, skillNames);
     }
 
+    /// <summary>The whole pool when <paramref name="memberIds"/> is <see langword="null"/>, else only those members.</summary>
+    private async Task<List<TeamMember>> ReadMembersAsync(IReadOnlyList<LibraryMemberId>? memberIds, CancellationToken cancellationToken)
+    {
+        await using ReqMapperDbContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        IQueryable<TeamMember> members = context.TeamMembers.AsNoTracking();
+
+        if (memberIds is not null)
+        {
+            List<Domain.ResourcePool.MemberId> ids = [.. memberIds.Select(id => new Domain.ResourcePool.MemberId(id.Value))];
+            members = members.Where(member => ids.Contains(member.Id));
+        }
+
+        return await members.ToListAsync(cancellationToken);
+    }
+
     private static SkillLevel ToSkillLevel(MemberSkill skill) =>
         new(skill.Name.Key, skill.Proficiency.Value, skill.YearsOfExperience?.Value);
 
-    public async ValueTask<PoolAvailability> GetAvailabilityAsync(CancellationToken cancellationToken)
+    public async ValueTask<PoolAvailability> GetAvailabilityAsync(IReadOnlyList<LibraryMemberId>? memberIds, CancellationToken cancellationToken)
     {
-        await using ReqMapperDbContext context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        List<TeamMember> members = await context.TeamMembers.AsNoTracking().ToListAsync(cancellationToken);
+        List<TeamMember> members = await ReadMembersAsync(memberIds, cancellationToken);
 
         // Ordered by ID so the same pool always gives the same answer, whatever order the database returns.
         MemberAvailability[] availability =

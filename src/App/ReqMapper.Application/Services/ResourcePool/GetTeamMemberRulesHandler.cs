@@ -3,7 +3,7 @@ using ReqMapper.Domain.ResourcePool;
 
 namespace ReqMapper.Application.Services.ResourcePool;
 
-/// <summary>Reports the capacity policy, the hours decimals limit, the proficiency scale and the years range.</summary>
+/// <summary>Reports the capacity policy, the hours decimals limit, the proficiency scale the years range and the team name length.</summary>
 public sealed class GetTeamMemberRulesHandler(WeeklyCapacityPolicy capacityPolicy, ExperiencePolicy experiencePolicy)
 {
     /// <summary>Synchronous: it reads in-memory values and does no I/O.</summary>
@@ -14,5 +14,6 @@ public sealed class GetTeamMemberRulesHandler(WeeklyCapacityPolicy capacityPolic
         Proficiency.Minimum,
         Proficiency.Maximum,
         YearsOfExperience.Minimum,
-        experiencePolicy.MaximumYears);
+        experiencePolicy.MaximumYears,
+        ResourcePoolLimits.MaxTeamNameLength);
 }

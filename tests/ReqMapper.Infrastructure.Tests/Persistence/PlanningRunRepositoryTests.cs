@@ -10,6 +10,7 @@ using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
+using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Infrastructure.Persistence;
 using ReqMapper.Infrastructure.Persistence.Repositories;
 using ReqMapper.Infrastructure.Tests.TestData;
@@ -515,6 +516,103 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
         (await reading.PlanningRuns.CountAsync(ct)).ShouldBe(0);
         (await reading.WorkflowCheckpoints.CountAsync(ct)).ShouldBe(0);
         (await Repository(reading).FindDigestAsync(run.Id, ct)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_team_scope_is_read_back_with_its_teams_names_and_members()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
+        TeamId teamId = TeamId.New();
+        MemberId memberId = MemberId.New();
+        PlanningScope scope = PlanningScope.ForTeams([teamId], ["Platform"], [memberId]).Value;
+        PlanningRun run = PlanningRun.Start(_owner, project.Id, [DocumentId.New()], 3, 1, PlanningData.Now, scope).Value;
+        await PlanningData.SaveAsync(database, _owner, run, ct);
+
+        PlanningRun loaded = await FindAsync(run.Id, _owner, ct);
+
+        loaded.Scope.Mode.ShouldBe(PlanningScopeMode.Teams);
+        loaded.Scope.TeamIds.ShouldBe([teamId]);
+        loaded.Scope.TeamNames.ShouldBe(["Platform"]);
+        loaded.Scope.MemberIds.ShouldBe([memberId]);
+    }
+
+    [Fact]
+    public async Task A_run_started_without_a_scope_reads_back_as_the_entire_pool()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
+        PlanningRun run = PlanningData.Run(_owner, project.Id);
+        await PlanningData.SaveAsync(database, _owner, run, ct);
+
+        PlanningRun loaded = await FindAsync(run.Id, _owner, ct);
+
+        loaded.Scope.Mode.ShouldBe(PlanningScopeMode.EntirePool);
+        loaded.Scope.MemberIds.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_run_row_from_before_the_scope_column_existed_reads_back_as_the_entire_pool()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
+        PlanningRun run = PlanningData.Run(_owner, project.Id);
+        await PlanningData.SaveAsync(database, _owner, run, ct);
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            await context.Database.ExecuteSqlAsync($"""UPDATE "PlanningRuns" SET "Scope" = DEFAULT WHERE "Id" = {run.Id.Value}""", ct);
+        }
+
+        PlanningRun loaded = await FindAsync(run.Id, _owner, ct);
+
+        loaded.Scope.Mode.ShouldBe(PlanningScopeMode.EntirePool);
+    }
+
+    [Fact]
+    public async Task Scopes_are_found_by_run_and_another_owner_finds_none()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
+        PlanningScope scope = PlanningScope.ForTeams([TeamId.New()], ["Data"], [MemberId.New()]).Value;
+        PlanningRun scoped = PlanningRun.Start(_owner, project.Id, [DocumentId.New()], 3, 1, PlanningData.Now, scope).Value;
+        await PlanningData.SaveAsync(database, _owner, scoped, ct);
+
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            var found = await Repository(context).FindScopesAsync([scoped.Id], ct);
+            found[scoped.Id].TeamNames.ShouldBe(["Data"]);
+        }
+
+        await using ReqMapperDbContext other = database.CreateContext(TestOwners.Fresh());
+        (await Repository(other).FindScopesAsync([scoped.Id], ct)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Deleting_a_team_leaves_the_team_names_in_the_scope_of_its_runs()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
+        Team team = Team.Create(_owner, TeamName.Create("Platform").Value);
+        await using (ReqMapperDbContext setup = database.CreateContext(_owner))
+        {
+            setup.Teams.Add(team);
+            await setup.SaveChangesAsync(ct);
+        }
+
+        PlanningScope scope = PlanningScope.ForTeams([team.Id], ["Platform"], [MemberId.New()]).Value;
+        PlanningRun run = PlanningRun.Start(_owner, project.Id, [DocumentId.New()], 3, 1, PlanningData.Now, scope).Value;
+        await PlanningData.SaveAsync(database, _owner, run, ct);
+
+        await using (ReqMapperDbContext deleting = database.CreateContext(_owner))
+        {
+            deleting.Teams.Remove(await deleting.Teams.SingleAsync(row => row.Id == team.Id, ct));
+            await deleting.SaveChangesAsync(ct);
+        }
+
+        await using ReqMapperDbContext reading = database.CreateContext(_owner);
+        (await reading.Teams.CountAsync(ct)).ShouldBe(0);
+        (await Repository(reading).FindScopesAsync([run.Id], ct))[run.Id].TeamNames.ShouldBe(["Platform"]);
+        (await FindAsync(run.Id, _owner, ct)).Scope.TeamNames.ShouldBe(["Platform"]);
     }
 
     private static string[] Describe(TechBlueprint blueprint) =>

@@ -10,14 +10,15 @@ internal static class PlanningRunBuilder
     public const int TopologyVersion = 1;
     public const int MapParallelism = 3;
 
-    public static PlanningRun Running(ProjectId? projectId = null, int topologyVersion = TopologyVersion) =>
+    public static PlanningRun Running(ProjectId? projectId = null, int topologyVersion = TopologyVersion, PlanningScope? scope = null) =>
         PlanningRun.Start(
             ProjectBuilder.Owner,
             projectId ?? ProjectId.New(),
             [DocumentId.New(), DocumentId.New()],
             MapParallelism,
             topologyVersion,
-            ProjectBuilder.Now).Value;
+            ProjectBuilder.Now,
+            scope).Value;
 
     public static PlanningRun Approved(ProjectId? projectId = null)
     {
@@ -26,9 +27,9 @@ internal static class PlanningRunBuilder
         return run;
     }
 
-    public static PlanningRun AwaitingReview(ProjectId? projectId = null)
+    public static PlanningRun AwaitingReview(ProjectId? projectId = null, PlanningScope? scope = null)
     {
-        PlanningRun run = Running(projectId);
+        PlanningRun run = Running(projectId, scope: scope);
         run.AwaitBlueprintReview(ProjectBuilder.Now);
         return run;
     }

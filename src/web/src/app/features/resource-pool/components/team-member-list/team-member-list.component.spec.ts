@@ -7,6 +7,8 @@ function member(overrides: Partial<TeamMember> & Pick<TeamMember, 'id' | 'name'>
   return {
     weeklyCapacityHours: 40,
     yearsOfExperience: null,
+    teamId: null,
+    teamName: null,
     skills: [{ name: 'C#', proficiency: 5, yearsOfExperience: null }],
     ...overrides,
   };
@@ -68,6 +70,15 @@ describe('TeamMemberListComponent', () => {
       '7 years of experience',
       '1 year of experience',
       'Experience not recorded',
+    ]);
+  });
+
+  it('shows the team name on a card, or No team', async () => {
+    await render([{ ...rahul, teamId: 't', teamName: 'Payments' }, mei]);
+
+    expect(items().map((item) => item.querySelector('.team')?.textContent)).toEqual([
+      'Payments',
+      'No team',
     ]);
   });
 
@@ -216,7 +227,7 @@ describe('TeamMemberListComponent', () => {
       );
       expect(
         Array.from(root().querySelectorAll('thead th')).map((cell) => cell.textContent.trim()),
-      ).toEqual(['Name', 'Hours per week', 'Years', 'Skills', 'Actions']);
+      ).toEqual(['Name', 'Team', 'Hours per week', 'Years', 'Skills', 'Actions']);
     });
 
     it('names each row in a row header and shows bare, right-aligned hours', async () => {
@@ -228,17 +239,27 @@ describe('TeamMemberListComponent', () => {
         ),
       ).toEqual(['Rahul Mehta', 'Mei Lin']);
       expect(
-        Array.from(root().querySelectorAll('td.numeric:nth-child(2)')).map((cell) =>
+        Array.from(root().querySelectorAll('td.numeric:nth-child(3)')).map((cell) =>
           cell.textContent.trim(),
         ),
       ).toEqual(['40', '37.5']);
+    });
+
+    it('shows the team name in its own column, or No team', async () => {
+      await render([{ ...rahul, teamId: 't', teamName: 'Payments' }, mei]);
+
+      expect(
+        Array.from(root().querySelectorAll('tbody tr')).map((row) =>
+          row.querySelectorAll('td').item(0).textContent.trim(),
+        ),
+      ).toEqual(['Payments', 'No team']);
     });
 
     it('shows the total years, and a hidden "Not recorded" with an aria-hidden dash when blank', async () => {
       await render([{ ...rahul, yearsOfExperience: 7 }, mei]);
 
       const cells = Array.from(root().querySelectorAll('tbody tr')).map(
-        (row) => row.querySelectorAll('td')[1],
+        (row) => row.querySelectorAll('td')[2],
       );
 
       expect(cells[0]?.textContent.trim()).toBe('7');

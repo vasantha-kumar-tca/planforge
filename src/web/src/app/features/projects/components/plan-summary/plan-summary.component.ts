@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { formatCount } from '../../../../shared/format/format-count';
 import { type SummaryItem, SummaryItems } from '../../../../shared/ui/summary-items/summary-items';
 import { type PlanTotals } from '../../models/plan.model';
+import { type PlanningScope } from '../../models/planning.model';
+import { planningScopeLine } from '../../planning-scope-line';
 
 /** How many tasks match the filters out of how many the plan has, both from the API. */
 export interface TaskMatch {
@@ -28,6 +30,8 @@ export class PlanSummaryComponent {
   readonly compact = input(false);
   /** The latest plan version is being read again. */
   readonly reloading = input(false);
+  /** Who the plan was made for; null shows no scope item. */
+  readonly scope = input<PlanningScope | null>(null);
 
   protected readonly items = computed<readonly SummaryItem[]>(() => {
     const totals = this.totals();
@@ -61,6 +65,10 @@ export class PlanSummaryComponent {
         text: `Showing ${String(showing.matched)} of ${formatCount(showing.total, 'task', 'tasks')}`,
         icon: null,
       });
+    }
+    const scope = this.scope();
+    if (scope !== null) {
+      items.push({ key: 'scope', text: planningScopeLine(scope), icon: null });
     }
     if (this.reloading()) {
       items.push({ key: 'reloading', text: 'Updating the plan…', icon: null });

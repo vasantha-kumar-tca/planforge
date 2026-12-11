@@ -5,6 +5,7 @@ using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Application.Helpers.Planning;
 using ReqMapper.Application.Models.BlueprintDiscussion;
+using ReqMapper.Application.Models.Planning;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Results;
 
@@ -51,7 +52,7 @@ public sealed class DiscussBlueprintHandler(IPlanningRunRepository runs, IBluepr
             return Result.Failure<BlueprintDiscussionResponse>(BlueprintDiscussionErrors.PendingSwapInvalid);
         }
 
-        BlueprintAdvice advice = await advisor.DiscussAsync(RequestFor(command, blueprint.Proposed), cancellationToken);
+        BlueprintAdvice advice = await advisor.DiscussAsync(RequestFor(command, blueprint.Proposed, run.Scope), cancellationToken);
 
         ResultError? failure = ToError(advice.Outcome);
         return failure is null
@@ -62,7 +63,7 @@ public sealed class DiscussBlueprintHandler(IPlanningRunRepository runs, IBluepr
     private static bool HasLayer(TechBlueprint proposed, string layer) =>
         proposed.Choices.Any(choice => string.Equals(choice.Layer, layer.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    private static BlueprintDiscussionRequest RequestFor(DiscussBlueprintCommand command, TechBlueprint proposed) =>
+    private static BlueprintDiscussionRequest RequestFor(DiscussBlueprintCommand command, TechBlueprint proposed, PlanningScope scope) =>
         new(
             [.. proposed.Choices.Select(choice => DiscussedChoiceFor(choice, command.PendingSwaps))],
             [.. command.EarlierTurns.Select(turn => new BlueprintDiscussionTurn(
@@ -70,7 +71,8 @@ public sealed class DiscussBlueprintHandler(IPlanningRunRepository runs, IBluepr
                 turn.Answer.Trim(),
                 [.. turn.ProposedChanges.Select(change => new BlueprintChangeIdea(
                     change.Layer.Trim(), change.Technology.Trim(), change.SkillName.Trim(), change.Reason.Trim()))]))],
-            command.Message.Trim());
+            command.Message.Trim(),
+            scope.ToPoolScope());
 
     private static DiscussedChoice DiscussedChoiceFor(TechChoice choice, IReadOnlyList<PendingSwapInput> pendingSwaps)
     {

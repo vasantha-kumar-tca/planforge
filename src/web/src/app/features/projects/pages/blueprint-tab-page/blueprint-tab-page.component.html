@@ -8,7 +8,11 @@
           [reviewedCount]="blueprint.reviewedCount()"
           [swapCount]="blueprint.swapCount()"
           [approvedAt]="isApproved() ? loaded.approvedAt : null"
+          [scope]="planning.run()?.scope ?? null"
         />
+        @if (bestTechnologyNote(); as note) {
+          <p class="scope-note">{{ note }}</p>
+        }
       }
     } @else if (view() === 'run' && planning.run()?.status === 'Running') {
       <rm-summary-line>Proposing the blueprint…</rm-summary-line>
@@ -73,7 +77,7 @@
             [error]="planning.error()"
             [notResumable]="planning.notResumable()"
             (retryRequested)="retryRun()"
-            (startNewRequested)="startNew()"
+            (startNewRequested)="newRun.open()"
             (refreshRequested)="planning.refreshStatus()"
           />
         }
@@ -156,7 +160,7 @@
           [variant]="isLegacyApproval() ? 'primary' : 'secondary'"
           busyLabel="Starting…"
           [busy]="planning.busy() === 'starting'"
-          (click)="startNew()"
+          (click)="newRun.open()"
         >
           Start new run
         </button>
@@ -196,3 +200,5 @@
     (cancelled)="cancelApproval()"
   />
 }
+
+<rm-new-run-scope #newRun (started)="afterNewRunStarted()" />

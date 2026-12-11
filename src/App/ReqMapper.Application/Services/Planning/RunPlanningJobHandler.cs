@@ -11,6 +11,7 @@ using ReqMapper.Application.Contracts.Repositories.Projects;
 using ReqMapper.Application.Helpers.ExternalTools;
 using ReqMapper.Application.Helpers.Planning;
 using ReqMapper.Application.Helpers.Plans;
+using ReqMapper.Application.Models.Planning;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
 using ReqMapper.Domain.Results;
@@ -163,7 +164,7 @@ public sealed class RunPlanningJobHandler(
 
         List<Guid> documentIds = [.. run.DocumentIds.Select(id => id.Value)];
         var request = new StartPlanning(
-            libraryRunId, new ProjectRef(run.ProjectId.Value, documentIds), project.DurationWeeks, run.MapParallelism, allocationPolicy);
+            libraryRunId, new ProjectRef(run.ProjectId.Value, documentIds), project.DurationWeeks, run.MapParallelism, allocationPolicy, run.Scope.ToPoolScope());
         return Result.Success(workflow.StartAsync(request, cancellationToken));
     }
 

@@ -24,6 +24,8 @@ public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> opti
 
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
 
+    public DbSet<Team> Teams => Set<Team>();
+
     public DbSet<SkillAliasGroup> SkillAliasGroups => Set<SkillAliasGroup>();
 
     public DbSet<Project> Projects => Set<Project>();
@@ -47,13 +49,13 @@ public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> opti
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        NumberListsInEntryOrder();
+        PrepareColumnsForSave();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        NumberListsInEntryOrder();
+        PrepareColumnsForSave();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
@@ -64,6 +66,7 @@ public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> opti
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ReqMapperDbContext).Assembly);
 
         modelBuilder.Entity<TeamMember>().HasQueryFilter(OwnerFilterName, member => member.OwnerId == CurrentOwnerId);
+        modelBuilder.Entity<Team>().HasQueryFilter(OwnerFilterName, team => team.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<SkillAliasGroup>().HasQueryFilter(OwnerFilterName, group => group.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<Project>().HasQueryFilter(OwnerFilterName, project => project.OwnerId == CurrentOwnerId);
         modelBuilder.Entity<RequirementsDocument>().HasQueryFilter(OwnerFilterName, document => document.OwnerId == CurrentOwnerId);
@@ -75,6 +78,12 @@ public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> opti
         modelBuilder.Entity<StoredPlanningBlueprint>().HasQueryFilter(OwnerFilterName, blueprint => blueprint.OwnerId == CurrentOwnerId);
     }
 
+    private void PrepareColumnsForSave()
+    {
+        NumberListsInEntryOrder();
+        KeyTeamNames();
+    }
+
     // PostgreSQL returns rows in no guaranteed order, and a list has no key of its own, so each
     // skill and each alias stores its place in the list. Numbering by list index after every change
     // keeps the column equal to the entry order, and an unchanged item keeps its number (no UPDATE).
@@ -82,6 +91,18 @@ public sealed class ReqMapperDbContext(DbContextOptions<ReqMapperDbContext> opti
     {
         NumberSkillsInEntryOrder();
         NumberAliasesInEntryOrder();
+    }
+
+    // The unique index on a team's name needs a column of its own, so the key of the name is copied to it before each save.
+    private void KeyTeamNames()
+    {
+        foreach (Team team in ChangeTracker.Entries<Team>()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
+            .Select(entry => entry.Entity)
+            .ToList())
+        {
+            Entry(team).Property<string>(TeamConfiguration.NameKeyColumn).CurrentValue = team.Name.Key;
+        }
     }
 
     private void NumberAliasesInEntryOrder()

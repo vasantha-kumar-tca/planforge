@@ -1,7 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom, type Subscription } from 'rxjs';
-import { type ExternalCall, type PlanningRun } from '../models/planning.model';
+import {
+  type ExternalCall,
+  type PlanningRun,
+  type StartPlanningRunRequest,
+} from '../models/planning.model';
 import { applyAgentText, type AgentDraft } from './agent-text';
 import { applyExternalCall } from './external-call';
 import { DocumentAnnouncer } from './document-announcer.store';
@@ -9,6 +13,7 @@ import {
   classifyRetryError,
   classifyStartError,
   type PlanningActionError,
+  type PlanningErrorEffect,
 } from './planning-errors';
 import { PlanningApiService } from './planning-api.service';
 import { PlanningEventsService } from './planning-events.service';
@@ -33,6 +38,8 @@ interface PlanningRunState {
   readonly streamState: StreamState;
   readonly busy: PlanningBusy | null;
   readonly error: string | null;
+  /** What `error` asks the page to do; only meaningful while `error` is set. */
+  readonly errorEffect: PlanningErrorEffect;
   readonly notResumable: boolean;
   readonly projectGone: boolean;
   /** The draft text of the running stage; never a result, and gone once the stage is left. */
@@ -47,6 +54,7 @@ const INITIAL_STATE: PlanningRunState = {
   streamState: 'live',
   busy: null,
   error: null,
+  errorEffect: 'none',
   notResumable: false,
   projectGone: false,
   draft: null,
@@ -74,6 +82,10 @@ export class PlanningRunStore {
   readonly busy = computed(() => this.state().busy);
   /** The message of the last failed action, shown where the action was taken. */
   readonly error = computed(() => this.state().error);
+  /** True when the last start failed in a way the scope dialog should show (it stays open). */
+  readonly startErrorInDialog = computed(
+    () => this.state().error !== null && this.state().errorEffect === 'inDialog',
+  );
   /** True once the API said this failed run cannot be resumed: Retry gives way to a new run. */
   readonly notResumable = computed(() => this.state().notResumable);
   /** True when the last start failed because the project no longer exists. */
@@ -111,13 +123,13 @@ export class PlanningRunStore {
     }
   }
 
-  async startRun(): Promise<void> {
-    await this.accept('starting', () => this.api.startRun(this.projectId), classifyStartError);
-  }
-
-  /** Same call as {@link startRun}, for a finished or failed run. */
-  async startNewRun(): Promise<void> {
-    await this.startRun();
+  /** Starts a run for the chosen scope. */
+  async startRun(request: StartPlanningRunRequest): Promise<void> {
+    await this.accept(
+      'starting',
+      () => this.api.startRun(this.projectId, request),
+      classifyStartError,
+    );
   }
 
   async retry(): Promise<void> {
@@ -191,7 +203,7 @@ export class PlanningRunStore {
 
   /** Shows the refusal; a reload is awaited so the action stays busy until the run is read. */
   private async applyActionError(failure: PlanningActionError): Promise<void> {
-    this.patch({ error: failure.message });
+    this.patch({ error: failure.message, errorEffect: failure.effect });
     if (failure.effect === 'reload') {
       await this.loadLatest(this.projectId);
     } else if (failure.effect === 'gone') {

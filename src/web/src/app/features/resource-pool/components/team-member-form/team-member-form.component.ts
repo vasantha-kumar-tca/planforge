@@ -22,9 +22,11 @@ import {
 } from '../../../../shared/ui/error-summary/error-summary';
 import { NumberField } from '../../../../shared/ui/number-field/number-field';
 import { numberFieldChars } from '../../../../shared/ui/number-field/number-step';
+import { SelectField, type SelectOption } from '../../../../shared/ui/select-field/select-field';
 import { TextField } from '../../../../shared/ui/text-field/text-field';
 import { nextUniqueId } from '../../../../shared/ui/unique-id';
 import { type FieldErrors } from '../../data-access/models/field-errors.model';
+import { type Team } from '../../data-access/models/team.model';
 import {
   type TeamMember,
   type UpdateTeamMemberRequest,
@@ -40,6 +42,7 @@ import {
   HOURS_KEY,
   NAME_KEY,
   SKILLS_KEY,
+  TEAM_KEY,
   YEARS_KEY,
   buildSummaryItems,
   hoursFieldIdOf,
@@ -48,6 +51,7 @@ import {
   isSkillRowKey,
   rowErrorsOf,
   skillErrorKey,
+  teamFieldIdOf,
   yearsFieldIdOf,
 } from './team-member-form-errors';
 
@@ -58,6 +62,9 @@ const YEARS_STEP = 1;
 const CAPACITY_STEP_HOURS = 1;
 
 export type TeamMemberFormMode = 'add' | 'edit';
+
+/** The select's value for "No team"; the request sends null for it. */
+const NO_TEAM = '';
 
 /** Blank when the years are not recorded. */
 function yearsText(years: number | null): string {
@@ -91,7 +98,15 @@ function yearsHint(rules: TeamMemberRules): string {
  */
 @Component({
   selector: 'rm-team-member-form',
-  imports: [Button, Dialog, ErrorSummary, NumberField, SkillRowsEditorComponent, TextField],
+  imports: [
+    Button,
+    Dialog,
+    ErrorSummary,
+    NumberField,
+    SelectField,
+    SkillRowsEditorComponent,
+    TextField,
+  ],
   templateUrl: './team-member-form.component.html',
   styleUrl: './team-member-form.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -101,6 +116,8 @@ export class TeamMemberFormComponent {
   /** The member to start from in edit mode; null when adding. */
   readonly member = input<TeamMember | null>(null);
   readonly rules = input.required<TeamMemberRules>();
+  /** The teams to choose from; the member can be in one team or none. */
+  readonly teams = input<readonly Team[]>([]);
   /** The API's `errors` for the last save, keyed as the API sends them. */
   readonly fieldErrors = input<FieldErrors>({});
   /** A message for a failed save that has no field, shown in the summary. */
@@ -116,6 +133,7 @@ export class TeamMemberFormComponent {
 
   protected readonly formId = nextUniqueId('rm-member-form');
   protected readonly nameFieldId = nameFieldIdOf(this.formId);
+  protected readonly teamFieldId = teamFieldIdOf(this.formId);
   protected readonly hoursFieldId = hoursFieldIdOf(this.formId);
   protected readonly yearsFieldId = yearsFieldIdOf(this.formId);
   protected readonly introId = `${this.formId}-intro`;
@@ -123,6 +141,10 @@ export class TeamMemberFormComponent {
     const member = this.member();
     return this.mode() === 'edit' && member !== null ? `Edit ${member.name}` : 'Add team member';
   });
+  protected readonly teamOptions = computed<readonly SelectOption[]>(() => [
+    { value: NO_TEAM, label: 'No team' },
+    ...this.teams().map((team) => ({ value: team.id, label: team.name })),
+  ]);
   protected readonly hoursHint = computed(() => capacityHint(this.rules(), this.mode()));
   /** Also the stepper's minimum: the API wants hours above 0, so stepping never goes below one step. */
   protected readonly capacityStep = CAPACITY_STEP_HOURS;
@@ -139,6 +161,7 @@ export class TeamMemberFormComponent {
   );
 
   protected readonly name = linkedSignal(() => this.member()?.name ?? '');
+  protected readonly team = linkedSignal(() => this.member()?.teamId ?? NO_TEAM);
   protected readonly hours = linkedSignal(() =>
     formatHours(this.member()?.weeklyCapacityHours ?? this.rules().defaultWeeklyCapacityHours),
   );
@@ -163,6 +186,7 @@ export class TeamMemberFormComponent {
     ...this.shapeErrors(),
   }));
   protected readonly nameErrors = computed(() => this.errors()[NAME_KEY] ?? []);
+  protected readonly teamErrors = computed(() => this.errors()[TEAM_KEY] ?? []);
   protected readonly hoursErrors = computed(() => this.errors()[HOURS_KEY] ?? []);
   protected readonly yearsErrors = computed(() => this.errors()[YEARS_KEY] ?? []);
   protected readonly skillsErrors = computed(() => this.errors()[SKILLS_KEY] ?? []);
@@ -213,6 +237,7 @@ export class TeamMemberFormComponent {
     this.shapeErrors.set({});
     this.submitted.emit({
       name: this.name(),
+      teamId: this.team() === NO_TEAM ? null : this.team(),
       weeklyCapacityHours: check.hours,
       yearsOfExperience: check.yearsOfExperience,
       skills: check.skills,
@@ -228,6 +253,11 @@ export class TeamMemberFormComponent {
   protected editName(value: string): void {
     this.name.set(value);
     this.markEdited(NAME_KEY);
+  }
+
+  protected editTeam(value: string): void {
+    this.team.set(value);
+    this.markEdited(TEAM_KEY);
   }
 
   protected editHours(value: string): void {

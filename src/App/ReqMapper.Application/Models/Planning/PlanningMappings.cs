@@ -1,6 +1,8 @@
+using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Domain.Planning;
+using LibraryMemberId = ReqMapper.Agents.Abstractions.Matching.MemberId;
 
 namespace ReqMapper.Application.Models.Planning;
 
@@ -19,7 +21,23 @@ internal static class PlanningMappings
         run.CreatedAt,
         run.UpdatedAt,
         [.. run.Warnings.Select(warning => new PlanningWarningResponse(warning.Stage.ToString(), warning.Code.ToString(), PlanningWarningMessages.For(warning)))],
-        run.Clarification is null ? null : new PlanningClarificationResponse(run.Clarification.Summary, run.Clarification.Questions));
+        run.Clarification is null ? null : new PlanningClarificationResponse(run.Clarification.Summary, run.Clarification.Questions),
+        run.Scope.ToResponse());
+
+    public static PlanningScopeResponse ToResponse(this PlanningScope scope) =>
+        new(scope.Mode.ToString(), scope.TeamNames);
+
+    /// <summary>
+    /// What the agents library reads for a run: the picked teams' members, or the whole pool. Best technology still
+    /// reads the whole pool; only the architect ignores its skills.
+    /// </summary>
+    public static PlanningPoolScope ToPoolScope(this PlanningScope scope) => scope.Mode switch
+    {
+        PlanningScopeMode.Teams => new PlanningPoolScope(
+            [.. scope.MemberIds.Select(id => new LibraryMemberId(id.Value))], BlueprintStrategy.PreferPoolSkills),
+        PlanningScopeMode.BestTechnology => new PlanningPoolScope(null, BlueprintStrategy.BestTechnicalFit),
+        _ => PlanningPoolScope.EntirePool,
+    };
 
     public static RequirementsDigestResponse ToResponse(this RequirementsDigest digest) => new(
         [.. digest.Capabilities.Select(capability => new CapabilityResponse(

@@ -1,0 +1,67 @@
+<ng-template #actions let-row let-variant="variant">
+  <button
+    rmButton
+    type="button"
+    size="compact"
+    data-action="members"
+    [variant]="variant"
+    [attr.data-team-id]="row.id"
+    [attr.aria-label]="'Members, ' + row.name"
+    (click)="manageMembers.emit(row.id)"
+  >
+    Members
+  </button>
+  <span class="menu" data-action="menu" [attr.data-team-id]="row.id">
+    <rm-overflow-menu
+      [label]="row.moreLabel"
+      [items]="menuItems"
+      (selected)="onMenu(row.id, $event)"
+    />
+  </span>
+</ng-template>
+
+@if (isTable()) {
+  <table class="table">
+    <caption class="visually-hidden">
+      Teams with their number of members
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">Name</th>
+        <th scope="col" class="numeric members-column">Members</th>
+        <th scope="col"><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.id) {
+        <tr class="team-row">
+          <th scope="row" class="cell name-cell">{{ row.name }}</th>
+          <td class="cell numeric">{{ row.memberCount }}</td>
+          <td class="cell actions-cell">
+            <div class="row-actions">
+              <ng-container
+                [ngTemplateOutlet]="actions"
+                [ngTemplateOutletContext]="{ $implicit: row, variant: 'quiet' }"
+              />
+            </div>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+} @else {
+  <ul class="teams" role="list">
+    @for (row of rows(); track row.id) {
+      <li class="team">
+        <h3 class="name">{{ row.name }}</h3>
+        <p class="count">{{ row.memberCountLabel }}</p>
+        <div class="actions">
+          <ng-container
+            [ngTemplateOutlet]="actions"
+            [ngTemplateOutletContext]="{ $implicit: row, variant: 'secondary' }"
+          />
+        </div>
+      </li>
+    }
+  </ul>
+}

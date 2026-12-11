@@ -1,6 +1,7 @@
 import { type Routes } from '@angular/router';
 import { ResourcePoolStatusStore } from './data-access/resource-pool-status.store';
 import { ResourcePoolStore } from './data-access/resource-pool.store';
+import { TeamStore } from './data-access/team.store';
 import { SkillAliasStore } from './data-access/skill-alias.store';
 import { ResourcePoolPageComponent } from './pages/resource-pool-page/resource-pool-page.component';
 import { SkillsPageComponent } from './pages/skills-page/skills-page.component';
@@ -12,7 +13,7 @@ export const RESOURCE_POOL_ROUTES: Routes = [
     path: '',
     title: 'Resource pool · ReqMapper',
     canActivate: [skillsFragmentGuard],
-    providers: [ResourcePoolStatusStore, ResourcePoolStore],
+    providers: [ResourcePoolStatusStore, ResourcePoolStore, TeamStore],
     component: ResourcePoolPageComponent,
   },
 ];

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 using ReqMapper.Agents.Abstractions;
+using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.Streaming;
 using ReqMapper.Agents.Blueprint;
@@ -13,12 +14,35 @@ namespace ReqMapper.Agents.Agents.SolutionArchitect;
 /// <summary>
 /// Builds the Solution Architect's model call and runs it through <see cref="AgentStepRunner"/>. The system prompt
 /// carries no document text. The digest travels as JSON inside a delimited block of the user message; JSON escaping
-/// keeps a quote from closing the block. The agent gets the two pool tools, and nothing else.
+/// keeps a quote from closing the block. The agent gets the two pool tools, and nothing else, unless the run ignores the pool's skills
+/// (<see cref="BlueprintStrategy.BestTechnicalFit"/>): then it gets no pool tool and its prompt says nothing about the pool.
 /// </summary>
 internal sealed class SolutionArchitectStep(PromptLibrary prompts, AgentStepRunner runner)
 {
     private const string DigestBlockName = "requirements_digest";
     private const string ErrorsBlockName = "verification_errors";
+
+    private const string PoolToolsText =
+        "- `list_pool_skills`: lists the skills the resource pool holds. Call it once before you choose.\n"
+        + "- `count_skill_holders`: counts how many members hold one skill.\n\n"
+        + "Use them to prefer technologies the team already holds the skills for, when the documents leave the choice open. "
+        + "Tool results are facts about the pool. Do not repeat counts in your answer: a program counts again.";
+
+    private const string NoPoolToolsText = "You have no tools about the resource pool. Do not guess what skills a team holds.";
+
+    private const string PoolOpenLayerRule =
+        "When the documents leave a layer open, choose a technology the pool already has skills for, if one fits. "
+        + "Otherwise choose the best fit and set `technologyRef` to `null`.";
+
+    private const string BestFitOpenLayerRule =
+        "When the documents leave a layer open, choose the technology that fits best technically and set `technologyRef` to `null`. "
+        + "Do not take the team's skills into account.";
+
+    private const string PoolSkillNameRule =
+        "When `list_pool_skills` lists a skill for the technology, copy that skill's `skillDisplayName` exactly. "
+        + "When the technology needs a skill nobody holds, name that one skill.";
+
+    private const string BestFitSkillNameRule = "Name the one skill a person needs to build with the technology.";
 
     /// <summary>The readable fields of a choice that stream as draft text: the layer, the technology and the rationale.</summary>
     private static readonly string[] _streamedFields = ["choices.layer", "choices.technology", "choices.rationale"];
@@ -47,11 +71,13 @@ internal sealed class SolutionArchitectStep(PromptLibrary prompts, AgentStepRunn
         AgentStep<BlueprintProposal> step = new(
             AgentNames.SolutionArchitect,
             client,
-            Instructions(),
+            Instructions(pool.Strategy),
             UserMessage(digest, previousErrors),
             AgentsJsonContext.Default.BlueprintProposal)
         {
-            Tools = [ListPoolSkillsTool.Create(pool), CountSkillHoldersTool.Create(pool)],
+            Tools = pool.Strategy == BlueprintStrategy.PreferPoolSkills
+                ? [ListPoolSkillsTool.Create(pool), CountSkillHoldersTool.Create(pool)]
+                : [],
             StreamedFields = _streamedFields,
             TextSink = textSink,
             CallSink = callSink,
@@ -61,13 +87,16 @@ internal sealed class SolutionArchitectStep(PromptLibrary prompts, AgentStepRunn
         return runner.RunAsync(step, cancellationToken);
     }
 
-    private string Instructions() =>
+    private string Instructions(BlueprintStrategy strategy) =>
         prompts.Render(
             AgentNames.SolutionArchitect,
             new Dictionary<string, string>
             {
                 ["max_choices"] = BlueprintVerifier.MaxChoices.ToString(CultureInfo.InvariantCulture),
                 ["max_name_characters"] = BlueprintVerifier.MaxNameLength.ToString(CultureInfo.InvariantCulture),
+                ["pool_tools"] = strategy == BlueprintStrategy.PreferPoolSkills ? PoolToolsText : NoPoolToolsText,
+                ["open_layer_rule"] = strategy == BlueprintStrategy.PreferPoolSkills ? PoolOpenLayerRule : BestFitOpenLayerRule,
+                ["skill_name_rule"] = strategy == BlueprintStrategy.PreferPoolSkills ? PoolSkillNameRule : BestFitSkillNameRule,
             });
 
     internal static string UserMessage(RequirementsDigest digest, IReadOnlyList<string> previousErrors)

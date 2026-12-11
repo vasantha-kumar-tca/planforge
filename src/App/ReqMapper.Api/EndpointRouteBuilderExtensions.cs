@@ -21,6 +21,7 @@ internal static class EndpointRouteBuilderExtensions
         // Liveness runs no checks, so an unreachable language model never marks the process unhealthy.
         app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
         app.MapResourcePoolEndpoints();
+        app.MapTeamEndpoints();
         app.MapProjectEndpoints();
         app.MapDocumentEndpoints();
         app.MapPlanningRunEndpoints();

@@ -30,6 +30,7 @@ public sealed class PlanningRun
         IReadOnlyList<DocumentId> documentIds,
         int mapParallelism,
         int topologyVersion,
+        PlanningScope scope,
         DateTimeOffset now)
     {
         Id = id;
@@ -38,6 +39,7 @@ public sealed class PlanningRun
         DocumentIds = documentIds;
         MapParallelism = mapParallelism;
         TopologyVersion = topologyVersion;
+        Scope = scope;
         Status = PlanningRunStatus.Running;
         Stage = PlanningRunStage.CheckingScope;
         CreatedAt = now;
@@ -49,6 +51,7 @@ public sealed class PlanningRun
     private PlanningRun()
     {
         DocumentIds = [];
+        Scope = PlanningScope.EntirePool;
     }
 
     public PlanningRunId Id { get; }
@@ -60,6 +63,9 @@ public sealed class PlanningRun
 
     /// <summary>The documents the run reads, in the order it reads them. Fixed when the run starts.</summary>
     public IReadOnlyList<DocumentId> DocumentIds { get; }
+
+    /// <summary>Who the run plans for. Fixed when the run starts; plan versions show it (ADR 0060).</summary>
+    public PlanningScope Scope { get; }
 
     public PlanningRunStatus Status { get; private set; }
 
@@ -92,14 +98,15 @@ public sealed class PlanningRun
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    /// <summary>A new run, <see cref="PlanningRunStatus.Running"/>. Fails when there is no document to read.</summary>
+    /// <summary>A new run, <see cref="PlanningRunStatus.Running"/>. Fails when there is no document to read. No scope means the entire pool.</summary>
     public static Result<PlanningRun> Start(
         UserId ownerId,
         ProjectId projectId,
         IReadOnlyList<DocumentId> documentIds,
         int mapParallelism,
         int topologyVersion,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        PlanningScope? scope = null)
     {
         ArgumentNullException.ThrowIfNull(documentIds);
         ArgumentOutOfRangeException.ThrowIfLessThan(mapParallelism, 1);
@@ -114,7 +121,7 @@ public sealed class PlanningRun
         }
 
         return Result.Success(new PlanningRun(
-            PlanningRunId.New(), ownerId, projectId, [.. documentIds], mapParallelism, topologyVersion, now));
+            PlanningRunId.New(), ownerId, projectId, [.. documentIds], mapParallelism, topologyVersion, scope ?? PlanningScope.EntirePool, now));
     }
 
     /// <summary>Records how far the workflow is. Only a running run has progress.</summary>

@@ -1,12 +1,18 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
+import {
+  chooseOption,
+  optionLabels,
+  openOptionList,
+} from '../../../../shared/ui/testing/option-list.testing';
 import { selectOption } from '../../../../shared/ui/testing/option-list.testing';
 import { type TeamMember } from '../../data-access/models/team-member.model';
 import { type TeamMemberRules } from '../../data-access/models/team-member-rules.model';
 import { ResourcePoolApiService } from '../../data-access/resource-pool-api.service';
 import { ResourcePoolStatusStore } from '../../data-access/resource-pool-status.store';
 import { ResourcePoolStore } from '../../data-access/resource-pool.store';
+import { TeamStore } from '../../data-access/team.store';
 import { ResourcePoolPageComponent } from './resource-pool-page.component';
 
 const rules: TeamMemberRules = {
@@ -17,12 +23,15 @@ const rules: TeamMemberRules = {
   maximumProficiency: 5,
   minimumYearsOfExperience: 0,
   maximumYearsOfExperience: 50,
+  maxTeamNameLength: 60,
 };
 
 function member(id: string, name: string): TeamMember {
   return {
     id,
     name,
+    teamId: null,
+    teamName: null,
     weeklyCapacityHours: 40,
     yearsOfExperience: null,
     skills: [{ name: 'C#', proficiency: 4, yearsOfExperience: null }],
@@ -41,6 +50,7 @@ describe('ResourcePoolPageComponent', () => {
     deleteMember: vi.fn<ResourcePoolApiService['deleteMember']>(),
     getPoolSkills: vi.fn<ResourcePoolApiService['getPoolSkills']>(),
     listAliasGroups: vi.fn<ResourcePoolApiService['listAliasGroups']>(),
+    listTeams: vi.fn<ResourcePoolApiService['listTeams']>(),
   };
   let fixture: ComponentFixture<ResourcePoolPageComponent>;
 
@@ -63,7 +73,9 @@ describe('ResourcePoolPageComponent', () => {
   }
 
   function dialogButton(label: string): HTMLButtonElement {
-    const buttons = Array.from(root().querySelectorAll('rm-confirm-dialog footer button'));
+    const buttons = Array.from(
+      root().querySelectorAll('rm-confirm-dialog.member-dialog footer button'),
+    );
     const match = buttons.find((button) => button.textContent.trim() === label);
     if (!(match instanceof HTMLButtonElement)) {
       throw new Error(`No "${label}" button in the confirm dialog.`);
@@ -74,6 +86,7 @@ describe('ResourcePoolPageComponent', () => {
   async function openPage(...members: TeamMember[]): Promise<void> {
     api.listMembers.mockReturnValue(of(members));
     api.getRules.mockReturnValue(of(rules));
+    api.listTeams.mockReturnValue(of([]));
     fixture = TestBed.createComponent(ResourcePoolPageComponent);
     await fixture.whenStable();
   }
@@ -91,6 +104,7 @@ describe('ResourcePoolPageComponent', () => {
       providers: [
         ResourcePoolStatusStore,
         ResourcePoolStore,
+        TeamStore,
         { provide: ResourcePoolApiService, useValue: api },
       ],
     });
@@ -106,6 +120,7 @@ describe('ResourcePoolPageComponent', () => {
   it('keeps a visually hidden status region in the page from the first render', () => {
     api.listMembers.mockReturnValue(new Subject());
     api.getRules.mockReturnValue(of(rules));
+    api.listTeams.mockReturnValue(of([]));
     fixture = TestBed.createComponent(ResourcePoolPageComponent);
     fixture.detectChanges();
 
@@ -136,6 +151,7 @@ describe('ResourcePoolPageComponent', () => {
     it('is single while the pool loads', () => {
       api.listMembers.mockReturnValue(new Subject());
       api.getRules.mockReturnValue(of(rules));
+      api.listTeams.mockReturnValue(of([]));
       fixture = TestBed.createComponent(ResourcePoolPageComponent);
       fixture.detectChanges();
 
@@ -145,6 +161,7 @@ describe('ResourcePoolPageComponent', () => {
     it('is single when the pool fails to load', async () => {
       api.listMembers.mockReturnValue(throwError(() => new Error('down')));
       api.getRules.mockReturnValue(of(rules));
+      api.listTeams.mockReturnValue(of([]));
       fixture = TestBed.createComponent(ResourcePoolPageComponent);
       await fixture.whenStable();
 
@@ -174,6 +191,7 @@ describe('ResourcePoolPageComponent', () => {
   it('shows no Team members heading while loading', () => {
     api.listMembers.mockReturnValue(new Subject());
     api.getRules.mockReturnValue(of(rules));
+    api.listTeams.mockReturnValue(of([]));
     fixture = TestBed.createComponent(ResourcePoolPageComponent);
     fixture.detectChanges();
 
@@ -197,6 +215,7 @@ describe('ResourcePoolPageComponent', () => {
 
       expect(headings).toEqual([
         ['H1', 'Resource pool'],
+        ['H2', 'Teams (0)'],
         ['H2', 'Team members'],
       ]);
       expect(root().querySelector('rm-skills-panel')).toBeNull();
@@ -209,7 +228,11 @@ describe('ResourcePoolPageComponent', () => {
     it('renders the empty state heading as h3 under Team members', async () => {
       await openPage();
 
-      const heading = requireElement(root(), 'rm-empty-state h3', HTMLElement);
+      const heading = requireElement(
+        root(),
+        'rm-fit-panel:has(#team-members-heading) rm-empty-state h3',
+        HTMLElement,
+      );
 
       expect(heading.textContent.trim()).toBe('No team members yet');
       expect(root().querySelector('rm-empty-state h2')).toBeNull();
@@ -218,6 +241,7 @@ describe('ResourcePoolPageComponent', () => {
     it('renders the load error heading as h3 under Team members', async () => {
       api.listMembers.mockReturnValue(throwError(() => new Error('down')));
       api.getRules.mockReturnValue(of(rules));
+      api.listTeams.mockReturnValue(of([]));
       fixture = TestBed.createComponent(ResourcePoolPageComponent);
       await fixture.whenStable();
 
@@ -241,11 +265,10 @@ describe('ResourcePoolPageComponent', () => {
     it('puts the Team members h2 in a panel', async () => {
       await openPage(zoe);
 
-      const panel = requireElement(root(), 'rm-fit-panel', HTMLElement);
-      const heading = requireElement(panel, '#team-members-heading', HTMLElement);
+      const heading = requireElement(root(), '#team-members-heading', HTMLElement);
 
       expect(heading.tagName).toBe('H2');
-      expect(panel.querySelector('rm-team-member-list')).not.toBeNull();
+      expect(heading.closest('rm-fit-panel')?.querySelector('rm-team-member-list')).not.toBeNull();
     });
   });
 
@@ -300,7 +323,9 @@ describe('ResourcePoolPageComponent', () => {
 
       await click(dialogButton('Delete'));
 
-      expect(root().querySelector('rm-confirm-dialog footer')?.textContent).toContain('Deleting');
+      expect(root().querySelector('rm-confirm-dialog.member-dialog footer')?.textContent).toContain(
+        'Deleting',
+      );
       pending.next(null);
       pending.complete();
       await vi.waitFor(() => {
@@ -362,6 +387,77 @@ describe('ResourcePoolPageComponent', () => {
 
       const name = requireElement(root(), 'rm-team-member-form input', HTMLInputElement);
       expect(name.value).toBe('Zoe');
+    });
+  });
+  describe('teams', () => {
+    const platform = { id: 'team-platform', name: 'Platform', memberCount: 1 };
+    const inPlatform: TeamMember = { ...zoe, teamId: platform.id, teamName: platform.name };
+
+    async function openWithTeams(...members: TeamMember[]): Promise<void> {
+      api.listTeams.mockReturnValue(of([platform]));
+      api.listMembers.mockReturnValue(of(members));
+      api.getRules.mockReturnValue(of(rules));
+      fixture = TestBed.createComponent(ResourcePoolPageComponent);
+      await fixture.whenStable();
+    }
+
+    function filterField(): HTMLElement {
+      return requireElement(root(), '.filter rm-select-field', HTMLElement);
+    }
+
+    it('has no team filter while there are no teams', async () => {
+      await openPage(zoe);
+
+      expect(root().querySelector('.filter')).toBeNull();
+    });
+
+    it('offers All teams, each team and No team in the filter', async () => {
+      await openWithTeams(inPlatform, adam);
+
+      await openOptionList(filterField());
+
+      expect(optionLabels(filterField())).toEqual(['All teams', 'Platform', 'No team']);
+    });
+
+    it('filters the members to one team', async () => {
+      await openWithTeams(inPlatform, adam);
+
+      await openOptionList(filterField());
+      await chooseOption(filterField(), 'Platform');
+
+      expect(names()).toEqual(['Zoe']);
+    });
+
+    it('filters the members to those without a team', async () => {
+      await openWithTeams(inPlatform, adam);
+
+      await openOptionList(filterField());
+      await chooseOption(filterField(), 'No team');
+
+      expect(names()).toEqual(['Adam']);
+    });
+
+    it('says when the filter matches nobody and offers to show all teams', async () => {
+      await openWithTeams(inPlatform);
+
+      await openOptionList(filterField());
+      await chooseOption(filterField(), 'No team');
+
+      expect(root().textContent).toContain('Every member is in a team.');
+      await click(
+        Array.from(root().querySelectorAll('button')).find(
+          (button) => button.textContent.trim() === 'Show all teams',
+        ) ?? root(),
+      );
+      expect(names()).toEqual(['Zoe']);
+    });
+
+    it('opens the New team dialog from the page header', async () => {
+      await openPage(zoe);
+
+      await click(requireElement(root(), '.actions button', HTMLButtonElement));
+
+      expect(root().querySelector('rm-team-name-dialog')).not.toBeNull();
     });
   });
 });

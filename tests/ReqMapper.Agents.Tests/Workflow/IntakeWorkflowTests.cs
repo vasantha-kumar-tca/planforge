@@ -1,6 +1,7 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using ReqMapper.Agents.Abstractions;
+using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Tests.TestDoubles;
 
@@ -26,7 +27,7 @@ public sealed class IntakeWorkflowTests
         using IServiceScope scope = provider.CreateScope();
         List<PlanningUpdate> updates = [];
         await foreach (PlanningUpdate update in scope.ServiceProvider.GetRequiredService<IPlanningWorkflow>()
-            .StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default), Token))
+            .StartAsync(new StartPlanning(_run, InMemoryDocumentSource.Project, 12, Parallelism, TestAllocationPolicy.Default, PlanningPoolScope.EntirePool), Token))
         {
             updates.Add(update);
         }

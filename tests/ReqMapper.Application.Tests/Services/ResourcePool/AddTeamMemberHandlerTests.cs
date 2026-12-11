@@ -11,13 +11,14 @@ namespace ReqMapper.Application.Tests.Services.ResourcePool;
 public sealed class AddTeamMemberHandlerTests
 {
     private readonly ITeamMemberRepository _repository = Substitute.For<ITeamMemberRepository>();
+    private readonly ITeamRepository _teams = Substitute.For<ITeamRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly AddTeamMemberHandler _handler;
 
     public AddTeamMemberHandlerTests()
     {
         _currentUser.Id.Returns(MemberBuilder.Owner);
-        _handler = new AddTeamMemberHandler(_repository, _currentUser, TestPolicy.Standard, TestPolicy.Experience);
+        _handler = new AddTeamMemberHandler(_repository, _teams, _currentUser, TestPolicy.Standard, TestPolicy.Experience);
     }
 
     [Fact]
@@ -229,5 +230,42 @@ public sealed class AddTeamMemberHandlerTests
         error.Type.ShouldBe(ErrorType.Validation);
         _repository.DidNotReceiveWithAnyArgs().Add(default!);
         _repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_member_added_with_a_team_is_in_that_team()
+    {
+        Team team = Team.Create(MemberBuilder.Owner, TeamName.Create("Platform").Value);
+        _teams.FindAsync(team.Id, Arg.Any<CancellationToken>()).Returns(team);
+        var request = new AddTeamMemberRequest("Rahul Mehta", null, [new SkillRequest("C#", 5)], TeamId: team.Id.Value);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(request, TestContext.Current.CancellationToken);
+
+        result.Value.TeamId.ShouldBe(team.Id.Value);
+        result.Value.TeamName.ShouldBe("Platform");
+    }
+
+    [Fact]
+    public async Task A_member_added_without_a_team_has_no_team()
+    {
+        var request = new AddTeamMemberRequest("Rahul Mehta", null, [new SkillRequest("C#", 5)]);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(request, TestContext.Current.CancellationToken);
+
+        result.Value.TeamId.ShouldBeNull();
+        result.Value.TeamName.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Adding_a_member_to_an_unknown_team_fails_on_the_team_field_and_saves_nothing()
+    {
+        Guid unknown = Guid.NewGuid();
+        var request = new AddTeamMemberRequest("Rahul Mehta", null, [new SkillRequest("C#", 5)], TeamId: unknown);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(request, TestContext.Current.CancellationToken);
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(ResourcePoolErrors.MemberTeamNotFound(unknown));
+        _repository.DidNotReceive().Add(Arg.Any<TeamMember>());
+        await _repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

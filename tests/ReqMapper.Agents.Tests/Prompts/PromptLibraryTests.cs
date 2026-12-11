@@ -162,5 +162,8 @@ public sealed class PromptLibraryTests
         ["max_decimals"] = "1",
         ["max_title_characters"] = "1",
         ["max_description_characters"] = "1",
+        ["pool_tools"] = "pool tools",
+        ["open_layer_rule"] = "open layer rule",
+        ["skill_name_rule"] = "skill name rule",
     };
 }

@@ -327,7 +327,7 @@ sequenceDiagram
     Worker-->>Web: Progress events via Api SSE (checking, extracting, chunking, ready)
     User->>Web: Start plan
     Web->>Api: POST planning-runs
-    Note over Api: StartPlanningRun: create the run,<br/>enqueue the planning job
+    Note over Api: StartPlanningRun: resolve the scope,<br/>create the run, enqueue the planning job
     Api-)Planner: Planning job (queued)
     Api-->>Web: 202 Accepted (run ID)
     Planner->>Wf: StartAsync (owner scope)

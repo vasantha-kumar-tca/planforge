@@ -54,6 +54,12 @@ tbody td {
   font-weight: var(--font-weight-semibold);
 }
 
+.scope {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .tag {
   display: inline-block;
   margin-left: var(--space-2);

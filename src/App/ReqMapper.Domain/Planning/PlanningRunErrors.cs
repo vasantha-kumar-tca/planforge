@@ -1,3 +1,4 @@
+using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Domain.Planning;
@@ -24,6 +25,44 @@ public static class PlanningRunErrors
         "Planning.NoReadyDocuments",
         "This project has no document that is ready. Upload a requirements document and wait until it is ready.",
         ErrorType.Unprocessable);
+
+    /// <summary>The picked team (or teams, when none of them has a member) cannot be planned for.</summary>
+    public static ResultError ScopeHasNoMembers(IReadOnlyList<string> teamNames) => new(
+        "Planning.ScopeHasNoMembers",
+        teamNames.Count == 1
+            ? $"The team '{teamNames[0]}' has no members. Add members to it or pick another scope."
+            : $"These teams have no members: {string.Join(", ", teamNames.Select(name => $"'{name}'"))}. Add members to them or pick another scope.",
+        ErrorType.Unprocessable);
+
+    public static ResultError ScopeModeInvalid { get; } = new(
+        "Planning.ScopeModeInvalid",
+        "Pick a planning scope: the entire pool, selected teams or best technology.",
+        ErrorType.Validation,
+        "Mode");
+
+    public static ResultError ScopeNeedsTeams { get; } = new(
+        "Planning.ScopeNeedsTeams",
+        "Pick at least one team to plan for.",
+        ErrorType.Validation,
+        "TeamIds");
+
+    public static ResultError ScopeTeamsNotAllowed { get; } = new(
+        "Planning.ScopeTeamsNotAllowed",
+        "Teams can only be picked when the scope is selected teams.",
+        ErrorType.Validation,
+        "TeamIds");
+
+    public static ResultError ScopeTooManyTeams { get; } = new(
+        "Planning.ScopeTooManyTeams",
+        $"Pick at most {ResourcePoolLimits.MaxTeamsPerPlanningRun} teams to plan for.",
+        ErrorType.Validation,
+        "TeamIds");
+
+    public static ResultError ScopeTeamNotFound(Guid teamId) => new(
+        "Planning.ScopeTeamNotFound",
+        $"The team {teamId} does not exist.",
+        ErrorType.Validation,
+        "TeamIds");
 
     public static ResultError RunAlreadyActive { get; } = new(
         "Planning.RunAlreadyActive",

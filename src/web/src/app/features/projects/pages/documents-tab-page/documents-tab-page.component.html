@@ -70,14 +70,13 @@
         <div class="start">
           <p id="start-note" class="start-note">{{ startNote() }}</p>
           <button
+            #startButton
             rmButton
             type="button"
             variant="primary"
-            busyLabel="Starting…"
-            [busy]="planning.busy() === 'starting'"
             [unavailable]="clarification() !== null && !hasReadyDocuments()"
             [attr.aria-describedby]="hasReadyDocuments() ? null : 'start-note'"
-            (click)="startPlanning()"
+            (click)="openScopeDialog()"
           >
             {{ clarification() === null ? 'Start planning' : 'Start planning again' }}
           </button>
@@ -102,3 +101,15 @@
   (confirmed)="confirmDelete()"
   (cancelled)="cancelDelete()"
 />
+
+@if (isScopeDialogOpen()) {
+  <rm-planning-scope-dialog
+    [teams]="scope.teams()"
+    [teamsState]="scope.teamsState()"
+    [busy]="planning.busy() === 'starting'"
+    [error]="planning.startErrorInDialog() ? planning.error() : null"
+    (start)="startPlanning($event)"
+    (cancelled)="closeScopeDialog()"
+    (retryTeams)="scope.loadTeams()"
+  />
+}

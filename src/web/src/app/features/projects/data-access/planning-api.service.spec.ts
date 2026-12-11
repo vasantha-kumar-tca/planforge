@@ -47,12 +47,19 @@ describe('PlanningApiService', () => {
     expect(http.expectOne(`${BASE}/r1`).request.method).toBe('GET');
   });
 
-  it('starts a run with a POST and no body', () => {
-    api.startRun('p1').subscribe();
+  it('starts a run with a POST carrying the scope', () => {
+    api.startRun('p1', { mode: 'Teams', teamIds: ['t-1'] }).subscribe();
 
     const request = http.expectOne(BASE);
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toBeNull();
+    expect(request.request.body).toEqual({ mode: 'Teams', teamIds: ['t-1'] });
+  });
+
+  it('lists the teams for the scope dialog', () => {
+    api.listTeams().subscribe();
+
+    const request = http.expectOne('/api/resource-pool/teams');
+    expect(request.request.method).toBe('GET');
   });
 
   it('gets the blueprint', () => {

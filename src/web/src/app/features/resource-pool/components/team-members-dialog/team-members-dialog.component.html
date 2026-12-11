@@ -1,0 +1,48 @@
+<rm-dialog
+  size="md"
+  [open]="true"
+  [heading]="heading()"
+  [busy]="saving()"
+  (cancelRequested)="cancel()"
+>
+  @if (teamGone()) {
+    <p class="gone" role="alert">{{ goneMessage }}</p>
+  } @else if (members().length === 0) {
+    <p class="gone">No members yet. Add members first.</p>
+  } @else {
+    <form class="form" novalidate [id]="formId" (submit)="submit($event)">
+      <p class="intro">
+        Checked members are in this team. A member can be in one team only; checking moves them
+        here.
+      </p>
+      <rm-checkbox-list
+        [legend]="heading()"
+        [options]="options()"
+        [errors]="errors()"
+        [(values)]="checked"
+      />
+    </form>
+  }
+
+  @if (teamGone() || members().length === 0) {
+    <ng-container rmDialogFooter>
+      <button #closeButton rmButton type="button" variant="primary" (click)="cancelled.emit()">
+        Close
+      </button>
+    </ng-container>
+  } @else {
+    <ng-container rmDialogFooter>
+      <button rmButton type="button" variant="secondary" (click)="cancel()">Cancel</button>
+      <button
+        rmButton
+        type="submit"
+        variant="primary"
+        busyLabel="Saving…"
+        [attr.form]="formId"
+        [busy]="saving()"
+      >
+        Save members
+      </button>
+    </ng-container>
+  }
+</rm-dialog>

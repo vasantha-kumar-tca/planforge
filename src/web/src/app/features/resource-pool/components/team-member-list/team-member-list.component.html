@@ -33,6 +33,7 @@
     <thead>
       <tr>
         <th scope="col">Name</th>
+        <th scope="col" class="team-column">Team</th>
         <th scope="col" class="numeric hours-column">Hours per week</th>
         <th scope="col" class="numeric years-column">Years</th>
         <th scope="col">Skills</th>
@@ -43,6 +44,7 @@
       @for (row of rows(); track row.id) {
         <tr class="member-row">
           <th scope="row" class="cell name-cell">{{ row.name }}</th>
+          <td class="cell">{{ row.team }}</td>
           <td class="cell numeric">{{ row.hours }}</td>
           <td class="cell numeric">
             @if (row.years === null) {
@@ -82,6 +84,7 @@
     @for (row of rows(); track row.id) {
       <li class="member">
         <h3 class="name">{{ row.name }}</h3>
+        <p class="team">{{ row.team }}</p>
         <p class="hours">{{ row.hoursLabel }}</p>
         <p class="years">{{ row.yearsLabel }}</p>
         <ul class="skills" role="list" aria-label="Skills">

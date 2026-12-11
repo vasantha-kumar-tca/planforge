@@ -111,7 +111,7 @@ public sealed class PlanningProgressHubTests
     }
 
     private PlanningRunResponse Run(string status, int analysed = 0, Guid? runId = null) =>
-        new(runId ?? _runGuid, Guid.NewGuid(), status, "Analysing", analysed, 10, null, false, _now, _now, [], null);
+        new(runId ?? _runGuid, Guid.NewGuid(), status, "Analysing", analysed, 10, null, false, _now, _now, [], null, new PlanningScopeResponse("EntirePool", []));
 
     private static async Task<List<PlanningRunEvent>> ReadAllAsync(ProgressSubscription<PlanningRunEvent> subscription)
     {

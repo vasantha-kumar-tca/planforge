@@ -8,6 +8,7 @@ namespace ReqMapper.Application.Contracts.Repositories.Plans;
 /// </summary>
 public sealed record PlanVersionHistoryEntry(
     PlanVersionId Id,
+    PlanningRunId RunId,
     int Number,
     DateTimeOffset CreatedAt,
     PlanVersionId? BasedOnVersionId,

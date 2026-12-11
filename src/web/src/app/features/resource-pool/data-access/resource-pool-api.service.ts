@@ -6,6 +6,7 @@ import {
   type TeamMember,
   type UpdateTeamMemberRequest,
 } from './models/team-member.model';
+import { type Team } from './models/team.model';
 import { type TeamMemberRules } from './models/team-member-rules.model';
 import {
   type PoolSkillsResponse,
@@ -15,6 +16,7 @@ import {
 } from '../models/skill-alias.model';
 
 const RESOURCE_POOL_URL = '/api/resource-pool';
+const TEAMS_URL = `${RESOURCE_POOL_URL}/teams`;
 const ALIAS_GROUPS_URL = `${RESOURCE_POOL_URL}/skill-alias-groups`;
 
 /** The Resource Pool HTTP calls (Day 1 plan section 3.4, skill aliases plan section 3). No state and no error handling: the store does that. */
@@ -40,6 +42,27 @@ export class ResourcePoolApiService {
 
   deleteMember(id: string): Observable<null> {
     return this.http.delete<null>(`${RESOURCE_POOL_URL}/members/${id}`);
+  }
+
+  listTeams(): Observable<Team[]> {
+    return this.http.get<Team[]>(TEAMS_URL);
+  }
+
+  createTeam(name: string): Observable<Team> {
+    return this.http.post<Team>(TEAMS_URL, { name });
+  }
+
+  renameTeam(id: string, name: string): Observable<Team> {
+    return this.http.put<Team>(`${TEAMS_URL}/${id}`, { name });
+  }
+
+  deleteTeam(id: string): Observable<null> {
+    return this.http.delete<null>(`${TEAMS_URL}/${id}`);
+  }
+
+  /** Makes the team's members exactly `memberIds`: listed members move here, the others get no team. */
+  setTeamMembers(id: string, memberIds: readonly string[]): Observable<Team> {
+    return this.http.put<Team>(`${TEAMS_URL}/${id}/members`, { memberIds });
   }
 
   getPoolSkills(): Observable<PoolSkillsResponse> {

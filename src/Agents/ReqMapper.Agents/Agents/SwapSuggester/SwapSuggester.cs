@@ -55,7 +55,7 @@ public sealed partial class SwapSuggester : ISwapSuggester
             return Outcome(SwapSuggestionOutcome.LlmNotConfigured);
         }
 
-        PoolSkillIndex pool = await _poolFactory.CreateAsync(cancellationToken);
+        PoolSkillIndex pool = await _poolFactory.CreateAsync(request.Scope, cancellationToken);
         AgentStep<SwapProposal> step = new(
             AgentNames.SwapSuggester,
             client,

@@ -16,7 +16,7 @@ namespace ReqMapper.Application.Services.Planning;
 
 /// <summary>
 /// Starts planning for a project: the run records the documents that are ready now, so a document
-/// uploaded later is not part of it. A project can have one running run at a time. The run is saved
+/// uploaded later is not part of it. The run also records the scope the user picked (the teams, or best technology), which is fixed for the run. A project can have one running run at a time. The run is saved
 /// before its job is queued, so a job never refers to a run that does not exist; if the host stops
 /// before the job is picked up, startup recovery queues it again (ADR 0026).
 /// </summary>
@@ -27,6 +27,7 @@ public sealed class StartPlanningRunHandler(
     IPlanningJobScheduler scheduler,
     IPlanningWorkflow workflow,
     PlanningRunPresenter presenter,
+    PlanningScopeResolver scopeResolver,
     PlanningRunSettings settings,
     TimeProvider timeProvider)
 {
@@ -47,6 +48,12 @@ public sealed class StartPlanningRunHandler(
             return Result.Failure<StartPlanningRunResponse>(PlanningRunErrors.RunAlreadyActive);
         }
 
+        Result<PlanningScope> scope = await scopeResolver.ResolveAsync(command.Request, cancellationToken);
+        if (scope.IsFailure)
+        {
+            return Result.Failure<StartPlanningRunResponse>(scope.Errors);
+        }
+
         IReadOnlyList<DocumentId> readyDocuments = await ListReadyDocumentsAsync(project.Id, cancellationToken);
 
         Result<PlanningRun> started = PlanningRun.Start(
@@ -55,7 +62,8 @@ public sealed class StartPlanningRunHandler(
             readyDocuments,
             settings.MapParallelism,
             workflow.TopologyVersion,
-            timeProvider.GetUtcNow());
+            timeProvider.GetUtcNow(),
+            scope.Value);
         if (started.IsFailure)
         {
             return Result.Failure<StartPlanningRunResponse>(started.Errors);

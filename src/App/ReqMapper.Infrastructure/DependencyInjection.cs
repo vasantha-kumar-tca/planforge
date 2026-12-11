@@ -308,6 +308,7 @@ public static class DependencyInjection
         services.AddDbContextFactory<ReqMapperDbContext>(ConfigureDatabase, ServiceLifetime.Scoped);
 
         services.AddScoped<ITeamMemberRepository, TeamMemberRepository>();
+        services.AddScoped<ITeamRepository, TeamRepository>();
         services.AddScoped<ISkillAliasGroupRepository, SkillAliasGroupRepository>();
         services.AddScoped<IProjectRepository, ProjectRepository>();
         services.AddScoped<IRequirementsDocumentRepository, RequirementsDocumentRepository>();

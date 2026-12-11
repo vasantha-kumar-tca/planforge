@@ -39,7 +39,7 @@ public sealed class ComparePlanVersionsHandlerTests
                 _plans,
                 Substitute.For<ReqMapper.Agents.Abstractions.Allocation.IPlanAllocator>(),
                 finder,
-                new PlanVersionPresenter(_members, FakeSkillAliasGroups.Empty(), _plans, finder),
+                new PlanVersionPresenter(_members, FakeSkillAliasGroups.Empty(), _plans, FakePlanningRunScopes.Empty(), finder),
                 TimeProvider.System),
             finder,
             _members);

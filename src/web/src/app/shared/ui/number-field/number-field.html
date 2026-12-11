@@ -22,10 +22,12 @@
     />
     <div class="stepper">
       <button
+        rmIconButton
+        tooltipAlign="end"
         type="button"
         class="step-button"
         tabindex="-1"
-        [attr.aria-label]="decreaseLabel()"
+        [label]="decreaseLabel()"
         [disabled]="decreaseDisabled()"
         (mousedown)="$event.preventDefault()"
         (click)="stepBy('down')"
@@ -33,10 +35,12 @@
         <rm-icon name="minus" />
       </button>
       <button
+        rmIconButton
+        tooltipAlign="end"
         type="button"
         class="step-button"
         tabindex="-1"
-        [attr.aria-label]="increaseLabel()"
+        [label]="increaseLabel()"
         [disabled]="increaseDisabled()"
         (mousedown)="$event.preventDefault()"
         (click)="stepBy('up')"

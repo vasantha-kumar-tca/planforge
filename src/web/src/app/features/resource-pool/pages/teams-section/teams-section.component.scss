@@ -1,0 +1,18 @@
+@use 'fit-panel';
+
+:host {
+  display: contents;
+}
+
+rm-fit-panel {
+  margin-top: var(--space-3);
+}
+
+.panel-title {
+  margin: 0;
+  @include fit-panel.header;
+}
+
+.panel-body {
+  @include fit-panel.body;
+}

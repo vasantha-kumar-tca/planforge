@@ -36,6 +36,9 @@ public sealed class TeamMember
 
     public string Name { get; private set; }
 
+    /// <summary>The team this member belongs to, or <c>null</c> for no team. A member is in at most one team (ADR 0060).</summary>
+    public TeamId? TeamId { get; private set; }
+
     public WeeklyCapacity WeeklyCapacity { get; private set; }
 
     /// <summary>Total years of experience; <c>null</c> when not recorded.</summary>
@@ -54,6 +57,9 @@ public sealed class TeamMember
 
         return new TeamMember(MemberId.New(), ownerId, profile);
     }
+
+    /// <summary>Moves the member to a team, or to no team when <paramref name="teamId"/> is <c>null</c>.</summary>
+    public void AssignToTeam(TeamId? teamId) => TeamId = teamId;
 
     /// <summary>Replaces name, capacity, years and skills. The owner and ID stay as they are.</summary>
     public void Update(TeamMemberProfile profile)

@@ -15,6 +15,7 @@ import { ProgressBar } from '../../../../shared/ui/progress-bar/progress-bar';
 import { NOT_RESUMABLE_MESSAGE } from '../../data-access/planning-messages';
 import { type PlanningBusy, type StreamState } from '../../data-access/planning-run.store';
 import { type ExternalCall, type PlanningRun } from '../../models/planning.model';
+import { planningScopeLine } from '../../planning-scope-line';
 import { ExternalCallLinesComponent } from '../external-call-lines/external-call-lines.component';
 import { RunWarningsComponent } from '../run-warnings/run-warnings.component';
 
@@ -66,6 +67,7 @@ export class PlanningRunPanelComponent {
   protected readonly leaveNote = 'You can leave this page; planning keeps running.';
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
+  protected readonly scopeLine = computed(() => planningScopeLine(this.run().scope));
   protected readonly applying = computed(() => this.run().stage === 'ApplyingDecision');
   /** After approval the list is about tasks: the blueprint is done, then tasks, then people. */
   protected readonly taskPhase = computed(() => {

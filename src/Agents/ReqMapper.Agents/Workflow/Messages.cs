@@ -1,3 +1,4 @@
+using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Analysis;
 
@@ -11,7 +12,12 @@ namespace ReqMapper.Agents.Workflow;
 /// <param name="TotalChunks">How many chunks the snapshot has.</param>
 /// <param name="ProjectWeeks">The project's length in weeks, for the allocator.</param>
 /// <param name="Policy">The limits of the task verifier and the allocator.</param>
-internal sealed record RunContext(ProjectRef Project, int TotalChunks, int ProjectWeeks, AllocationPolicy Policy);
+/// <param name="Scope">The part of the pool the run reads. A checkpoint written before scopes existed has none, which reads as the whole pool.</param>
+internal sealed record RunContext(ProjectRef Project, int TotalChunks, int ProjectWeeks, AllocationPolicy Policy, PlanningPoolScope? Scope = null)
+{
+    /// <summary>The run's scope, the whole pool when none was recorded.</summary>
+    public PlanningPoolScope EffectiveScope => Scope ?? PlanningPoolScope.EntirePool;
+}
 
 /// <summary>Asks the Intake Checker to judge whether the documents describe something to build. Sent by the start step, and again by a retry.</summary>
 internal sealed record IntakeCheckRequest;

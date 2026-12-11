@@ -19,6 +19,8 @@ export type MemberRowAction = 'edit' | 'delete';
 interface MemberRow {
   readonly id: string;
   readonly name: string;
+  /** The team name, or "No team". */
+  readonly team: string;
   /** The bare number, for the table column whose header names the unit. */
   readonly hours: string;
   /** The number with its unit, for the stacked list that has no column header. */
@@ -32,6 +34,8 @@ interface MemberRow {
   readonly deleteLabel: string;
 }
 
+const NO_TEAM_LABEL = 'No team';
+
 function yearsLabelOf(years: number | null): string {
   if (years === null) {
     return 'Experience not recorded';
@@ -43,6 +47,7 @@ function toRow(member: TeamMember): MemberRow {
   return {
     id: member.id,
     name: member.name,
+    team: member.teamName ?? NO_TEAM_LABEL,
     hours: formatHours(member.weeklyCapacityHours),
     hoursLabel: `${formatHours(member.weeklyCapacityHours)} h per week`,
     years: member.yearsOfExperience,

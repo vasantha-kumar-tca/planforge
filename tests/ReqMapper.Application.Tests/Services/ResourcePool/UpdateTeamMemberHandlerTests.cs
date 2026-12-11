@@ -10,13 +10,14 @@ namespace ReqMapper.Application.Tests.Services.ResourcePool;
 public sealed class UpdateTeamMemberHandlerTests
 {
     private readonly ITeamMemberRepository _repository = Substitute.For<ITeamMemberRepository>();
+    private readonly ITeamRepository _teams = Substitute.For<ITeamRepository>();
     private readonly UpdateTeamMemberHandler _handler;
     private readonly TeamMember _member = MemberBuilder.Valid("Rahul Mehta", 40m, new SkillEntry("C#", 5));
 
     public UpdateTeamMemberHandlerTests()
     {
         _repository.FindAsync(_member.Id, Arg.Any<CancellationToken>()).Returns(_member);
-        _handler = new UpdateTeamMemberHandler(_repository, TestPolicy.Standard, TestPolicy.Experience);
+        _handler = new UpdateTeamMemberHandler(_repository, _teams, TestPolicy.Standard, TestPolicy.Experience);
     }
 
     [Fact]
@@ -111,6 +112,35 @@ public sealed class UpdateTeamMemberHandlerTests
         error.Code.ShouldBe("ResourcePool.WeeklyCapacityOutOfRange");
         error.Target.ShouldBe("WeeklyCapacityHours");
         _member.WeeklyCapacity.Hours.ShouldBe(40m);
+        await _repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Updating_a_member_can_move_it_to_a_team_and_back_to_none()
+    {
+        Team team = Team.Create(MemberBuilder.Owner, TeamName.Create("Platform").Value);
+        _teams.FindAsync(team.Id, Arg.Any<CancellationToken>()).Returns(team);
+        var toTeam = new UpdateTeamMemberRequest("Rahul M.", 32m, [new SkillRequest("Azure", 3)], TeamId: team.Id.Value);
+        var toNone = new UpdateTeamMemberRequest("Rahul M.", 32m, [new SkillRequest("Azure", 3)]);
+
+        Result<TeamMemberResponse> moved = await _handler.HandleAsync(new UpdateTeamMemberCommand(_member.Id.Value, toTeam), TestContext.Current.CancellationToken);
+        Result<TeamMemberResponse> cleared = await _handler.HandleAsync(new UpdateTeamMemberCommand(_member.Id.Value, toNone), TestContext.Current.CancellationToken);
+
+        moved.Value.TeamName.ShouldBe("Platform");
+        cleared.Value.TeamId.ShouldBeNull();
+        _member.TeamId.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Updating_a_member_with_an_unknown_team_fails_and_keeps_the_member_unchanged()
+    {
+        Guid unknown = Guid.NewGuid();
+        var request = new UpdateTeamMemberRequest("Rahul M.", 32m, [new SkillRequest("Azure", 3)], TeamId: unknown);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(new UpdateTeamMemberCommand(_member.Id.Value, request), TestContext.Current.CancellationToken);
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(ResourcePoolErrors.MemberTeamNotFound(unknown));
+        _member.Name.ShouldBe("Rahul Mehta");
         await _repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -75,6 +75,7 @@
                 @if (row.tag; as tag) {
                   <span class="tag">{{ tag }}</span>
                 }
+                <span class="scope">{{ row.scopeLine }}</span>
               </td>
               <td role="cell" class="created">
                 {{ row.summary.createdAt | date: 'd MMM y, HH:mm' }}

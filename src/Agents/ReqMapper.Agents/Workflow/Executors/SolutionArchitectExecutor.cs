@@ -39,7 +39,8 @@ internal sealed class SolutionArchitectExecutor(
 
         await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.DesigningBlueprint, AgentNames.SolutionArchitect, 0, StepCount), cancellationToken);
 
-        PoolSkillIndex pool = await pools.CreateAsync(cancellationToken);
+        RunContext run = await RunContexts.ReadAsync(context, cancellationToken);
+        PoolSkillIndex pool = await pools.CreateAsync(run.EffectiveScope, cancellationToken);
         BlueprintAttempt attempt = await TryDesignAsync(
             message,
             pool,

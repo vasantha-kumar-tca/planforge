@@ -16,7 +16,9 @@ import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { FitPanel } from '../../../../shared/ui/fit-panel/fit-panel';
 import { LoadingState } from '../../../../shared/ui/loading-state/loading-state';
+import { SelectField, type SelectOption } from '../../../../shared/ui/select-field/select-field';
 import { SummaryLine } from '../../../../shared/ui/summary-line/summary-line';
+import { nextUniqueId } from '../../../../shared/ui/unique-id';
 import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
 import { TeamMemberFormComponent } from '../../components/team-member-form/team-member-form.component';
 import { TeamMemberListComponent } from '../../components/team-member-list/team-member-list.component';
@@ -25,15 +27,20 @@ import {
   type UpdateTeamMemberRequest,
 } from '../../data-access/models/team-member.model';
 import { ResourcePoolStore } from '../../data-access/resource-pool.store';
+import { ALL_TEAMS, NO_TEAM, TeamStore } from '../../data-access/team.store';
+import { TeamsSectionComponent } from '../teams-section/teams-section.component';
 
 /** The open add or edit dialog: `member` is the member being edited, null when adding. */
 interface FormTarget {
   readonly member: TeamMember | null;
 }
 
+/** The `errors` key the API uses when a member's team does not exist. */
+const TEAM_ID_KEY = 'teamId';
+
 /**
  * The Resource Pool screen. It decides what is shown (loading, error, empty, list), which dialog
- * is open and where focus goes when a dialog closes; the store does the work and the components
+ * is open and where focus goes when a dialog closes; the stores do the work and the components
  * only show things and report what the user asked for.
  */
 @Component({
@@ -45,9 +52,11 @@ interface FormTarget {
     ErrorState,
     FitPanel,
     LoadingState,
+    SelectField,
     SummaryLine,
     TeamMemberFormComponent,
     TeamMemberListComponent,
+    TeamsSectionComponent,
     ViewLayout,
   ],
   templateUrl: './resource-pool-page.component.html',
@@ -56,10 +65,12 @@ interface FormTarget {
 })
 export class ResourcePoolPageComponent implements OnInit {
   protected readonly store = inject(ResourcePoolStore);
+  protected readonly teamStore = inject(TeamStore);
 
   protected readonly formTarget = signal<FormTarget | null>(null);
   protected readonly deleting = signal<TeamMember | null>(null);
 
+  protected readonly filterFieldId = nextUniqueId('rm-team-filter');
   protected readonly isLoading = computed(
     () => this.store.loadStatus() === 'idle' || this.store.loadStatus() === 'loading',
   );
@@ -71,6 +82,7 @@ export class ResourcePoolPageComponent implements OnInit {
   protected readonly isPopulated = computed(
     () => this.store.loadStatus() === 'loaded' && this.store.memberCount() > 0,
   );
+  protected readonly isLoaded = computed(() => this.store.loadStatus() === 'loaded');
   protected readonly countLabel = computed(() => {
     const count = this.store.memberCount();
     return `${String(count)} team ${count === 1 ? 'member' : 'members'}`;
@@ -82,6 +94,20 @@ export class ResourcePoolPageComponent implements OnInit {
       `${this.deleting()?.name ?? ''} will be removed from the resource pool. This cannot be undone.`,
   );
 
+  protected readonly hasTeams = computed(() => this.teamStore.teams().length > 0);
+  protected readonly filterOptions = computed<readonly SelectOption[]>(() => [
+    { value: ALL_TEAMS, label: 'All teams' },
+    ...this.teamStore.teams().map((team) => ({ value: team.id, label: team.name })),
+    { value: NO_TEAM, label: 'No team' },
+  ]);
+  protected readonly filterEmptyMessage = computed(() => {
+    const filter = this.teamStore.teamFilter();
+    if (filter === NO_TEAM) {
+      return 'Every member is in a team.';
+    }
+    const name = this.teamStore.teams().find((team) => team.id === filter)?.name ?? 'this team';
+    return `No members in ${name}.`;
+  });
   private readonly injector = inject(Injector);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly headerAddButton = viewChild<string, ElementRef<HTMLElement>>('headerAdd', {
@@ -91,9 +117,11 @@ export class ResourcePoolPageComponent implements OnInit {
     read: ElementRef,
   });
   private readonly list = viewChild(TeamMemberListComponent);
+  private readonly teamsSection = viewChild(TeamsSectionComponent);
 
   ngOnInit(): void {
     void this.store.loadPool();
+    void this.teamStore.loadTeams();
   }
 
   protected async retryLoad(): Promise<void> {
@@ -101,6 +129,10 @@ export class ResourcePoolPageComponent implements OnInit {
     this.focusAfterRender(() => {
       this.focusHeading();
     });
+  }
+
+  protected openNewTeamDialog(event: Event): void {
+    this.teamsSection()?.openNewTeamDialog(event);
   }
 
   protected openAddForm(): void {
@@ -128,6 +160,8 @@ export class ResourcePoolPageComponent implements OnInit {
       if (target.member === null) {
         this.revealNewestMember();
       }
+    } else if (TEAM_ID_KEY in this.store.fieldErrors()) {
+      await this.teamStore.loadTeams();
     }
   }
 
@@ -167,7 +201,9 @@ export class ResourcePoolPageComponent implements OnInit {
     if (member === null) {
       return;
     }
-    const position = this.store.members().findIndex((candidate) => candidate.id === member.id);
+    const position = this.teamStore
+      .filteredMembers()
+      .findIndex((candidate) => candidate.id === member.id);
     const outcome = await this.store.deleteMember(member.id);
     if (outcome === 'failed') {
       return;
@@ -190,6 +226,14 @@ export class ResourcePoolPageComponent implements OnInit {
         this.list()?.focusAction(member.id, 'delete');
       });
     }
+  }
+
+  protected filterByTeam(filter: string): void {
+    this.teamStore.filterByTeam(filter);
+  }
+
+  protected showAllTeams(): void {
+    this.teamStore.filterByTeam(ALL_TEAMS);
   }
 
   private openForm(target: FormTarget): void {
@@ -228,7 +272,7 @@ export class ResourcePoolPageComponent implements OnInit {
 
   /** After a delete, focus goes to the Edit button of the row now in that position, else the one before. */
   private focusAfterDelete(position: number): void {
-    const remaining = this.store.members();
+    const remaining = this.teamStore.filteredMembers();
     const next = remaining.at(position) ?? remaining.at(position - 1);
     if (next === undefined) {
       this.focusAddButton();

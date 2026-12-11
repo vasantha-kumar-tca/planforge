@@ -3,7 +3,7 @@ using ReqMapper.Domain.Planning;
 
 namespace ReqMapper.Application.Contracts.Models.Planning;
 
-/// <summary>A run as the client sees it: where it is, how far, why it failed when it did, its warnings, the questions when it needs more detail, and whether Retry is offered.</summary>
+/// <summary>A run as the client sees it: where it is, how far, why it failed when it did, its warnings, the questions when it needs more detail, whether Retry is offered, and the scope it was started with.</summary>
 public sealed record PlanningRunResponse(
     Guid RunId,
     Guid ProjectId,
@@ -16,7 +16,8 @@ public sealed record PlanningRunResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<PlanningWarningResponse> Warnings,
-    PlanningClarificationResponse? Clarification)
+    PlanningClarificationResponse? Clarification,
+    PlanningScopeResponse Scope)
 {
     /// <summary>Nothing more is published for this run until the user acts: it waits, is approved, failed or completed.</summary>
     [JsonIgnore]

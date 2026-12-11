@@ -10,6 +10,8 @@ const member: TeamMember = {
   name: 'Mei Lin',
   weeklyCapacityHours: 32,
   yearsOfExperience: null,
+  teamId: null,
+  teamName: null,
   skills: [{ name: 'Python', proficiency: 5, yearsOfExperience: null }],
 };
 
@@ -56,6 +58,7 @@ describe('ResourcePoolApiService', () => {
       name: 'Mei Lin',
       weeklyCapacityHours: 37.25,
       yearsOfExperience: null,
+      teamId: null,
       skills: member.skills,
     };
     api.addMember(body).subscribe();
@@ -68,13 +71,16 @@ describe('ResourcePoolApiService', () => {
   });
 
   it('adds a member without hours when the request leaves them out', () => {
-    api.addMember({ name: 'Mei Lin', yearsOfExperience: null, skills: member.skills }).subscribe();
+    api
+      .addMember({ name: 'Mei Lin', yearsOfExperience: null, teamId: null, skills: member.skills })
+      .subscribe();
 
     const request = http.expectOne('/api/resource-pool/members');
 
     expect(request.request.body).toEqual({
       name: 'Mei Lin',
       yearsOfExperience: null,
+      teamId: null,
       skills: member.skills,
     });
     request.flush(member);
@@ -85,6 +91,7 @@ describe('ResourcePoolApiService', () => {
       name: 'Mei Lin',
       weeklyCapacityHours: 30,
       yearsOfExperience: null,
+      teamId: null,
       skills: member.skills,
     };
     api.updateMember(member.id, body).subscribe();
@@ -103,6 +110,63 @@ describe('ResourcePoolApiService', () => {
 
     expect(request.request.method).toBe('DELETE');
     request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  describe('teams', () => {
+    const teamsUrl = '/api/resource-pool/teams';
+    const team = { id: '33333333-3333-3333-3333-333333333333', name: 'Payments', memberCount: 2 };
+
+    it('lists the teams with GET', () => {
+      let received: unknown = null;
+      api.listTeams().subscribe((teams) => {
+        received = teams;
+      });
+
+      const request = http.expectOne(teamsUrl);
+      request.flush([team]);
+
+      expect(request.request.method).toBe('GET');
+      expect(received).toEqual([team]);
+    });
+
+    it('creates a team with POST and the name as the body', () => {
+      api.createTeam('Payments').subscribe();
+
+      const request = http.expectOne(teamsUrl);
+
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({ name: 'Payments' });
+      request.flush(team);
+    });
+
+    it('renames a team with PUT to its own URL', () => {
+      api.renameTeam(team.id, 'Mobile').subscribe();
+
+      const request = http.expectOne(`${teamsUrl}/${team.id}`);
+
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({ name: 'Mobile' });
+      request.flush(team);
+    });
+
+    it('deletes a team with DELETE to its own URL', () => {
+      api.deleteTeam(team.id).subscribe();
+
+      const request = http.expectOne(`${teamsUrl}/${team.id}`);
+
+      expect(request.request.method).toBe('DELETE');
+      request.flush(null, { status: 204, statusText: 'No Content' });
+    });
+
+    it('sets the team members with PUT and the member ids', () => {
+      api.setTeamMembers(team.id, [member.id]).subscribe();
+
+      const request = http.expectOne(`${teamsUrl}/${team.id}/members`);
+
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({ memberIds: [member.id] });
+      request.flush(team);
+    });
   });
 
   describe('skill aliases', () => {

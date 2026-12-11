@@ -21,7 +21,7 @@ internal sealed class PlanningStart(ActivityContext traceParent, IRequirementsDo
         int total = await source.CountChunksAsync(message.Project, cancellationToken);
 
         await context.QueueStateUpdateAsync(
-            PlanningTopology.RunContextKey, new RunContext(message.Project, total, message.ProjectWeeks, message.Policy), PlanningTopology.SharedStateScope, cancellationToken);
+            PlanningTopology.RunContextKey, new RunContext(message.Project, total, message.ProjectWeeks, message.Policy, message.Scope), PlanningTopology.SharedStateScope, cancellationToken);
         await context.SendMessageAsync(new IntakeCheckRequest(), targetId: null, cancellationToken);
     }
 }

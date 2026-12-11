@@ -2,6 +2,7 @@ using ReqMapper.Domain.Documents;
 using ReqMapper.Domain.Ownership;
 using ReqMapper.Domain.Planning;
 using ReqMapper.Domain.Projects;
+using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Domain.Tests.Planning;
@@ -48,6 +49,22 @@ public sealed class PlanningRunTests
         source.Add(DocumentId.New());
 
         run.DocumentIds.ShouldBe([first]);
+    }
+
+    [Fact]
+    public void A_run_started_without_a_scope_plans_for_the_entire_pool()
+    {
+        Start().Scope.ShouldBe(PlanningScope.EntirePool);
+    }
+
+    [Fact]
+    public void A_run_keeps_the_scope_it_started_with()
+    {
+        PlanningScope scope = PlanningScope.ForTeams([TeamId.New()], ["Payments"], [MemberId.New()]).Value;
+
+        PlanningRun run = PlanningRun.Start(_owner, _project, [DocumentId.New()], 4, 1, _now, scope).Value;
+
+        run.Scope.ShouldBe(scope);
     }
 
     [Fact]

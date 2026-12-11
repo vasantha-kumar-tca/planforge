@@ -32,7 +32,7 @@ public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVer
         List<HistoryRow> rows = await HistoryQuery(projectId).ToListAsync(cancellationToken);
 
         return [.. rows.Select(row => new PlanVersionHistoryEntry(
-            row.Id, row.Number, row.CreatedAt, row.BasedOnVersionId, row.RestoredFrom, row.EstimateChange, row.PinChanges?.Count ?? 0, row.AppliedSuggestionId, row.WhatIfChanges))];
+            row.Id, row.RunId, row.Number, row.CreatedAt, row.BasedOnVersionId, row.RestoredFrom, row.EstimateChange, row.PinChanges?.Count ?? 0, row.AppliedSuggestionId, row.WhatIfChanges))];
     }
 
     /// <summary>Selects only the history columns, so the plan's Content, Commentary and RiskReview are never read for the list.</summary>
@@ -43,6 +43,7 @@ public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVer
             .OrderByDescending(version => version.Number)
             .Select(version => new HistoryRow(
                 version.Id,
+                version.RunId,
                 version.Number,
                 version.CreatedAt,
                 version.BasedOnVersionId,
@@ -54,6 +55,7 @@ public sealed class PlanVersionRepository(ReqMapperDbContext context) : IPlanVer
 
     internal sealed record HistoryRow(
         PlanVersionId Id,
+        PlanningRunId RunId,
         int Number,
         DateTimeOffset CreatedAt,
         PlanVersionId? BasedOnVersionId,

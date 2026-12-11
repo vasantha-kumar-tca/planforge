@@ -1,4 +1,5 @@
 using ReqMapper.Agents.Abstractions.BlueprintDiscussion;
+using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.BlueprintDiscussion;
 using ReqMapper.Application.Contracts.Models.Planning;
@@ -334,9 +335,46 @@ public sealed class DiscussBlueprintHandlerTests
                 earlier is null ? earlierTurns ?? [] : [earlier]),
             TestContext.Current.CancellationToken);
 
-    private PlanningRun GivenRunAwaitingReview()
+    [Fact]
+    public async Task The_run_scope_goes_to_the_agent_so_it_reads_the_same_pool_as_the_run()
     {
-        PlanningRun run = Given(PlanningRunBuilder.AwaitingReview(_projectId));
+        Domain.ResourcePool.MemberId member = Domain.ResourcePool.MemberId.New();
+        PlanningScope scope = PlanningScope.ForTeams([Domain.ResourcePool.TeamId.New()], ["Platform"], [member]).Value;
+        PlanningRun run = GivenRunAwaitingReview(scope);
+
+        await HandleAsync(run, "Why Angular?");
+
+        _sent.ShouldNotBeNull();
+        _sent.Scope.ShouldNotBeNull().MemberIds.ShouldNotBeNull().Select(id => id.Value).ShouldBe([member.Value]);
+        _sent.Scope.Strategy.ShouldBe(BlueprintStrategy.PreferPoolSkills);
+    }
+
+    [Fact]
+    public async Task A_best_technology_run_asks_the_agent_for_the_best_technical_fit()
+    {
+        PlanningRun run = GivenRunAwaitingReview(PlanningScope.BestTechnology);
+
+        await HandleAsync(run, "Why Angular?");
+
+        _sent.ShouldNotBeNull();
+        _sent.Scope.ShouldNotBeNull().Strategy.ShouldBe(BlueprintStrategy.BestTechnicalFit);
+    }
+
+    [Fact]
+    public async Task An_entire_pool_run_keeps_the_agent_on_the_whole_pool_preferring_its_skills()
+    {
+        PlanningRun run = GivenRunAwaitingReview();
+
+        await HandleAsync(run, "Why Angular?");
+
+        _sent.ShouldNotBeNull();
+        _sent.Scope.ShouldNotBeNull().MemberIds.ShouldBeNull();
+        _sent.Scope.Strategy.ShouldBe(BlueprintStrategy.PreferPoolSkills);
+    }
+
+    private PlanningRun GivenRunAwaitingReview(PlanningScope? scope = null)
+    {
+        PlanningRun run = Given(PlanningRunBuilder.AwaitingReview(_projectId, scope));
         _runs.FindBlueprintAsync(run.Id, Arg.Any<CancellationToken>())
             .Returns(new StoredBlueprint(PlanningUpdates.Blueprint, null, null));
         return run;

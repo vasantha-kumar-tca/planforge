@@ -30,7 +30,8 @@ internal sealed class PoolSkillIndex
     private readonly SkillMatcher _matcher;
     private readonly SkillMatcher _exactMatcher = new([]);
 
-    public PoolSkillIndex(PoolSkillSnapshot snapshot, IReadOnlyList<ConfirmedAliasGroup> confirmedGroups, ISkillNameNormaliser normaliser)
+    public PoolSkillIndex(PoolSkillSnapshot snapshot, IReadOnlyList<ConfirmedAliasGroup> confirmedGroups, ISkillNameNormaliser normaliser,
+        BlueprintStrategy strategy = BlueprintStrategy.PreferPoolSkills)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(confirmedGroups);
@@ -39,7 +40,11 @@ internal sealed class PoolSkillIndex
         _snapshot = snapshot;
         _normaliser = normaliser;
         _matcher = new SkillMatcher(confirmedGroups);
+        Strategy = strategy;
     }
+
+    /// <summary>How the run treats the pool's skills; it decides whether a choice may be tagged pool-aligned.</summary>
+    public BlueprintStrategy Strategy { get; }
 
     /// <summary>The host's key for a skill name the model or the user wrote.</summary>
     public string KeyOf(string skillName)

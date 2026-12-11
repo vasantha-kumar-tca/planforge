@@ -1076,6 +1076,35 @@ New (Draft, Day 10, [deck export](presentation-deck.md)). The icon-only overflow
 - **Implementation**: `shared/ui/overflow-menu/`, new inputs `triggerText`, `triggerIcon`,
   `busy`, `busyText`; the icon-only form is unchanged when `triggerText` is empty.
 
+### Choice group (radio and checkbox)
+
+New (Draft, Gate 1, 2026-12-11, [team planning scope](team-planning-scope.md)).
+
+- **Purpose**: pick one of a few options with an explanation each (radio), or several items
+  from a short list (checkbox), inside a form or dialog. Not for switching views (that is the
+  segmented control) and not for long lists (that is a select or combobox).
+- **Anatomy**: a `<fieldset>` with a `<legend>` (as a field label: `--font-size-sm`,
+  `--font-weight-medium`), then one row per option: a **native** `<input type="radio">` or
+  `type="checkbox"`, 1.5 rem square (24 px target, WCAG 2.5.8), `accent-color:
+  var(--color-primary)`, `margin: 0`; its `<label>` (`--font-size-md`) to the right with
+  `--space-2` gap, the whole label clickable. An optional option hint below the label in
+  `--color-text-muted`, `--font-size-xs`, tied by `aria-describedby`. An optional trailing fact
+  (such as "3 members") in `--color-text-muted`. Rows `--space-3` apart; a nested group (the
+  checkboxes that belong to one radio) is indented by `--space-6` and follows that radio in DOM
+  order. The group error sits under the legend, as the form field error.
+- **States**: rest; focus: the global focus ring on the input (no soft focus; see *Focus of
+  text fields*); checked: native mark in `--color-primary` (5.6:1 / 9.9:1 on `--color-surface`);
+  disabled: `disabled` attribute, label in `--color-text-muted`, plus a visible reason in the
+  option hint (never only the greyed look); invalid: group error text with hidden "Error:", and
+  `aria-invalid` on the inputs.
+- **Keyboard and ARIA**: native behaviour: Tab enters a radio group on the checked radio, arrow
+  keys move and select; Space toggles a checkbox. No custom roles. The legend names the group.
+- **Copy**: legend is a short noun phrase ("Plan with", "Members of Payments"); labels are nouns;
+  hints state the consequence in one sentence.
+- **Implementation**: not built yet; build `shared/ui/choice-group/` with `rm-radio-group`
+  and `rm-checkbox-list` (options with `value`, `label`, `hint`, `trailing`, `disabled`). The
+  blueprint table's Reviewed checkbox keeps its own styles.
+
 ### Later patterns (outline only, detailed when their feature is designed)
 
 - **Origin tag chip**: exactly one of *Mandated*, *Preferred*, *Pool-Aligned*,
@@ -1122,4 +1151,5 @@ New (Draft, Day 10, [deck export](presentation-deck.md)). The icon-only overflow
 | 2026-12-09 | Draft (Gate 1): new pattern *Menu button* (labelled trigger, `busy` and `disabled` states for `rm-overflow-menu`); *Inline alert* gains a warning kind (`role="status"`, `warning` icon); *Icon* gains `download` (Lucide). Deck slides reuse the light colour tokens and Source Sans 3 (plan §5). No new tokens. | [Presentation deck](presentation-deck.md) |
 | 2026-12-09 | Approved (Gate 1): *Icon* gains `users` (Lucide `users`, the same paths as `nav-pool`) for the people-in-the-pool count on a swap suggestion. *Text field* gains `readOnly` and `disabled` inputs (both default `false`; the chat composer is read-only while asking and disabled at the turn limit). No new tokens. | [Swap suggestions](swap-suggestions.md) |
 | 2026-12-10 | Draft (Gate 1): *Skill chip* gains an optional years segment ("· 6 yrs", muted, hidden ", 6 years"). No new tokens. | [Resource pool §9](resource-pool.md#9-years-of-experience-draft-gate-1-2026-12-10) |
+| 2026-12-11 | Draft (Gate 1): new pattern *Choice group* (native radio and checkbox in a `fieldset`, 24 px targets, option hints, nested checkbox list under a radio, disabled options state a reason). No new tokens. | [Team planning scope](team-planning-scope.md) |
 | 2026-11-30 | Draft (Gate 1): new pattern *Fit-to-screen panel* (`shared/ui/fit-panel/`); fit-to-screen media query `(min-width: 1024px) and (min-height: 640px)` with `$breakpoint-fit-height`; new size tokens `--size-fit-content-min` and `--size-sticky-head-offset`; App shell gains the "Skills" link and a fit-mode grid; Data table gains a sticky header inside a fit panel. No new colours. | [Skills](skills.md), [Resource pool](resource-pool.md), [Projects](projects.md) |

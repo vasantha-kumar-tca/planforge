@@ -56,7 +56,7 @@ public sealed partial class BlueprintAdvisor : IBlueprintAdvisor
             return Outcome(BlueprintAdviceOutcome.LlmNotConfigured);
         }
 
-        PoolSkillIndex pool = await _poolFactory.CreateAsync(cancellationToken);
+        PoolSkillIndex pool = await _poolFactory.CreateAsync(request.Scope, cancellationToken);
         AgentStep<BlueprintAdviceProposal> step = new(
             AgentNames.BlueprintAdvisor,
             client,

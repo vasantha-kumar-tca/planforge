@@ -10,4 +10,5 @@ export interface TeamMemberRules {
   maximumProficiency: number;
   minimumYearsOfExperience: number;
   maximumYearsOfExperience: number;
+  maxTeamNameLength: number;
 }

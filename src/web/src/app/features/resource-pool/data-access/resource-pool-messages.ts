@@ -25,3 +25,40 @@ export function alreadyRemovedMessage(name: string): string {
 export function deleteFailedMessage(name: string): string {
   return `Could not delete ${name}. Try again.`;
 }
+
+export const TEAM_GONE_MESSAGE = 'This team no longer exists.';
+
+export const TEAM_SAVE_UNREACHABLE_MESSAGE =
+  'Could not save the team. Try again. If it keeps failing, check that the ReqMapper API is running.';
+
+function memberCountLabel(count: number): string {
+  return `${String(count)} ${count === 1 ? 'member' : 'members'}`;
+}
+
+export function teamCreatedMessage(name: string): string {
+  return `Team ${name} created.`;
+}
+
+export function teamRenamedMessage(name: string): string {
+  return `Team renamed to ${name}.`;
+}
+
+export function teamDeletedMessage(name: string, memberCount: number): string {
+  if (memberCount === 0) {
+    return `Team ${name} deleted.`;
+  }
+  const verb = memberCount === 1 ? 'now has' : 'now have';
+  return `Team ${name} deleted. Its ${memberCountLabel(memberCount)} ${verb} no team.`;
+}
+
+export function teamMembersSavedMessage(name: string, memberCount: number): string {
+  return `${name} now has ${memberCountLabel(memberCount)}.`;
+}
+
+export function filteredMessage(memberCount: number): string {
+  return `Filtered: ${memberCountLabel(memberCount)}.`;
+}
+
+export function unfilteredMessage(memberCount: number): string {
+  return `Showing all ${memberCountLabel(memberCount)}.`;
+}

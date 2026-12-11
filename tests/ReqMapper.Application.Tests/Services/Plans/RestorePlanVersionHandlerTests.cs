@@ -49,7 +49,7 @@ public sealed class RestorePlanVersionHandlerTests
         PlanRiskFinder finder = PlanRiskFinderBuilder.Create();
         _handler = new RestorePlanVersionHandler(
             new NextPlanVersionWriter(
-                _projects, _plans, _allocator, finder, new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>(), FakeSkillAliasGroups.Empty(), _plans, finder), _time),
+                _projects, _plans, _allocator, finder, new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>(), FakeSkillAliasGroups.Empty(), _plans, FakePlanningRunScopes.Empty(), finder), _time),
             _plans);
     }
 

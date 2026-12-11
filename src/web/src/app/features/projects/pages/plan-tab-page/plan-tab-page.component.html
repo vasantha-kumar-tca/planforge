@@ -29,6 +29,7 @@
             [compact]="!isMediumOrWider()"
             [showing]="plan.isFiltered() ? plan.showing() : null"
             [reloading]="plan.reloading()"
+            [scope]="version.scope"
           />
           <div class="version-row">
             <span class="version-label">{{ versionFlow.versionLabel() }}</span>
@@ -226,7 +227,7 @@
             [error]="planning.error()"
             [notResumable]="planning.notResumable()"
             (retryRequested)="retryRun()"
-            (startNewRequested)="startNew()"
+            (startNewRequested)="newRun.open()"
             (refreshRequested)="refreshStatus()"
           />
         }
@@ -486,10 +487,12 @@
         busyLabel="Starting…"
         [busy]="planning.busy() === 'starting'"
         [unavailable]="plan.saving()"
-        (click)="startNew()"
+        (click)="newRun.open()"
       >
         Start new run
       </button>
     </rm-action-bar>
   }
 </rm-view>
+
+<rm-new-run-scope #newRun (started)="afterNewRunStarted()" />

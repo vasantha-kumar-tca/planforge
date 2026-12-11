@@ -9,7 +9,8 @@ import {
 } from '@angular/core';
 import { formatCount } from '../../../../shared/format/format-count';
 import { type SummaryItem, SummaryItems } from '../../../../shared/ui/summary-items/summary-items';
-import { type TechChoice } from '../../models/planning.model';
+import { type PlanningScope, type TechChoice } from '../../models/planning.model';
+import { planningScopeLine } from '../../planning-scope-line';
 
 /**
  * The summary line of the Blueprint tab: how many technologies, how many potential gaps (a flag
@@ -28,6 +29,8 @@ export class BlueprintSummaryComponent {
   readonly swapCount = input(0);
   /** Set for an approved blueprint: the summary then says when, and has nothing left to review. */
   readonly approvedAt = input<string | null>(null);
+  /** Who the run was made for; null shows no scope item. */
+  readonly scope = input<PlanningScope | null>(null);
 
   private readonly locale = inject(LOCALE_ID);
 
@@ -66,6 +69,10 @@ export class BlueprintSummaryComponent {
         text: `Approved on ${formatDate(approved, 'd MMM y', this.locale)}`,
         icon: null,
       });
+    }
+    const scope = this.scope();
+    if (scope !== null) {
+      items.push({ key: 'scope', text: planningScopeLine(scope), icon: null });
     }
     return items;
   });

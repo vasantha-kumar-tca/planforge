@@ -1,3 +1,4 @@
+using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Application.Models.WhatIf;
 using ReqMapper.Domain.Planning;
 
@@ -19,4 +20,5 @@ public sealed record PlanVersionSummaryResponse(
     EstimateChangeResponse? EstimateChange,
     int PinChangeCount,
     string? AppliedSuggestionId,
-    IReadOnlyList<WhatIfChangeSummary> WhatIfChanges);
+    IReadOnlyList<WhatIfChangeSummary> WhatIfChanges,
+    PlanningScopeResponse Scope);

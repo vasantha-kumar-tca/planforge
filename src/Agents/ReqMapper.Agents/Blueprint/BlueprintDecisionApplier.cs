@@ -79,7 +79,7 @@ internal static class BlueprintDecisionApplier
             swap.Technology.Trim(),
             skillName,
             skillKey,
-            OriginTagPolicy.Derive(documentTechnology: null, holders),
+            OriginTagPolicy.Derive(documentTechnology: null, holders, pool.Strategy),
             holders,
             OriginTagPolicy.IsPotentialGap(holders),
             UserRationale,

@@ -1,17 +1,24 @@
 <rm-view>
   <header rmViewHeader class="header">
     <h1 #heading class="title" tabindex="-1">Resource pool</h1>
-    @if (isPopulated()) {
-      <button
-        #headerAdd
-        rmButton
-        class="add"
-        type="button"
-        variant="primary"
-        (click)="openAddForm()"
-      >
-        Add team member
-      </button>
+    @if (isLoaded()) {
+      <div class="actions">
+        <button rmButton type="button" variant="secondary" (click)="openNewTeamDialog($event)">
+          New team
+        </button>
+        @if (isPopulated()) {
+          <button
+            #headerAdd
+            rmButton
+            class="add"
+            type="button"
+            variant="primary"
+            (click)="openAddForm()"
+          >
+            Add team member
+          </button>
+        }
+      </div>
     }
   </header>
 
@@ -40,8 +47,12 @@
   @if (isLoading()) {
     <rm-loading-state [label]="loadingLabel" />
   } @else {
+    @if (isLoaded()) {
+      <rm-teams-section />
+    }
+
     <rm-fit-panel>
-      <h2 fitPanelHeader id="team-members-heading" class="team-members-title">Team members</h2>
+      <h2 fitPanelHeader id="team-members-heading" class="panel-title">Team members</h2>
 
       @switch (store.loadStatus()) {
         @case ('failed') {
@@ -56,11 +67,36 @@
         }
         @case ('loaded') {
           @if (isPopulated()) {
-            <rm-team-member-list
-              [members]="store.members()"
-              (editRequested)="openEditForm($event)"
-              (deleteRequested)="openDeleteDialog($event)"
-            />
+            @if (hasTeams()) {
+              <div class="filter">
+                <rm-select-field
+                  label="Team"
+                  [fieldId]="filterFieldId"
+                  [options]="filterOptions()"
+                  [value]="teamStore.teamFilter()"
+                  (valueChange)="filterByTeam($event)"
+                />
+              </div>
+            }
+            @if (teamStore.filteredMembers().length > 0) {
+              <rm-team-member-list
+                [members]="teamStore.filteredMembers()"
+                (editRequested)="openEditForm($event)"
+                (deleteRequested)="openDeleteDialog($event)"
+              />
+            } @else {
+              <div class="panel-body">
+                <rm-empty-state
+                  [headingLevel]="3"
+                  heading="No members here"
+                  [message]="filterEmptyMessage()"
+                >
+                  <button rmButton type="button" variant="secondary" (click)="showAllTeams()">
+                    Show all teams
+                  </button>
+                </rm-empty-state>
+              </div>
+            }
           } @else {
             <div class="panel-body">
               <rm-empty-state
@@ -86,6 +122,7 @@
       [mode]="target.member === null ? 'add' : 'edit'"
       [member]="target.member"
       [rules]="rules"
+      [teams]="teamStore.teams()"
       [fieldErrors]="store.fieldErrors()"
       [formError]="store.formError()"
       [memberGone]="store.isMemberGone()"
@@ -98,6 +135,7 @@
 }
 
 <rm-confirm-dialog
+  class="member-dialog"
   confirmLabel="Delete"
   busyLabel="Deleting…"
   [open]="isDeleteOpen()"

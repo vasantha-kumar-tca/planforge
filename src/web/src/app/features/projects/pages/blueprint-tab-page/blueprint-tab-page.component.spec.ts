@@ -8,6 +8,7 @@ import { BlueprintReviewStore } from '../../data-access/blueprint-review.store';
 import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { EVENT_SOURCE_FACTORY } from '../../data-access/document-events.service';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
+import { PlanningScopeStore } from '../../data-access/planning-scope.store';
 import { type PlanningRun, type TechBlueprint } from '../../models/planning.model';
 import { FakeEventSources } from '../../testing/fake-event-source.testing';
 import {
@@ -24,6 +25,7 @@ import { BlueprintTabPageComponent } from './blueprint-tab-page.component';
 
 const RUNS_URL = `/api/projects/${PROJECT_ID}/planning-runs`;
 const BLUEPRINT_URL = `${RUNS_URL}/${RUN_ID}/blueprint`;
+const TEAMS_URL = '/api/resource-pool/teams';
 const DECISION_URL = `${RUNS_URL}/${RUN_ID}/blueprint-decision`;
 
 const inReview = planningRun({ status: 'AwaitingBlueprintReview', stage: 'DesigningBlueprint' });
@@ -40,6 +42,7 @@ describe('BlueprintTabPageComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         PlanningRunStore,
+        PlanningScopeStore,
         BlueprintReviewStore,
         DocumentAnnouncer,
         provideRouter([]),
@@ -653,5 +656,71 @@ describe('BlueprintTabPageComponent', () => {
     fixture.componentInstance.focusHeading();
 
     expect(document.activeElement).toBe(requireElement(root(fixture), 'h2', HTMLElement));
+  });
+
+  describe('starting a new run', () => {
+    async function openApprovedTeamsRun(): Promise<ComponentFixture<BlueprintTabPageComponent>> {
+      await loadRun(
+        planningRun({
+          status: 'PlanReady',
+          stage: 'AllocatingCapacity',
+          scope: { mode: 'Teams', teamNames: ['Payments', 'Deleted team'] },
+        }),
+      );
+      await loadBlueprint(
+        blueprint(undefined, { status: 'BlueprintApproved', approvedAt: '2026-03-04T10:00:00Z' }),
+      );
+      return open();
+    }
+
+    async function openDialog(): Promise<ComponentFixture<BlueprintTabPageComponent>> {
+      const fixture = await openApprovedTeamsRun();
+      buttonNamed(fixture, 'Start new run').click();
+      http.expectOne(TEAMS_URL).flush([
+        { id: 'team-payments', name: 'Payments', memberCount: 3 },
+        { id: 'team-mobile', name: 'Mobile', memberCount: 2 },
+      ]);
+      await fixture.whenStable();
+      return fixture;
+    }
+
+    function dialogButton(fixture: ComponentFixture<unknown>, label: string): HTMLButtonElement {
+      const found = Array.from(
+        root(fixture).querySelectorAll<HTMLButtonElement>('rm-planning-scope-dialog button'),
+      ).find((candidate) => candidate.textContent.trim() === label);
+      if (found === undefined) {
+        throw new Error(`No dialog button "${label}".`);
+      }
+      return found;
+    }
+
+    it('asks for the scope, starting from the scope of the latest run, and sends nothing yet', async () => {
+      const fixture = await openDialog();
+
+      const checked = Array.from(
+        root(fixture).querySelectorAll<HTMLInputElement>('dialog input:checked'),
+      ).map((input) => root(fixture).querySelector(`label[for="${input.id}"]`)?.textContent.trim());
+      expect(checked).toEqual(['Teams', expect.stringContaining('Payments')]);
+    });
+
+    it('starts nothing when the dialog is cancelled', async () => {
+      const fixture = await openDialog();
+
+      dialogButton(fixture, 'Cancel').click();
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('rm-planning-scope-dialog')).toBeNull();
+    });
+
+    it('starts the run with the confirmed scope', async () => {
+      const fixture = await openDialog();
+
+      dialogButton(fixture, 'Start planning').click();
+
+      const post = http.expectOne({ method: 'POST', url: RUNS_URL });
+      expect(post.request.body).toEqual({ mode: 'Teams', teamIds: ['team-payments'] });
+      post.flush(null, { status: 500, statusText: 'Error' });
+      await fixture.whenStable();
+    });
   });
 });

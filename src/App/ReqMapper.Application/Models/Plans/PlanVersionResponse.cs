@@ -1,3 +1,4 @@
+using ReqMapper.Application.Contracts.Models.Planning;
 using ReqMapper.Domain.Planning;
 
 namespace ReqMapper.Application.Models.Plans;
@@ -35,4 +36,5 @@ public sealed record PlanVersionResponse(
     PlanChartsResponse Charts,
     PlanCommentaryResponse Commentary,
     PlanRisksResponse Risks,
-    IReadOnlyList<PlanPlaceholderResponse> Placeholders);
+    IReadOnlyList<PlanPlaceholderResponse> Placeholders,
+    PlanningScopeResponse Scope);

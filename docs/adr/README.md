@@ -63,3 +63,5 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0056 | [Deck slide types, native charts and a measured text fit](0056-deck-slide-types-native-charts-and-measured-text-fit.md) (extends 0051) | Proposed |
 | 0057 | [Closest-fit proficiency in the allocator](0057-closest-fit-proficiency-in-the-allocator.md) (extends 0014) | Accepted |
 | 0058 | [Years of experience as an allocator tie-break](0058-years-of-experience-as-an-allocator-tie-break.md) (extends 0057) | Accepted |
+| 0059 | [Planning pool scope in the agents library: a member selection and a blueprint strategy](0059-planning-pool-scope-in-the-agents-library.md) (extends 0014) | Accepted |
+| 0060 | [Teams and a run scope snapshot](0060-teams-and-a-run-scope-snapshot.md) (extends 0059) | Accepted |

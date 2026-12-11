@@ -115,6 +115,17 @@ describe('NumberField', () => {
       expect(button('Increase weekly capacity (hours)')).toBeTruthy();
     });
 
+    it('gives each button a tooltip with its name, linked by aria-describedby', async () => {
+      await render(limits);
+
+      for (const name of ['Decrease weekly capacity (hours)', 'Increase weekly capacity (hours)']) {
+        const tooltip = requireElement(button(name), '.tooltip', HTMLElement);
+
+        expect(tooltip.textContent).toBe(name);
+        expect(button(name).getAttribute('aria-describedby')).toBe(tooltip.id);
+      }
+    });
+
     it('keeps the buttons out of the tab order and keeps focus in the input on mousedown', async () => {
       await render(limits);
       const plus = button('Increase weekly capacity (hours)');

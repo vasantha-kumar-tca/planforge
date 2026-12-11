@@ -117,7 +117,7 @@ internal static class BlueprintVerifier
             technology,
             skillName,
             skillKey,
-            OriginTagPolicy.Derive(referenced, holders),
+            OriginTagPolicy.Derive(referenced, holders, pool.Strategy),
             holders,
             OriginTagPolicy.IsPotentialGap(holders),
             proposed.Rationale.Trim(),

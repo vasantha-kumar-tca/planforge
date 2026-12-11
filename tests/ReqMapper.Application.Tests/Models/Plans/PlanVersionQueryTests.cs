@@ -19,7 +19,7 @@ public sealed class PlanVersionQueryTests
 
     public PlanVersionQueryTests()
     {
-        _presenter = new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>(), FakeSkillAliasGroups.Empty(), _plans, PlanRiskFinderBuilder.Create());
+        _presenter = new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>(), FakeSkillAliasGroups.Empty(), _plans, FakePlanningRunScopes.Empty(), PlanRiskFinderBuilder.Create());
     }
 
     [Fact]

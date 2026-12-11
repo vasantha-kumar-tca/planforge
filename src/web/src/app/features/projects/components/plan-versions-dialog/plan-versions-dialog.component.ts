@@ -27,6 +27,7 @@ import {
   restoreMessage,
 } from '../../data-access/plan-version-messages';
 import { madeByText, versionLabel } from '../../data-access/plan-version-view';
+import { planningScopeLine } from '../../planning-scope-line';
 
 /** The two versions chosen to compare: older first as the user chose them. */
 export interface CompareChoice {
@@ -41,6 +42,8 @@ interface VersionRow {
   readonly summary: PlanVersionSummary;
   readonly label: string;
   readonly madeBy: string;
+  /** "Scope: Entire pool" and the like. */
+  readonly scopeLine: string;
   readonly viewing: boolean;
   /** The text tag: "Current", "Viewing" or null. */
   readonly tag: string | null;
@@ -143,6 +146,7 @@ export class PlanVersionsDialogComponent {
         summary,
         label: versionLabel(summary.number),
         madeBy: madeByText(summary),
+        scopeLine: planningScopeLine(summary.scope),
         viewing,
         tag: summary.isCurrent ? 'Current' : viewing ? 'Viewing' : null,
       };

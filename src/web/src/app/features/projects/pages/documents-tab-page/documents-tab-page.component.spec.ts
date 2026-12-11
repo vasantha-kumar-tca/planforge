@@ -15,6 +15,7 @@ import {
 } from '../../data-access/projects-messages';
 import { PLANNING_LOAD_FAILED_MESSAGE } from '../../data-access/planning-messages';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
+import { PlanningScopeStore } from '../../data-access/planning-scope.store';
 import { ProjectDetailStore } from '../../data-access/project-detail.store';
 import { ProjectFormStore } from '../../data-access/project-form.store';
 import { FakeEventSources } from '../../testing/fake-event-source.testing';
@@ -31,6 +32,7 @@ import { DocumentsTabPageComponent } from './documents-tab-page.component';
 
 const PROJECT_URL = `/api/projects/${PROJECT_ID}`;
 const RUNS_URL = `${PROJECT_URL}/planning-runs`;
+const TEAMS_URL = '/api/resource-pool/teams';
 const NOT_FOUND = { status: 404, statusText: 'Not Found' };
 const SERVER_ERROR = { status: 500, statusText: 'Error' };
 
@@ -48,6 +50,7 @@ describe('DocumentsTabPageComponent', () => {
         ProjectDetailStore,
         ProjectFocus,
         PlanningRunStore,
+        PlanningScopeStore,
         ProjectFormStore,
         DocumentAnnouncer,
         provideRouter([]),
@@ -246,11 +249,40 @@ describe('DocumentsTabPageComponent', () => {
       expect(root(fixture).querySelector('rm-clarification-panel')).toBeNull();
     });
 
+    async function startFromDialog(fixture: ComponentFixture<unknown>): Promise<void> {
+      button(fixture, 'Start planning').click();
+      http.expectOne(TEAMS_URL).flush([]);
+      await fixture.whenStable();
+      dialogButton(fixture, 'Start planning').click();
+    }
+
+    it('asks who the plan is for before it starts a run', async () => {
+      const fixture = await open();
+
+      button(fixture, 'Start planning').click();
+      http.expectOne(TEAMS_URL).flush([]);
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('rm-planning-scope-dialog')).not.toBeNull();
+      expect(root(fixture).textContent).toContain('Entire pool');
+    });
+
+    it('starts the run with the chosen scope', async () => {
+      const fixture = await open();
+
+      await startFromDialog(fixture);
+
+      const request = http.expectOne(RUNS_URL);
+      expect(request.request.body).toEqual({ mode: 'EntirePool', teamIds: [] });
+      request.flush(null, { status: 500, statusText: 'Error' });
+      await fixture.whenStable();
+    });
+
     it('opens the Blueprint tab once the API accepted the run', async () => {
       const fixture = await open();
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-      button(fixture, 'Start planning').click();
+      await startFromDialog(fixture);
       http.expectOne(RUNS_URL).flush({ runId: RUN_ID });
       await vi.waitFor(() => {
         http.expectOne(`${RUNS_URL}/${RUN_ID}`).flush(planningRun());
@@ -266,7 +298,7 @@ describe('DocumentsTabPageComponent', () => {
       const fixture = await open();
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-      button(fixture, 'Start planning').click();
+      await startFromDialog(fixture);
       http.expectOne(RUNS_URL).flush(null, { status: 500, statusText: 'Error' });
       await fixture.whenStable();
       await fixture.whenStable();
