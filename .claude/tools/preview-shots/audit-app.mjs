@@ -194,8 +194,11 @@ function collectSnapshot() {
 }
 
 // Runs in the page: tags the first in-viewport navigation link (not a skip link) for the hover and focus probes.
+// While a modal dialog is open the page behind it is inert and covered by the backdrop, so the probe looks only
+// inside the dialog (no link there means no probe) instead of hovering a link that the overlay intercepts.
 function markProbeLink() {
-  const link = [...document.querySelectorAll('a[href]')].find((el) => {
+  const scope = document.querySelector('dialog[open]') ?? document;
+  const link = [...scope.querySelectorAll('a[href]')].find((el) => {
     const rect = el.getBoundingClientRect();
     const inView = rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.left >= 0 && rect.bottom <= innerHeight && rect.right <= innerWidth;
     return inView && !el.getAttribute('href').startsWith('#') && !el.closest('rm-sidebar-nav'); // the sidebar nav is exempt from C5 (see checkLinkDecoration)
@@ -272,8 +275,9 @@ try {
           await settle(page);
           for (const action of route.actions ?? []) {
             const target = page.getByRole(action.role, { name: action.name, exact: true });
-            if (action.fill === undefined) await target.click({ timeout: SettleTimeoutMs });
-            else await target.fill(action.fill, { timeout: SettleTimeoutMs });
+            if (action.fill !== undefined) await target.fill(action.fill, { timeout: SettleTimeoutMs });
+            else if (action.press !== undefined) await target.press(action.press, { timeout: SettleTimeoutMs });
+            else await target.click({ timeout: SettleTimeoutMs });
             await settle(page);
           }
           const snapshot = prepareSnapshot(await page.evaluate(collectSnapshot));

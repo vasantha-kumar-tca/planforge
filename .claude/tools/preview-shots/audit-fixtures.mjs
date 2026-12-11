@@ -1,7 +1,8 @@
 // Deterministic API answers for the layout audit (ADR 0036). Shapes mirror the DTO interfaces in
 // src/web/src/app/features/**/models; update them in the same change as a model.
 // Pure data, no I/O: `fixtureFor` maps a request (and a scenario) to { status, body } or null.
-// A scenario is { run: 'review' | 'planReady' | 'running' | 'clarify', stage }: what state the planning run is in.
+// A scenario is { run: 'review' | 'planReady' | 'running' | 'clarify' | 'none', stage }: what state the planning run is in
+// ('none': the project has no run yet, so the Documents tab offers Start planning).
 
 export const projectId = '11111111-1111-4111-8111-111111111111';
 export const runId = '22222222-2222-4222-8222-222222222222';
@@ -54,6 +55,10 @@ const blueprintStage = 'DesigningBlueprint';
 const planStage = 'ReviewingRisks';
 const reviewScenario = { run: 'review', stage: blueprintStage };
 
+// How the run was scoped (team-planning-scope plan section 3): the mode, and the team names when the mode is Teams.
+// A long team name checks that the scope line wraps.
+const planningScope = { mode: 'Teams', teamNames: ['Platform team', 'Data and integration engineering team'] };
+
 const runStates = {
   review: { status: 'AwaitingBlueprintReview', stage: blueprintStage },
   planReady: { status: 'PlanReady', stage: planStage },
@@ -84,6 +89,7 @@ function runFor(scenario) {
     clarification: scenario.run === 'clarify' ? clarification : null,
     createdAt: timestamp,
     updatedAt: timestamp,
+    scope: planningScope,
   };
 }
 
@@ -182,12 +188,28 @@ const memberSkills = [
   ['TypeScript', 4],
 ];
 
+// Teams of the resource pool (TeamResponse). Members 0-2 are in the first team, 3-4 in the second, 5-7 have no team;
+// the third team is empty.
+const teamDefinitions = [
+  { id: '77777777-7777-4777-8777-777777777771', name: 'Platform team', memberIndexes: [0, 1, 2] },
+  { id: '77777777-7777-4777-8777-777777777772', name: 'Data and integration engineering team', memberIndexes: [3, 4] },
+  { id: '77777777-7777-4777-8777-777777777773', name: 'Design guild', memberIndexes: [] },
+];
+const teamOf = (index) => teamDefinitions.find((team) => team.memberIndexes.includes(index)) ?? null;
+
 const members = Array.from({ length: 8 }, (_, i) => ({
   id: `44444444-4444-4444-8444-44444444444${i}`,
   name: `Team member ${i + 1}`,
   weeklyCapacityHours: 32 + (i % 3) * 4,
-  skills: memberSkills.slice(0, 2 + (i % 4)).map(([name, proficiency]) => ({ name, proficiency })),
+  yearsOfExperience: i % 3 === 2 ? null : 3 + i,
+  teamId: teamOf(i)?.id ?? null,
+  teamName: teamOf(i)?.name ?? null,
+  skills: memberSkills
+    .slice(0, 2 + (i % 4))
+    .map(([name, proficiency], index) => ({ name, proficiency, yearsOfExperience: index % 2 === 0 ? 2 + index : null })),
 }));
+
+const teams = teamDefinitions.map(({ id, name, memberIndexes }) => ({ id, name, memberCount: memberIndexes.length }));
 
 const memberRules = {
   defaultWeeklyCapacityHours: 40,
@@ -195,6 +217,9 @@ const memberRules = {
   maximumWeeklyCapacityDecimalPlaces: 1,
   minimumProficiency: 1,
   maximumProficiency: 5,
+  minimumYearsOfExperience: 0,
+  maximumYearsOfExperience: 60,
+  maxTeamNameLength: 100,
 };
 
 const aliasGroups = [
@@ -431,6 +456,7 @@ const planVersion = {
   estimateChange: null,
   pinChanges: null,
   appliedSuggestionId: null,
+  scope: planningScope,
   policy: { capacityCeiling: 0.85, minimumSplitHours: 4, maxTaskHours: 40 },
   tasks: planTasks,
   members: memberLoad,
@@ -495,6 +521,7 @@ const versionSummary = {
   pinChangeCount: 0,
   appliedSuggestionId: null,
   whatIfChanges: [],
+  scope: planningScope,
 };
 
 const settingsLlm = {
@@ -569,7 +596,11 @@ const routes = [
     `${projectUrl}/documents/${idPattern}/events$`,
     () => sse(['progress', { documentId, status: 'Ready', percent: null, chunkCount: document.chunkCount, failure: null }]),
   ],
-  ['GET', `${projectUrl}/planning-runs/latest$`, (scenario) => runFor(scenario)],
+  [
+    'GET',
+    `${projectUrl}/planning-runs/latest$`,
+    (scenario) => (scenario.run === 'none' ? { status: 404, contentType: 'application/json', body: '{}' } : runFor(scenario)),
+  ],
   ['GET', `${projectUrl}/planning-runs/${idPattern}$`, (scenario) => runFor(scenario)],
   ['GET', `${projectUrl}/planning-runs/${idPattern}/blueprint$`, (scenario) => (scenario.withoutDiscussionLimits ? { ...blueprint, discussionLimits: null } : blueprint)],
   ['GET', `${projectUrl}/planning-runs/${idPattern}/events$`, (scenario) => runEvents(scenario)],
@@ -579,6 +610,7 @@ const routes = [
   ['GET', `${projectUrl}/plan-versions/latest$`, () => planVersion],
   ['GET', `${projectUrl}/plan-versions/${idPattern}$`, () => planVersion],
   ['GET', '^/api/resource-pool/members$', () => members],
+  ['GET', '^/api/resource-pool/teams$', () => teams],
   ['GET', '^/api/resource-pool/member-rules$', () => memberRules],
   ['GET', '^/api/resource-pool/skills$', () => poolSkills],
   ['GET', '^/api/resource-pool/skill-alias-groups$', () => aliasGroups],
@@ -598,7 +630,7 @@ export function fixtureFor(method, pathname, scenario = reviewScenario) {
 
 /**
  * The routes the audit visits. Optional: `widths` (only these), `actions` (before the checks: click `{ role, name }`,
- * or fill it when `fill` is set), `fixedRun`.
+ * fill it when `fill` is set, or press `press` on it), `fixedRun`.
  * `kind: 'blueprint'` adds C2. `run` is the planning run state of Pass A;
  * `runningStage` the stage of the run in Pass B (AUDIT_RUNNING=1). Routes the app does not have yet fail C1 and the others.
  */
@@ -642,7 +674,58 @@ export const auditRoutes = [
     widths: [320],
     withoutDiscussionLimits: true,
   },
+  // Team planning scope dialogs (team-planning-scope UX spec): opened by their actions; every width, the modal is audited.
+  // Start planning (Documents, no run yet) and Start new run (Blueprint, run finished) open the scope dialog; with
+  // Teams picked it lists the teams.
+  {
+    path: `/projects/${projectId}/documents#planning-scope`,
+    kind: 'page',
+    run: 'none',
+    fixedRun: true,
+    actions: [{ role: 'button', name: 'Start planning' }],
+  },
+  {
+    path: `/projects/${projectId}/documents#planning-scope-teams`,
+    kind: 'page',
+    run: 'none',
+    fixedRun: true,
+    actions: [
+      { role: 'button', name: 'Start planning' },
+      { role: 'radio', name: 'Teams' },
+    ],
+  },
+  {
+    path: `/projects/${projectId}/blueprint#planning-scope-new-run`,
+    kind: 'page',
+    run: 'planReady',
+    fixedRun: true,
+    actions: [{ role: 'button', name: 'Start new run' }],
+  },
   { path: '/resource-pool', kind: 'page' },
+  // Resource pool dialogs: new team, rename (through the row menu), team members, and the member form with its Team select.
+  {
+    path: '/resource-pool#new-team',
+    kind: 'page',
+    actions: [{ role: 'button', name: 'New team' }],
+  },
+  {
+    path: '/resource-pool#rename-team',
+    kind: 'page',
+    actions: [
+      { role: 'button', name: 'More actions for Platform team' },
+      { role: 'menuitem', name: 'Rename' },
+    ],
+  },
+  {
+    path: '/resource-pool#team-members',
+    kind: 'page',
+    actions: [{ role: 'button', name: 'Members, Platform team' }],
+  },
+  {
+    path: '/resource-pool#member-form',
+    kind: 'page',
+    actions: [{ role: 'button', name: 'Add team member' }],
+  },
   { path: '/skills', kind: 'page' },
   { path: '/settings', kind: 'page' },
 ];
