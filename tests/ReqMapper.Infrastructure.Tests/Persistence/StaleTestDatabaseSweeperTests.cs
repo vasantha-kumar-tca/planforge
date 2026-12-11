@@ -89,13 +89,18 @@ public sealed class StaleTestDatabaseSweeperTests
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await TestPostgresServer.EnsureReachableAsync(cancellationToken);
-        string probe = "reqmapper_sweep_probe_" + Guid.NewGuid().ToString("N")[..12];
+        DateTimeOffset now = TimeProvider.System.GetUtcNow();
+        string agedTestName = StaleTestDatabasePolicy.NewName(now - StaleTestDatabasePolicy.MinimumAge - TimeSpan.FromHours(1));
+        string probe = "reqmapper_spec_" + agedTestName[StaleTestDatabasePolicy.NamePrefix.Length..];
         await CreateAsync(probe, cancellationToken);
 
         try
         {
+            // The real time: the sweep runs on the shared server, and a time far in the future would also drop the
+            // databases of test classes running right now. The probe is old enough to be stale if it carried the
+            // test prefix, so only its name can spare it.
             IReadOnlyList<string> dropped = await StaleTestDatabaseSweeper.SweepAsync(
-                TestPostgresServer.AdminConnectionString, TimeProvider.System.GetUtcNow().AddYears(1), cancellationToken);
+                TestPostgresServer.AdminConnectionString, now, cancellationToken);
 
             dropped.ShouldNotContain(probe);
             (await ExistsAsync(probe, cancellationToken)).ShouldBeTrue();

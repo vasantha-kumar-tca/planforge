@@ -26,4 +26,8 @@
     <!-- FakeTimeProvider: the startup probe measures time through TimeProvider, so its tests control the clock. -->
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- At most 6 test classes run at once (see the file), so the two database test projects together stay below PostgreSQL max_connections. -->
+    <Content Include="..\xunit.database.runner.json" Link="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -17,7 +17,11 @@ public static class TestPostgresServer
         "Host=127.0.0.1;Port=5432;Database=postgres;Username=reqmapper;Password=reqmapper-dev-only";
 
     private const string StartCommand = "docker compose up -d --wait";
-    private const int ConnectTimeoutSeconds = 5;
+
+    // Npgsql applies this to the whole open, including the first-connection type loading. Right after the build, the test
+    // classes of both database projects start at once and the machine is busy: 5 s was too tight, the one shared check failed
+    // ("Timeout during reading attempt") and every database class of the process failed with it, in 0 ms.
+    private const int ConnectTimeoutSeconds = 30;
 
     // DROP DATABASE forces a checkpoint, and the test classes of the whole solution drop their databases at about the same
     // time, so the checkpoints queue up. The default 30 s command timeout is too short for that queue on a Docker volume.

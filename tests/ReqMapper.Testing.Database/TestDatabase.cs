@@ -15,6 +15,12 @@ public sealed class TestDatabase : IAsyncDisposable
     private static readonly Lazy<Task> _staleSweep = new(() =>
         StaleTestDatabaseSweeper.SweepAsync(TestPostgresServer.AdminConnectionString, TimeProvider.System.GetUtcNow(), CancellationToken.None));
 
+    // Every test class has its own database and so its own connection pool, and the classes of both database test projects
+    // run at the same time. Npgsql allows 100 connections per pool and the compose server only 100 in all, so unbounded
+    // pools exhaust the server ("53300: too many clients already") and fail whole classes at once. A small cap keeps
+    // the sum of all pools well below max_connections; a test that needs more connections than this simply waits for one.
+    private const int MaximumPoolSize = 4;
+
     private readonly string _name;
 
     private TestDatabase(string name, string connectionString)
@@ -34,7 +40,7 @@ public sealed class TestDatabase : IAsyncDisposable
         string name = StaleTestDatabasePolicy.NewName(TimeProvider.System.GetUtcNow());
         await ExecuteOnServerAsync($"CREATE DATABASE {Quote(name)}", cancellationToken);
 
-        string connectionString = new NpgsqlConnectionStringBuilder(TestPostgresServer.AdminConnectionString) { Database = name }.ConnectionString;
+        string connectionString = new NpgsqlConnectionStringBuilder(TestPostgresServer.AdminConnectionString) { Database = name, MaxPoolSize = MaximumPoolSize }.ConnectionString;
         return new TestDatabase(name, connectionString);
     }
 
