@@ -122,6 +122,18 @@ public sealed class IntakeWorkflowTests
     }
 
     [Fact]
+    public async Task A_model_call_that_times_out_stops_the_run_as_model_unavailable()
+    {
+        IntakeChatClient slow = new() { Failure = new TaskCanceledException("timed out") };
+
+        List<PlanningUpdate> updates = await StartAsync(slow, new AnalystChatClient(), store: new InMemoryCheckpointStore());
+
+        RunFailed failure = updates[^1].ShouldBeOfType<RunFailed>();
+        failure.Code.ShouldBe(FailureCode.ModelUnavailable);
+        failure.Stage.ShouldBe(PlanningStage.CheckingScope);
+    }
+
+    [Fact]
     public async Task Without_a_model_for_the_intake_check_the_run_reports_it_at_the_first_stage()
     {
         List<PlanningUpdate> updates = await StartAsync(null, new AnalystChatClient(), intakeConfigured: false);

@@ -252,6 +252,19 @@ public sealed class TaskPlanningWorkflowTests
     }
 
     [Fact]
+    public async Task A_model_call_that_times_out_ends_the_run_as_model_unavailable()
+    {
+        InMemoryCheckpointStore store = await PausedAsync();
+        ArchitectChatClient slow = new() { Failure = new TaskCanceledException("timed out") };
+
+        List<PlanningUpdate> updates = await Approve(store, slow);
+
+        RunFailed failed = updates[^1].ShouldBeOfType<RunFailed>();
+        failed.Code.ShouldBe(FailureCode.ModelUnavailable);
+        failed.Stage.ShouldBe(PlanningStage.DecomposingTasks);
+    }
+
+    [Fact]
     public async Task A_retry_in_a_new_facade_runs_only_the_decomposer_with_a_fresh_repair_budget()
     {
         InMemoryCheckpointStore store = await PausedAsync();

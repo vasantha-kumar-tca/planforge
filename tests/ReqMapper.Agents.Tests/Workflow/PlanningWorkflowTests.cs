@@ -121,6 +121,29 @@ public sealed class PlanningWorkflowTests
     }
 
     [Fact]
+    public async Task A_timeout_outside_the_model_calls_becomes_an_unexpected_failure()
+    {
+        List<PlanningUpdate> updates = await RunAsync(
+            new AnalystChatClient(), new InMemoryDocumentSource(3, failOnCount: new TaskCanceledException("timed out")), parallelism: 2);
+
+        updates[^1].ShouldBeOfType<RunFailed>().Code.ShouldBe(FailureCode.Unexpected);
+    }
+
+    [Fact]
+    public async Task A_chunk_whose_model_call_times_out_is_tried_again_and_the_run_goes_on()
+    {
+        AnalystChatClient client = new()
+        {
+            ReplyFor = (chunk, attempt) => chunk == 1 && attempt == 1 ? throw new TaskCanceledException("timed out") : null,
+        };
+
+        List<PlanningUpdate> updates = await RunAsync(client, new InMemoryDocumentSource(3), parallelism: 2);
+
+        updates.OfType<RequirementsAnalysed>().ShouldHaveSingleItem().Digest.ChunksAnalysed.ShouldBe(3);
+        client.ChunksAsked.Count(chunk => chunk == 1).ShouldBe(2);
+    }
+
+    [Fact]
     public async Task A_run_cancelled_after_the_first_batch_resumes_without_asking_for_finished_chunks_again()
     {
         InMemoryCheckpointStore store = new();

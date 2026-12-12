@@ -38,8 +38,9 @@ internal sealed class AnalystWorker(
             {
                 result = await step.AnalyseAsync(client, chunk, cancellationToken);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
+                // Only the caller's own cancellation propagates; a timeout is a failed call.
                 // The client chain already tried its fallbacks; the chunk gets one more try in the retry pass.
                 failures.Add(new ChunkFailure(chunk, $"The model call failed: {exception.GetType().Name}."));
                 continue;

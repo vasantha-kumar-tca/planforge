@@ -319,6 +319,16 @@ public sealed class ArchitectWorkflowTests
     }
 
     [Fact]
+    public async Task A_model_call_that_times_out_fails_the_run_as_model_unavailable()
+    {
+        ArchitectChatClient slow = new() { Failure = new TaskCanceledException("timed out") };
+
+        List<PlanningUpdate> updates = await StartAsync(new InMemoryCheckpointStore(), new AnalystChatClient(), slow);
+
+        updates[^1].ShouldBeOfType<RunFailed>().Code.ShouldBe(FailureCode.ModelUnavailable);
+    }
+
+    [Fact]
     public async Task A_retry_in_a_new_facade_analyses_only_the_failed_chunk_and_reaches_the_review()
     {
         InMemoryCheckpointStore store = new();

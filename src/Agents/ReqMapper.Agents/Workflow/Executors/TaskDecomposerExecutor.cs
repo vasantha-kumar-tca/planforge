@@ -67,8 +67,9 @@ internal sealed class TaskDecomposerExecutor(
             {
                 result = await step.ProposeAsync(client, request.Blueprint, request.Digest, vocabulary, policy, errors, textSink, cancellationToken);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
+                // Only the caller's own cancellation propagates; a timeout is a failed call.
                 // The client chain already tried its fallbacks, so the host decides about a retry.
                 return DecompositionAttempt.Unavailable($"The model call failed: {exception.GetType().Name}.");
             }

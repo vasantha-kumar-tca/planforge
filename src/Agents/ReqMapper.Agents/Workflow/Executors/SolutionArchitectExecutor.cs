@@ -81,8 +81,9 @@ internal sealed class SolutionArchitectExecutor(
             {
                 result = await step.ProposeAsync(client, digest, pool, errors, textSink, callSink, callsSoFar + 1, cancellationToken);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
+                // Only the caller's own cancellation propagates; a timeout is a failed call.
                 // The client chain already tried its fallbacks, so the host decides about a retry.
                 return BlueprintAttempt.Unavailable($"The model call failed: {exception.GetType().Name}.") with { ExternalToolsUnavailable = externalToolsUnavailable };
             }

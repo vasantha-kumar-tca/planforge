@@ -155,7 +155,7 @@ internal sealed partial class PlanningWorkflowFacade(
                 LogNotResumable(exception);
                 failure = new RunFailed(stage, FailureCode.CheckpointNotResumable, "The saved run cannot continue because the workflow has changed. Start a new run.");
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
                 LogUnexpected(exception);
                 failure = new RunFailed(stage, FailureCode.Unexpected, "Planning stopped because of an unexpected error.");

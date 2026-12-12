@@ -6,7 +6,8 @@ namespace ReqMapper.Infrastructure.Ai.Middleware;
 /// <summary>
 /// Sits directly over the <see cref="FallbackChatClient"/>, inside the telemetry client, and replaces a failure with
 /// an <see cref="LlmCallFailedException"/> whose message is fixed. The telemetry client puts the exception message on
-/// the span, and a provider's message can quote the prompt (ADR 0052). Cancellation passes through unchanged.
+/// the span, and a provider's message can quote the prompt (ADR 0052). The caller's own
+/// cancellation passes through unchanged; a timeout is a failure like any other.
 /// </summary>
 internal sealed class FixedMessageErrorChatClient(IChatClient inner, string agentName) : DelegatingChatClient(inner)
 {
@@ -17,7 +18,7 @@ internal sealed class FixedMessageErrorChatClient(IChatClient inner, string agen
         {
             return await base.GetResponseAsync(messages, options, cancellationToken);
         }
-        catch (Exception error) when (error is not OperationCanceledException)
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
             throw new LlmCallFailedException(agentName, error);
         }
@@ -29,19 +30,19 @@ internal sealed class FixedMessageErrorChatClient(IChatClient inner, string agen
         await using IAsyncEnumerator<ChatResponseUpdate> updates =
             base.GetStreamingResponseAsync(messages, options, cancellationToken).GetAsyncEnumerator(cancellationToken);
 
-        while (await MoveNextAsync(updates))
+        while (await MoveNextAsync(updates, cancellationToken))
         {
             yield return updates.Current;
         }
     }
 
-    private async Task<bool> MoveNextAsync(IAsyncEnumerator<ChatResponseUpdate> updates)
+    private async Task<bool> MoveNextAsync(IAsyncEnumerator<ChatResponseUpdate> updates, CancellationToken cancellationToken)
     {
         try
         {
             return await updates.MoveNextAsync();
         }
-        catch (Exception error) when (error is not OperationCanceledException)
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
             throw new LlmCallFailedException(agentName, error);
         }

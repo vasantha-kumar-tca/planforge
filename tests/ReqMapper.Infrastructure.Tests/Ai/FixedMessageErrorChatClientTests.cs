@@ -44,14 +44,46 @@ public sealed class FixedMessageErrorChatClientTests
     }
 
     [Fact]
-    public async Task Cancellation_passes_through_unchanged()
+    public async Task A_call_that_times_out_is_reported_as_a_failed_call()
     {
+        var timeout = new TaskCanceledException(Quoted);
         IChatClient inner = Substitute.For<IChatClient>();
-        inner.GetResponseAsync(Arg.Any<IEnumerable<ChatMessage>>(), Arg.Any<ChatOptions?>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new OperationCanceledException());
+        inner.GetResponseAsync(Arg.Any<IEnumerable<ChatMessage>>(), Arg.Any<ChatOptions?>(), Arg.Any<CancellationToken>()).ThrowsAsync(timeout);
         using var client = new FixedMessageErrorChatClient(inner, LlmTestKit.AgentName);
 
-        await Should.ThrowAsync<OperationCanceledException>(() => client.GetResponseAsync("hello", cancellationToken: Cancellation));
+        LlmCallFailedException error = await Should.ThrowAsync<LlmCallFailedException>(() => client.GetResponseAsync("hello", cancellationToken: Cancellation));
+
+        error.Message.ShouldNotContain(Quoted);
+        error.InnerException.ShouldBeSameAs(timeout);
+    }
+
+    [Fact]
+    public async Task A_stream_that_times_out_is_reported_as_a_failed_call()
+    {
+        var timeout = new TaskCanceledException(Quoted);
+        using var client = new FixedMessageErrorChatClient(ScriptedChatClient.StreamFailingBeforeFirstUpdate(timeout), LlmTestKit.AgentName);
+
+        LlmCallFailedException error = await Should.ThrowAsync<LlmCallFailedException>(async () =>
+        {
+            await foreach (ChatResponseUpdate _ in client.GetStreamingResponseAsync("hello", cancellationToken: Cancellation))
+            {
+            }
+        });
+
+        error.InnerException.ShouldBeSameAs(timeout);
+    }
+
+    [Fact]
+    public async Task Cancellation_by_the_caller_passes_through_unchanged()
+    {
+        using var caller = new CancellationTokenSource();
+        await caller.CancelAsync();
+        IChatClient inner = Substitute.For<IChatClient>();
+        inner.GetResponseAsync(Arg.Any<IEnumerable<ChatMessage>>(), Arg.Any<ChatOptions?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new OperationCanceledException(caller.Token));
+        using var client = new FixedMessageErrorChatClient(inner, LlmTestKit.AgentName);
+
+        await Should.ThrowAsync<OperationCanceledException>(() => client.GetResponseAsync("hello", cancellationToken: caller.Token));
     }
 
     [Fact]
