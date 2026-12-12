@@ -51,7 +51,7 @@
 
         <section class="section" aria-labelledby="rm-compare-members">
           <h3 id="rm-compare-members" class="section-heading">Hours per person</h3>
-          @if (result.members.length === 0) {
+          @if (members().length === 0) {
             <p class="none">No changes.</p>
           } @else {
             <table class="members">
@@ -64,12 +64,12 @@
                 </tr>
               </thead>
               <tbody>
-                @for (member of result.members; track member.memberId) {
+                @for (member of members(); track member.key) {
                   <tr>
-                    <th scope="row">{{ member.memberName ?? formerMember }}</th>
-                    <td class="number">{{ member.fromAssignedHours }} h</td>
-                    <td class="number">{{ member.toAssignedHours }} h</td>
-                    <td class="number">{{ signedHours(member.differenceHours) }}</td>
+                    <th scope="row">{{ member.name }}</th>
+                    <td class="number">{{ member.before }}</td>
+                    <td class="number">{{ member.after }}</td>
+                    <td class="number">{{ member.difference }}</td>
                   </tr>
                 }
               </tbody>

@@ -72,8 +72,10 @@
                         </dd>
                       }
                     </dl>
-                    @if (errorFor(suggestion.id); as message) {
-                      <p class="error" role="alert">{{ message }}</p>
+                    @if (applyError(); as error) {
+                      @if (error.suggestionId === suggestion.id) {
+                        <p class="error" role="alert">{{ error.message }}</p>
+                      }
                     }
                   </div>
                   <button

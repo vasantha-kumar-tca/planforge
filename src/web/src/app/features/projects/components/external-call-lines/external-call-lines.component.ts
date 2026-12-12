@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { Icon } from '../../../../shared/ui/icon/icon';
 import { type ExternalCall } from '../../models/planning.model';
 import { externalCallIcon, externalCallText } from './external-call-line';
@@ -17,6 +17,12 @@ import { externalCallIcon, externalCallText } from './external-call-line';
 export class ExternalCallLinesComponent {
   readonly calls = input.required<readonly ExternalCall[]>();
 
-  protected readonly icon = externalCallIcon;
-  protected readonly text = externalCallText;
+  protected readonly lines = computed(() =>
+    this.calls().map((call) => ({
+      key: call.agentName + String(call.callNumber),
+      refused: call.status === 'Refused',
+      icon: externalCallIcon(call),
+      text: externalCallText(call),
+    })),
+  );
 }

@@ -63,6 +63,13 @@ export class PlanTreeComponent {
   /** More › Unpin: the task ID. */
   readonly unpinRequested = output<string>();
 
+  /** The rows as drawn: on an older version the More menu only opens the details. */
+  protected readonly shownRows = computed<readonly TreeRowView[]>(() =>
+    this.readOnly()
+      ? this.rows().map((row) => ({ ...row, menu: row.menu.filter((item) => item.id === 'open') }))
+      : this.rows(),
+  );
+
   /** The row that was last focused; it holds the one tab stop. */
   private readonly activeKey = signal<string | null>(null);
   protected readonly tabStopKey = computed(() => {
@@ -93,10 +100,6 @@ export class PlanTreeComponent {
         row?.focus();
       }
     });
-  }
-
-  protected menuOf(row: TreeRowView): TreeRowView['menu'] {
-    return this.readOnly() ? row.menu.filter((item) => item.id === 'open') : row.menu;
   }
 
   protected onMenu(key: string, id: string): void {

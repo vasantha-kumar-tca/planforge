@@ -84,9 +84,4 @@ export class AllocationCommentaryComponent {
   focusDisclosure(): void {
     (this.disclosure() ?? this.rowButton() ?? this.sheetSection())?.nativeElement.focus();
   }
-
-  protected errorFor(id: string): string | null {
-    const error = this.applyError();
-    return error?.suggestionId === id ? error.message : null;
-  }
 }

@@ -38,8 +38,6 @@ export class PlanVersionComparisonComponent {
 
   protected readonly loadingLabel = COMPARING_LABEL;
   protected readonly failedHeading = 'The versions could not be compared.';
-  protected readonly formerMember = FORMER_MEMBER_NAME;
-  protected readonly signedHours = signedHours;
 
   protected readonly heading = computed(() => {
     const comparison = this.comparison();
@@ -55,6 +53,15 @@ export class PlanVersionComparisonComponent {
       before: assignmentsText(task.fromAssignments),
       after: assignmentsText(task.toAssignments),
       hours: taskHoursText(task),
+    })),
+  );
+  protected readonly members = computed(() =>
+    (this.comparison()?.members ?? []).map((member) => ({
+      key: member.memberId,
+      name: member.memberName ?? FORMER_MEMBER_NAME,
+      before: `${String(member.fromAssignedHours)} h`,
+      after: `${String(member.toAssignedHours)} h`,
+      difference: signedHours(member.differenceHours),
     })),
   );
   protected readonly added = computed(() =>

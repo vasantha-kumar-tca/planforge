@@ -19,7 +19,7 @@
     </tr>
   </thead>
   <tbody role="rowgroup">
-    @for (row of rows(); track row.key) {
+    @for (row of shownRows(); track row.key) {
       <tr
         role="row"
         class="row"
@@ -104,7 +104,7 @@
             }
             <rm-overflow-menu
               [label]="row.moreLabel"
-              [items]="menuOf(row)"
+              [items]="row.menu"
               [tabbable]="false"
               [disabled]="saving()"
               (selected)="onMenu(row.key, $event)"
