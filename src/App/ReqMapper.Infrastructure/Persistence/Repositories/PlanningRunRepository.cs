@@ -28,6 +28,12 @@ public sealed class PlanningRunRepository(ReqMapperDbContext context, TimeProvid
     public Task<PlanningRun?> FindAsync(PlanningRunId id, CancellationToken cancellationToken) =>
         context.PlanningRuns.FirstOrDefaultAsync(run => run.Id == id, cancellationToken);
 
+    public Task<PlanningRun?> ReloadAsync(PlanningRunId id, CancellationToken cancellationToken)
+    {
+        context.ChangeTracker.Clear();
+        return FindAsync(id, cancellationToken);
+    }
+
     public Task<PlanningRun?> FindLatestAsync(ProjectId projectId, CancellationToken cancellationToken) =>
         context.PlanningRuns
             .Where(run => run.ProjectId == projectId)

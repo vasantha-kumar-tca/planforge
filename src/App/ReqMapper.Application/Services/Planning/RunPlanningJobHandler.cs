@@ -74,8 +74,23 @@ public sealed class RunPlanningJobHandler(
         {
             // Top-level boundary of a job: whatever went wrong, the run must not stay "running" for a user watching it.
             PlanningLog.UnexpectedFailure(logger, exception, run.Id.Value);
-            return await FailAsync(run, FailureCode.Unexpected.ToString(), UnexpectedMessage, cancellationToken);
+            return await FailAsSavedAsync(run.Id, cancellationToken);
         }
+    }
+
+    // The run in memory may already have left "running" in a change that was never saved, and then it refuses to fail.
+    // So the stored run is failed instead. A stored run that is no longer running was saved before the exception: it stands.
+    private async Task<Result> FailAsSavedAsync(PlanningRunId runId, CancellationToken cancellationToken)
+    {
+        PlanningRun? saved = await runs.ReloadAsync(runId, cancellationToken);
+        if (saved is null)
+        {
+            return Result.Failure(PlanningRunErrors.RunNotFound);
+        }
+
+        return saved.Status == PlanningRunStatus.Running
+            ? await FailAsync(saved, FailureCode.Unexpected.ToString(), UnexpectedMessage, cancellationToken)
+            : Result.Success();
     }
 
     private async Task<Result> ApplyUpdatesAsync(PlanningRun run, RunPlanningJobCommand command, CancellationToken cancellationToken)

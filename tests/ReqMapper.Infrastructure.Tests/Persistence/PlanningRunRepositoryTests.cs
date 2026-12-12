@@ -60,6 +60,29 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
     }
 
     [Fact]
+    public async Task Reloading_a_run_forgets_unsaved_changes_and_lets_the_stored_run_fail()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
+        PlanningRun run = PlanningData.Run(_owner, project.Id);
+        await PlanningData.SaveAsync(database, _owner, run, ct);
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            var repository = new PlanningRunRepository(context, new FakeTimeProvider());
+            PlanningRun changed = (await repository.FindAsync(run.Id, ct)).ShouldNotBeNull();
+            changed.AwaitBlueprintReview(PlanningData.Now).IsSuccess.ShouldBeTrue();
+
+            PlanningRun reloaded = (await repository.ReloadAsync(run.Id, ct)).ShouldNotBeNull();
+
+            reloaded.Status.ShouldBe(PlanningRunStatus.Running);
+            reloaded.Fail("Unexpected", "Planning stopped.", PlanningData.Now).IsSuccess.ShouldBeTrue();
+            await repository.SaveChangesAsync(ct);
+        }
+
+        (await FindAsync(run.Id, _owner, ct)).Status.ShouldBe(PlanningRunStatus.Failed);
+    }
+
+    [Fact]
     public async Task Warnings_are_read_back_in_the_order_they_were_recorded()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

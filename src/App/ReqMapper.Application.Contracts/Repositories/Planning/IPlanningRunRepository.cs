@@ -16,6 +16,12 @@ public interface IPlanningRunRepository
     /// <summary>The tracked run, or <see langword="null"/> when there is none with this ID (or it is another owner's).</summary>
     Task<PlanningRun?> FindAsync(PlanningRunId id, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Forgets every unsaved change and reads the run again as it was last saved, tracked. For recovering after a
+    /// failed save, when the run object in memory is ahead of the stored one. <see langword="null"/> when it is gone.
+    /// </summary>
+    Task<PlanningRun?> ReloadAsync(PlanningRunId id, CancellationToken cancellationToken);
+
     /// <summary>The project's newest run, or <see langword="null"/> when it has none.</summary>
     Task<PlanningRun?> FindLatestAsync(ProjectId projectId, CancellationToken cancellationToken);
 

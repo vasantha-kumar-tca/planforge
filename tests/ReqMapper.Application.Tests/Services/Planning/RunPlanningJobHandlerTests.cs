@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute.ExceptionExtensions;
 using ReqMapper.Agents.Abstractions;
 using ReqMapper.Agents.Abstractions.Matching;
 using ReqMapper.Agents.Abstractions.Planning;
@@ -39,6 +40,7 @@ public sealed class RunPlanningJobHandlerTests
     {
         _run = PlanningRunBuilder.Running(_project.Id);
         _runs.FindAsync(_run.Id, Arg.Any<CancellationToken>()).Returns(_run);
+        _runs.ReloadAsync(_run.Id, Arg.Any<CancellationToken>()).Returns(_run);
         _projects.FindAsync(_project.Id, Arg.Any<CancellationToken>()).Returns(_project);
         _runs.SaveFinishedRunAsync(_run.Id, Arg.Any<CancellationToken>()).Returns(true);
         GivenRiskReview(new RiskReviewResult(RiskReviewOutcome.Completed, new RiskReview([])));
@@ -647,6 +649,68 @@ public sealed class RunPlanningJobHandlerTests
         failure.Code.ShouldBe(nameof(FailureCode.Unexpected));
         failure.Message.ShouldNotContain("secret detail");
         _logger.Entries.ShouldContain(entry => entry.Level == LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task A_plan_that_cannot_be_saved_fails_the_run_as_it_was_stored()
+    {
+        PlanningRun stored = PlanningRunBuilder.Running(_project.Id);
+        _runs.ReloadAsync(_run.Id, Arg.Any<CancellationToken>()).Returns(stored);
+        _runs.SaveFinishedRunAsync(_run.Id, Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("connection lost"));
+        GivenDecisionStream(new BlueprintApproved(PlanningUpdates.Blueprint), new PlanProposed(PlanningUpdates.Proposal));
+
+        Result result = await RunAsync(PlanningJobKind.BlueprintDecision, new BlueprintDecision([]));
+
+        result.IsSuccess.ShouldBeTrue();
+        stored.Status.ShouldBe(PlanningRunStatus.Failed);
+        stored.Failure.ShouldNotBeNull().Code.ShouldBe(nameof(FailureCode.Unexpected));
+        _published.Published.Last().Status.ShouldBe(nameof(PlanningRunStatus.Failed));
+    }
+
+    [Fact]
+    public async Task A_blueprint_pause_that_cannot_be_saved_fails_the_run_as_it_was_stored()
+    {
+        PlanningRun stored = PlanningRunBuilder.Running(_project.Id);
+        _runs.ReloadAsync(_run.Id, Arg.Any<CancellationToken>()).Returns(stored);
+        _runs.When(runs => runs.SaveChangesAsync(Arg.Any<CancellationToken>())).Do(_ =>
+        {
+            if (_run.Status == PlanningRunStatus.AwaitingBlueprintReview && stored.Status == PlanningRunStatus.Running)
+            {
+                throw new InvalidOperationException("connection lost");
+            }
+        });
+        GivenUpdates(new BlueprintAwaitingReview(PlanningUpdates.Blueprint));
+
+        await RunAsync(PlanningJobKind.Start);
+
+        stored.Status.ShouldBe(PlanningRunStatus.Failed);
+        _published.Published.Last().Status.ShouldBe(nameof(PlanningRunStatus.Failed));
+    }
+
+    [Fact]
+    public async Task An_exception_after_the_result_was_saved_leaves_the_saved_run_as_it_is()
+    {
+        PlanningRun stored = PlanningRunBuilder.AwaitingReview(_project.Id);
+        _runs.ReloadAsync(_run.Id, Arg.Any<CancellationToken>()).Returns(stored);
+        _workflow.StartAsync(Arg.Any<StartPlanning>(), Arg.Any<CancellationToken>())
+            .Returns(PlanningUpdates.Stream([PlanningUpdates.Progress(1, 2)], new InvalidOperationException("late")));
+
+        Result result = await RunAsync(PlanningJobKind.Start);
+
+        result.IsSuccess.ShouldBeTrue();
+        stored.Status.ShouldBe(PlanningRunStatus.AwaitingBlueprintReview);
+    }
+
+    [Fact]
+    public async Task An_exception_in_a_run_that_was_deleted_meanwhile_reports_the_run_as_not_found()
+    {
+        _runs.ReloadAsync(_run.Id, Arg.Any<CancellationToken>()).Returns((PlanningRun?)null);
+        _workflow.StartAsync(Arg.Any<StartPlanning>(), Arg.Any<CancellationToken>())
+            .Returns(PlanningUpdates.Stream([PlanningUpdates.Progress(1, 2)], new InvalidOperationException("gone")));
+
+        Result result = await RunAsync(PlanningJobKind.Start);
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(PlanningRunErrors.RunNotFound);
     }
 
     [Fact]
