@@ -20,6 +20,9 @@ public sealed class TeamMemberRepository(ReqMapperDbContext context) : ITeamMemb
     public async Task<IReadOnlyList<TeamMember>> ListByTeamAsync(TeamId teamId, CancellationToken cancellationToken) =>
         await WithSkillsInEntryOrder().Where(member => member.TeamId == teamId).ToListAsync(cancellationToken);
 
+    public Task<int> CountByTeamAsync(TeamId teamId, CancellationToken cancellationToken) =>
+        context.TeamMembers.CountAsync(member => member.TeamId == teamId, cancellationToken);
+
     public async Task<IReadOnlyList<TeamMember>> ListByIdsAsync(IReadOnlyList<MemberId> ids, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ids);

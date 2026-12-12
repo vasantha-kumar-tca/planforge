@@ -246,6 +246,36 @@ public sealed class AddTeamMemberHandlerTests
     }
 
     [Fact]
+    public async Task A_member_can_take_the_last_place_in_a_team()
+    {
+        Team team = TeamWithMembers(ResourcePoolLimits.MaxMembersPerTeam - 1);
+        var request = new AddTeamMemberRequest("Rahul Mehta", null, [new SkillRequest("C#", 5)], TeamId: team.Id.Value);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(request, TestContext.Current.CancellationToken);
+
+        result.Value.TeamId.ShouldBe(team.Id.Value);
+    }
+
+    [Fact]
+    public async Task Adding_a_member_to_a_full_team_fails_on_the_team_field_and_saves_nothing()
+    {
+        Team team = TeamWithMembers(ResourcePoolLimits.MaxMembersPerTeam);
+        var request = new AddTeamMemberRequest("Rahul Mehta", null, [new SkillRequest("C#", 5)], TeamId: team.Id.Value);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(request, TestContext.Current.CancellationToken);
+
+        AssertFailedWith(result, "ResourcePool.TooManyTeamMembers", "TeamId");
+    }
+
+    private Team TeamWithMembers(int count)
+    {
+        Team team = Team.Create(MemberBuilder.Owner, TeamName.Create("Platform").Value);
+        _teams.FindAsync(team.Id, Arg.Any<CancellationToken>()).Returns(team);
+        _repository.CountByTeamAsync(team.Id, Arg.Any<CancellationToken>()).Returns(count);
+        return team;
+    }
+
+    [Fact]
     public async Task A_member_added_without_a_team_has_no_team()
     {
         var request = new AddTeamMemberRequest("Rahul Mehta", null, [new SkillRequest("C#", 5)]);

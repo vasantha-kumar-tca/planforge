@@ -161,6 +161,9 @@ public sealed class TeamRepositoryTests(PostgresDatabaseFixture database) : ICla
 
         teams.Single(row => row.Team.Id == platform.Id).MemberCount.ShouldBe(2);
         teams.Single(row => row.Team.Id == data.Id).MemberCount.ShouldBe(0);
+        var members = new TeamMemberRepository(context);
+        (await members.CountByTeamAsync(platform.Id, ct)).ShouldBe(2);
+        (await members.CountByTeamAsync(data.Id, ct)).ShouldBe(0);
     }
 
     [Fact]

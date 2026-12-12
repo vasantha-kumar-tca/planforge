@@ -44,8 +44,15 @@ public sealed class UpdateTeamMemberHandler(
             return Result.Failure<TeamMemberResponse>(team.Errors);
         }
 
+        TeamId? teamId = team.Value.Team?.Id;
+        Result room = await repository.CheckRoomAsync(teamId, current: found.Value.TeamId, cancellationToken);
+        if (room.IsFailure)
+        {
+            return Result.Failure<TeamMemberResponse>(room.Errors);
+        }
+
         found.Value.Update(profile.Value);
-        found.Value.AssignToTeam(team.Value.Team?.Id);
+        found.Value.AssignToTeam(teamId);
         await repository.SaveChangesAsync(cancellationToken);
 
         return Result.Success(found.Value.ToResponse(team.Value.Team?.Name.DisplayName));

@@ -83,7 +83,7 @@ Task<PoolAvailability> GetAvailabilityAsync(IReadOnlyList<MemberId>? memberIds, 
 | `PUT /teams/{teamId}` | 200 `TeamResponse` | 400 `name`; 404 |
 | `DELETE /teams/{teamId}` | 204 | 404 |
 | `PUT /teams/{teamId}/members` | 200 `TeamResponse` | 400 `memberIds` (unknown member); 404 |
-| `POST/PUT /members…` (changed) | as today | + 400 `teamId` (`ResourcePool.TeamNotFound`) |
+| `POST/PUT /members…` (changed) | as today | + 400 `teamId` (`ResourcePool.TeamNotFound`, `ResourcePool.TooManyTeamMembers`) |
 | `POST /api/projects/{id}/planning-runs/` (changed, body optional; none = `EntirePool`) | 202 | + 400 `mode`/`teamIds` (`Teams` with none, team given in other modes, unknown team); 422 `Planning.ScopeHasNoMembers` (a picked team has no members) |
 
 `PUT /teams/{id}/members` makes the team's members exactly the list: listed members move here

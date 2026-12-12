@@ -119,6 +119,13 @@ public static class ResourcePoolErrors
         ErrorType.Validation,
         TeamIdProperty);
 
+    /// <summary>For a member form that names a team with no room left.</summary>
+    public static ResultError MemberTeamFull { get; } = new(
+        "ResourcePool.TooManyTeamMembers",
+        $"This team is full. A team can have at most {ResourcePoolLimits.MaxMembersPerTeam} members.",
+        ErrorType.Validation,
+        TeamIdProperty);
+
     /// <summary>For a team's member list that names a member that does not exist.</summary>
     public static ResultError UnknownTeamMember(Guid id) => new(
         "ResourcePool.TeamMemberNotFound",

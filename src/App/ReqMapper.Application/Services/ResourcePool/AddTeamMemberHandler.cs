@@ -8,7 +8,7 @@ using ReqMapper.Domain.Results;
 namespace ReqMapper.Application.Services.ResourcePool;
 
 /// <summary>
-/// Adds a team member owned by the current user. All rules run in <see cref="TeamMemberProfile"/>; the optional team must exist.
+/// Adds a team member owned by the current user. All rules run in <see cref="TeamMemberProfile"/>; the optional team must exist and have room.
 /// </summary>
 public sealed class AddTeamMemberHandler(
     ITeamMemberRepository repository,
@@ -41,8 +41,15 @@ public sealed class AddTeamMemberHandler(
             return Result.Failure<TeamMemberResponse>(team.Errors);
         }
 
+        TeamId? teamId = team.Value.Team?.Id;
+        Result room = await repository.CheckRoomAsync(teamId, current: null, cancellationToken);
+        if (room.IsFailure)
+        {
+            return Result.Failure<TeamMemberResponse>(room.Errors);
+        }
+
         var member = TeamMember.Create(currentUser.Id, profile.Value);
-        member.AssignToTeam(team.Value.Team?.Id);
+        member.AssignToTeam(teamId);
         repository.Add(member);
         await repository.SaveChangesAsync(cancellationToken);
 

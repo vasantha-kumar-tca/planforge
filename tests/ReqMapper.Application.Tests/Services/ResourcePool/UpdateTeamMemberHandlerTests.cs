@@ -132,6 +132,41 @@ public sealed class UpdateTeamMemberHandlerTests
     }
 
     [Fact]
+    public async Task Moving_a_member_to_a_full_team_fails_and_keeps_the_member_unchanged()
+    {
+        Team team = FullTeam();
+        var request = new UpdateTeamMemberRequest("Rahul M.", 32m, [new SkillRequest("Azure", 3)], TeamId: team.Id.Value);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(new UpdateTeamMemberCommand(_member.Id.Value, request), TestContext.Current.CancellationToken);
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(ResourcePoolErrors.MemberTeamFull);
+        _member.Name.ShouldBe("Rahul Mehta");
+        _member.TeamId.ShouldBeNull();
+        await _repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_member_of_a_full_team_can_still_be_edited()
+    {
+        Team team = FullTeam();
+        _member.AssignToTeam(team.Id);
+        var request = new UpdateTeamMemberRequest("Rahul M.", 32m, [new SkillRequest("Azure", 3)], TeamId: team.Id.Value);
+
+        Result<TeamMemberResponse> result = await _handler.HandleAsync(new UpdateTeamMemberCommand(_member.Id.Value, request), TestContext.Current.CancellationToken);
+
+        result.Value.Name.ShouldBe("Rahul M.");
+        result.Value.TeamId.ShouldBe(team.Id.Value);
+    }
+
+    private Team FullTeam()
+    {
+        Team team = Team.Create(MemberBuilder.Owner, TeamName.Create("Platform").Value);
+        _teams.FindAsync(team.Id, Arg.Any<CancellationToken>()).Returns(team);
+        _repository.CountByTeamAsync(team.Id, Arg.Any<CancellationToken>()).Returns(ResourcePoolLimits.MaxMembersPerTeam);
+        return team;
+    }
+
+    [Fact]
     public async Task Updating_a_member_with_an_unknown_team_fails_and_keeps_the_member_unchanged()
     {
         Guid unknown = Guid.NewGuid();

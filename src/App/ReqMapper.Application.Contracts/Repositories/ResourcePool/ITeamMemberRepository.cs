@@ -17,6 +17,9 @@ public interface ITeamMemberRepository
     /// <summary>The tracked members of this team, in no particular order.</summary>
     Task<IReadOnlyList<TeamMember>> ListByTeamAsync(TeamId teamId, CancellationToken cancellationToken);
 
+    /// <summary>How many members this team has.</summary>
+    Task<int> CountByTeamAsync(TeamId teamId, CancellationToken cancellationToken);
+
     /// <summary>The tracked members with these IDs. An ID with no member (or another owner's) is simply missing from the list.</summary>
     Task<IReadOnlyList<TeamMember>> ListByIdsAsync(IReadOnlyList<MemberId> ids, CancellationToken cancellationToken);
 
