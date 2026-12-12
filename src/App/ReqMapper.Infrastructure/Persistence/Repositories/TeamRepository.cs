@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
 using ReqMapper.Domain.ResourcePool;
 using ReqMapper.Infrastructure.Persistence.Configurations;
@@ -51,4 +52,24 @@ public sealed class TeamRepository(ReqMapperDbContext context) : ITeamRepository
     public void Remove(Team team) => context.Teams.Remove(team);
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => context.SaveChangesAsync(cancellationToken);
+
+    public async Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception) when (IsNameTaken(exception))
+        {
+            return false;
+        }
+    }
+
+    private static bool IsNameTaken(DbUpdateException exception) =>
+        exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: TeamConfiguration.UniqueNameIndex,
+        };
 }

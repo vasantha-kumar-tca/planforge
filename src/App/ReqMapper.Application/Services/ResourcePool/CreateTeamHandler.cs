@@ -26,7 +26,10 @@ public sealed class CreateTeamHandler(ITeamRepository teams, ICurrentUser curren
 
         Team team = Team.Create(currentUser.Id, name.Value);
         teams.Add(team);
-        await teams.SaveChangesAsync(cancellationToken);
+        if (!await teams.TrySaveChangesAsync(cancellationToken))
+        {
+            return Result.Failure<TeamResponse>(ResourcePoolErrors.DuplicateTeamName(name.Value));
+        }
 
         return Result.Success(team.ToResponse(memberCount: 0));
     }

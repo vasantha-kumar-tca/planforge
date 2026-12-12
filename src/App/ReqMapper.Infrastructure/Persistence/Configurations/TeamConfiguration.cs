@@ -9,6 +9,7 @@ internal sealed class TeamConfiguration : IEntityTypeConfiguration<Team>
 {
     internal const string NameDisplayColumn = "Name";
     internal const string NameKeyColumn = "NameKey";
+    internal const string UniqueNameIndex = "IX_Teams_OwnerId_NameKey";
 
     public void Configure(EntityTypeBuilder<Team> builder)
     {
@@ -34,6 +35,6 @@ internal sealed class TeamConfiguration : IEntityTypeConfiguration<Team>
         // Backstop for "team names are unique per owner, ignoring case": the use case checks first for a clear error.
         builder.Property<string>(NameKeyColumn).HasMaxLength(ResourcePoolLimits.MaxTeamNameLength).IsRequired();
         builder.HasIndex(team => team.OwnerId);
-        builder.HasIndex(nameof(Team.OwnerId), NameKeyColumn).IsUnique();
+        builder.HasIndex(nameof(Team.OwnerId), NameKeyColumn).IsUnique().HasDatabaseName(UniqueNameIndex);
     }
 }

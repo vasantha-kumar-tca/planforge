@@ -33,7 +33,10 @@ public sealed class RenameTeamHandler(ITeamRepository teams, ITeamMemberReposito
         }
 
         team.Rename(name.Value);
-        await teams.SaveChangesAsync(cancellationToken);
+        if (!await teams.TrySaveChangesAsync(cancellationToken))
+        {
+            return Result.Failure<TeamResponse>(ResourcePoolErrors.DuplicateTeamName(name.Value));
+        }
 
         IReadOnlyList<TeamMember> teamMembers = await members.ListByTeamAsync(team.Id, cancellationToken);
         return Result.Success(team.ToResponse(teamMembers.Count));

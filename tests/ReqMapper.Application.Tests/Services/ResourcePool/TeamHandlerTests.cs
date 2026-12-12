@@ -21,6 +21,7 @@ public sealed class TeamHandlerTests
     {
         _currentUser.Id.Returns(MemberBuilder.Owner);
         _teams.FindAsync(_platform.Id, Arg.Any<CancellationToken>()).Returns(_platform);
+        _teams.TrySaveChangesAsync(Arg.Any<CancellationToken>()).Returns(true);
         _members.ListByTeamAsync(_platform.Id, Arg.Any<CancellationToken>()).Returns([]);
     }
 
@@ -32,7 +33,7 @@ public sealed class TeamHandlerTests
         result.Value.Name.ShouldBe("Data");
         result.Value.MemberCount.ShouldBe(0);
         _teams.Received().Add(Arg.Is<Team>(team => team.OwnerId == MemberBuilder.Owner));
-        await _teams.Received().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _teams.Received().TrySaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -67,7 +68,7 @@ public sealed class TeamHandlerTests
 
         result.Errors.ShouldHaveSingleItem().Code.ShouldBe("ResourcePool.DuplicateTeamName");
         _teams.DidNotReceive().Add(Arg.Any<Team>());
-        await _teams.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _teams.DidNotReceive().TrySaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -79,7 +80,7 @@ public sealed class TeamHandlerTests
             new RenameTeamCommand(_platform.Id.Value, new TeamNameRequest("Core")), Token);
 
         result.Value.ShouldBe(new TeamResponse(_platform.Id.Value, "Core", 2));
-        await _teams.Received().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _teams.Received().TrySaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -92,7 +93,28 @@ public sealed class TeamHandlerTests
 
         result.Errors.ShouldHaveSingleItem().Code.ShouldBe("ResourcePool.DuplicateTeamName");
         _platform.Name.DisplayName.ShouldBe("Platform");
-        await _teams.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _teams.DidNotReceive().TrySaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Creating_a_team_whose_name_is_taken_while_saving_fails_on_the_name()
+    {
+        _teams.TrySaveChangesAsync(Arg.Any<CancellationToken>()).Returns(false);
+
+        Result<TeamResponse> result = await new CreateTeamHandler(_teams, _currentUser).HandleAsync(new TeamNameRequest("Data"), Token);
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(ResourcePoolErrors.DuplicateTeamName(TeamName.Create("Data").Value));
+    }
+
+    [Fact]
+    public async Task Renaming_a_team_to_a_name_taken_while_saving_fails_on_the_name()
+    {
+        _teams.TrySaveChangesAsync(Arg.Any<CancellationToken>()).Returns(false);
+
+        Result<TeamResponse> result = await new RenameTeamHandler(_teams, _members).HandleAsync(
+            new RenameTeamCommand(_platform.Id.Value, new TeamNameRequest("Core")), Token);
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(ResourcePoolErrors.DuplicateTeamName(TeamName.Create("Core").Value));
     }
 
     [Fact]

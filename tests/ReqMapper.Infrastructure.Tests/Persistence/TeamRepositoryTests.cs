@@ -96,6 +96,40 @@ public sealed class TeamRepositoryTests(PostgresDatabaseFixture database) : ICla
     }
 
     [Fact]
+    public async Task Saving_a_team_whose_name_was_taken_meanwhile_reports_it_and_saves_nothing()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await SaveAsync(_owner, NewTeam(_owner, "Platform"), ct);
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            var repository = new TeamRepository(context);
+            repository.Add(NewTeam(_owner, "platform"));
+
+            (await repository.TrySaveChangesAsync(ct)).ShouldBeFalse();
+        }
+
+        await using ReqMapperDbContext read = database.CreateContext(_owner);
+        (await new TeamRepository(read).ListWithMemberCountsAsync(ct)).ShouldHaveSingleItem().Team.Name.DisplayName.ShouldBe("Platform");
+    }
+
+    [Fact]
+    public async Task Saving_a_team_with_a_free_name_stores_it()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Team team = NewTeam(_owner, "Platform");
+        await using (ReqMapperDbContext context = database.CreateContext(_owner))
+        {
+            var repository = new TeamRepository(context);
+            repository.Add(team);
+
+            (await repository.TrySaveChangesAsync(ct)).ShouldBeTrue();
+        }
+
+        await using ReqMapperDbContext read = database.CreateContext(_owner);
+        (await new TeamRepository(read).FindAsync(team.Id, ct)).ShouldNotBeNull();
+    }
+
+    [Fact]
     public async Task Two_owners_can_use_the_same_team_name()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

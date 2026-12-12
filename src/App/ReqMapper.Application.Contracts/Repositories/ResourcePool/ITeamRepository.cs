@@ -25,4 +25,10 @@ public interface ITeamRepository
     void Remove(Team team);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Saves a team that was just added or renamed. Returns <see langword="false"/> when another team of the owner took
+    /// the name at the same moment (the unique-name rule); nothing is saved then. Other failures propagate.
+    /// </summary>
+    Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken);
 }
