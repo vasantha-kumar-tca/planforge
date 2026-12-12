@@ -15,6 +15,8 @@ namespace ReqMapper.Api.IntegrationTests.Projects;
 /// </summary>
 public sealed class ProjectEndpointsTests(ReqMapperApiFactory factory) : IClassFixture<ReqMapperApiFactory>
 {
+    private static readonly DateTimeOffset _savedAt = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+
     private static string[] ErrorsAt(JsonElement problem, string key) =>
         [.. problem.GetProperty("errors").GetProperty(key).EnumerateArray().Select(message => message.GetString().ShouldNotBeNull())];
 
@@ -23,7 +25,7 @@ public sealed class ProjectEndpointsTests(ReqMapperApiFactory factory) : IClassF
         await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<ReqMapperDbContext>();
         ProjectDetails details = ProjectDetails.Create("Another owner project", 10).Value;
-        var project = Project.Create(new UserId(Guid.NewGuid()), details, DateTimeOffset.UtcNow);
+        var project = Project.Create(new UserId(Guid.NewGuid()), details, _savedAt);
 
         database.Projects.Add(project);
         await database.SaveChangesAsync(Cancellation);

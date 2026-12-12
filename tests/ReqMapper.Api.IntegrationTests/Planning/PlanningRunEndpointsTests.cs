@@ -16,6 +16,7 @@ public sealed class PlanningRunEndpointsTests(ReqMapperApiFactory factory) : ICl
 {
     private const string Markdown = "# Data\n\nUse PostgreSQL.\n\n## Billing\n\nInvoices are sent monthly.\n";
     private static readonly TimeSpan _runTimeout = TimeSpan.FromSeconds(30);
+    private static readonly DateTimeOffset _savedAt = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
 
     private static string RunsRoute(string projectId) => $"{ProjectsRoute}/{projectId}/planning-runs";
 
@@ -762,7 +763,7 @@ public sealed class PlanningRunEndpointsTests(ReqMapperApiFactory factory) : ICl
     {
         await using AsyncServiceScope scope = host.Services.CreateAsyncScope();
         IPlanningCheckpointStore store = scope.ServiceProvider.GetRequiredService<IPlanningCheckpointStore>();
-        WorkflowCheckpointRecord checkpoint = new("checkpoint-1", null, JsonSerializer.SerializeToElement(new { }), DateTimeOffset.UtcNow);
+        WorkflowCheckpointRecord checkpoint = new("checkpoint-1", null, JsonSerializer.SerializeToElement(new { }), _savedAt);
 
         await store.SaveAsync(new LibraryRunId(Guid.Parse(runId)), checkpoint, Cancellation);
     }

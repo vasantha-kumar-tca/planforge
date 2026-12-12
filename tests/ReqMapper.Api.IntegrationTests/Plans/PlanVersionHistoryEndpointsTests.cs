@@ -18,6 +18,8 @@ namespace ReqMapper.Api.IntegrationTests.Plans;
 /// <summary>The version list, the comparison and the restore routes (Day 7a).</summary>
 public sealed class PlanVersionHistoryEndpointsTests(ReqMapperApiFactory factory) : IClassFixture<ReqMapperApiFactory>
 {
+    private static readonly DateTimeOffset _savedAt = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+
     private WebApplicationFactory<Program> HostWith(GatedPlanningWorkflow workflow) => factory.HostWith(workflow);
 
     private static Task<HttpResponseMessage> EditAsync(HttpClient client, string projectId, string versionId, decimal hours) =>
@@ -45,7 +47,7 @@ public sealed class PlanVersionHistoryEndpointsTests(ReqMapperApiFactory factory
     {
         await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<ReqMapperDbContext>();
-        var project = Project.Create(new UserId(Guid.NewGuid()), ProjectDetails.Create("Another owner plan", 10).Value, DateTimeOffset.UtcNow);
+        var project = Project.Create(new UserId(Guid.NewGuid()), ProjectDetails.Create("Another owner plan", 10).Value, _savedAt);
         database.Projects.Add(project);
         await database.SaveChangesAsync(Cancellation);
         return project.Id.Value.ToString();
