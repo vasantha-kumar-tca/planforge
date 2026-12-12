@@ -584,6 +584,7 @@ public sealed class PlanningRunEndpointsTests(ReqMapperApiFactory factory) : ICl
 
         JsonElement scope = (await GetRunAsync(client, projectId, runId)).GetProperty("scope");
         scope.GetProperty("mode").GetString().ShouldBe("EntirePool");
+        scope.GetProperty("teamIds").GetArrayLength().ShouldBe(0);
         scope.GetProperty("teamNames").GetArrayLength().ShouldBe(0);
     }
 
@@ -615,6 +616,7 @@ public sealed class PlanningRunEndpointsTests(ReqMapperApiFactory factory) : ICl
         string runId = (await ReadAsync(response)).RequiredString("runId");
         JsonElement scope = (await GetRunAsync(client, projectId, runId)).GetProperty("scope");
         scope.GetProperty("mode").GetString().ShouldBe("Teams");
+        scope.GetProperty("teamIds").EnumerateArray().Select(id => id.GetString()).ShouldBe([teamId]);
         scope.GetProperty("teamNames").EnumerateArray().Select(name => name.GetString()).ShouldBe([teamName]);
     }
 

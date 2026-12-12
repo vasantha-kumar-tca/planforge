@@ -664,7 +664,11 @@ describe('BlueprintTabPageComponent', () => {
         planningRun({
           status: 'PlanReady',
           stage: 'AllocatingCapacity',
-          scope: { mode: 'Teams', teamNames: ['Payments', 'Deleted team'] },
+          scope: {
+            mode: 'Teams',
+            teamIds: ['team-payments', 'team-deleted'],
+            teamNames: ['Payments', 'Deleted team'],
+          },
         }),
       );
       await loadBlueprint(

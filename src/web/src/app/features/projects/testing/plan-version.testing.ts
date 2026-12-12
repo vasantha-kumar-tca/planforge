@@ -23,7 +23,7 @@ export function versionSummary(overrides: Partial<PlanVersionSummary> = {}): Pla
     pinChangeCount: 0,
     appliedSuggestionId: null,
     whatIfChanges: [],
-    scope: { mode: 'EntirePool', teamNames: [] },
+    scope: { mode: 'EntirePool', teamIds: [], teamNames: [] },
     ...overrides,
   };
 }

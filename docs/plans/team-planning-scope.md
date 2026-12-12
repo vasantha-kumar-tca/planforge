@@ -71,9 +71,10 @@ Task<PoolAvailability> GetAvailabilityAsync(IReadOnlyList<MemberId>? memberIds, 
   `UpdateTeamMemberRequest` + `Guid? TeamId`. Member rules response + `int MaxTeamNameLength`.
 - `StartPlanningRunRequest(string Mode, IReadOnlyList<Guid>? TeamIds)`; `Mode` is
   `EntirePool | Teams | BestTechnology`.
-- `PlanningScopeResponse(string Mode, IReadOnlyList<string> TeamNames)` added as `Scope` to
-  `PlanningRunResponse`, `PlanVersionResponse` and `PlanVersionSummaryResponse`. Team names are
-  the snapshot; empty unless `Teams`.
+- `PlanningScopeResponse(string Mode, IReadOnlyList<Guid> TeamIds, IReadOnlyList<string> TeamNames)`
+  added as `Scope` to `PlanningRunResponse`, `PlanVersionResponse` and
+  `PlanVersionSummaryResponse`. Team IDs and names are the snapshot, in the same order; empty
+  unless `Teams`. The names are for display; the scope dialog matches teams by ID.
 
 **Endpoints** (`/api/resource-pool`, owner-scoped; other owners' teams are 404)
 | Route | Success | Failures |
@@ -91,7 +92,7 @@ Task<PoolAvailability> GetAvailabilityAsync(IReadOnlyList<MemberId>? memberIds, 
 
 **Angular models**: `Team { id; name; memberCount }`, `TeamMember` + `teamId: string | null;
 teamName: string | null`, `StartPlanningRunRequest { mode: PlanningScopeMode; teamIds: string[] }`,
-`PlanningScope { mode: PlanningScopeMode; teamNames: string[] }`,
+`PlanningScope { mode: PlanningScopeMode; teamIds: string[]; teamNames: string[] }`,
 `type PlanningScopeMode = 'EntirePool' | 'Teams' | 'BestTechnology'`.
 
 ## 4. Flow

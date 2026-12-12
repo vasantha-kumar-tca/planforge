@@ -100,7 +100,8 @@ public sealed class ListPlanVersionsHandlerTests
     [Fact]
     public async Task A_version_shows_the_scope_snapshot_of_its_run()
     {
-        PlanningScope scope = PlanningScope.ForTeams([TeamId.New()], ["Platform"], [new MemberId(PlanVersionBuilder.MemberId)]).Value;
+        TeamId platform = TeamId.New();
+        PlanningScope scope = PlanningScope.ForTeams([platform], ["Platform"], [new MemberId(PlanVersionBuilder.MemberId)]).Value;
         _runs.FindScopesAsync(Arg.Any<IReadOnlyCollection<PlanningRunId>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<PlanningRunId, PlanningScope> { [_first.Version.RunId] = scope });
         _plans.ListAsync(_first.Version.ProjectId, Arg.Any<CancellationToken>()).Returns([Entry(_first.Version)]);
@@ -109,6 +110,7 @@ public sealed class ListPlanVersionsHandlerTests
 
         PlanningScopeResponse shown = result.Value.Versions.ShouldHaveSingleItem().Scope;
         shown.Mode.ShouldBe("Teams");
+        shown.TeamIds.ShouldBe([platform.Value]);
         shown.TeamNames.ShouldBe(["Platform"]);
     }
 
@@ -121,6 +123,7 @@ public sealed class ListPlanVersionsHandlerTests
 
         PlanningScopeResponse shown = result.Value.Versions.ShouldHaveSingleItem().Scope;
         shown.Mode.ShouldBe("EntirePool");
+        shown.TeamIds.ShouldBeEmpty();
         shown.TeamNames.ShouldBeEmpty();
     }
 

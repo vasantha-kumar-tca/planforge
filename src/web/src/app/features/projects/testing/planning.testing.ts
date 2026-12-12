@@ -132,7 +132,7 @@ export function planVersion(overrides: Partial<PlanVersion> = {}): PlanVersion {
     isCurrent: true,
     origin: 'PlanningRun',
     restoredFromVersionNumber: null,
-    scope: { mode: 'EntirePool', teamNames: [] },
+    scope: { mode: 'EntirePool', teamIds: [], teamNames: [] },
     estimateChange: null,
     pinChanges: null,
     appliedSuggestionId: null,
@@ -210,7 +210,7 @@ export function planningRun(overrides: Partial<PlanningRun> = {}): PlanningRun {
     clarification: null,
     createdAt: '2026-01-01T09:00:00Z',
     updatedAt: '2026-01-01T09:01:00Z',
-    scope: { mode: 'EntirePool', teamNames: [] },
+    scope: { mode: 'EntirePool', teamIds: [], teamNames: [] },
     ...overrides,
   };
 }

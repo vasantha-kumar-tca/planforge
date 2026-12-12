@@ -460,7 +460,11 @@ describe('PlanTabPageComponent', () => {
         planningRun({
           status: 'PlanReady',
           stage: 'AllocatingCapacity',
-          scope: { mode: 'Teams', teamNames: ['Mobile', 'Deleted team'] },
+          scope: {
+            mode: 'Teams',
+            teamIds: ['team-mobile', 'team-deleted'],
+            teamNames: ['Mobile', 'Deleted team'],
+          },
         }),
       );
       const loading = plan.loadLatest(PROJECT_ID);

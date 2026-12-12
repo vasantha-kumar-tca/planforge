@@ -57,7 +57,7 @@ const reviewScenario = { run: 'review', stage: blueprintStage };
 
 // How the run was scoped (team-planning-scope plan section 3): the mode, and the team names when the mode is Teams.
 // A long team name checks that the scope line wraps.
-const planningScope = { mode: 'Teams', teamNames: ['Platform team', 'Data and integration engineering team'] };
+const planningScope = { mode: 'Teams', teamIds: ['team-platform', 'team-data'], teamNames: ['Platform team', 'Data and integration engineering team'] };
 
 const runStates = {
   review: { status: 'AwaitingBlueprintReview', stage: blueprintStage },

@@ -25,7 +25,7 @@ internal static class PlanningMappings
         run.Scope.ToResponse());
 
     public static PlanningScopeResponse ToResponse(this PlanningScope scope) =>
-        new(scope.Mode.ToString(), scope.TeamNames);
+        new(scope.Mode.ToString(), [.. scope.TeamIds.Select(id => id.Value)], scope.TeamNames);
 
     /// <summary>
     /// What the agents library reads for a run: the picked teams' members, or the whole pool. Best technology still

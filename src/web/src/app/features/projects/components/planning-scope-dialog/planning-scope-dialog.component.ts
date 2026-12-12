@@ -61,9 +61,9 @@ export class PlanningScopeDialogComponent {
     return initial === TEAMS_MODE && this.hasNoTeams() ? 'EntirePool' : initial;
   });
   protected readonly pickedTeamIds = linkedSignal<readonly string[]>(() => {
-    const names = this.initialScope()?.teamNames ?? [];
+    const usedIds = this.initialScope()?.teamIds ?? [];
     return this.teams()
-      .filter((team) => team.memberCount > 0 && names.includes(team.name))
+      .filter((team) => team.memberCount > 0 && usedIds.includes(team.id))
       .map((team) => team.id);
   });
 

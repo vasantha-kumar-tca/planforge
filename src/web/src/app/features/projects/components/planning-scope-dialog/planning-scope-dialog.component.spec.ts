@@ -100,7 +100,11 @@ describe('PlanningScopeDialogComponent', () => {
 
   describe('starting from the scope of the last run', () => {
     it('chooses its mode', async () => {
-      await open([PAYMENTS, MOBILE], 'ready', { mode: 'BestTechnology', teamNames: [] });
+      await open([PAYMENTS, MOBILE], 'ready', {
+        mode: 'BestTechnology',
+        teamIds: [],
+        teamNames: [],
+      });
 
       expect(radio('Best technology').checked).toBe(true);
       expect(radio('Entire pool').checked).toBe(false);
@@ -109,6 +113,7 @@ describe('PlanningScopeDialogComponent', () => {
     it('picks the teams it used and skips teams that no longer exist', async () => {
       await open([PAYMENTS, MOBILE], 'ready', {
         mode: 'Teams',
+        teamIds: ['team-payments', 'team-deleted'],
         teamNames: ['Payments', 'Deleted team'],
       });
 
@@ -119,8 +124,34 @@ describe('PlanningScopeDialogComponent', () => {
       expect(started).toEqual([{ mode: 'Teams', teamIds: ['team-payments'] }]);
     });
 
+    it('picks a team that was renamed since', async () => {
+      await open([{ ...PAYMENTS, name: 'Billing' }, MOBILE], 'ready', {
+        mode: 'Teams',
+        teamIds: ['team-payments'],
+        teamNames: ['Payments'],
+      });
+
+      expect(checkbox('Billing').checked).toBe(true);
+      expect(checkbox('Mobile').checked).toBe(false);
+    });
+
+    it('does not pick another team that took the old name', async () => {
+      await open([{ ...MOBILE, name: 'Payments' }], 'ready', {
+        mode: 'Teams',
+        teamIds: ['team-payments'],
+        teamNames: ['Payments'],
+      });
+
+      expect(checkbox('Payments').checked).toBe(false);
+      expect(startButton().getAttribute('aria-disabled')).toBe('true');
+    });
+
     it('asks for a team when every team it used is gone', async () => {
-      await open([MOBILE], 'ready', { mode: 'Teams', teamNames: ['Deleted team'] });
+      await open([MOBILE], 'ready', {
+        mode: 'Teams',
+        teamIds: ['team-deleted'],
+        teamNames: ['Deleted team'],
+      });
 
       expect(radio('Teams').checked).toBe(true);
       expect(startButton().getAttribute('aria-disabled')).toBe('true');

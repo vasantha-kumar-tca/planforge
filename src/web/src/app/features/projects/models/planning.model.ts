@@ -104,9 +104,13 @@ export interface PlanningWarning {
 /** How a run picks the people it plans for (`PlanningScopeResponse.Mode`). */
 export type PlanningScopeMode = 'EntirePool' | 'Teams' | 'BestTechnology';
 
-/** `PlanningScopeResponse`: the scope a run was started with; `teamNames` is empty unless the mode is Teams. */
+/**
+ * `PlanningScopeResponse`: the scope a run was started with. `teamIds` and `teamNames` are in the same order and empty
+ * unless the mode is Teams; the names are as at run time, so match teams by ID.
+ */
 export interface PlanningScope {
   readonly mode: PlanningScopeMode;
+  readonly teamIds: readonly string[];
   readonly teamNames: readonly string[];
 }
 
