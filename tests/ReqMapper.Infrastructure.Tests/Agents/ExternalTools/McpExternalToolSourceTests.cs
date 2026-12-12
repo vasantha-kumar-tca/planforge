@@ -83,15 +83,30 @@ public sealed class McpExternalToolSourceTests
     }
 
     [Fact]
-    public async Task Cancelling_while_connecting_closes_the_sessions_already_opened()
+    public async Task A_session_that_fails_to_close_neither_throws_nor_keeps_the_others_open()
     {
-        ExternalToolsSettings settings = ExternalToolsSettings.Valid()
+        McpServerSession broken = new([Tool(ExternalToolsSettings.SearchTool)], () => throw new HttpRequestException("connection reset"));
+        _catalog.Serving(ExternalToolsSettings.Server, broken).Serving("Second", SessionOffering(ExternalToolsSettings.SearchTool));
+        ExternalToolSet set = await Source(WithSecondServer()).GetToolsAsync(AgentNames.SolutionArchitect, TestContext.Current.CancellationToken);
+
+        await Should.NotThrowAsync(async () => await set.DisposeAsync());
+
+        _catalog.Connected.ShouldBe([ExternalToolsSettings.Server, "Second"]);
+        _closed.ShouldBe(1);
+    }
+
+    private static ExternalToolsSettings WithSecondServer() =>
+        ExternalToolsSettings.Valid()
             .With($"{ExternalToolsSettings.ServerKey("Second")}:Url", "https://second.example.test/mcp")
             .With($"{ExternalToolsSettings.ServerKey("Second")}:Agents:{AgentNames.SolutionArchitect}:0", ExternalToolsSettings.SearchTool);
+
+    [Fact]
+    public async Task Cancelling_while_connecting_closes_the_sessions_already_opened()
+    {
         _catalog.Serving(ExternalToolsSettings.Server, SessionOffering(ExternalToolsSettings.SearchTool)).Cancelling("Second");
 
         await Should.ThrowAsync<OperationCanceledException>(
-            () => Source(settings).GetToolsAsync(AgentNames.SolutionArchitect, TestContext.Current.CancellationToken));
+            () => Source(WithSecondServer()).GetToolsAsync(AgentNames.SolutionArchitect, TestContext.Current.CancellationToken));
 
         _closed.ShouldBe(1);
     }

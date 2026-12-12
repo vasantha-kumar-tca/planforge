@@ -16,4 +16,8 @@ internal static partial class ExternalToolsLog
     [LoggerMessage(EventId = 3, Level = LogLevel.Information,
         Message = "External tool server {Server} is reachable and offers {ToolCount} tools.")]
     public static partial void ServerReachable(ILogger logger, string server, int toolCount);
+
+    [LoggerMessage(EventId = 4, Level = LogLevel.Warning,
+        Message = "A session with an external tool server could not be closed cleanly: {Reason}")]
+    public static partial void SessionCloseFailed(ILogger logger, string reason);
 }

@@ -68,11 +68,20 @@ internal sealed class McpExternalToolSource(
         }
     }
 
-    private static async ValueTask CloseAsync(List<McpServerSession> sessions)
+    private async ValueTask CloseAsync(List<McpServerSession> sessions)
     {
         foreach (McpServerSession session in sessions)
         {
-            await session.DisposeAsync();
+            try
+            {
+                await session.DisposeAsync();
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // The boundary to the external server: the step's work is done, so a failed close must not replace its
+                // answer or keep the other sessions open.
+                ExternalToolsLog.SessionCloseFailed(logger, exception.GetType().Name);
+            }
         }
     }
 }
