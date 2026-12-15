@@ -145,13 +145,13 @@
   font: inherit;
   text-decoration: none;
   cursor: pointer;
+  transition: color var(--motion-duration-fast);
 
   &:hover {
-    text-decoration: underline;
+    color: var(--color-primary-hover);
   }
 
   &:focus-visible {
-    text-decoration: underline;
     outline: var(--size-focus-ring) solid var(--color-focus-ring);
     outline-offset: 2px;
   }

@@ -304,16 +304,16 @@ body {
   overflow: hidden;
 }
 
-// Links are quiet at rest; hover and keyboard focus underline them (not colour alone).
+// Links and navigation text are never underlined, in any state. Hover changes the colour; keyboard
+// focus shows the global focus ring and leaves the colour alone.
 a {
   color: var(--color-link);
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
-  text-underline-offset: 3px;
+  transition: color var(--motion-duration-fast);
 
-  &:hover,
-  &:focus-visible {
-    text-decoration: underline;
+  &:hover {
+    color: var(--color-primary-hover);
   }
 }
 

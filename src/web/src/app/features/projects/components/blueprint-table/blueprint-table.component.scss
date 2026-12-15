@@ -132,7 +132,7 @@ tbody th {
 
 // The button is the row's one click target.
 .link {
-  @include data-table.row-link-button($underline: false);
+  @include data-table.row-link-button;
   flex: 0 1 auto;
   min-width: 0;
 }

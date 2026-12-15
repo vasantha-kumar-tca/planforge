@@ -16,13 +16,18 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--color-link);
+  color: var(--color-text-muted);
   font: inherit;
+  font-weight: var(--font-weight-regular);
   text-align: left;
   text-decoration: none;
-  text-underline-offset: 3px;
   cursor: pointer;
   overflow-wrap: anywhere;
+  transition: color var(--motion-duration-fast);
+
+  &:hover {
+    color: var(--color-text);
+  }
 
   &:focus-visible {
     outline: var(--size-focus-ring) solid var(--color-focus-ring);

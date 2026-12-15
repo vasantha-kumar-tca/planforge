@@ -40,10 +40,9 @@ tbody td {
 
 .layer,
 .tasks,
-.people {
-  color: var(--color-text-muted);
-}
-
+.people,
+.id,
+.pin,
 th.people-head {
   width: var(--w-assigned);
 }
@@ -144,7 +143,7 @@ th.actions-head {
 
 // The button is the row's one click target. It is not underlined: the focus ring marks it.
 .link {
-  @include data-table.row-link-button($underline: false, $ellipsis: false);
+  @include data-table.row-link-button($ellipsis: false);
   min-width: 0;
 }
 
@@ -155,7 +154,6 @@ th.actions-head {
 .id {
   display: inline-block;
   min-width: 4.5ch;
-  color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -176,7 +174,6 @@ th.actions-head {
 
 .pin {
   margin-inline-end: var(--space-1);
-  color: var(--color-text-muted);
 }
 
 // Below 1024px each row has two lines: the name and the hours, then who it is assigned to and the

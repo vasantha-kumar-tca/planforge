@@ -53,7 +53,7 @@ tbody th {
 // The name is the row's one button; its ::after covers the row. No underline, on hover too: the
 // focus ring and the pointer mark it.
 .link {
-  @include data-table.row-link-button($underline: false, $ellipsis: false);
+  @include data-table.row-link-button($ellipsis: false);
 }
 
 .empty {

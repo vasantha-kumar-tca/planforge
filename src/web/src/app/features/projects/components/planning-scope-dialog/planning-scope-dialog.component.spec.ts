@@ -227,7 +227,10 @@ describe('PlanningScopeDialogComponent', () => {
     await open([]);
 
     expect(radio('Teams').disabled).toBe(true);
-    expect(root().querySelector('a')?.getAttribute('href')).toBe('/resource-pool');
+    const link = root().querySelector('a');
+    expect(link?.getAttribute('href')).toBe('/resource-pool');
+    expect(link?.textContent.trim()).toBe('Go to Resource pool');
+    expect(link?.closest('p')).toBeNull();
   });
 
   it('shows that teams are loading', async () => {

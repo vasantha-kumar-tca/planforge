@@ -21,8 +21,9 @@
   font-weight: var(--font-weight-regular);
   cursor: pointer;
 
-  &:hover,
-  &:focus-visible {
+  transition: color var(--motion-duration-fast);
+
+  &:hover {
     color: var(--color-text);
   }
 }

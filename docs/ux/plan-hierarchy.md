@@ -1323,8 +1323,8 @@ grows.
 - Keyboard: as §5.1, with Enter = open the dialog, F2 = open the dialog with the editor open.
 - **Links (user decision)**: in the plan tree, the node dialog and its tables, links and
   link-style buttons have no underline at rest or on hover. Focus is shown by the focus ring.
-  The breadcrumb in muted text keeps its underline. This replaces the earlier hover-underline
-  proposal.
+  The breadcrumb in muted text no longer keeps an underline (2026-12-15: no link or navigation
+  text is underlined anywhere; see the design system, *Links and navigation text*).
 
 ### V2.5 Responsive and shared layout fixes
 

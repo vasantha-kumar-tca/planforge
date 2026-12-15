@@ -102,25 +102,21 @@
   cursor: pointer;
 }
 
-// `$underline: false` keeps hover and focus without an underline: the keyboard ring and the
-// pointer cursor mark the name, as on the sidebar links.
-@mixin row-link($underline: true) {
+// The name is never underlined: the row fill, the pointer cursor and the keyboard ring mark it.
+@mixin row-link {
   color: var(--color-text);
   font-weight: var(--font-weight-regular);
   text-decoration: none;
+  transition: color var(--motion-duration-fast);
+
+  &:hover {
+    color: var(--color-primary-hover);
+  }
 
   &::after {
     content: '';
     position: absolute;
     inset: 0;
-  }
-
-  @if $underline {
-    &:hover,
-    &:focus-visible {
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
   }
 
   // The ring is drawn inside so the next row cannot cover it.
@@ -131,8 +127,8 @@
 
 // `row-link` for a <button> instead of an <a>: the browser's button look is reset, and a long name
 // is cut with an ellipsis unless `$ellipsis` is false (the name then wraps).
-@mixin row-link-button($underline: true, $ellipsis: true) {
-  @include row-link($underline);
+@mixin row-link-button($ellipsis: true) {
+  @include row-link;
   padding: 0;
   border: 0;
   background: none;

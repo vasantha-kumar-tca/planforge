@@ -30,7 +30,7 @@ system light or dark setting and has a switch to change it.
 | 2. Clear, not clumsy | §5.1, §5.6: no cards inside cards. Grouping uses whitespace and alignment. One emphasis per row. Row actions appear on hover, focus or selection, plus one overflow menu. 4 sizes and 2 weights. 3-second test in §7. |
 | 3. Vertical alignment | §5.2: one centre line per row, badges `inline-flex` on the text baseline, one row height per table. |
 | 4. Sticky surfaces | §5.3: the sidebar, tab bar, table header and action bar are opaque, each with a divider. Focus rings inside them are inset. |
-| 5. Links | §5.4: links have no underline at rest. They use the accent colour and weight 600, and gain an underline (plus an arrow on standalone links) on hover and focus. Navigation is a clickable row. |
+| 5. Links | §5.4: links never have an underline (updated 2026-12-15). They use the accent colour and weight 600; on hover the colour shifts to `--color-primary-hover` (plus an arrow on standalone links); focus shows the ring. Navigation is a clickable row. |
 | 6. Text inside controls | §5.5: one control height, labels centred, text columns left-aligned, number columns right-aligned. |
 | 7. Icons used sparingly | §5.6: one 16 px set. Edit and Delete are icon buttons with a tooltip and an accessible name. The origin icons are removed. |
 | 8. One scroll area per view | §4: `.content[data-scroll-root]` at every width. The sample has 30 blueprint rows, so the table scrolls at 2560 × 1440. |
@@ -189,14 +189,15 @@ Every view is the same grid inside the workspace column:
 
 ### 5.4 Links
 
-- Inline and standalone links: `--color-link`, weight 600, no underline at rest. On hover and
-  focus they get an underline (offset 3 px). Standalone links ("Go to the blueprint") also show
-  a trailing → on hover and focus.
+- Inline and standalone links: `--color-link`, weight 600, no underline in any state (user
+  decision, 2026-12-15). On hover the colour shifts to `--color-primary-hover`; on focus the
+  focus ring shows. Standalone links ("Go to the blueprint") also show a trailing → on hover
+  and focus.
 - **Not by colour alone (1.4.1).** At rest a link differs from body text by weight as well as by
   colour, and every link sits alone or at the start of a line, never inside a sentence of the
   same weight. Rule: no inline links inside 600-weight text.
 - **Navigation rows.** A whole Projects row is clickable. The project name is the real `<a>`
-  (in the text colour, underlined on hover and focus), so keyboard and screen-reader users have
+  (in `--color-link`, no underline, colour shift on hover, focus ring), so keyboard and screen-reader users have
   one link per row.
 
 ### 5.5 Controls
@@ -812,8 +813,8 @@ Dropped:
 - [ ] No accordion, `<details>` or "Evidence (n)" control anywhere.
 - [ ] No button is repeated visibly on every row at rest (pointer devices).
 - [ ] At most 4 font sizes and 2 weights in computed styles.
-- [ ] Links have no underline at rest and differ from text by weight; underline on hover and
-      focus.
+- [ ] Links have no underline in any state and differ from text by colour and weight; hover
+      shifts the colour; focus shows the ring.
 - [ ] Every icon button has an accessible name and a tooltip on hover and keyboard focus.
 - [ ] Numbers are right-aligned with tabular figures.
 - [ ] A gap is shown by text and icon, not colour alone; contrast per §9.

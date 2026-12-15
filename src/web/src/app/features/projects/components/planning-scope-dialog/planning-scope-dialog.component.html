@@ -44,9 +44,8 @@
     </rm-radio-group>
 
     @if (hasNoTeams()) {
-      <p class="note">
-        No teams yet. <a routerLink="/resource-pool">Create teams on the Resource pool page.</a>
-      </p>
+      <p class="note">No teams yet.</p>
+      <a class="standalone-link" routerLink="/resource-pool">Go to Resource pool</a>
     }
   </form>
 

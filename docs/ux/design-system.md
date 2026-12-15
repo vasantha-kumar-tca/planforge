@@ -298,6 +298,36 @@ information is conveyed by motion alone.
   ring survives Windows forced-colours mode and follows `border-radius`. Inside a table or
   heatmap cell where the outer ring would be clipped or overlap a neighbour, use
   `outline-offset: var(--size-focus-offset-inset)`.
+- **Links and navigation text** (user decision, 2026-12-15, final): no text underline, ever: not
+  at rest, not on hover, not on focus. This covers every `<a>` and every link-style button:
+  table row links, nav links, the breadcrumb and back link, standalone links, error-summary
+  items and risk-finding links. One rule in `styles.scss` (`a`, plus the link-style button
+  class) with `text-decoration: none` in every state, and no `text-decoration` in any
+  component stylesheet (this replaces the old global `a:hover, a:focus-visible` underline and
+  the `data-table.row-link` `$underline` default).
+  - **Rest**: `color: var(--color-link)` (same value as `--color-primary`), weight
+    `--font-weight-semibold`. Identified by that colour, the weight and the context (a table
+    name cell, `<nav>`, a line of its own).
+  - **Hover** (replaces the underline): `color: var(--color-primary-hover)`, transition
+    `--motion-duration-fast`. Light `#6D28D9` on `--color-surface` 7.1:1 (rest `#7C3AED` is
+    5.6:1); dark `#DDD6FE` 13.1:1 (rest `#C4B5FD` 9.9:1). In a table the row also fills
+    `--color-row-hover`, so the shift is read together with the fill. Standalone links keep
+    the trailing arrow on hover and focus (decoration; the link works without it).
+  - **Focus**: the global focus ring only (`:focus-visible`, `--color-focus-ring`, 5.6 / 9.9:1
+    on `--color-surface`). The text keeps its rest colour; the ring is the indicator.
+  - **Muted breadcrumb and back link**: rest `--color-text-muted`, weight regular; hover
+    `--color-text` (colour shift, no underline). They are identified by context: a
+    `<nav aria-label="Breadcrumb">`, a "/" separator between items and the current page as
+    plain `--color-text` text with `aria-current="page"`.
+  - **Error summary item**: see *Error summary* (danger colour, hover `--color-danger-hover`).
+  - **Not by colour alone (WCAG 1.4.1)**: a link that is not inside a sentence is identified
+    by its context and needs no further cue. A link inside running text would need a 3:1
+    contrast with the surrounding text, and it has only 3.1:1 in light (`#7C3AED` on `#1A1530`
+    text) and 1.6:1 in dark (`#C4B5FD` on `#EEEBF8`), where weight does not count. So **no link
+    sits inside a sentence**: write it as a standalone link on its own line, at the end of the
+    paragraph or in a list ("Go to the blueprint"). No new token.
+  - **Forced colours**: links stay `LinkText` (see the Forced colours table); context carries
+    identification there too.
 - **Focus of text fields** (user decision, 2026-12-08): text inputs, selects and textareas do
   not draw the outline. On `:focus` (a click or a key press; `:focus-visible` matches text
   fields on a click anyway) they get `border-color: var(--color-focus-ring)` and
@@ -394,7 +424,9 @@ Components live in `src/web/src/app/shared/ui/<name>/` and take inputs and emit 
   most `--size-content-max`.
 - **States**: the nav link of the current route has `aria-current="page"` and an indicator that
   is not colour only: `--color-surface-muted` fill, `--font-weight-semibold` and a 2 px
-  `--color-primary` underline.
+  `--color-primary` bottom border (a state bar, not a text underline). Other nav links follow
+  the *Links and navigation text* rule: no text underline on hover (hover is the
+  `--color-surface-muted` fill).
 - **Keyboard**: Tab order is skip link, nav links, then page content. The skip link moves focus
   to `<main>`.
 - **Document title**: each route sets `<page name> · ReqMapper` (Angular route `title`).
@@ -676,7 +708,9 @@ New (2026-12-08, [plan](../plans/themed-dropdowns.md),
 - **Anatomy**: a panel at the top of the form (`--color-danger-surface`, 1 px `--color-danger`
   border, `--radius-sm`, padding `--space-4`, text `--font-size-sm`) with an error icon
   (decorative), a heading, and a list. Each list item that belongs to a field is a link-styled
-  button (text `--color-danger`, underlined) that moves focus to that field. Items with no field
+  button (text `--color-danger`, `--font-weight-semibold`, no underline in any state; hover
+  `--color-danger-hover`; focus ring; the list sits under the heading and the error icon, so
+  context identifies it) that moves focus to that field. Items with no field
   are plain text.
 - **States**: hidden when there are no errors. Shown after a failed submit; it then receives
   focus (`tabindex="-1"`, `aria-labelledby` its heading). It disappears once the user submits
@@ -709,7 +743,8 @@ and documents ([projects.md §5.2](projects.md#52-project-detail-projectsproject
   right-aligned too. A final action column has an empty visual header, but a visually hidden
   `<th scope="col">` text "Actions" so the column is named.
 - **States**: row hover fills `--color-row-hover` (decoration only: nothing appears on hover and
-  every action is always visible). Focus is on the buttons inside the row; the row itself is not
+  every action is always visible). A name link in a row has no underline; on hover it shifts
+  to `--color-primary-hover` (see *Links and navigation text*). Focus is on the buttons inside the row; the row itself is not
   focusable. Where a button's outer ring would be clipped by `overflow: hidden`, use the inset
   ring.
 - **Second line in a cell**: detail text (chips wrapping, a stage detail, a failure reason) sits
@@ -855,10 +890,9 @@ and documents ([projects.md §5.2](projects.md#52-project-detail-projectsproject
   600 px both are full screen). Escape closes only the topmost dialog (the child handles and
   `preventDefault`s it); on close, focus returns to the control in the parent that opened the
   child. A child never opens a third dialog; confirmations inside it are inline.
-- **Links in a node dialog and the plan tree** (user decision, 2026-12-03): links and
-  link-style buttons in the plan tree, the node dialog and its tables have no underline at rest
-  or on hover. Focus is shown by the global focus ring. The breadcrumb in muted text keeps its
-  underline. This overrides the general link rule where it differs.
+- **Links in a node dialog and the plan tree**: follow the global *Links and navigation text*
+  rule (no underline in any state, hover colour shift, focus ring). Since 2026-12-15 the muted
+  breadcrumb no longer keeps an underline; there is no exception left.
 - **Writes inside a node dialog show no toast**: they announce only through the dialog's own
   `role="status"` region (see *Toast*).
 - **Implementation**: `shared/ui/dialog/`. **Changed**: padding, title face, radius, shadow,
@@ -1192,4 +1226,5 @@ New (Draft, Gate 1, 2026-12-11, [team planning scope](team-planning-scope.md)).
 | 2026-12-10 | Draft (Gate 1): *Skill chip* gains an optional years segment ("· 6 yrs", muted, hidden ", 6 years"). No new tokens. | [Resource pool §9](resource-pool.md#9-years-of-experience-draft-gate-1-2026-12-10) |
 | 2026-12-11 | Draft (Gate 1): new pattern *Choice group* (native radio and checkbox in a `fieldset`, 24 px targets, option hints, nested checkbox list under a radio, disabled options state a reason). No new tokens. | [Team planning scope](team-planning-scope.md) |
 | 2026-12-15 | Draft (Gate 1, user request): *Number field* puts − at the left end and + at the right end with the value centred (was left-aligned text with both buttons at the right); width formula drops the `--space-3` left padding for a fourth `--space-1`. New pattern *Icon button tooltip* (user report: clipped tooltip): the tooltip renders in the top layer through the CDK connected overlay (ADR 0045 mechanism), places itself below / sideways / above and stays inside the viewport; closes on activation; `tooltipAlign` retired from the icon button and all usages. No new tokens. | [Number field stepper ends](../plans/number-field-stepper-ends.md) |
+| 2026-12-15 | User decision (final): links and navigation text never show a text underline (rest, hover, focus), including table row links, breadcrumbs (the muted exception is gone), link-style buttons, error-summary items and risk-finding links. Hover is a colour shift to `--color-primary-hover` (breadcrumb: `--color-text-muted` to `--color-text`); focus is the ring; no link inside a sentence (1.4.1). *Global rules* gains the rule; *App shell*, *Error summary*, *Data table* and *Dialog* aligned. No new tokens. | [Design system](design-system.md) |
 | 2026-11-30 | Draft (Gate 1): new pattern *Fit-to-screen panel* (`shared/ui/fit-panel/`); fit-to-screen media query `(min-width: 1024px) and (min-height: 640px)` with `$breakpoint-fit-height`; new size tokens `--size-fit-content-min` and `--size-sticky-head-offset`; App shell gains the "Skills" link and a fit-mode grid; Data table gains a sticky header inside a fit panel. No new colours. | [Skills](skills.md), [Resource pool](resource-pool.md), [Projects](projects.md) |
