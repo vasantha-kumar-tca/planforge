@@ -2,6 +2,7 @@ using Microsoft.Extensions.Time.Testing;
 using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
+using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Application.Contracts.Repositories.Projects;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
 using ReqMapper.Application.Helpers.Plans;
@@ -20,6 +21,7 @@ public sealed class ApplyAllocationSuggestionHandlerTests
 
     private readonly IProjectRepository _projects = Substitute.For<IProjectRepository>();
     private readonly IPlanVersionRepository _plans = Substitute.For<IPlanVersionRepository>();
+    private readonly IPlanningRunRepository _runs = Substitute.For<IPlanningRunRepository>();
     private readonly IPlanAllocator _allocator = Substitute.For<IPlanAllocator>();
     private readonly FakeTimeProvider _time = new(ProjectBuilder.Now.AddDays(1));
     private readonly ApplyAllocationSuggestionHandler _handler;
@@ -34,7 +36,7 @@ public sealed class ApplyAllocationSuggestionHandlerTests
         _allocator.Allocate(Arg.Any<AllocationRequest>()).Returns(_stored.Content.Allocation);
         UseStored(_stored);
         _handler = new ApplyAllocationSuggestionHandler(
-            new NextPlanVersionWriter(_projects, _plans, _allocator, PlanRiskFinderBuilder.Create(), new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>(), FakeSkillAliasGroups.Empty(), _plans, FakePlanningRunScopes.Empty(), PlanRiskFinderBuilder.Create()), _time));
+            new NextPlanVersionWriter(_projects, _plans, _runs, _allocator, PlanRiskFinderBuilder.Create(), new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>(), FakeSkillAliasGroups.Empty(), _plans, FakePlanningRunScopes.Empty(), PlanRiskFinderBuilder.Create()), _time));
     }
 
     [Fact]
@@ -118,6 +120,18 @@ public sealed class ApplyAllocationSuggestionHandlerTests
         Result<PlanVersionResponse> result = await ApplyAsync("SG1");
 
         result.Errors.ShouldHaveSingleItem().ShouldBe(PlanVersionErrors.VersionStale);
+    }
+
+    [Fact]
+    public async Task A_running_run_refuses_the_edit_before_anything_is_allocated_or_saved()
+    {
+        _runs.HasRunningRunAsync(_stored.Version.ProjectId, Arg.Any<CancellationToken>()).Returns(true);
+
+        Result<PlanVersionResponse> result = await ApplyAsync("SG1");
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(PlanVersionErrors.RunInProgress);
+        _allocator.DidNotReceive().Allocate(Arg.Any<AllocationRequest>());
+        await _plans.DidNotReceive().TryAddAsync(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

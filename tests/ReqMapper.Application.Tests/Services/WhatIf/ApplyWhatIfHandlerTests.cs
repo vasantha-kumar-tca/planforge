@@ -119,6 +119,17 @@ public sealed class ApplyWhatIfHandlerTests
     }
 
     [Fact]
+    public async Task A_running_run_refuses_the_apply_and_saves_nothing()
+    {
+        _fixture.Runs.HasRunningRunAsync(_fixture.Stored.Version.ProjectId, Arg.Any<CancellationToken>()).Returns(true);
+
+        Result<WhatIfApplyResponse> result = await ApplyAsync(Leave(weeks: 1m));
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(PlanVersionErrors.RunInProgress);
+        await _fixture.Plans.DidNotReceive().TryAddAsync(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task A_new_version_saved_by_someone_else_during_apply_is_reported_as_a_stale_preview()
     {
         _fixture.Plans.TryAddAsync(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>(), Arg.Any<CancellationToken>()).Returns(false);

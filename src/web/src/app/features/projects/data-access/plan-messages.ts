@@ -8,7 +8,7 @@ export const PLAN_LOADING_LABEL = 'Loading the plan…';
 export const CHARTS_LOADING_LABEL = 'Loading the charts…';
 export const PLAN_LOAD_FAILED_HEADING = 'Could not load the plan';
 export const PLAN_MISSING_HEADING = 'The plan could not be found.';
-export const PLAN_MISSING_MESSAGE = 'Refresh status to check the run.';
+export const PLAN_MISSING_MESSAGE = 'Try again, or start planning again from Requirements.';
 
 /** What the Plan tab page shows while the plan loads, fails to load, or is missing. */
 export const PLAN_PAGE_MESSAGES = {
@@ -129,3 +129,14 @@ export function pinSavedAnnouncement(
     ? said
     : `${said} ${pinLeftUnassignedAnnouncement(taskId, name, reason)}`;
 }
+
+/** The API's own sentence for 409 `Plans.RunInProgress`, used when the response carries none. */
+export const RUN_IN_PROGRESS_MESSAGE =
+  'A new planning run is in progress. Edit the plan after it ends.';
+/** Said politely when the run that made the plan read-only ends while the reader is on Plan. */
+export const PLAN_EDITABLE_AGAIN_ANNOUNCEMENT = 'The plan can be edited again.';
+/** The id of the read-only note: every unavailable edit control is described by it. */
+export const PLAN_READ_ONLY_NOTE_ID = 'plan-read-only-note';
+/** The note above a plan that cannot be edited while the latest run is Running. */
+export const PLAN_READ_ONLY_NOTE =
+  'A new planning run is in progress. This plan is read-only until it ends.';

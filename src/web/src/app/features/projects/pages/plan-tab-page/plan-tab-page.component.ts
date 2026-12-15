@@ -21,7 +21,6 @@ import { OverflowMenu } from '../../../../shared/ui/overflow-menu/overflow-menu'
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { SkeletonRows } from '../../../../shared/ui/skeleton-rows/skeleton-rows';
-import { SummaryLine } from '../../../../shared/ui/summary-line/summary-line';
 import { SegmentedControl } from '../../../../shared/ui/segmented-control/segmented-control';
 import { MEDIUM_AND_UP_QUERY, matchesMedia } from '../../../../shared/ui/media-query';
 import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
@@ -33,7 +32,6 @@ import { PlanFilterBarComponent } from '../../components/plan-filter-bar/plan-fi
 import { PlanTreeComponent } from '../../components/plan-tree/plan-tree.component';
 import { PlanTreeToolbarComponent } from '../../components/plan-tree-toolbar/plan-tree-toolbar.component';
 import { PlanNodeDialogComponent } from '../../components/plan-node-dialog/plan-node-dialog.component';
-import { PlanningRunPanelComponent } from '../../components/planning-run-panel/planning-run-panel.component';
 import { PeopleTableComponent } from '../../components/people-table/people-table.component';
 import { PlanVersionComparisonComponent } from '../../components/plan-version-comparison/plan-version-comparison.component';
 import { WhatIfDialogComponent } from '../../components/what-if-dialog/what-if-dialog.component';
@@ -42,7 +40,12 @@ import { ReadOnlyVersionBannerComponent } from '../../components/read-only-versi
 import { PlanSummaryComponent } from '../../components/plan-summary/plan-summary.component';
 import { ExternalToolsSummaryComponent } from '../../components/external-tools-summary/external-tools-summary.component';
 import { RunWarningsComponent } from '../../components/run-warnings/run-warnings.component';
-import { PLAN_PAGE_MESSAGES } from '../../data-access/plan-messages';
+import {
+  PLAN_EDITABLE_AGAIN_ANNOUNCEMENT,
+  PLAN_PAGE_MESSAGES,
+  PLAN_READ_ONLY_NOTE_ID,
+  PLAN_READ_ONLY_NOTE,
+} from '../../data-access/plan-messages';
 import { PlanVersionsStore } from '../../data-access/plan-versions.store';
 import { WhatIfStore } from '../../data-access/what-if.store';
 import { PlanChartViewsStore } from '../../data-access/plan-chart-views.store';
@@ -70,9 +73,10 @@ import { WhatIfFlow } from './what-if-flow';
 const SKELETON_ROWS = 6;
 
 /**
- * The Plan tab. The frame loads the plan once the latest run is Plan ready; this page shows it
- * (summary, filters, tree, people), handles estimate edits and a new run, and shows the live run until
- * the plan is ready. The API decides every number; the page wires stores to components and moves focus.
+ * The Plan step. The frame loads the plan; this page shows it (summary, filters, tree, people) and
+ * handles estimate edits and a new run. While a newer run is running the plan stays readable but
+ * cannot be edited (the API refuses with 409 `Plans.RunInProgress`). The API decides every number;
+ * the page wires stores to components and moves focus.
  */
 @Component({
   selector: 'rm-plan-tab-page',
@@ -98,7 +102,6 @@ const SKELETON_ROWS = 6;
     PlanVersionComparisonComponent,
     PlanVersionsDialogComponent,
     WhatIfDialogComponent,
-    PlanningRunPanelComponent,
     NewRunScopeComponent,
     ReadOnlyVersionBannerComponent,
     RiskFindingsListComponent,
@@ -106,7 +109,6 @@ const SKELETON_ROWS = 6;
     RunWarningsComponent,
     SegmentedControl,
     SkeletonRows,
-    SummaryLine,
     ViewLayout,
   ],
   templateUrl: './plan-tab-page.component.html',
@@ -161,12 +163,18 @@ export class PlanTabPageComponent implements ProjectTabPage {
 
   protected readonly view = computed<PlanView>(() =>
     planViewOf({
-      runLoadStatus: this.planning.loadStatus(),
-      run: this.planning.run(),
       planLoadStatus: this.plan.loadStatus(),
       plan: this.plan.plan(),
     }),
   );
+
+  /** A newer run is running: the plan below is the old one and is read-only until the run ends. */
+  protected readonly runInProgress = computed(() => this.planning.run()?.status === 'Running');
+  protected readonly readOnlyNote = PLAN_READ_ONLY_NOTE;
+  protected readonly noteId = PLAN_READ_ONLY_NOTE_ID;
+  protected readonly describedByNote = computed(() => (this.runInProgress() ? this.noteId : null));
+  /** The older plan version is shown, or a newer run is running. */
+  protected readonly cannotEdit = computed(() => this.plan.isReadOnly() || this.runInProgress());
 
   protected readonly selected = inject(PlanSelectionStore);
   protected readonly hasNoTasks = computed(() => (this.plan.plan()?.totals.taskCount ?? 0) === 0);
@@ -203,10 +211,11 @@ export class PlanTabPageComponent implements ProjectTabPage {
   private readonly filterBar = viewChild(PlanFilterBarComponent);
   private readonly errorState = viewChild(ErrorState);
   private readonly alerts = viewChild<ElementRef<HTMLElement>>('alerts');
-  private readonly runPanel = viewChild(PlanningRunPanelComponent);
   private readonly nodeDialog = viewChild(PlanNodeDialogComponent);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private restoredFilters = false;
+  /** Whether the run was running when last looked at; a change from true to false is announced. */
+  private wasRunInProgress = false;
 
   constructor() {
     this.focus.attach({
@@ -223,7 +232,24 @@ export class PlanTabPageComponent implements ProjectTabPage {
       const view = this.view();
       untracked(() => {
         this.restoreFiltersFromUrl(view);
-        this.focus.planViewChanged(view);
+      });
+    });
+    // A write the API refused because a run is running: read the run, so the page shows the note.
+    effect(() => {
+      if (this.plan.alert()?.runInProgress === true) {
+        untracked(() => {
+          void this.planning.loadLatest(this.projectId());
+        });
+      }
+    });
+    // The run ended while the reader is here: say that editing works again (not on first load).
+    effect(() => {
+      const running = this.runInProgress();
+      untracked(() => {
+        if (this.wasRunInProgress && !running) {
+          this.announcer.announce(PLAN_EDITABLE_AGAIN_ANNOUNCEMENT);
+        }
+        this.wasRunInProgress = running;
       });
     });
     this.deckExport.watchVersion();
@@ -244,32 +270,14 @@ export class PlanTabPageComponent implements ProjectTabPage {
     this.focus.heading();
   }
 
-  /** Reads again what failed: the run when that could not be read, otherwise the plan. */
   protected retryLoad(): void {
-    if (this.planning.loadStatus() === 'failed') {
-      void this.planning.loadLatest(this.projectId());
-    } else {
-      void this.versionFlow.reload(this.projectId());
-    }
+    void this.versionFlow.reload(this.projectId());
   }
 
-  protected async retryRun(): Promise<void> {
-    await this.planning.retry();
-    if (this.planning.error() === null) {
-      this.focus.whenRendered(() => {
-        this.runPanel()?.focusHeading();
-      });
-    }
-  }
-
-  protected refreshStatus(): void {
-    void this.planning.refreshStatus();
-  }
-
-  /** The new run is followed on the Blueprint tab, which shows every run that is not a plan. */
+  /** The new run is followed on Requirements, which shows its progress until the blueprint is ready. */
   protected async afterNewRunStarted(): Promise<void> {
     if (this.planning.error() === null || this.planning.run()?.status !== 'PlanReady') {
-      await this.router.navigate(['/projects', this.projectId(), 'blueprint']);
+      await this.router.navigate(['/projects', this.projectId(), 'documents']);
     }
   }
 

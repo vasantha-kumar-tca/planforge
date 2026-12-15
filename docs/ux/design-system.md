@@ -1091,6 +1091,32 @@ that floats over the page instead of a line that pushes the content down.
 - **Implementation**: `shared/ui/file-drop-zone/`. **Changed**: border width, radius, padding,
   fill.
 
+### Step nav
+
+- **Status**: approved at gate 1 (2026-12-15).
+- **Purpose**: route links for ordered checkpoints (the project's 1 Requirements, 2 Blueprint,
+  3 Plan), where a later step opens only when the API says it has content. Replaces *Route tabs*.
+  Step 1 is named "Requirements" (label and page h2); its route stays `/documents`.
+- **Anatomy**: `nav` (named by the owner) holding an `ol`; per step a marker
+  (`--size-step-marker`, 1.5 rem circle, 1 px `--color-border-strong`), the label, and an optional
+  note (text, optional `warning` icon). Steps are joined by a decorative `--color-divider` line.
+- **States** (each has text or an icon, never colour alone):
+  - *open*: a link; marker shows the number;
+  - *current*: open plus `aria-current="step"`, `--color-tab-selected` fill, weight 600, marker
+    `--color-primary` with `--color-on-primary` number (8.1:1);
+  - *done*: marker shows the `check` icon in `--color-success` (5.2:1), visually hidden ", done";
+  - *locked*: a `span`, not a link and not focusable; `lock` icon, label, no reason text, in
+    `--color-text-muted` (7.3:1 on `--color-surface`), no opacity; visually hidden ", locked"
+    after the label.
+- **Keyboard**: Tab reaches open steps in order; Enter follows the link. Locked steps are skipped.
+- **Responsive**: below 600 px three equal columns, marker above the label; plain notes
+  visually hidden (still read); warning icons stay. Targets ≥ `--size-target-min`.
+- **Behaviour**: the component only displays states; which step is open is decided by the owner
+  (the project's `projectStepsOf`, ADR 0062) and enforced by a route guard. The component never
+  navigates: when a step unlocks, the owner announces it in its live region and offers a link
+  (no auto-navigation).
+- **Implementation**: `shared/ui/step-nav/`. *Icon* gains `lock` (Lucide).
+
 ### Empty, loading and error states
 
 Page-level states for any screen that shows data. Each sits in the content area below the page
@@ -1226,5 +1252,6 @@ New (Draft, Gate 1, 2026-12-11, [team planning scope](team-planning-scope.md)).
 | 2026-12-10 | Draft (Gate 1): *Skill chip* gains an optional years segment ("· 6 yrs", muted, hidden ", 6 years"). No new tokens. | [Resource pool §9](resource-pool.md#9-years-of-experience-draft-gate-1-2026-12-10) |
 | 2026-12-11 | Draft (Gate 1): new pattern *Choice group* (native radio and checkbox in a `fieldset`, 24 px targets, option hints, nested checkbox list under a radio, disabled options state a reason). No new tokens. | [Team planning scope](team-planning-scope.md) |
 | 2026-12-15 | Draft (Gate 1, user request): *Number field* puts − at the left end and + at the right end with the value centred (was left-aligned text with both buttons at the right); width formula drops the `--space-3` left padding for a fourth `--space-1`. New pattern *Icon button tooltip* (user report: clipped tooltip): the tooltip renders in the top layer through the CDK connected overlay (ADR 0045 mechanism), places itself below / sideways / above and stays inside the viewport; closes on activation; `tooltipAlign` retired from the icon button and all usages. No new tokens. | [Number field stepper ends](../plans/number-field-stepper-ends.md) |
+| 2026-12-15 | Approved (Gate 1, user request): new pattern *Step nav* replaces *Route tabs* (`shared/ui/route-tabs/` is removed); new size token `--size-step-marker` (1.5 rem); *Icon* gains `lock` (Lucide). No new colour values. | [Project checkpoint steps](../plans/project-checkpoint-steps.md) |
 | 2026-12-15 | User decision (final): links and navigation text never show a text underline (rest, hover, focus), including table row links, breadcrumbs (the muted exception is gone), link-style buttons, error-summary items and risk-finding links. Hover is a colour shift to `--color-primary-hover` (breadcrumb: `--color-text-muted` to `--color-text`); focus is the ring; no link inside a sentence (1.4.1). *Global rules* gains the rule; *App shell*, *Error summary*, *Data table* and *Dialog* aligned. No new tokens. | [Design system](design-system.md) |
 | 2026-11-30 | Draft (Gate 1): new pattern *Fit-to-screen panel* (`shared/ui/fit-panel/`); fit-to-screen media query `(min-width: 1024px) and (min-height: 640px)` with `$breakpoint-fit-height`; new size tokens `--size-fit-content-min` and `--size-sticky-head-offset`; App shell gains the "Skills" link and a fit-mode grid; Data table gains a sticky header inside a fit panel. No new colours. | [Skills](skills.md), [Resource pool](resource-pool.md), [Projects](projects.md) |

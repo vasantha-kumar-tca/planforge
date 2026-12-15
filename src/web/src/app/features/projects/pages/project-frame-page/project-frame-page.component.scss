@@ -1,4 +1,3 @@
-@use 'breakpoints' as bp;
 @use 'view-inset';
 
 // The frame fills the shell's sheet: header and tabs on top, the tab below. The edit form's
@@ -15,16 +14,10 @@
   background: var(--color-surface);
 }
 
-// Same insets as the fixed rows of `rm-view`, so the left edges line up (one inset below 600px).
+// Same inset as the fixed rows of `rm-view`, so the left edges line up.
 .header,
 .tabs {
-  padding-inline: var(--space-5);
-
-  @include view-inset.narrow-inset;
-
-  @media (min-width: bp.$breakpoint-ultrawide) {
-    padding-inline: var(--space-6);
-  }
+  @include view-inset.inline-inset;
 }
 
 .header {
@@ -48,9 +41,9 @@
   grid-column: 1 / -1;
   grid-row: 1 / -1;
   min-width: 0;
-  padding: var(--space-5);
+  padding-block: var(--space-5);
 
-  @include view-inset.narrow-inset;
+  @include view-inset.inline-inset;
 }
 
 .not-found {

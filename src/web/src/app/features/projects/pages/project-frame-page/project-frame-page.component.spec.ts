@@ -17,10 +17,11 @@ import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { EVENT_SOURCE_FACTORY } from '../../data-access/document-events.service';
 import { uploadingRow } from '../../data-access/document-row';
 import { DocumentRowsStore } from '../../data-access/document-rows.store';
+import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { ProjectFormStore } from '../../data-access/project-form.store';
 import { FakeEventSources } from '../../testing/fake-event-source.testing';
 import { clarifiedRun } from '../../testing/clarification.testing';
-import { RUN_ID, blueprint, planningRun } from '../../testing/planning.testing';
+import { RUN_ID, blueprint, planVersion, planningRun } from '../../testing/planning.testing';
 import {
   PROJECT_ID,
   detail,
@@ -45,6 +46,8 @@ const RULES_URL = '/api/projects/rules';
 const RUNS_URL = `${PROJECT_URL}/planning-runs`;
 const SERVER_ERROR = { status: 500, statusText: 'Error' };
 const NOT_FOUND = { status: 404, statusText: 'Not Found' };
+/** What the API answers when a project has no plan version yet. */
+const NO_PLAN_YET = { title: 'Not found', status: 404, code: 'Plans.NoPlanYet' };
 const PLAN_LATEST_URL = `${PROJECT_URL}/plan-versions/latest`;
 
 describe('ProjectFramePageComponent', () => {
@@ -52,9 +55,13 @@ describe('ProjectFramePageComponent', () => {
   let harness: RouterTestingHarness;
   let frame: ProjectFramePageComponent;
   let sources: FakeEventSources;
+  let planOnServer: ReturnType<typeof planVersion> | null;
+  let planReadFails: boolean;
 
   beforeEach(async () => {
     sources = new FakeEventSources();
+    planOnServer = null;
+    planReadFails = false;
     TestBed.configureTestingModule({
       providers: [
         ProjectFormStore,
@@ -88,17 +95,40 @@ describe('ProjectFramePageComponent', () => {
     document.body.replaceChildren();
   });
 
-  async function settle(): Promise<void> {
-    for (let hop = 0; hop < 10; hop++) {
-      await Promise.resolve();
+  /** The project loads its plan after the run; every test answers that read the same way. */
+  function answerPlanRead(): void {
+    for (const request of http.match(PLAN_LATEST_URL)) {
+      if (planReadFails) {
+        request.flush(null, SERVER_ERROR);
+      } else if (planOnServer === null) {
+        request.flush(NO_PLAN_YET, NOT_FOUND);
+      } else {
+        request.flush(planOnServer);
+      }
     }
-    await harness.fixture.whenStable();
+  }
+
+  async function settle(): Promise<void> {
+    for (let round = 0; round < 2; round++) {
+      for (let hop = 0; hop < 10; hop++) {
+        await Promise.resolve();
+      }
+      await harness.fixture.whenStable();
+      answerPlanRead();
+    }
   }
 
   async function open(
-    options: { run?: ReturnType<typeof planningRun> | null; tab?: string } = {},
+    options: {
+      run?: ReturnType<typeof planningRun> | null;
+      tab?: string;
+      plan?: ReturnType<typeof planVersion> | null;
+      failedRead?: 'run' | 'plan';
+    } = {},
   ): Promise<void> {
-    const { run = null, tab = 'documents' } = options;
+    const { run = null, tab = 'documents', plan = null, failedRead } = options;
+    planOnServer = plan;
+    planReadFails = failedRead === 'plan';
     frame = await harness.navigateByUrl(
       `/projects/${PROJECT_ID}/${tab}`,
       ProjectFramePageComponent,
@@ -107,7 +137,9 @@ describe('ProjectFramePageComponent', () => {
     http.expectOne(PROJECT_URL).flush(detail([makeDocument()]));
     http.expectOne(RULES_URL).flush(rules);
     const latest = http.expectOne(`${RUNS_URL}/latest`);
-    if (run === null) {
+    if (failedRead === 'run') {
+      latest.flush(null, SERVER_ERROR);
+    } else if (run === null) {
       latest.flush(null, NOT_FOUND);
     } else {
       latest.flush(run);
@@ -120,7 +152,7 @@ describe('ProjectFramePageComponent', () => {
   }
 
   function tabLinks(): HTMLAnchorElement[] {
-    return Array.from(root().querySelectorAll('rm-route-tabs a'));
+    return Array.from(root().querySelectorAll('rm-step-nav a'));
   }
 
   async function switchTo(tab: string): Promise<void> {
@@ -165,58 +197,121 @@ describe('ProjectFramePageComponent', () => {
     expect(requireElement(root(), '[role="status"]', HTMLElement)).toBe(region);
   });
 
-  it('shows the project name, the three tabs and the open tab', async () => {
-    await open({ tab: 'blueprint' });
+  it('shows the project name, the three steps and the open step', async () => {
+    await open({ run: planningRun({ status: 'AwaitingBlueprintReview' }), tab: 'blueprint' });
+    http.expectOne(`${RUNS_URL}/${RUN_ID}/blueprint`).flush(blueprint());
+    await settle();
 
     expect(requireElement(root(), 'h1', HTMLElement).textContent).toContain('Payments revamp');
-    expect(tabLinks().map((link) => link.textContent.trim().split(/\s+/).at(0))).toEqual([
-      'Documents',
-      'Blueprint',
-      'Plan',
-    ]);
-    expect(tabLinks().map((link) => link.getAttribute('aria-current'))).toEqual([
-      null,
-      'page',
-      null,
-    ]);
+    expect(
+      Array.from(root().querySelectorAll('rm-step-nav .name')).map((name) => name.textContent),
+    ).toEqual(['Requirements', 'Blueprint', 'Plan']);
+    expect(tabLinks().map((link) => link.getAttribute('aria-current'))).toEqual([null, 'step']);
     expect(requireElement(root(), 'h2', HTMLElement).textContent).toBe('A tab');
   });
 
-  it('counts the documents beside the Documents tab', async () => {
-    await open();
+  describe('the steps', () => {
+    function steps(): HTMLElement[] {
+      return Array.from(root().querySelectorAll<HTMLElement>('rm-step-nav li'));
+    }
 
-    expect(tabLinks().at(0)?.querySelector('.note-text')?.textContent).toBe('1');
-  });
-
-  describe('the Blueprint tab note', () => {
-    it('has no note when the project has no run', async () => {
+    it('locks Blueprint and Plan, showing only their names, when the project has no run', async () => {
       await open();
 
-      expect(tabLinks().at(1)?.querySelector('.note')).toBeNull();
+      expect(tabLinks()).toHaveLength(1);
+      expect(steps().at(1)?.querySelector('a')).toBeNull();
+      expect(steps().at(1)?.textContent).not.toContain('Unlocks');
+      expect(steps().at(1)?.textContent).toContain('Blueprint');
+      expect(steps().at(2)?.textContent).not.toContain('Unlocks');
+      expect(steps().at(1)?.querySelector('rm-icon')).not.toBeNull();
     });
 
     it('asks for review when the blueprint waits for it', async () => {
-      const run = planningRun({ status: 'AwaitingBlueprintReview' });
-      await open({ run });
+      await open({ run: planningRun({ status: 'AwaitingBlueprintReview' }) });
       http.expectOne(`${RUNS_URL}/${RUN_ID}/blueprint`).flush(blueprint());
       await settle();
 
       expect(tabLinks().at(1)?.querySelector('.note-text')?.textContent).toBe('Needs review');
     });
 
-    it('says planning is running', async () => {
+    it('says planning is running on Requirements', async () => {
       await open({ run: planningRun({ status: 'Running' }) });
-      expect(tabLinks().at(1)?.querySelector('.note-text')?.textContent).toBe('Planning…');
+
+      expect(tabLinks().at(0)?.querySelector('.note-text')?.textContent).toBe('Planning…');
     });
 
-    it('says the documents need detail on the Documents tab, in text', async () => {
+    it('says the documents need detail on Requirements, in text', async () => {
       await open({ run: clarifiedRun() });
+
       expect(tabLinks().at(0)?.querySelector('.note-text')?.textContent).toBe('Needs detail');
     });
 
     it('says planning failed', async () => {
       await open({ run: planningRun({ status: 'Failed' }) });
-      expect(tabLinks().at(1)?.querySelector('.note-text')?.textContent).toBe('Failed');
+
+      expect(tabLinks().at(0)?.querySelector('.note-text')?.textContent).toBe('Failed');
+    });
+
+    it('opens the Plan step and checks the earlier steps when a plan exists', async () => {
+      await open({ run: planningRun({ status: 'PlanReady' }), plan: planVersion() });
+      http.expectOne(`${RUNS_URL}/${RUN_ID}/blueprint`).flush(blueprint());
+      await settle();
+
+      expect(tabLinks()).toHaveLength(3);
+      expect(steps().at(0)?.textContent).toContain('done');
+      expect(steps().at(2)?.textContent).toContain('done');
+    });
+  });
+
+  describe('leaving a locked step', () => {
+    it('redirects a locked step in the address to the current step', async () => {
+      await open({ tab: 'plan' });
+
+      expect(TestBed.inject(Router).url).toBe(`/projects/${PROJECT_ID}/documents`);
+    });
+
+    it('announces that planning started when a run is running and its step is locked', async () => {
+      await open({ run: planningRun({ status: 'Running' }), tab: 'blueprint' });
+
+      expect(TestBed.inject(Router).url).toBe(`/projects/${PROJECT_ID}/documents`);
+      expect(TestBed.inject(DocumentAnnouncer).message()).toContain('Planning started.');
+    });
+
+    it('keeps the reader on Plan when the plan cannot be read, so the page shows its error', async () => {
+      await open({ tab: 'plan', failedRead: 'plan' });
+
+      expect(TestBed.inject(Router).url).toBe(`/projects/${PROJECT_ID}/plan`);
+    });
+
+    it('keeps the reader on Blueprint when the run cannot be read, so the page shows its error', async () => {
+      await open({ tab: 'blueprint', failedRead: 'run' });
+
+      expect(TestBed.inject(Router).url).toBe(`/projects/${PROJECT_ID}/blueprint`);
+    });
+
+    it('sends the reader from Blueprint to Requirements when Start new run locks Blueprint', async () => {
+      await open({ run: planningRun({ status: 'AwaitingBlueprintReview' }), tab: 'blueprint' });
+      http.expectOne(`${RUNS_URL}/${RUN_ID}/blueprint`).flush(blueprint());
+      await settle();
+      expect(TestBed.inject(Router).url).toBe(`/projects/${PROJECT_ID}/blueprint`);
+
+      const starting = harness.routeDebugElement?.injector.get(PlanningRunStore).startRun({
+        mode: 'EntirePool',
+        teamIds: [],
+      });
+      http.expectOne(RUNS_URL).flush({ runId: RUN_ID }, { status: 202, statusText: 'Accepted' });
+      await vi.waitFor(() => {
+        http
+          .expectOne(`${RUNS_URL}/${RUN_ID}`)
+          .flush(planningRun({ status: 'Running', stage: 'Analysing' }));
+      });
+      await starting;
+      await settle();
+
+      expect(TestBed.inject(Router).url).toBe(`/projects/${PROJECT_ID}/documents`);
+      expect(TestBed.inject(DocumentAnnouncer).message()).toContain(
+        'Planning started. Progress shows under Requirements.',
+      );
     });
   });
 
@@ -224,11 +319,11 @@ describe('ProjectFramePageComponent', () => {
     it('names the tab, the project and the app', async () => {
       await open();
 
-      expect(TestBed.inject(Title).getTitle()).toBe('Documents · Payments revamp · ReqMapper');
+      expect(TestBed.inject(Title).getTitle()).toBe('Requirements · Payments revamp · ReqMapper');
     });
 
     it('follows the tab', async () => {
-      await open();
+      await open({ plan: planVersion() });
 
       await switchTo('plan');
 
@@ -238,11 +333,11 @@ describe('ProjectFramePageComponent', () => {
 
   describe('switching tabs', () => {
     it('keeps the stores of the project, and the rows in them', async () => {
-      await open();
+      await open({ plan: planVersion() });
       const rows = harness.routeDebugElement?.injector.get(DocumentRowsStore);
       rows?.append(uploadingRow('u1', 'big.txt', 10));
 
-      await switchTo('blueprint');
+      await switchTo('plan');
 
       expect(harness.routeDebugElement?.injector.get(DocumentRowsStore)).toBe(rows);
       expect(rows?.rows().map((row) => row.fileName)).toContain('big.txt');
@@ -250,10 +345,10 @@ describe('ProjectFramePageComponent', () => {
     });
 
     it('moves focus to the new tab heading, but not on arrival', async () => {
-      await open();
+      await open({ plan: planVersion() });
       expect(document.activeElement).not.toBe(root().querySelector('h2'));
 
-      await switchTo('blueprint');
+      await switchTo('plan');
       await settle();
 
       expect(document.activeElement).toBe(root().querySelector('h2'));
@@ -283,8 +378,9 @@ describe('ProjectFramePageComponent', () => {
       await settle();
 
       expect(root().textContent).toContain('Loading the project…');
-      expect(root().querySelector('rm-route-tabs')).toBeNull();
+      expect(root().querySelector('rm-step-nav')).toBeNull();
       http.expectOne(RULES_URL).flush(rules);
+      await settle();
     });
 
     it('shows the load error when they cannot be loaded', async () => {
@@ -295,7 +391,7 @@ describe('ProjectFramePageComponent', () => {
       await settle();
 
       expect(root().textContent).toContain('Could not load this project');
-      expect(root().querySelector('rm-route-tabs')).toBeNull();
+      expect(root().querySelector('rm-step-nav')).toBeNull();
     });
   });
 
@@ -371,13 +467,14 @@ describe('ProjectFramePageComponent', () => {
 
     it('shows the plan once it is ready, even when another tab is open', async () => {
       await approveHere();
+      planOnServer = planVersion();
 
       sources.last().emitRaw(JSON.stringify(planningRun({ status: 'PlanReady' })));
       await settle();
 
       expect(TestBed.inject(Router).url).toBe(`/projects/${PROJECT_ID}/plan`);
       for (const request of http.match(PLAN_LATEST_URL)) {
-        request.flush(null, NOT_FOUND);
+        request.flush(NO_PLAN_YET, NOT_FOUND);
       }
       for (const request of http.match(`${RUNS_URL}/${RUN_ID}/blueprint`)) {
         request.flush(blueprint());
@@ -387,7 +484,7 @@ describe('ProjectFramePageComponent', () => {
     it('stays on the tab when the plan was already ready on arrival', async () => {
       await open({ run: planningRun({ status: 'PlanReady' }) });
       for (const request of http.match(PLAN_LATEST_URL)) {
-        request.flush(null, NOT_FOUND);
+        request.flush(NO_PLAN_YET, NOT_FOUND);
       }
       for (const request of http.match(`${RUNS_URL}/${RUN_ID}/blueprint`)) {
         request.flush(blueprint());
@@ -413,7 +510,7 @@ describe('ProjectFramePageComponent', () => {
       expect(requireElement(root(), 'h1', HTMLElement).textContent.trim()).toBe(
         'This project no longer exists',
       );
-      expect(root().querySelector('rm-route-tabs')).toBeNull();
+      expect(root().querySelector('rm-step-nav')).toBeNull();
     });
 
     it('explains a failed load and loads again on Try again', async () => {

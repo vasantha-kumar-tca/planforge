@@ -130,17 +130,15 @@ describe('NewRunScopeComponent', () => {
     await openDialog();
 
     await press('Start planning');
-    http
-      .expectOne({ method: 'POST', url: RUNS_URL })
-      .flush(
-        {
-          title: 'Unprocessable',
-          status: 422,
-          code: 'Planning.ScopeHasNoMembers',
-          detail: 'Payments has no members.',
-        },
-        { status: 422, statusText: 'Unprocessable Content' },
-      );
+    http.expectOne({ method: 'POST', url: RUNS_URL }).flush(
+      {
+        title: 'Unprocessable',
+        status: 422,
+        code: 'Planning.ScopeHasNoMembers',
+        detail: 'Payments has no members.',
+      },
+      { status: 422, statusText: 'Unprocessable Content' },
+    );
 
     await vi.waitFor(() => {
       expect(dialog()?.textContent).toContain('Payments has no members.');
@@ -152,17 +150,15 @@ describe('NewRunScopeComponent', () => {
     await openDialog();
 
     await press('Start planning');
-    http
-      .expectOne({ method: 'POST', url: RUNS_URL })
-      .flush(
-        {
-          title: 'Unprocessable',
-          status: 422,
-          code: 'Planning.NoReadyDocuments',
-          detail: 'No document is ready.',
-        },
-        { status: 422, statusText: 'Unprocessable Content' },
-      );
+    http.expectOne({ method: 'POST', url: RUNS_URL }).flush(
+      {
+        title: 'Unprocessable',
+        status: 422,
+        code: 'Planning.NoReadyDocuments',
+        detail: 'No document is ready.',
+      },
+      { status: 422, statusText: 'Unprocessable Content' },
+    );
 
     await vi.waitFor(() => {
       expect(started).toBe(1);

@@ -5,6 +5,16 @@
 - **Module**: Guided Planning Wizard, checkpoint 1 (tech blueprint review) and checkpoint 2 (plan version 1; every estimate edit creates a new version). Sits on the project detail page of [projects.md](projects.md) §5.2.
 - **Design system**: [design-system.md](design-system.md). Reused: Panel, Button, Processing status, Progress bar, Dialog, Confirm dialog, Status message, Inline alert, Empty/loading/error states, Skill chip, Form field. New: *Origin tag chip* and *Potential gap badge* (outline existed; now detailed in §5.5), *Run panel*. No new colour value (see §7).
 
+- **Project steps (Approved, gate 1, 2026-12-15)**: the planning run is shown across the project's
+  steps ([plan](../plans/project-checkpoint-steps.md), [Step nav](design-system.md#step-nav)).
+  Where this spec says "Planning section" or h2 "Planning", progress before a blueprint shows on
+  step 1 **Requirements** (route `/documents`, run panel above the documents); blueprint review
+  and plan-stage progress show on step 2 Blueprint; the plan on step 3 Plan. When a blueprint is
+  ready the app does **not** navigate: step 2 unlocks with "Needs review", the live region says
+  "The blueprint is ready for review." and the Requirements action bar links "Review the
+  blueprint". The old plan stays visible and is **read-only only while the latest run is
+  `Running`** (see §5.8, "Plan while a run is in progress").
+
 ## 1. Users and jobs
 
 - **User role**: delivery manager / architect (from the backlog item).
@@ -175,7 +185,7 @@ The page holds the draft of swaps and sends it in one `POST blueprint-decision`;
 | Loading | `GET /latest` in flight | loading state "Loading planning…" (label in the page status region) |
 | Error | request failed | error state, §4 |
 | Empty | `404 Planning.NoRunYet` | the panel above |
-| Empty, no ready documents | no document row on the page has `status` Ready | button stays active (the API decides, `422`); hint under it "Planning needs at least one ready document. Add requirements below." |
+| Empty, no ready documents | no document row on the page has `status` Ready | **Changed (approved, gate 1, [project-checkpoint-steps §6.3](../plans/project-checkpoint-steps.md#63-documents-tab-documents-pagesdocuments-tab-page)):** button is `unavailable` (`aria-disabled`, focusable; the API's `422` stays as backstop). Was: button stays active (the API decides, `422`); hint under it "Planning needs at least one ready document. Add requirements below." |
 | Starting | `POST` in flight | button busy "Starting…" |
 
 **Interactions**: Start planning → busy → `202` → store reconnects SSE, panel moves to 5.3. Failures: §4.
@@ -377,6 +387,11 @@ Edit mode on a row (one row at a time; the Hours cell is replaced):
 | Not found (404) | `Plans.VersionNotFound`: as 409. `Projects.ProjectNotFound` (project gone; any other 404 is treated the same): alert "This project no longer exists. Your change was not saved." + Back to projects, editor closed | §4 |
 | Starting new run | Start new run pressed, `POST` in flight | button busy "Starting…", `aria-disabled`; errors per §4 |
 | Saved (201) | new version returned | table, totals, people and heading replaced by the new version; change line shown; announced |
+| Read-only (run in progress) | the latest run's `status` is `Running` (not `AwaitingBlueprintReview`, `Failed`, `PlanReady`) | the plan stays visible with the note below; every edit entry is unavailable or hidden; reading, compare and export stay |
+| Conflict (409) `Plans.RunInProgress` | an edit was sent from a stale tab while a run is `Running` | the API message in the alert area ("A new planning run is in progress. Edit the plan after it ends."), the editor or dialog closes, the run is re-read and the note appears |
+
+**Plan while a run is in progress (gate 1)**: above the plan heading a status note
+(a status note: `info` icon plus text, `role="status"`): "A new planning run is in progress. This plan is read-only until it ends." Show it only while `PlanningRun.status` is `Running`. Edit buttons in the task table (Edit estimate, Pin, Change pin, Unpin), Apply on suggestions and what-if changes, and Restore version are `aria-disabled` (focusable, described by the note via `aria-describedby`) where they are the main control, and hidden where they are row actions inside a list that stays readable; the shown or hidden choice is the same at every width. Any open editor or dialog is closed and its draft discarded when the run starts. **Start new run** is unavailable too (a run is already active). When the run finishes, fails or waits for blueprint review, the note disappears, the controls work again and the live region says "The plan can be edited again." The API refuses edits with `409 Plans.RunInProgress` (`ProblemDetails.detail` as above); the UI does not rely on hiding alone.
 
 **Interactions**:
 - Edit on a row → editor opens in that row, field focused and its text selected → `editStarted(taskId)`.
@@ -510,6 +525,8 @@ The error icon and heading carry the failure; `--color-danger` repeats it. Retry
 - [ ] Day 5b pins: pinned rows and cards show the icon and "Pinned to {name}"; Pin, Change pin and Unpin have the specified accessible names; the dialog opens on the Person select, Escape returns focus to the opener; after `201` focus is on the task's pin button (pin, unpin) or the plan heading (apply); the two pin reasons show the icon, "Unassigned" and their text.
 - [ ] Day 5b: while an apply or pin is in flight, every other change button is `aria-disabled`; no hours, fit or qualification is computed in components (counting `suggestions` and `rejected` entries is the only derivation).
 - [ ] Day 5b: templates and SCSS give one-column commentary at every width, the pin controls in the card actions row below 960 px, full-width buttons below 600 px, no sideways scroll at 320 px. Judged by `ux-review` from the code.
+- [ ] Gate 1 read-only plan: while `status` is `Running` the note "A new planning run is in progress. This plan is read-only until it ends." shows, every edit entry (estimate, pin, apply suggestion, apply what-if, restore version) and Start new run is unavailable (`aria-disabled`, described by the note) or hidden; with `AwaitingBlueprintReview`, `Failed` or `PlanReady` the note is absent and editing works; a 409 `Plans.RunInProgress` shows the API message in the alert area.
+- [ ] Gate 1 no auto-navigation: when the blueprint is ready the user stays on step 1; the live region says "The blueprint is ready for review." and the link "Review the blueprint" is in the action bar.
 - [ ] Failed: `failure.message` shown; Retry only when `canRetry`; otherwise "This run cannot be resumed. Start a new run." and Start new run; Retry 409s handled.
 - [ ] Origin, gap and failure are shown by text or icon as well as colour; chips meet 4.5:1 text, 3:1 icon.
 - [ ] Every control is reachable and operable with the keyboard; focus after dialogs, Approve, Retry and Start is as specified; focus is visible and not obscured; targets at least 24 by 24 px.

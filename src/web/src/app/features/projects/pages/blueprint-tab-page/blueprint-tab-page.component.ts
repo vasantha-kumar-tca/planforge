@@ -14,7 +14,6 @@ import {
 import { RouterLink } from '@angular/router';
 import { ActionBar } from '../../../../shared/ui/action-bar/action-bar';
 import { Button } from '../../../../shared/ui/button/button';
-import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { SkeletonRows } from '../../../../shared/ui/skeleton-rows/skeleton-rows';
 import { SummaryLine } from '../../../../shared/ui/summary-line/summary-line';
@@ -48,13 +47,13 @@ import { type ChoiceSwap } from '../../models/planning.model';
 import { BEST_TECHNOLOGY_NOTE } from '../../planning-scope-line';
 import { type ProjectTabPage } from '../../project-tab-page';
 
-type BlueprintView = 'loading' | 'failed' | 'empty' | 'run' | 'blueprint';
+type BlueprintView = 'loading' | 'failed' | 'run' | 'blueprint';
 
 const SKELETON_ROWS = 6;
 
 /**
- * The Blueprint tab: whatever the latest run offers at the blueprint checkpoint. It shows the
- * run while it analyses or designs, the table to review, the same table with its controls
+ * The Blueprint step: whatever the latest run offers at the blueprint checkpoint. It shows the
+ * run while the plan is built after approval, the table to review, the same table with its controls
  * disabled while the decision is applied and without them after approval, or the failure. It wires the stores to the components
  * and decides what happens when a button is pressed; the API decides what the blueprint is.
  */
@@ -69,7 +68,6 @@ const SKELETON_ROWS = 6;
     BlueprintSummaryComponent,
     BlueprintTableComponent,
     Button,
-    EmptyState,
     ErrorState,
     PlanningRunPanelComponent,
     NewRunScopeComponent,
@@ -134,14 +132,14 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
   protected readonly view = computed<BlueprintView>(() => {
     const run = this.planning.run();
     if (run === null) {
-      const status = this.planning.loadStatus();
-      if (status === 'failed') {
-        return 'failed';
-      }
-      return status === 'loaded' ? 'empty' : 'loading';
+      return this.planning.loadStatus() === 'failed' ? 'failed' : 'loading';
     }
     const phase = blueprintPhaseOf(run);
-    if (phase === null || (run.status === 'Running' && run.stage !== 'ApplyingDecision')) {
+    if (phase === null) {
+      // The step guard keeps a run without a blueprint away; the frame hands over to Requirements.
+      return 'loading';
+    }
+    if (run.status === 'Running' && run.stage !== 'ApplyingDecision') {
       return 'run';
     }
     if (this.blueprint.loadStatus() === 'failed') {

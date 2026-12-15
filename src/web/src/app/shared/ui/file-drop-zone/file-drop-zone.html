@@ -13,7 +13,7 @@
       type="button"
       variant="secondary"
       [unavailable]="disabled()"
-      [attr.aria-describedby]="messages().length > 0 ? zoneId() + '-messages' : null"
+      [attr.aria-describedby]="buttonDescription()"
       (click)="openPicker()"
     >
       {{ buttonLabel() }}

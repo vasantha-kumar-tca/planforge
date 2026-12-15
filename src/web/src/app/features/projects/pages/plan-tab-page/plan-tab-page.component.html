@@ -33,6 +33,8 @@
                 type="button"
                 variant="quiet"
                 size="compact"
+                [unavailable]="runInProgress()"
+                [attr.aria-describedby]="describedByNote()"
                 (click)="whatIfFlow.open(projectId())"
               >
                 <rm-icon name="message-square" />
@@ -50,10 +52,6 @@
             />
           </div>
         }
-      } @else if (view() === 'run' && planning.run()?.status === 'Running') {
-        <rm-summary-line>Building the plan…</rm-summary-line>
-      } @else if (view() === 'none') {
-        <rm-summary-line>No plan yet</rm-summary-line>
       }
     </div>
     @if (view() === 'plan' && !hasNoTasks()) {
@@ -117,12 +115,19 @@
     </p>
   }
 
+  @if (view() === 'plan' && runInProgress()) {
+    <p rmViewError [id]="noteId" class="notice info" role="status">
+      <rm-icon name="info" />
+      <span>{{ readOnlyNote }}</span>
+    </p>
+  }
+
   @if (plan.isReadOnly() && !plan.versionMissing()) {
     @if (plan.plan(); as older) {
       <rm-read-only-version-banner
         [number]="older.number"
         [latestNumber]="versionFlow.latestNumber()"
-        [canRestore]="true"
+        [canRestore]="!runInProgress()"
         (backRequested)="versionFlow.backToCurrent()"
         (restoreRequested)="versionFlow.openBannerRestore(projectId())"
       />
@@ -159,7 +164,7 @@
     }
   }
 
-  @if (showsCommentary() && !plan.isReadOnly()) {
+  @if (showsCommentary() && !cannotEdit()) {
     <rm-allocation-commentary
       [layout]="isMediumOrWider() ? 'region' : 'row'"
       [viewState]="commentary.viewState()"
@@ -189,33 +194,6 @@
           [label]="layout() === 'charts' ? messages.chartsLoading : messages.loading"
         />
       }
-      @case ('none') {
-        <rm-empty-state
-          heading="No plan yet"
-          [headingLevel]="3"
-          message="The plan appears after you approve the blueprint."
-        >
-          <a class="standalone-link" [routerLink]="['/projects', projectId(), 'blueprint']">
-            Go to the blueprint
-          </a>
-        </rm-empty-state>
-      }
-      @case ('run') {
-        @if (planning.run(); as run) {
-          <rm-planning-run-panel
-            [run]="run"
-            [streamState]="planning.streamState()"
-            [draftLines]="planning.draftLines()"
-            [externalCalls]="planning.externalCalls()"
-            [busy]="planning.busy()"
-            [error]="planning.error()"
-            [notResumable]="planning.notResumable()"
-            (retryRequested)="retryRun()"
-            (startNewRequested)="newRun.open()"
-            (refreshRequested)="refreshStatus()"
-          />
-        }
-      }
       @case ('failed') {
         <rm-error-state
           [headingLevel]="3"
@@ -229,8 +207,7 @@
           [headingLevel]="3"
           [heading]="messages.missingHeading"
           [message]="messages.missingMessage"
-          retryLabel="Refresh status"
-          (retry)="refreshStatus()"
+          (retry)="retryLoad()"
         />
       }
       @case ('plan') {
@@ -281,7 +258,7 @@
               [rows]="tree.rows()"
               describedBy="plan-summary"
               [saving]="plan.saving()"
-              [readOnly]="plan.isReadOnly()"
+              [readOnly]="cannotEdit()"
               (toggled)="tree.toggle($event)"
               (detailsRequested)="nodeFlow.open($event)"
               (editStarted)="nodeFlow.openForEdit($event)"
@@ -308,7 +285,7 @@
         [commentary]="selected.taskCommentary()"
         [editing]="nodeFlow.editing()"
         [saving]="plan.saving()"
-        [readOnly]="plan.isReadOnly()"
+        [readOnly]="cannotEdit()"
         [fieldError]="plan.fieldError()"
         [maxTaskHours]="version.policy.maxTaskHours"
         [unpinning]="pinFlow.unpinningTaskId() !== null"
@@ -325,7 +302,7 @@
     }
   }
 
-  @if (showsCommentary() && !plan.isReadOnly() && !isMediumOrWider()) {
+  @if (showsCommentary() && !cannotEdit() && !isMediumOrWider()) {
     <rm-details-panel
       rmViewPanel
       heading="Suggestions"
@@ -470,7 +447,8 @@
         variant="secondary"
         busyLabel="Starting…"
         [busy]="planning.busy() === 'starting'"
-        [unavailable]="plan.saving()"
+        [unavailable]="plan.saving() || runInProgress()"
+        [attr.aria-describedby]="describedByNote()"
         (click)="newRun.open()"
       >
         Start new run

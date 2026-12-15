@@ -11,7 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { formatCount } from '../../../../shared/format/format-count';
 import { ActionBar } from '../../../../shared/ui/action-bar/action-bar';
 import { Button } from '../../../../shared/ui/button/button';
@@ -21,6 +21,7 @@ import { FileDropZone } from '../../../../shared/ui/file-drop-zone/file-drop-zon
 import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
 import { ClarificationPanelComponent } from '../../components/clarification-panel/clarification-panel.component';
 import { DocumentListComponent } from '../../components/document-list/document-list.component';
+import { PlanningRunPanelComponent } from '../../components/planning-run-panel/planning-run-panel.component';
 import { PlanningScopeDialogComponent } from '../../components/planning-scope-dialog/planning-scope-dialog.component';
 import { PasteTextFormComponent } from '../../components/paste-text-form/paste-text-form.component';
 import { DocumentsSummaryComponent } from '../../components/documents-summary/documents-summary.component';
@@ -30,6 +31,7 @@ import { DocumentLiveProgressStore } from '../../data-access/document-live-progr
 import { isProcessing } from '../../data-access/document-row';
 import { DocumentRowsStore } from '../../data-access/document-rows.store';
 import { PLANNING_LOAD_FAILED_MESSAGE } from '../../data-access/planning-messages';
+import { PlanStore } from '../../data-access/plan.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { PlanningScopeStore } from '../../data-access/planning-scope.store';
 import { ProjectDetailStore } from '../../data-access/project-detail.store';
@@ -38,12 +40,18 @@ import { type StartPlanningRunRequest } from '../../models/planning.model';
 import { formatSize } from '../../format-size';
 import { type ProjectTabPage } from '../../project-tab-page';
 import { ProjectFocus } from '../../project-focus';
+import { blueprintPhaseOf } from '../../blueprint-phase';
+import { isPlanInProgress } from '../../plan-progress';
+import { currentStepOf } from '../../project-steps';
+
+/** What the action bar offers: start planning, or the link to the step that holds the work now. */
+type ActionBarKind = 'start' | 'review-blueprint' | 'open-blueprint' | 'open-plan' | 'none';
 
 /**
- * The Documents tab: the documents of the project, Add requirements beside them, and the action
- * bar that starts planning. A project without a run starts planning here; once the API accepted
- * the start, the Blueprint tab shows it. The project itself is loaded by the frame, so this tab
- * has no loading or failed state of its own for the documents.
+ * The Requirements step: the documents of the project, the ways to add more, and the action bar
+ * that starts planning. It also shows the run until it has a blueprint to review (progress, or a
+ * failure with Retry); then the step navigation offers the Blueprint. The project itself is loaded
+ * by the frame, so this step has no loading or failed state of its own for the documents.
  */
 @Component({
   selector: 'rm-documents-tab-page',
@@ -57,6 +65,7 @@ import { ProjectFocus } from '../../project-focus';
     EmptyState,
     FileDropZone,
     PasteTextFormComponent,
+    PlanningRunPanelComponent,
     PlanningScopeDialogComponent,
     RouterLink,
     ViewLayout,
@@ -75,6 +84,7 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
   protected readonly rows = inject(DocumentRowsStore);
   protected readonly planning = inject(PlanningRunStore);
   protected readonly scope = inject(PlanningScopeStore);
+  private readonly plan = inject(PlanStore);
 
   protected readonly clearPaste = signal(0);
   protected readonly deletingKey = signal<string | null>(null);
@@ -88,6 +98,23 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
   protected readonly clarification = computed(() => {
     const run = this.planning.run();
     return run?.status === 'NeedsClarification' ? run.clarification : null;
+  });
+  /** A run that has no blueprint yet (running, or failed before it): its progress shows here. */
+  protected readonly runBeforeBlueprint = computed(() => {
+    const run = this.planning.run();
+    const before = run !== null && blueprintPhaseOf(run) === null && !isPlanInProgress(run);
+    return before && (run.status === 'Running' || run.status === 'Failed') ? run : null;
+  });
+  protected readonly actionBarKind = computed<ActionBarKind>(() => {
+    const run = this.planning.run();
+    switch (currentStepOf(run, this.plan.plan() !== null)) {
+      case 'documents':
+        return run === null || run.status === 'NeedsClarification' ? 'start' : 'none';
+      case 'blueprint':
+        return run?.status === 'AwaitingBlueprintReview' ? 'review-blueprint' : 'open-blueprint';
+      case 'plan':
+        return 'open-plan';
+    }
   });
   protected readonly isEmpty = computed(() => this.rows.rows().length === 0);
   protected readonly readyCount = computed(
@@ -129,9 +156,9 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
   private readonly announcer = inject(DocumentAnnouncer);
   private readonly live = inject(DocumentLiveProgressStore);
   private readonly focus = inject(ProjectFocus);
-  private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly dropZone = viewChild(FileDropZone);
+  private readonly runPanel = viewChild(PlanningRunPanelComponent);
   private readonly pasteForm = viewChild(PasteTextFormComponent);
   private readonly documentList = viewChild(DocumentListComponent);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
@@ -187,7 +214,7 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
     this.focus.onRowAction(key, 'cancel');
   }
 
-  protected async refreshStatus(key: string): Promise<void> {
+  protected async refreshDocument(key: string): Promise<void> {
     const position = this.positionOf(key);
     const outcome = await this.live.refresh(this.projectId(), key);
     if (outcome === 'removed') {
@@ -225,6 +252,17 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
     }
   }
 
+  protected async retryRun(): Promise<void> {
+    await this.planning.retry();
+    if (this.planning.error() === null) {
+      this.focusRunPanel();
+    }
+  }
+
+  protected refreshRun(): void {
+    void this.planning.refreshStatus();
+  }
+
   protected async retryPlanningLoad(): Promise<void> {
     await this.planning.loadLatest(this.projectId());
   }
@@ -246,10 +284,15 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
     await this.planning.startRun(request);
     if (this.planning.error() === null) {
       this.isScopeDialogOpen.set(false);
-      await this.router.navigate(['/projects', this.projectId(), 'blueprint']);
+      this.focusRunPanel();
     } else if (!this.planning.startErrorInDialog()) {
       this.isScopeDialogOpen.set(false);
     }
+  }
+
+  /** The run panel is drawn after the run arrives, so focus waits for the next render. */
+  private focusRunPanel(): void {
+    afterNextRender(() => this.runPanel()?.focusHeading(), { injector: this.injector });
   }
 
   private positionOf(key: string): number {

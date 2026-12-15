@@ -2,6 +2,7 @@ using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
+using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Application.Contracts.Repositories.Projects;
 using ReqMapper.Application.Helpers.Projects;
 using ReqMapper.Application.Models.Plans;
@@ -21,6 +22,7 @@ namespace ReqMapper.Application.Helpers.Plans;
 public sealed class NextPlanVersionWriter(
     IProjectRepository projects,
     IPlanVersionRepository plans,
+    IPlanningRunRepository planningRuns,
     IPlanAllocator allocator,
     PlanRiskFinder riskFinder,
     PlanVersionPresenter presenter,
@@ -61,9 +63,10 @@ public sealed class NextPlanVersionWriter(
         PlanBreakdownFilter filter,
         CancellationToken cancellationToken)
     {
-        if (await IsStaleAsync(basedOn, cancellationToken))
+        Result<PlanVersionResponse>? refused = await RefuseAsync(basedOn, cancellationToken);
+        if (refused is not null)
         {
-            return Result.Failure<PlanVersionResponse>(PlanVersionErrors.VersionStale);
+            return refused;
         }
 
         PlanContent content = basedOn.Content;
@@ -85,9 +88,24 @@ public sealed class NextPlanVersionWriter(
         PlanBreakdownFilter filter,
         CancellationToken cancellationToken)
     {
+        return await RefuseAsync(basedOn, cancellationToken)
+            ?? await AddAsync(basedOn, content, createVersion, filter, cancellationToken);
+    }
+
+    /// <summary>
+    /// The failure that stops this edit, or <see langword="null"/> when it may go on. A run in progress comes first: the
+    /// plan is read-only while it runs, whether or not the version is still the latest.
+    /// </summary>
+    private async Task<Result<PlanVersionResponse>?> RefuseAsync(StoredPlanVersion basedOn, CancellationToken cancellationToken)
+    {
+        if (await planningRuns.HasRunningRunAsync(basedOn.Version.ProjectId, cancellationToken))
+        {
+            return Result.Failure<PlanVersionResponse>(PlanVersionErrors.RunInProgress);
+        }
+
         return await IsStaleAsync(basedOn, cancellationToken)
             ? Result.Failure<PlanVersionResponse>(PlanVersionErrors.VersionStale)
-            : await AddAsync(basedOn, content, createVersion, filter, cancellationToken);
+            : null;
     }
 
     private async Task<Result<PlanVersionResponse>> AddAsync(

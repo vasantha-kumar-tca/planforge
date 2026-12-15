@@ -41,7 +41,7 @@ describe('PasteTextFormComponent', () => {
   it('labels the box and says Markdown is welcome', async () => {
     const { root } = await render();
 
-    expect(root.textContent).toContain('Requirements text');
+    expect(root.textContent).toContain('Paste text');
     expect(root.textContent).toContain('Paste plain text or Markdown.');
   });
 

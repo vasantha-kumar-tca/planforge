@@ -20,11 +20,15 @@ import { PlanStore } from '../../data-access/plan.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { PlanningScopeStore } from '../../data-access/planning-scope.store';
 import { START_FAILED_MESSAGE } from '../../data-access/planning-messages';
-import { type PlanningRun, type PlanningStage } from '../../models/planning.model';
+import {
+  PLAN_EDITABLE_AGAIN_ANNOUNCEMENT,
+  PLAN_READ_ONLY_NOTE,
+  PLAN_READ_ONLY_NOTE_ID,
+} from '../../data-access/plan-messages';
+import { type PlanningRun } from '../../models/planning.model';
 import { FakeEventSources } from '../../testing/fake-event-source.testing';
 import { planFilter, planTotals } from '../../testing/plan-hierarchy.testing';
 import {
-  RUN_ID,
   VERSION_ID,
   planVersion,
   planningRun,
@@ -129,33 +133,12 @@ describe('PlanTabPageComponent', () => {
     return found;
   }
 
-  it('shows a loading state while the run is read', async () => {
+  it('shows a loading state while the plan is read', async () => {
     const fixture = await open();
 
     expect(root(fixture).querySelector('rm-skeleton-rows')).not.toBeNull();
     expect(root(fixture).querySelector('rm-plan-tree-toolbar')).toBeNull();
     expect(requireElement(root(fixture), 'h2', HTMLElement).textContent).toBe('Plan');
-  });
-
-  it('points to the blueprint when the project has no run', async () => {
-    await loadRun(null);
-    const fixture = await open();
-
-    expect(root(fixture).textContent).toContain(
-      'The plan appears after you approve the blueprint.',
-    );
-    expect(requireElement(root(fixture), 'a', HTMLAnchorElement).getAttribute('href')).toBe(
-      `/projects/${PROJECT_ID}/blueprint`,
-    );
-  });
-
-  it('has no plan yet while the run is not Plan ready', async () => {
-    await loadRun(planningRun({ status: 'AwaitingBlueprintReview' }));
-    const fixture = await open();
-
-    expect(root(fixture).textContent).toContain(
-      'The plan appears after you approve the blueprint.',
-    );
   });
 
   it('shows the plan of a Plan ready run, with a summary, the tasks and the people', async () => {
@@ -299,21 +282,10 @@ describe('PlanTabPageComponent', () => {
     const fixture = await open();
 
     expect(root(fixture).textContent).toContain('The plan could not be found.');
-    expect(button(fixture, 'Refresh status')).toBeTruthy();
+    expect(button(fixture, 'Try again')).toBeTruthy();
   });
 
   describe('when something cannot be read', () => {
-    it('reads the run again on Try again when the run failed to load', async () => {
-      const loading = planning.loadLatest(PROJECT_ID);
-      http.expectOne(LATEST_RUN_URL).flush(null, SERVER_ERROR);
-      await loading;
-      const fixture = await open();
-
-      button(fixture, 'Try again').click();
-
-      http.expectOne(LATEST_RUN_URL).flush(null, { status: 404, statusText: 'Not Found' });
-    });
-
     it('reads the plan again on Try again when the plan failed to load', async () => {
       await loadRun(planReady);
       const loading = plan.loadLatest(PROJECT_ID);
@@ -344,92 +316,109 @@ describe('PlanTabPageComponent', () => {
     return await open();
   }
 
-  describe('live progress after approval', () => {
-    it.each<[PlanningStage]>([['ApplyingDecision'], ['DecomposingTasks'], ['AllocatingCapacity']])(
-      'shows the running run while it is at %s',
-      async (stage) => {
-        await loadRun(planningRun({ status: 'Running', stage }));
-        const fixture = await open();
-
-        expect(root(fixture).querySelector('rm-planning-run-panel')).not.toBeNull();
-        expect(root(fixture).textContent).not.toContain('No plan yet');
-        expect(root(fixture).textContent).toContain('Building the plan…');
-        expect(root(fixture).querySelector('rm-plan-tree')).toBeNull();
-      },
-    );
-
-    it('lists the task stages for a run that is breaking the work into tasks', async () => {
-      await loadRun(planningRun({ status: 'Running', stage: 'DecomposingTasks' }));
-      const fixture = await open();
-
-      expect(root(fixture).textContent).toContain('Blueprint approved');
-      expect(root(fixture).textContent).toContain('Breaking the work into tasks…');
-    });
-
-    it.each<[PlanningRun]>([
-      [planningRun({ status: 'Running', stage: 'Analysing' })],
-      [planningRun({ status: 'Running', stage: 'DesigningBlueprint' })],
-      [planningRun({ status: 'AwaitingBlueprintReview', stage: 'DesigningBlueprint' })],
-    ])('says "No plan yet" before the blueprint is approved (%#)', async (run) => {
+  describe('while a newer run is running', () => {
+    async function openWithRun(run: PlanningRun): Promise<ComponentFixture<PlanTabPageComponent>> {
       await loadRun(run);
-      const fixture = await open();
-
-      expect(root(fixture).querySelector('rm-planning-run-panel')).toBeNull();
-      expect(root(fixture).textContent).toContain('No plan yet');
-      expect(root(fixture).textContent).toContain(
-        'The plan appears after you approve the blueprint.',
-      );
-    });
-
-    it('shows the failure and Retry for a run that failed after approval', async () => {
-      await loadRun(
-        planningRun({
-          status: 'Failed',
-          stage: 'AllocatingCapacity',
-          canRetry: true,
-          failure: { code: 'Planning.Failed', message: 'The allocation failed.' },
-        }),
-      );
-      const fixture = await open();
-
-      expect(root(fixture).textContent).toContain('Planning failed');
-      expect(root(fixture).textContent).toContain('The allocation failed.');
-      expect(button(fixture, 'Retry')).toBeTruthy();
-    });
-
-    it('moves focus to the heading when the plan arrives while the user watches', async () => {
-      await loadRun(planningRun({ status: 'Running', stage: 'AllocatingCapacity' }));
-      const fixture = await open();
-
-      const refreshing = planning.refreshStatus();
-      http.expectOne(`${RUNS_URL}/${RUN_ID}`).flush(planReady);
-      await refreshing;
-      await fixture.whenStable();
       const loading = plan.loadLatest(PROJECT_ID);
       http.expectOne(LATEST_PLAN_URL).flush(planVersion());
       await loading;
-      await fixture.whenStable();
+      reveal('T2');
+      return await open();
+    }
 
+    const running = planningRun({ status: 'Running', stage: 'Analysing' });
+
+    it('keeps the old plan readable and says it is read-only', async () => {
+      const fixture = await openWithRun(running);
+
+      expect(root(fixture).textContent).toContain(PLAN_READ_ONLY_NOTE);
       expect(root(fixture).querySelector('rm-plan-tree')).not.toBeNull();
-      expect(document.activeElement).toBe(requireElement(root(fixture), 'h2', HTMLElement));
+      expect(root(fixture).querySelector('rm-planning-run-panel')).toBeNull();
     });
 
-    it('leaves focus alone when the plan arrives and the user is elsewhere', async () => {
-      await loadRun(planningRun({ status: 'Running', stage: 'AllocatingCapacity' }));
-      const fixture = await open();
-      const elsewhere = document.createElement('button');
-      document.body.append(elsewhere);
-      elsewhere.focus();
+    it('makes the edit controls unavailable, not removed', async () => {
+      const fixture = await openWithRun(running);
 
-      const refreshing = planning.refreshStatus();
-      http.expectOne(`${RUNS_URL}/${RUN_ID}`).flush(planReady);
-      await refreshing;
-      const loading = plan.loadLatest(PROJECT_ID);
-      http.expectOne(LATEST_PLAN_URL).flush(planVersion());
-      await loading;
+      expect(button(fixture, 'Rebalance').getAttribute('aria-disabled')).toBe('true');
+      expect(button(fixture, 'Start new run').getAttribute('aria-disabled')).toBe('true');
+      expect(root(fixture).querySelector('rm-allocation-commentary')).toBeNull();
+    });
+
+    it('shows the note as a polite status with an info icon, not as an error', async () => {
+      const fixture = await openWithRun(running);
+
+      const note = root(fixture).querySelector('#plan-read-only-note');
+      expect(note?.getAttribute('role')).toBe('status');
+      expect(note?.querySelector('rm-icon svg')).not.toBeNull();
+      expect(note?.closest('[role="alert"]')).toBeNull();
+    });
+
+    it('points every unavailable edit control at the note', async () => {
+      const fixture = await openWithRun(running);
+
+      expect(button(fixture, 'Rebalance').getAttribute('aria-describedby')).toBe(
+        PLAN_READ_ONLY_NOTE_ID,
+      );
+      expect(button(fixture, 'Start new run').getAttribute('aria-describedby')).toBe(
+        PLAN_READ_ONLY_NOTE_ID,
+      );
+    });
+
+    it('does not describe the controls by a note that is not shown', async () => {
+      const fixture = await openWithRun(planReady);
+
+      expect(button(fixture, 'Rebalance').getAttribute('aria-describedby')).toBeNull();
+      expect(button(fixture, 'Start new run').getAttribute('aria-describedby')).toBeNull();
+    });
+
+    it('announces that the plan can be edited again when the run ends on this page', async () => {
+      const fixture = await openWithRun(running);
+      const announcer = TestBed.inject(DocumentAnnouncer);
+      expect(announcer.message()).not.toBe(PLAN_EDITABLE_AGAIN_ANNOUNCEMENT);
+
+      await loadRun(planReady);
       await fixture.whenStable();
 
-      expect(document.activeElement).toBe(elsewhere);
+      expect(announcer.message()).toBe(PLAN_EDITABLE_AGAIN_ANNOUNCEMENT);
+    });
+
+    it('does not announce it when the page opens without a running run', async () => {
+      await openWithRun(planReady);
+
+      expect(TestBed.inject(DocumentAnnouncer).message()).not.toBe(
+        PLAN_EDITABLE_AGAIN_ANNOUNCEMENT,
+      );
+    });
+
+    it('does not say it while the blueprint waits for review', async () => {
+      const fixture = await openWithRun(planningRun({ status: 'AwaitingBlueprintReview' }));
+
+      expect(root(fixture).textContent).not.toContain(PLAN_READ_ONLY_NOTE);
+      expect(button(fixture, 'Rebalance').getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('does not say it for a plan that is ready', async () => {
+      const fixture = await openWithRun(planReady);
+
+      expect(root(fixture).textContent).not.toContain(PLAN_READ_ONLY_NOTE);
+    });
+
+    it('reads the run again when the API refuses an edit because a run is running', async () => {
+      const fixture = await openWithRun(planReady);
+      const CHANGE_URL = `/api/projects/${PROJECT_ID}/plan-versions/${VERSION_ID}/estimate-changes`;
+
+      const saving = plan.changeEstimate('T2', 5);
+      http
+        .expectOne(CHANGE_URL)
+        .flush({ title: 'Conflict', status: 409, code: 'Plans.RunInProgress' }, CONFLICT);
+      await saving;
+      await fixture.whenStable();
+
+      http.expectOne(LATEST_RUN_URL).flush(running);
+      await settle();
+      await fixture.whenStable();
+
+      expect(root(fixture).textContent).toContain(PLAN_READ_ONLY_NOTE);
     });
   });
 
@@ -494,7 +483,7 @@ describe('PlanTabPageComponent', () => {
       expect(root(fixture).querySelector('rm-planning-scope-dialog')).toBeNull();
     });
 
-    it('goes to the blueprint tab once the new run has started with the confirmed scope', async () => {
+    it('goes to Requirements once the new run has started with the confirmed scope', async () => {
       const fixture = await openDialog();
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
@@ -506,7 +495,7 @@ describe('PlanTabPageComponent', () => {
       http.expectOne(`${RUNS_URL}/next`).flush(planningRun({ runId: 'next', stage: 'Analysing' }));
       await settle();
 
-      expect(navigate).toHaveBeenCalledWith(['/projects', PROJECT_ID, 'blueprint']);
+      expect(navigate).toHaveBeenCalledWith(['/projects', PROJECT_ID, 'documents']);
     });
 
     it('stays on the plan and shows the message when starting fails', async () => {

@@ -1,5 +1,6 @@
 import { type Route } from '@angular/router';
 import { leaveUploadsGuard } from './leave-uploads.guard';
+import { projectStepGuard } from './project-step.guard';
 import { PROJECTS_ROUTES } from './projects.routes';
 
 describe('PROJECTS_ROUTES', () => {
@@ -30,6 +31,14 @@ describe('PROJECTS_ROUTES', () => {
   it('redirects the bare project address to a tab', () => {
     expect(tab('')?.canActivate).toHaveLength(1);
     expect(tab('')?.pathMatch).toBe('full');
+  });
+
+  it.each(['blueprint', 'plan'])('guards the %s step so a locked address redirects', (path) => {
+    expect(tab(path)?.canActivate).toEqual([projectStepGuard]);
+  });
+
+  it('never guards Requirements, which always opens', () => {
+    expect(tab('documents')?.canActivate).toBeUndefined();
   });
 
   it('provides the stores both screens share on the parent route', () => {

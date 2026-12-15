@@ -1,12 +1,26 @@
 @use 'breakpoints' as bp;
 
-// The side inset of the fixed rows of a view (header, tabs, summary, error, action bar) and of its
-// content below the medium breakpoint. One value, so every left edge lines up (docs/ux/redesign.md,
-// section 5.2). Wider screens set their own insets where they differ on purpose.
-$narrow-inset: var(--space-4);
+// The side inset of a view: its fixed rows (header, tabs, summary, filters, error, action bar) and
+// its content all use this one mixin, so every left edge lines up at every width
+// (docs/ux/redesign.md, section 5.2). The gutter is tighter below 1440px so a table keeps its full
+// names beside an open panel; the fixed rows follow it instead of the content growing.
+//
+//   below 600px      space-4
+//   600px to 1439px  space-3
+//   1440px to 1919px space-5
+//   1920px and up    space-6
+@mixin inline-inset {
+  padding-inline: var(--space-5);
 
-@mixin narrow-inset {
   @media (max-width: bp.$breakpoint-medium - 1px) {
-    padding-inline: $narrow-inset;
+    padding-inline: var(--space-4);
+  }
+
+  @media (min-width: bp.$breakpoint-medium) and (max-width: bp.$breakpoint-source - 1px) {
+    padding-inline: var(--space-3);
+  }
+
+  @media (min-width: bp.$breakpoint-ultrawide) {
+    padding-inline: var(--space-6);
   }
 }

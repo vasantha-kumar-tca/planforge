@@ -29,6 +29,9 @@ public static class PlanVersionErrors
         "The plan has changed since you opened it. Reload it and try again.",
         ErrorType.Conflict);
 
+    public static ResultError RunInProgress { get; } = new(
+        "Plans.RunInProgress", "A new planning run is in progress. Edit the plan after it ends.", ErrorType.Conflict);
+
     public static ResultError RestoreCurrentVersion(int number) => new(
         "Plans.RestoreCurrentVersion", $"Version {number} is already the current version.", ErrorType.BadRequest);
 

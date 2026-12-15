@@ -29,6 +29,8 @@ const NAMES: readonly IconName[] = [
   'moon',
   'monitor',
   'history',
+  'info',
+  'lock',
   'message-square',
   'minus',
   'plus',

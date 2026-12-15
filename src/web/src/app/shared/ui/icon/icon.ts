@@ -34,6 +34,8 @@ export type IconName =
   | 'moon'
   | 'monitor'
   | 'history'
+  | 'info'
+  | 'lock'
   | 'message-square'
   | 'minus'
   | 'plus'

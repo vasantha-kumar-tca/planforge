@@ -5,7 +5,6 @@ import { PlanTreeStore } from '../../data-access/plan-tree.store';
 import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { type EstimateOutcome } from '../../data-access/plan-store-state';
 import { PlanStore } from '../../data-access/plan.store';
-import { type PlanView } from '../../plan-page-view';
 
 /** What the page lets the focus rules reach: the parts of the view that can take focus. */
 export interface PlanFocusTargets {
@@ -46,8 +45,6 @@ export class PlanPageFocus {
   private readonly tree = inject(PlanTreeStore);
   private readonly selected = inject(PlanSelectionStore);
   private targets: PlanFocusTargets | null = null;
-  /** The user watched the run: it stays set through the loading of the plan that follows. */
-  private watchedTheRun = false;
 
   attach(targets: PlanFocusTargets): void {
     this.targets = targets;
@@ -56,26 +53,6 @@ export class PlanPageFocus {
   /** Runs `callback` once the view shows the new state. */
   whenRendered(callback: () => void): void {
     afterNextRender(callback, { injector: this.injector });
-  }
-
-  /**
-   * The plan arrived while the user watched the run: the heading takes focus, unless the user has
-   * moved on. The view goes from the run through loading to the plan, so the flag outlasts loading.
-   */
-  planViewChanged(view: PlanView): void {
-    if (view === 'loading') {
-      return;
-    }
-    const watched = this.watchedTheRun;
-    this.watchedTheRun = view === 'run';
-    if (watched && view === 'plan') {
-      this.whenRendered(() => {
-        const active = document.activeElement;
-        if (active === null || active === document.body || this.targets?.host().contains(active)) {
-          this.heading();
-        }
-      });
-    }
   }
 
   heading(): void {

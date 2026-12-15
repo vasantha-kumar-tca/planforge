@@ -18,6 +18,7 @@ import {
   PIN_CONFLICT_MESSAGE,
   PIN_INVALID_MESSAGE,
   PIN_SAVE_FAILED_MESSAGE,
+  RUN_IN_PROGRESS_MESSAGE,
   UNPIN_FAILED_MESSAGE,
 } from './plan-messages';
 
@@ -36,6 +37,17 @@ export interface EstimateError {
   readonly message: string;
   /** The API's own words, shown below the alert text when it adds something. */
   readonly detail: string | null;
+  /** The API refused because a new run is running: the page reads the run again. */
+  readonly runInProgress?: true;
+}
+
+/** 409 `Plans.RunInProgress`: the latest run is Running, so the plan is read-only. */
+function runInProgressOf(error: HttpErrorResponse): EstimateError | null {
+  if (error.status !== 409 || problemCodeFrom(error) !== 'Plans.RunInProgress') {
+    return null;
+  }
+  const message = problemFromError(error)?.detail ?? RUN_IN_PROGRESS_MESSAGE;
+  return { effect: 'failed', message, detail: null, runInProgress: true };
 }
 
 /** `GET latest` answers 404 `Plans.NoPlanYet` when the project has no plan version yet: not an error. */
@@ -74,12 +86,16 @@ function badRequestOf(error: HttpErrorResponse): EstimateError {
 }
 
 /**
- * 400 `Plans.UnknownTask` (has a `code`) or a validation 400 (`errors.estimatedHours`, no `code`),
+ * 409 `Plans.RunInProgress` (a new run is running) is `failed` with the API's sentence. 400 `Plans.UnknownTask` (has a `code`) or a validation 400 (`errors.estimatedHours`, no `code`),
  * 404 `Plans.VersionNotFound` and 409 `Plans.VersionStale` (reload), any other 404 (the project is
  * gone), anything else.
  */
 export function classifyEstimateError(error: unknown): EstimateError {
   if (error instanceof HttpErrorResponse) {
+    const refused = runInProgressOf(error);
+    if (refused !== null) {
+      return refused;
+    }
     if (error.status === 400) {
       return badRequestOf(error);
     }
@@ -143,7 +159,7 @@ export function classifyPlanWriteError(error: unknown, kind: PlanWriteKind): Est
     return pinBadRequestOf(error);
   }
   if (error.status === 404 || error.status === 409) {
-    return missingOrConflictOf(error, kind);
+    return runInProgressOf(error) ?? missingOrConflictOf(error, kind);
   }
   return { effect: 'failed', message: FAILED_MESSAGE[kind], detail: null };
 }

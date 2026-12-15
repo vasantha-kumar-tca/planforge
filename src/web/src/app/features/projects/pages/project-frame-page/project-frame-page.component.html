@@ -30,7 +30,7 @@
         [documentCount]="rows.rows().length"
         (editRequested)="openEditForm()"
       />
-      <rm-route-tabs class="tabs" label="Project sections" [tabs]="tabs()" />
+      <rm-step-nav class="tabs" label="Project steps" [items]="steps()" />
       <div class="body">
         <router-outlet (activate)="tabActivated($event)" />
       </div>

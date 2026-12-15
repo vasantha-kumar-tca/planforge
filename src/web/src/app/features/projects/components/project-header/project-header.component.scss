@@ -4,7 +4,8 @@
   display: block;
 }
 
-// Back, title and pencil share one line of the fixed header height; the title takes what is left.
+// The header row is centred on the fixed header height, so the pencil sits on the title line. Back
+// text, title and meta share one baseline inside `.lead`, which is what the row centres.
 .header {
   display: flex;
   align-items: center;
@@ -12,10 +13,18 @@
   min-height: var(--size-view-header-height);
 }
 
+.lead {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
 .back {
   display: inline-flex;
   flex: none;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-icon-gap);
   color: var(--color-text-muted);
   font-weight: var(--font-weight-regular);
@@ -64,5 +73,9 @@
 @media (min-width: bp.$breakpoint-medium) {
   .back-text {
     display: inline;
+  }
+
+  .back rm-icon {
+    align-self: center;
   }
 }

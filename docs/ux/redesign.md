@@ -168,6 +168,11 @@ Every view is the same grid inside the workspace column:
   (`white-space: nowrap`, ellipsis); the full text is in the panel.
 - Narrow list rows are a fixed 64 px (68 px in C), with two 24 px lines and the badge centred
   across both.
+- One side gutter per view: the header, tabs, summary, filters, error rows, action bar and the
+  content share it, so every left edge lines up. 16 px below 600, 12 px from 600 to 1439 (a table
+  keeps its full names beside an open panel), 24 px from 1440, 32 px from 1920. It is the
+  `inline-inset` mixin in `styles/_view-inset.scss`. The project header centres its row on
+  `--size-view-header-height`; the back text, title and meta share a baseline.
 
 ### 5.3 Sticky and fixed surfaces
 
@@ -285,6 +290,16 @@ Projects                                              [Create project]
 
 ### 6.2 Project frame
 
+> **Approved change (2026-12-15, gate 1):** the tabs become checkpoint steps (1 Requirements,
+> 2 Blueprint, 3 Plan) with locked steps and a route guard; see
+> [project-checkpoint-steps §6.2](../plans/project-checkpoint-steps.md#62-step-nav-frame-replaces-route-tabs)
+> and the [Step nav pattern](design-system.md#step-nav). Step 1 and its h2 read "Requirements"
+> (the route stays `/documents`). Where this section says "tab", "Documents" (as the tab name) or
+> `aria-label="Project sections"`, read "step", "Requirements" and `aria-label="Project steps"`.
+> The app never moves the user to Blueprint on its own: when the blueprint is ready the step
+> unlocks, the live region says "The blueprint is ready for review." and the action bar offers
+> "Review the blueprint".
+
 Components: `ProjectFrameComponent` (presentational: header and tabs; content projection for the
 tab).
 
@@ -307,6 +322,12 @@ tab).
   one primary action.
 
 ### 6.3 Documents tab
+
+> **Approved change (2026-12-15, gate 1):** this tab is step 1 "Requirements" (h2 "Requirements";
+> route `/documents`). New empty and populated layouts, one h3, the run panel for pre-blueprint
+> progress, and Start planning unavailable without a ready document; see
+> [project-checkpoint-steps §6.3](../plans/project-checkpoint-steps.md#63-documents-tab-documents-pagesdocuments-tab-page).
+> Where the text below says h2 "Documents", read "Requirements"; the summary still counts documents.
 
 Synced with the build on 2026-12-02 (`pages/documents-tab-page/`). Product-owner decisions are
 marked **(PO)**.
@@ -1019,6 +1040,8 @@ Icons the spec uses (the whole set; anything else needs a new row here):
 | `warning` | `triangle-alert` | Potential gap, needs review, failed, over capacity |
 | `done` | `circle-check` | Ready, plan ready |
 | `check` | `check` | Reviewed, done step |
+| `lock` | `lock` | Locked project step |
+| `info` | `info` | Read-only plan note during a planning run |
 | `chevron` | `chevron-down` | Menu and select affordance (rotated as needed) |
 | `nav-projects` | `folder` | Sidebar: Projects |
 | `nav-pool` | `users` | Sidebar: Resource pool |

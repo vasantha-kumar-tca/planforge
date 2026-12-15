@@ -35,6 +35,16 @@
   region stays and still announces the text; the toast is not a live region and never takes
   focus. Errors stay inline. Copy is unchanged.
 
+- **Project steps (Approved, gate 1, 2026-12-15)**: the project's tabs are checkpoint steps
+  (1 Requirements, 2 Blueprint, 3 Plan; [redesign §6.2](redesign.md#62-project-frame),
+  [Step nav](design-system.md#step-nav), [plan](../plans/project-checkpoint-steps.md)). Step 1 is
+  named **Requirements** (step label and h2; route `/documents`). In §5.2 the h2 "Documents
+  ({n})" reads "Requirements" with the summary "{n} documents"; the two "Upload files" and
+  "Paste text" blocks are labelled groups, not headings; the paste text area's label is "Paste
+  text". Planning progress before a blueprint shows on this step. The app does not move the user
+  to Blueprint on its own: it announces "The blueprint is ready for review." and the action bar
+  links to it. Locked steps are visible with a reason and cannot be opened.
+
 Out of scope for these screens: analysis and planning steps, plan versions and sample documents.
 Accepted files: `.txt`, `.md`, `.markdown`, and (Day 3b) text-based `.pdf`, `.docx` and `.pptx`.
 The copy and the accepted-type list come from the API, so adding these formats changed no
@@ -767,11 +777,11 @@ applies, panels size to their content and the page scrolls.
 | Drop zone drag-over text | Drop to upload |
 | Drop zone hint | Accepted: {extensions, comma-separated}. Up to {maxFileSize} per file. |
 | Paste panel heading | Paste text |
-| Text area label | Requirements text |
+| Text area label | Paste text (was "Requirements text", gate 1) |
 | Text area hint | Paste plain text or Markdown. |
 | Paste button | Add text · busy: Adding… |
 | Empty paste | Paste the requirements text first. |
-| Documents heading | Documents ({n}) |
+| Documents heading | Requirements (h2, step 1; the summary says "{n} documents"). Was "Documents ({n})" |
 | No documents | No documents yet. Use Add requirements to upload a file or paste text. |
 | Documents table columns | Name · Size · Stage · (visually hidden) Actions |
 | Documents table caption (visually hidden) | Documents with size and processing stage |

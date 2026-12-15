@@ -42,23 +42,44 @@
   min-width: 0;
 }
 
-.add-title,
-.block-title {
+.add-title {
   margin: 0;
 }
 
-// The global heading rule stops at h3; an h4 would fall back to the browser's bold.
-.block-title {
+// The run panel sits full width above the documents.
+.run {
+  padding-top: var(--space-3);
+}
+
+// A quiet label, not a heading: the structure has one h2 and at most one h3.
+// Same label and hint look as rm-field-shell, so Upload and Paste start on one line.
+.block-label {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
+}
+
+.block-hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
 }
 
 .block {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-1);
+  min-width: 0;
 }
 
-// From 1024px Add requirements is a column on the right; with no documents it moves to the left.
+// From 1024px Add requirements is a column on the right. With no documents it is one left-aligned
+// block of at most `--size-content-max`, Upload beside Paste, so it fits without scrolling.
 @media (min-width: bp.$breakpoint-wide) {
   .layout {
     display: grid;
@@ -67,11 +88,15 @@
   }
 
   .layout.is-empty {
-    grid-template-columns: var(--size-panel-wide) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    max-width: var(--size-content-max);
   }
 
-  .layout.is-empty .add {
-    order: -1;
+  .layout.is-empty .blocks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6);
+    align-items: start;
   }
 }
 

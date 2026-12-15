@@ -56,3 +56,6 @@ export function reviewProgressText(reviewed: number, total: number, swaps: numbe
 function swapsPendingText(count: number): string {
   return `${String(count)} ${count === 1 ? 'swap' : 'swaps'} pending`;
 }
+
+/** Said when a locked step hands over to Requirements because a new run started. */
+export const PLANNING_STARTED_ANNOUNCEMENT = 'Planning started. Progress shows under Requirements.';

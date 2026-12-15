@@ -1,35 +1,18 @@
 import { type PlanVersion } from './models/plan.model';
-import { type PlanningRun } from './models/planning.model';
 import { type LoadStatus } from './data-access/projects-outcomes';
 import { type SegmentedOption } from '../../shared/ui/segmented-control/segmented-control';
-import { isPlanInProgress } from './plan-progress';
 
-/** What the Plan tab shows in its body. */
-export type PlanView = 'loading' | 'none' | 'run' | 'failed' | 'missing' | 'plan';
+/** What the Plan tab shows in its body. The step guard only opens the tab when a plan exists. */
+export type PlanView = 'loading' | 'failed' | 'missing' | 'plan';
 
-/** What the stores know: the latest run and the latest plan version, each with its read status. */
+/** What the plan store knows: the read status of the latest plan version and the version itself. */
 export interface PlanPageState {
-  readonly runLoadStatus: LoadStatus;
-  readonly run: PlanningRun | null;
   readonly planLoadStatus: LoadStatus;
   readonly plan: PlanVersion | null;
 }
 
-/** Decides which body the Plan tab shows. The plan is read only for a Plan ready run. */
+/** Decides which body the Plan tab shows. */
 export function planViewOf(state: PlanPageState): PlanView {
-  if (state.runLoadStatus === 'failed') {
-    return 'failed';
-  }
-  const run = state.run;
-  if (run === null) {
-    return state.runLoadStatus === 'loaded' ? 'none' : 'loading';
-  }
-  if (isPlanInProgress(run)) {
-    return 'run';
-  }
-  if (run.status !== 'PlanReady') {
-    return 'none';
-  }
   if (state.planLoadStatus === 'failed') {
     return 'failed';
   }

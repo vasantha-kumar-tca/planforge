@@ -92,6 +92,7 @@
   --size-table-head-height: 2.5rem;
   --size-heat-cell: 3.5rem;
   --size-target-min: 1.5rem;
+  --size-step-marker: 1.5rem;
   // Each − / + button inside a number field; fits the field height with its border and an inset.
   --size-stepper-button: 1.75rem;
   --size-dialog-md: 40rem;
@@ -334,6 +335,14 @@ a.standalone-link {
 :focus-visible {
   outline: var(--size-focus-ring) solid var(--color-focus-ring);
   outline-offset: var(--size-focus-offset);
+}
+
+// Non-interactive `tabindex="-1"` targets (headings, landmarks, text) receive focus only from code
+// to announce a route or move the reading position; they are not controls, so they get no ring
+// (a reload by keyboard would otherwise draw one on the page title). Roving-focus controls such
+// as the plan tree's buttons also use `tabindex="-1"` and keep the ring (WCAG 2.4.7).
+:is(h1, h2, h3, h4, h5, h6, main, section, p, th)[tabindex='-1']:focus-visible {
+  outline: none;
 }
 
 // Text fields show a border colour change and a soft glow on focus, not the outline ring

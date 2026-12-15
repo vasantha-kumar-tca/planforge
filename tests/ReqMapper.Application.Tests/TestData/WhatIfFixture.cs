@@ -5,6 +5,7 @@ using ReqMapper.Agents.Abstractions.Planning;
 using ReqMapper.Agents.Abstractions.WhatIf;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
+using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Application.Contracts.Repositories.Projects;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
 using ReqMapper.Application.Helpers.Plans;
@@ -46,6 +47,7 @@ internal sealed class WhatIfFixture
         var writer = new NextPlanVersionWriter(
             Projects,
             Plans,
+            Runs,
             Allocator,
             PlanRiskFinderBuilder.Create(),
             new PlanVersionPresenter(TeamRepository, FakeSkillAliasGroups.Empty(), Plans, FakePlanningRunScopes.Empty(), PlanRiskFinderBuilder.Create()),
@@ -68,6 +70,8 @@ internal sealed class WhatIfFixture
     public IProjectRepository Projects { get; } = Substitute.For<IProjectRepository>();
 
     public IPlanVersionRepository Plans { get; } = Substitute.For<IPlanVersionRepository>();
+
+    public IPlanningRunRepository Runs { get; } = Substitute.For<IPlanningRunRepository>();
 
     public ITeamMemberRepository TeamRepository { get; } = Substitute.For<ITeamMemberRepository>();
 

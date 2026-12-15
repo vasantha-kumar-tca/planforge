@@ -15,7 +15,7 @@
         }
       }
     } @else if (view() === 'run' && planning.run()?.status === 'Running') {
-      <rm-summary-line>Proposing the blueprint…</rm-summary-line>
+      <rm-summary-line>Building the plan…</rm-summary-line>
     }
   </div>
 
@@ -54,17 +54,6 @@
             (retry)="retryFailed()"
           />
         }
-      }
-      @case ('empty') {
-        <rm-empty-state
-          heading="No blueprint yet"
-          [headingLevel]="3"
-          message="Start planning on the Documents tab to get a blueprint."
-        >
-          <a class="standalone-link" [routerLink]="['/projects', projectId(), 'documents']">
-            Go to documents
-          </a>
-        </rm-empty-state>
       }
       @case ('run') {
         @if (planning.run(); as run) {

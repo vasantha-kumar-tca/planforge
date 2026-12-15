@@ -130,24 +130,12 @@ describe('BlueprintTabPageComponent', () => {
       );
     });
 
-    it('points to the Documents tab when the project has no run', async () => {
-      const loading = planning.loadLatest(PROJECT_ID);
-      http.expectOne(`${RUNS_URL}/latest`).flush(null, { status: 404, statusText: 'Not Found' });
-      await loading;
-      const fixture = await open();
-
-      expect(root(fixture).textContent).toContain('No blueprint yet');
-      const link = requireElement(root(fixture), 'a', HTMLAnchorElement);
-      expect(link.textContent.trim()).toBe('Go to documents');
-      expect(link.getAttribute('href')).toBe(`/projects/${PROJECT_ID}/documents`);
-    });
-
-    it('shows the run while it analyses the documents', async () => {
-      await loadRun(planningRun());
+    it('shows the run while the plan is built after approval', async () => {
+      await loadRun(planningRun({ status: 'Running', stage: 'DecomposingTasks' }));
       const fixture = await open();
 
       expect(root(fixture).querySelector('rm-planning-run-panel')).not.toBeNull();
-      expect(root(fixture).textContent).toContain('Proposing the blueprint…');
+      expect(root(fixture).textContent).toContain('Building the plan…');
       expect(root(fixture).querySelector('rm-blueprint-table')).toBeNull();
     });
 
@@ -201,21 +189,6 @@ describe('BlueprintTabPageComponent', () => {
       expect(root(fixture).querySelector('rm-blueprint-summary')?.textContent).toContain(
         'All reviewed',
       );
-    });
-
-    it('moves focus to the heading when the run reaches review while it is watched', async () => {
-      await loadRun(planningRun());
-      const fixture = await open();
-      expect(root(fixture).querySelector('rm-planning-run-panel')).not.toBeNull();
-
-      await loadRun(inReview);
-      await loadBlueprint();
-      await fixture.whenStable();
-
-      expect(root(fixture).querySelector('rm-blueprint-table')).not.toBeNull();
-      await vi.waitFor(() => {
-        expect(document.activeElement).toBe(requireElement(root(fixture), 'h2', HTMLElement));
-      });
     });
 
     it('closes the open dialog with Escape and returns focus to its technology', async () => {

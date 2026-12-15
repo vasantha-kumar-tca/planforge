@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { problemCodeFrom, problemFromError } from '../../../core/http/problem-details';
 import { type WhatIfChange } from '../models/what-if.model';
+import { RUN_IN_PROGRESS_MESSAGE } from './plan-messages';
 import {
   WHAT_IF_FIELD_ERROR,
   WHAT_IF_INVALID_RESPONSE_MESSAGE,
@@ -54,7 +55,11 @@ function isRejectedChange(value: unknown): value is WhatIfChange {
   return typeof value === 'object' && value !== null && 'kind' in value && 'status' in value;
 }
 
-function classifyConflict(code: string | null, currentNumber: number): WhatIfError {
+function classifyConflict(error: HttpErrorResponse, currentNumber: number): WhatIfError {
+  const code = problemCodeFrom(error);
+  if (code === 'Plans.RunInProgress') {
+    return failure(problemFromError(error)?.detail ?? RUN_IN_PROGRESS_MESSAGE, 'none');
+  }
   return code === 'WhatIf.VersionNotCurrent'
     ? failure(whatIfNotCurrentMessage(currentNumber), 'none')
     : failure(WHAT_IF_STALE_MESSAGE, 'reload', { stale: true });
@@ -88,7 +93,7 @@ export function classifyWhatIfError(error: unknown, shownNumber: number): WhatIf
     case 404:
       return failure(WHAT_IF_MISSING_MESSAGE, 'none');
     case 409:
-      return classifyConflict(code, shownNumber);
+      return classifyConflict(error, shownNumber);
     case 503:
       return classifyUnavailable(code);
     default:

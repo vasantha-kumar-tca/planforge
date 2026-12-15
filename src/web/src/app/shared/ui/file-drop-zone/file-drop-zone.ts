@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   input,
   output,
@@ -28,6 +29,8 @@ export class FileDropZone {
   readonly multiple = input(true);
   readonly buttonLabel = input('Choose files');
   readonly hint = input<string | null>(null);
+  /** The id of text the owner shows outside the zone (for example a hint above it) that describes the button. */
+  readonly describedBy = input<string | null>(null);
   readonly disabled = input(false);
   /** Error lines to show; the owner clears them when it wants. */
   readonly messages = input<readonly string[]>([]);
@@ -37,6 +40,15 @@ export class FileDropZone {
   readonly filesSelected = output<File[]>();
 
   protected readonly dragging = signal(false);
+
+  protected readonly buttonDescription = computed(() => {
+    const ids = [
+      this.describedBy(),
+      this.messages().length > 0 ? this.zoneId() + '-messages' : null,
+    ];
+    const present = ids.filter((id) => id !== null);
+    return present.length > 0 ? present.join(' ') : null;
+  });
 
   private readonly picker = viewChild.required<ElementRef<HTMLInputElement>>('picker');
   private readonly choose = viewChild.required<string, ElementRef<HTMLButtonElement>>('choose', {

@@ -56,7 +56,7 @@ Read in this order. Each entry is one place worth opening, with why.
 - [PlanningWorkflowFacade.cs](../src/Agents/ReqMapper.Agents/Workflow/PlanningWorkflowFacade.cs): implements the planning contract and maps workflow events to `PlanningUpdate`.
 - [PlanningWorkflowFactory.cs](../src/Agents/ReqMapper.Agents/Workflow/PlanningWorkflowFactory.cs): builds the fixed graph of executors that one planning run follows.
 - [IntakeVerdictPolicy.cs](../src/Agents/ReqMapper.Agents/Agents/IntakeChecker/IntakeVerdictPolicy.cs): the C# decision behind the intake scope check; `IntakeCheckExecutor` runs it as the first workflow stage ([ADR 0053](adr/0053-intake-scope-check-as-first-workflow-stage.md)).
-- [ClarificationPanel](../src/web/src/app/features/projects/components/clarification-panel/clarification-panel.component.ts): shows the summary and questions of a run that ended in `NeedsClarification`, on the Documents tab.
+- [ClarificationPanel](../src/web/src/app/features/projects/components/clarification-panel/clarification-panel.component.ts): shows the summary and questions of a run that ended in `NeedsClarification`, on the Requirements step.
 - [RequirementsAnalystStep.cs](../src/Agents/ReqMapper.Agents/Agents/RequirementsAnalyst/RequirementsAnalystStep.cs): the one agent step that reads a batch of requirements chunks.
 - [RequirementsAnalyst prompt](../src/Agents/ReqMapper.Agents/Prompts/RequirementsAnalyst.md): the instructions the analyst follows when it reads a batch.
 - [QuoteVerifier.cs](../src/Agents/ReqMapper.Agents/Analysis/QuoteVerifier.cs): checks in C# that each quote the model returned appears in the source text.
@@ -132,6 +132,9 @@ is also its ingestion job (ADR 0026). Read the domain first, then the use cases,
 - [projects.routes.ts](../src/web/src/app/features/projects/projects.routes.ts): the Angular routes for the projects pages.
 - [ProjectsPage](../src/web/src/app/features/projects/pages/projects-page/projects-page.component.ts): the list of projects.
 - [ProjectFramePage](../src/web/src/app/features/projects/pages/project-frame-page/project-frame-page.component.ts): one project's frame, whose sections are child routes (ADR 0035).
+- [project-steps.ts](../src/web/src/app/features/projects/project-steps.ts): the pure rules for the three project steps (Requirements, Blueprint, Plan): which are done, open or locked, from the latest run and whether a plan exists (ADR 0062).
+- [project-step.guard.ts](../src/web/src/app/features/projects/project-step.guard.ts): the `canActivate` guard that sends a typed address of a locked step to the current step.
+- [StepNav](../src/web/src/app/shared/ui/step-nav/step-nav.ts): the numbered step navigation, with a check for done steps and a lock and reason for locked ones.
 - [DocumentLiveProgressStore](../src/web/src/app/features/projects/data-access/document-live-progress.store.ts): the signal store that applies progress events to the document list.
 - Decisions and plans: [ADR 0011](adr/0011-large-document-ingestion-pipeline.md), [ADR 0012](adr/0012-single-user-v1-with-ownership-seam.md), [ADR 0026](adr/0026-ingestion-job-state-on-the-document-row.md) and the [projects ingestion plan](plans/projects-ingestion.md) with its [UX spec](ux/projects.md).
 

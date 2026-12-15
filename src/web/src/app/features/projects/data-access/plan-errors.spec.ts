@@ -1,12 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  classifyEstimateError,
   classifyPlanWriteError,
   commentaryUnavailableReasonOf,
   isCommentaryVersionGone,
   isRiskReviewVersionGone,
   risksUnavailableReasonOf,
 } from './plan-errors';
-import { APPLY_UNAVAILABLE_MESSAGE, PIN_CONFLICT_MESSAGE } from './plan-messages';
+import {
+  APPLY_UNAVAILABLE_MESSAGE,
+  PIN_CONFLICT_MESSAGE,
+  RUN_IN_PROGRESS_MESSAGE,
+} from './plan-messages';
 
 function problem(
   status: number,
@@ -17,6 +22,39 @@ function problem(
 }
 
 describe('plan errors', () => {
+  describe('a 409 while a new run is running', () => {
+    const refusal = new HttpErrorResponse({
+      status: 409,
+      error: { title: 'x', status: 409, code: 'Plans.RunInProgress', detail: 'Wait for the run.' },
+    });
+
+    it('is a failed estimate with the API sentence, so the editor stays open', () => {
+      expect(classifyEstimateError(refusal)).toEqual({
+        effect: 'failed',
+        message: 'Wait for the run.',
+        detail: null,
+        runInProgress: true,
+      });
+    });
+
+    it.each(['pin', 'unpin', 'apply'] as const)('is failed for %s, not a reload', (kind) => {
+      expect(classifyPlanWriteError(refusal, kind)).toMatchObject({
+        effect: 'failed',
+        runInProgress: true,
+      });
+    });
+
+    it('falls back to the known sentence when the response has none', () => {
+      expect(classifyEstimateError(problem(409, 'Plans.RunInProgress')).message).toBe(
+        RUN_IN_PROGRESS_MESSAGE,
+      );
+    });
+
+    it('leaves a stale 409 as a reload', () => {
+      expect(classifyEstimateError(problem(409, 'Plans.VersionStale')).effect).toBe('reload');
+    });
+  });
+
   describe('classifyPlanWriteError', () => {
     it('shows the first validation message of a 400 for the pin', () => {
       const failure = classifyPlanWriteError(

@@ -6,6 +6,7 @@ import {
   RESTORE_FAILED_MESSAGE,
   RESTORE_STALE_MESSAGE,
 } from './plan-version-messages';
+import { RUN_IN_PROGRESS_MESSAGE } from './plan-messages';
 
 /** What a failed restore means: the plan moved on (`stale`, offer Reload) or it could not be done (`failed`). */
 export interface RestoreError {
@@ -16,6 +17,12 @@ export interface RestoreError {
 /** 409 `Plans.VersionStale` is `stale`; 400 `Plans.RestoreCurrentVersion` shows the API's own sentence; anything else `failed`. */
 export function classifyRestoreError(error: unknown): RestoreError {
   if (error instanceof HttpErrorResponse) {
+    if (isRunInProgress(error)) {
+      return {
+        effect: 'failed',
+        message: problemFromError(error)?.detail ?? RUN_IN_PROGRESS_MESSAGE,
+      };
+    }
     if (error.status === 409) {
       return { effect: 'stale', message: RESTORE_STALE_MESSAGE };
     }
@@ -25,6 +32,10 @@ export function classifyRestoreError(error: unknown): RestoreError {
     }
   }
   return { effect: 'failed', message: RESTORE_FAILED_MESSAGE };
+}
+
+function isRunInProgress(error: HttpErrorResponse): boolean {
+  return error.status === 409 && problemCodeFrom(error) === 'Plans.RunInProgress';
 }
 
 /** The sentence under a failed comparison: 400 `Plans.CompareSameVersion` has its own. */

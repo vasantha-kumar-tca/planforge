@@ -24,6 +24,20 @@ describe('plan version errors', () => {
       });
     });
 
+    it('shows the API sentence when a new run is running, not a stale plan', () => {
+      const error = failure(409, {
+        title: 'Conflict',
+        status: 409,
+        code: 'Plans.RunInProgress',
+        detail: 'Wait for the run.',
+      });
+
+      expect(classifyRestoreError(error)).toEqual({
+        effect: 'failed',
+        message: 'Wait for the run.',
+      });
+    });
+
     it('shows the sentence of a 400', () => {
       const error = failure(400, { title: 'Bad', status: 400, detail: 'Already current.' });
 

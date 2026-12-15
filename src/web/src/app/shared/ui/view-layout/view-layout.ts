@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
  * slots, top to bottom:
  *
  * - `[rmViewHeader]`: the h1, meta and Edit.
- * - `[rmViewTabs]`: `rm-route-tabs` (project views only).
+ * - `[rmViewTabs]`: `rm-step-nav` (project views only).
  * - `[rmViewSummary]`: the h2 and `rm-summary-line`.
  * - `[rmViewFilters]`: a filter bar that stays put above the content.
  * - `[rmViewError]`: an error or notice that must stay visible.

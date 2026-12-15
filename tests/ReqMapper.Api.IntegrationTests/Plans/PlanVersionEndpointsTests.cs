@@ -388,6 +388,29 @@ public sealed class PlanVersionEndpointsTests(ReqMapperApiFactory factory) : ICl
         (await LatestAsync(client, projectId)).GetProperty("number").GetInt32().ShouldBe(1);
     }
 
+    [Fact]
+    public async Task Changing_an_estimate_while_a_new_run_is_running_returns_409_run_in_progress_and_works_once_it_waits_for_review()
+    {
+        using WebApplicationFactory<Program> planner = HostWith(new GatedPlanningWorkflow());
+        using HttpClient plannerClient = planner.CreateClient();
+        string projectId = await PlannedProjectAsync(plannerClient, planner, "Edit during a run");
+        string versionId = (await LatestAsync(plannerClient, projectId)).RequiredString("versionId");
+        var gated = new GatedPlanningWorkflow();
+        using WebApplicationFactory<Program> host = HostWith(gated);
+        using HttpClient client = host.CreateClient();
+        HttpResponseMessage started = await client.PostAsync(Route($"{ProjectsRoute}/{projectId}/planning-runs"), content: null, Cancellation);
+        started.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        string runId = (await ReadAsync(started)).RequiredString("runId");
+
+        HttpResponseMessage refused = await ChangeAsync(client, projectId, versionId, "T1", 25m);
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ReadAsync(refused)).RequiredString("code").ShouldBe("Plans.RunInProgress");
+        gated.Release();
+        await WaitUntilStatusAsync(client, $"{ProjectsRoute}/{projectId}/planning-runs/{runId}", "AwaitingBlueprintReview");
+        (await ChangeAsync(client, projectId, versionId, "T1", 25m)).StatusCode.ShouldBe(HttpStatusCode.Created);
+    }
+
     private static Task<HttpResponseMessage> ChangeAsync(HttpClient client, string projectId, string versionId, string taskId, decimal hours) =>
         client.PostAsJsonAsync(Route($"{VersionsRoute(projectId)}/{versionId}/estimate-changes"), new { taskId, estimatedHours = hours }, Cancellation);
 }

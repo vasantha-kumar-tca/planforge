@@ -131,6 +131,14 @@ describe('FileDropZone', () => {
     ).toBe('upload-messages');
   });
 
+  it('describes the button by an outside hint and by the messages', async () => {
+    await render({ describedBy: 'upload-hint', messages: ['plan.md: Too large.'] });
+
+    expect(
+      requireElement(root(), 'button', HTMLButtonElement).getAttribute('aria-describedby'),
+    ).toBe('upload-hint upload-messages');
+  });
+
   it('has no alert and no description while there are no messages', async () => {
     await render();
 

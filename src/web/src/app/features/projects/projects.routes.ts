@@ -9,6 +9,7 @@ import { PlanTabPageComponent } from './pages/plan-tab-page/plan-tab-page.compon
 import { ProjectFramePageComponent } from './pages/project-frame-page/project-frame-page.component';
 import { ProjectsPageComponent } from './pages/projects-page/projects-page.component';
 import { projectDefaultTabGuard } from './project-default-tab.guard';
+import { projectStepGuard } from './project-step.guard';
 
 /**
  * The stores both screens share are provided on the parent route. The stores of one open project
@@ -29,8 +30,12 @@ export const PROJECTS_ROUTES: Routes = [
         children: [
           { path: '', pathMatch: 'full', canActivate: [projectDefaultTabGuard], children: [] },
           { path: 'documents', component: DocumentsTabPageComponent },
-          { path: 'blueprint', component: BlueprintTabPageComponent },
-          { path: 'plan', component: PlanTabPageComponent },
+          {
+            path: 'blueprint',
+            canActivate: [projectStepGuard],
+            component: BlueprintTabPageComponent,
+          },
+          { path: 'plan', canActivate: [projectStepGuard], component: PlanTabPageComponent },
         ],
       },
     ],

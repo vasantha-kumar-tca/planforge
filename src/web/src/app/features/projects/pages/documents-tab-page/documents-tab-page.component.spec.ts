@@ -14,13 +14,14 @@ import {
   documentDeletedAnnouncement,
 } from '../../data-access/projects-messages';
 import { PLANNING_LOAD_FAILED_MESSAGE } from '../../data-access/planning-messages';
+import { PlanStore } from '../../data-access/plan.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { PlanningScopeStore } from '../../data-access/planning-scope.store';
 import { ProjectDetailStore } from '../../data-access/project-detail.store';
 import { ProjectFormStore } from '../../data-access/project-form.store';
 import { FakeEventSources } from '../../testing/fake-event-source.testing';
 import { clarifiedRun } from '../../testing/clarification.testing';
-import { RUN_ID, planningRun } from '../../testing/planning.testing';
+import { RUN_ID, planVersion, planningRun } from '../../testing/planning.testing';
 import {
   PROJECT_ID,
   detail,
@@ -32,6 +33,7 @@ import { DocumentsTabPageComponent } from './documents-tab-page.component';
 
 const PROJECT_URL = `/api/projects/${PROJECT_ID}`;
 const RUNS_URL = `${PROJECT_URL}/planning-runs`;
+const PLAN_LATEST_URL = `${PROJECT_URL}/plan-versions/latest`;
 const TEAMS_URL = '/api/resource-pool/teams';
 const NOT_FOUND = { status: 404, statusText: 'Not Found' };
 const SERVER_ERROR = { status: 500, statusText: 'Error' };
@@ -50,6 +52,7 @@ describe('DocumentsTabPageComponent', () => {
         ProjectDetailStore,
         ProjectFocus,
         PlanningRunStore,
+        PlanStore,
         PlanningScopeStore,
         ProjectFormStore,
         DocumentAnnouncer,
@@ -72,6 +75,7 @@ describe('DocumentsTabPageComponent', () => {
       status?: 'Ready' | 'Queued' | 'Chunking';
       documents?: ReturnType<typeof makeDocument>[];
       run?: ReturnType<typeof planningRun> | null;
+      plan?: ReturnType<typeof planVersion>;
     } = {},
   ): Promise<ComponentFixture<DocumentsTabPageComponent>> {
     const { status = 'Ready', run = null } = options;
@@ -90,6 +94,11 @@ describe('DocumentsTabPageComponent', () => {
       latest.flush(run);
     }
     await loading;
+    if (options.plan !== undefined) {
+      const planLoading = TestBed.inject(PlanStore).loadLatest(PROJECT_ID);
+      http.expectOne(PLAN_LATEST_URL).flush(options.plan);
+      await planLoading;
+    }
 
     const fixture = TestBed.createComponent(DocumentsTabPageComponent);
     fixture.componentRef.setInput('projectId', PROJECT_ID);
@@ -146,6 +155,36 @@ describe('DocumentsTabPageComponent', () => {
     );
     expect(root(fixture).querySelector('rm-file-drop-zone')).not.toBeNull();
     expect(root(fixture).querySelector('rm-paste-text-form')).not.toBeNull();
+  });
+
+  it('has one h2, at most one h3 and labelled Upload and Paste groups when empty', async () => {
+    const fixture = await open({ documents: [] });
+
+    expect(
+      Array.from(root(fixture).querySelectorAll('rm-view h2')).map(
+        (heading) => heading.textContent,
+      ),
+    ).toEqual(['Requirements']);
+    expect(
+      Array.from(root(fixture).querySelectorAll('rm-view h3')).map((heading) =>
+        heading.textContent.trim(),
+      ),
+    ).toEqual(['No documents yet']);
+    expect(root(fixture).querySelector('[role="group"]')).toBeNull();
+    expect(root(fixture).querySelector('.block-label')?.textContent).toBe('Upload files');
+  });
+
+  it('shows the accepted types once, as the Upload hint the Choose files button is described by', async () => {
+    const fixture = await open({ documents: [] });
+    const hint = requireElement(root(fixture), '#upload-hint', HTMLElement);
+
+    expect(hint.textContent).toContain(rules.acceptedFileExtensions.join(', '));
+    expect(root(fixture).textContent.split(hint.textContent).length).toBe(2);
+    expect(
+      requireElement(root(fixture), 'rm-file-drop-zone button', HTMLButtonElement).getAttribute(
+        'aria-describedby',
+      ),
+    ).toBe('upload-hint');
   });
 
   it('takes the accepted files and the size limit from the API rules', async () => {
@@ -207,8 +246,8 @@ describe('DocumentsTabPageComponent', () => {
       expect(button(fixture, 'Start planning').getAttribute('aria-describedby')).toBe(note.id);
     });
 
-    it('is replaced by a link to the blueprint once the project has a run', async () => {
-      const fixture = await open({ run: planningRun() });
+    it('is replaced by a link to review the blueprint when it waits for review', async () => {
+      const fixture = await open({ run: planningRun({ status: 'AwaitingBlueprintReview' }) });
 
       expect(
         Array.from(root(fixture).querySelectorAll('button')).map((b) => b.textContent.trim()),
@@ -216,6 +255,47 @@ describe('DocumentsTabPageComponent', () => {
       const link = requireElement(root(fixture), 'rm-action-bar a', HTMLAnchorElement);
       expect(link.textContent.trim()).toBe('Review the blueprint');
       expect(link.getAttribute('href')).toBe(`/projects/${PROJECT_ID}/blueprint`);
+    });
+
+    it('offers to open the blueprint while the plan is being built', async () => {
+      const fixture = await open({
+        run: planningRun({ status: 'Running', stage: 'DecomposingTasks' }),
+      });
+
+      const link = requireElement(root(fixture), 'rm-action-bar a', HTMLAnchorElement);
+      expect(link.textContent.trim()).toBe('Open the blueprint');
+      expect(root(fixture).querySelector('rm-planning-run-panel')).toBeNull();
+    });
+
+    it('offers to open the plan when it is ready', async () => {
+      const fixture = await open({
+        run: planningRun({ status: 'PlanReady' }),
+        plan: planVersion(),
+      });
+
+      const link = requireElement(root(fixture), 'rm-action-bar a', HTMLAnchorElement);
+      expect(link.textContent.trim()).toBe('Open the plan');
+      expect(link.getAttribute('href')).toBe(`/projects/${PROJECT_ID}/plan`);
+    });
+
+    it('has no action bar while a new run is running, even though a plan exists', async () => {
+      const fixture = await open({ run: planningRun({ status: 'Running' }), plan: planVersion() });
+
+      expect(root(fixture).querySelector('rm-action-bar')).toBeNull();
+    });
+
+    it('has no action bar and shows the run panel while the blueprint is being made', async () => {
+      const fixture = await open({ run: planningRun({ status: 'Running' }) });
+
+      expect(root(fixture).querySelector('rm-action-bar')).toBeNull();
+      expect(root(fixture).querySelector('rm-planning-run-panel')).not.toBeNull();
+    });
+
+    it('has no action bar and shows the run panel when planning failed', async () => {
+      const fixture = await open({ run: planningRun({ status: 'Failed' }) });
+
+      expect(root(fixture).querySelector('rm-action-bar')).toBeNull();
+      expect(root(fixture).querySelector('rm-planning-run-panel')).not.toBeNull();
     });
 
     it('shows the questions and Start planning again when the documents need more detail', async () => {
@@ -278,7 +358,7 @@ describe('DocumentsTabPageComponent', () => {
       await fixture.whenStable();
     });
 
-    it('opens the Blueprint tab once the API accepted the run', async () => {
+    it('stays on the page and moves focus to the run panel once the API accepted the run', async () => {
       const fixture = await open();
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
@@ -288,10 +368,12 @@ describe('DocumentsTabPageComponent', () => {
         http.expectOne(`${RUNS_URL}/${RUN_ID}`).flush(planningRun());
       });
       await vi.waitFor(() => {
-        expect(navigate).toHaveBeenCalled();
+        expect(document.activeElement).toBe(
+          root(fixture).querySelector('rm-planning-run-panel h3'),
+        );
       });
 
-      expect(navigate).toHaveBeenCalledWith(['/projects', PROJECT_ID, 'blueprint']);
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('stays on the tab and shows the error when the API refuses', async () => {

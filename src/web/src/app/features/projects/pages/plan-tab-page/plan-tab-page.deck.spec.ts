@@ -188,27 +188,10 @@ describe('PlanTabPageComponent, deck export', () => {
     expect(trigger(fixture).getAttribute('aria-disabled')).toBeNull();
   });
 
-  it('does not show Export deck or a hint when there is no plan yet', async () => {
+  it('does not show Export deck or a hint before a plan is shown', async () => {
     const fixture = await open(false);
 
-    expect(root(fixture).textContent).toContain('No plan yet');
     expect(root(fixture).querySelector('rm-overflow-menu')).toBeNull();
     expect(root(fixture).textContent).not.toContain('Export');
-  });
-
-  it('does not show Export deck while the plan is being built', async () => {
-    const planning = TestBed.inject(PlanningRunStore);
-    const loadingRun = planning.loadLatest(PROJECT_ID);
-    http
-      .expectOne(`${BASE}/planning-runs/latest`)
-      .flush(planningRun({ status: 'Running', stage: 'AllocatingCapacity' }));
-    await loadingRun;
-    const fixture = TestBed.createComponent(PlanTabPageComponent);
-    fixture.componentRef.setInput('projectId', PROJECT_ID);
-    document.body.append(fixture.nativeElement as HTMLElement);
-    await fixture.whenStable();
-
-    expect(root(fixture).textContent).toContain('Building the plan…');
-    expect(root(fixture).querySelector('rm-overflow-menu')).toBeNull();
   });
 });

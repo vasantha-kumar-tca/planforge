@@ -18,6 +18,8 @@ export interface PlanAlert {
   readonly detail: string | null;
   /** The project is gone: the alert offers a link back to the projects. */
   readonly backToProjects: boolean;
+  /** The API refused the write because a new run is running: the page reads the run again. */
+  readonly runInProgress?: true;
 }
 
 export interface PlanState {
@@ -95,7 +97,8 @@ export function writeFinished(
 }
 
 export function alertOf(failure: EstimateError): PlanAlert {
-  return { message: failure.message, detail: failure.detail, backToProjects: false };
+  const alert = { message: failure.message, detail: failure.detail, backToProjects: false };
+  return failure.runInProgress === true ? { ...alert, runInProgress: true } : alert;
 }
 
 /** The two filter failures the plan shows above the table. */

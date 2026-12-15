@@ -2,6 +2,7 @@ using Microsoft.Extensions.Time.Testing;
 using ReqMapper.Agents.Abstractions.Allocation;
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
+using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Application.Contracts.Repositories.Projects;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
 using ReqMapper.Application.Helpers.Plans;
@@ -18,6 +19,7 @@ public sealed class RestorePlanVersionHandlerTests
 {
     private readonly IProjectRepository _projects = Substitute.For<IProjectRepository>();
     private readonly IPlanVersionRepository _plans = Substitute.For<IPlanVersionRepository>();
+    private readonly IPlanningRunRepository _runs = Substitute.For<IPlanningRunRepository>();
     private readonly IPlanAllocator _allocator = Substitute.For<IPlanAllocator>();
     private readonly FakeTimeProvider _time = new(ProjectBuilder.Now.AddDays(1));
     private readonly StoredPlanVersion _first = PlanVersionBuilder.WithPins(
@@ -49,7 +51,7 @@ public sealed class RestorePlanVersionHandlerTests
         PlanRiskFinder finder = PlanRiskFinderBuilder.Create();
         _handler = new RestorePlanVersionHandler(
             new NextPlanVersionWriter(
-                _projects, _plans, _allocator, finder, new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>(), FakeSkillAliasGroups.Empty(), _plans, FakePlanningRunScopes.Empty(), finder), _time),
+                _projects, _plans, _runs, _allocator, finder, new PlanVersionPresenter(Substitute.For<ITeamMemberRepository>(), FakeSkillAliasGroups.Empty(), _plans, FakePlanningRunScopes.Empty(), finder), _time),
             _plans);
     }
 
@@ -126,6 +128,18 @@ public sealed class RestorePlanVersionHandlerTests
         Result<PlanVersionResponse> result = await RestoreAsync(_first, _second);
 
         result.Errors.ShouldHaveSingleItem().ShouldBe(PlanVersionErrors.VersionStale);
+        await _plans.DidNotReceive().TryAddAsync(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_running_run_refuses_the_edit_before_anything_is_allocated_or_saved()
+    {
+        _runs.HasRunningRunAsync(_first.Version.ProjectId, Arg.Any<CancellationToken>()).Returns(true);
+
+        Result<PlanVersionResponse> result = await RestoreAsync(_first, _third);
+
+        result.Errors.ShouldHaveSingleItem().ShouldBe(PlanVersionErrors.RunInProgress);
+        _allocator.DidNotReceive().Allocate(Arg.Any<AllocationRequest>());
         await _plans.DidNotReceive().TryAddAsync(Arg.Any<PlanVersion>(), Arg.Any<PlanContent>(), Arg.Any<CancellationToken>());
     }
 

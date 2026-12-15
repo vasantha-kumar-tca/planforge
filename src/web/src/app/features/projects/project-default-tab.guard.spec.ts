@@ -20,6 +20,7 @@ import { planningRun } from './testing/planning.testing';
 import { PROJECT_ID } from './testing/projects.testing';
 
 const LATEST_URL = `/api/projects/${PROJECT_ID}/planning-runs/latest`;
+const VERSIONS_URL = `/api/projects/${PROJECT_ID}/plan-versions`;
 
 describe('projectDefaultTabGuard', () => {
   let http: HttpTestingController;
@@ -51,30 +52,50 @@ describe('projectDefaultTabGuard', () => {
     http.verify();
   });
 
-  async function open(answer: (request: TestRequest) => void): Promise<void> {
+  async function open(
+    answerRun: (request: TestRequest) => void,
+    versions: readonly object[] = [],
+  ): Promise<void> {
     const navigation = router.navigateByUrl(`/projects/${PROJECT_ID}`);
-    answer(await vi.waitFor(() => http.expectOne(LATEST_URL)));
+    answerRun(await vi.waitFor(() => http.expectOne(LATEST_URL)));
+    const request = http.expectOne(VERSIONS_URL);
+    if (!request.cancelled) {
+      request.flush({ versions });
+    }
     await navigation;
   }
 
   it.each([
-    ['AwaitingBlueprintReview', 'blueprint'],
-    ['PlanReady', 'plan'],
-    ['Running', 'documents'],
-  ] as const satisfies readonly (readonly [PlanningRunStatus, string])[])(
-    'opens a %s project on the %s tab',
-    async (status, tab) => {
-      await open((request) => {
-        request.flush(planningRun({ status }));
-      });
+    ['AwaitingBlueprintReview', false, 'blueprint'],
+    ['PlanReady', true, 'plan'],
+    ['Running', false, 'documents'],
+    ['Running', true, 'documents'],
+    ['NeedsClarification', false, 'documents'],
+  ] as const satisfies readonly (readonly [PlanningRunStatus, boolean, string])[])(
+    'opens a %s project (plan exists: %s) on the %s tab',
+    async (status, hasPlan, tab) => {
+      await open(
+        (request) => {
+          request.flush(planningRun({ status }));
+        },
+        hasPlan ? [{ number: 1 }] : [],
+      );
 
       expect(router.url).toBe(`/projects/${PROJECT_ID}/${tab}`);
     },
   );
 
-  it.each([404, 500])('opens the documents when the latest run answers %s', async (code) => {
+  it('opens the documents when the project has no run', async () => {
     await open((request) => {
-      request.flush(null, { status: code, statusText: 'Error' });
+      request.flush(null, { status: 404, statusText: 'Not Found' });
+    });
+
+    expect(router.url).toBe(`/projects/${PROJECT_ID}/documents`);
+  });
+
+  it('opens the documents when the latest run cannot be read', async () => {
+    await open((request) => {
+      request.flush(null, { status: 500, statusText: 'Error' });
     });
 
     expect(router.url).toBe(`/projects/${PROJECT_ID}/documents`);
@@ -100,6 +121,7 @@ describe('projectDefaultTabGuard', () => {
     ) as Observable<RedirectCommand>;
     const redirect = firstValueFrom(result);
     http.expectOne(LATEST_URL).flush(planningRun({ status: 'PlanReady' }));
+    http.expectOne(VERSIONS_URL).flush({ versions: [{ number: 1 }] });
 
     expect((await redirect).navigationBehaviorOptions?.replaceUrl).toBe(true);
   });

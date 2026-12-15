@@ -20,11 +20,7 @@ import { filter, map } from 'rxjs';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { LoadingState } from '../../../../shared/ui/loading-state/loading-state';
-import {
-  RouteTabs,
-  type RouteTab,
-  type RouteTabNote,
-} from '../../../../shared/ui/route-tabs/route-tabs';
+import { StepNav } from '../../../../shared/ui/step-nav/step-nav';
 import { ProjectFormComponent } from '../../components/project-form/project-form.component';
 import { ProjectHeaderComponent } from '../../components/project-header/project-header.component';
 import { BlueprintReviewStore } from '../../data-access/blueprint-review.store';
@@ -45,36 +41,21 @@ import { PlanningScopeStore } from '../../data-access/planning-scope.store';
 import { ProjectDetailStore } from '../../data-access/project-detail.store';
 import { ProjectFormStore } from '../../data-access/project-form.store';
 import { UploadLeaveGuard } from '../../data-access/upload-leave-guard.store';
-import { type PlanningRun } from '../../models/planning.model';
 import { type ProjectDraft } from '../../models/project.model';
 import { blueprintPhaseOf } from '../../blueprint-phase';
-import { PROJECT_TAB_LABELS, PROJECT_TABS, type ProjectTab, activeTabOf } from '../../project-tab';
+import { PROJECT_TAB_LABELS, activeTabOf } from '../../project-tab';
+import { stepNavItemsOf } from '../../project-step-items';
+import { currentStepOf, projectStepsOf } from '../../project-steps';
+import { PLANNING_STARTED_ANNOUNCEMENT } from '../../data-access/planning-messages';
 import { isProjectTabPage } from '../../project-tab-page';
 import { ProjectFocus } from '../../project-focus';
 
-/** The Documents tab shows how many documents there are, or that planning needs more of them. */
-function documentsNote(run: PlanningRun | null, count: number): RouteTabNote {
-  return run?.status === 'NeedsClarification'
-    ? { text: 'Needs detail', icon: 'warning' }
-    : { text: String(count) };
-}
-
-/** The quiet note after the Blueprint tab's name, from the state of the latest run. */
-function blueprintNote(run: PlanningRun | null): RouteTabNote | undefined {
-  switch (run?.status) {
-    case 'AwaitingBlueprintReview':
-      return { text: 'Needs review', icon: 'warning' };
-    case 'Running':
-      return { text: 'Planning…', hiddenOnPhone: true };
-    case 'Failed':
-      return { text: 'Failed', icon: 'warning' };
-    default:
-      return undefined;
-  }
+function isRead(status: string): boolean {
+  return status === 'loaded' || status === 'notFound';
 }
 
 /**
- * The frame of one open project (ADR 0035): the header, the tabs and the room for the tab that
+ * The frame of one open project (ADR 0035): the header, the step navigation and the room for the tab that
  * the route shows. It loads the project and the latest planning run, owns the title, the edit
  * form and the leave-uploads question, and provides every store of the project, so uploads, live
  * streams and the draft review survive a switch between tabs and end when the project is left.
@@ -89,7 +70,7 @@ function blueprintNote(run: PlanningRun | null): RouteTabNote | undefined {
     ProjectHeaderComponent,
     RouterLink,
     RouterOutlet,
-    RouteTabs,
+    StepNav,
   ],
   providers: [
     DocumentRowsStore,
@@ -161,24 +142,24 @@ export class ProjectFramePageComponent {
     ),
     { initialValue: activeTabOf(this.router.url) },
   );
-  protected readonly tabs = computed<readonly RouteTab[]>(() => {
-    const notes: Readonly<Record<ProjectTab, RouteTabNote | undefined>> = {
-      documents: documentsNote(this.planning.run(), this.rows.rows().length),
-      blueprint: blueprintNote(this.planning.run()),
-      plan: undefined,
-    };
-    return PROJECT_TABS.map((tab) => ({
-      label: PROJECT_TAB_LABELS[tab],
-      link: `/projects/${this.projectId()}/${tab}`,
-      note: notes[tab],
-    }));
-  });
+  private readonly plan = inject(PlanStore);
+  /** A plan exists once the store holds one; the guards read the API for the same fact. */
+  private readonly hasPlan = computed(() => this.plan.plan() !== null);
+  protected readonly steps = computed(() =>
+    stepNavItemsOf(this.projectId(), projectStepsOf(this.planning.run(), this.hasPlan())),
+  );
+  /**
+   * True once the run and the plan were read successfully (or answered "none"). A failed read tells
+   * nothing about progress, so no step is treated as locked and the step shows its own error.
+   */
+  private readonly progressKnown = computed(
+    () => isRead(this.planning.loadStatus()) && isRead(this.plan.loadStatus()),
+  );
 
   private readonly title = inject(Title);
   private readonly injector = inject(Injector);
   private readonly focus = inject(ProjectFocus);
   private readonly blueprint = inject(BlueprintReviewStore);
-  private readonly plan = inject(PlanStore);
   private readonly commentary = inject(PlanCommentaryStore);
   private readonly risks = inject(PlanRisksStore);
   private readonly versions = inject(PlanVersionsStore);
@@ -200,7 +181,10 @@ export class ProjectFramePageComponent {
     const phase = blueprintPhaseOf(run);
     return phase === null ? null : `${run.runId}|${phase}`;
   });
-  /** The plan is read once per run that reaches Plan ready; edits replace it in the store. */
+  /**
+   * The plan is read on load and again once per run that reaches Plan ready; edits replace it in
+   * the store. A new run does not clear it: the old plan stays readable until the new one is ready.
+   */
   private readonly planKey = computed(() => {
     const run = this.planning.run();
     return run?.status === 'PlanReady' ? run.runId : null;
@@ -237,15 +221,20 @@ export class ProjectFramePageComponent {
     effect(() => {
       const runId = this.planKey();
       untracked(() => {
-        if (runId === null) {
-          this.plan.reset();
-          this.commentary.reset();
-          this.risks.reset();
-          this.versions.reset();
-        } else {
+        if (runId !== null) {
           void this.plan.loadLatest(this.projectId());
         }
       });
+    });
+    // A step that locks under the reader (Start new run on Blueprint) hands over to the current one.
+    effect(() => {
+      const tab = this.activeTab();
+      const current = this.steps().find((step) => step.link.endsWith(`/${tab ?? ''}`));
+      if (tab !== null && current?.state === 'locked' && this.progressKnown()) {
+        untracked(() => {
+          this.leaveLockedStep();
+        });
+      }
     });
     // The plan of an approval made on this visit is shown as soon as it is ready, on any tab.
     effect(() => {
@@ -323,23 +312,43 @@ export class ProjectFramePageComponent {
 
   /**
    * Loads the project, the API limits and the latest run together; the page is ready when the
-   * project and the limits arrived. A run that cannot be read leaves the tabs without a note and
-   * each tab shows its own error.
+   * project and the limits arrived. A run that cannot be read leaves the steps without a note and
+   * each step shows its own error.
    */
   private async loadProject(projectId: string): Promise<void> {
     this.rulesState.set('pending');
+    this.resetPlanStores();
     const [, rulesLoaded] = await Promise.all([
       this.store.load(projectId),
       this.ensureRules(),
       this.planning.loadLatest(projectId),
     ]);
+    if (this.planKey() === null) {
+      void this.plan.loadLatest(projectId);
+    }
     this.rulesState.set(rulesLoaded ? 'loaded' : 'failed');
     this.focus.afterProjectLoaded();
+  }
+
+  private leaveLockedStep(): void {
+    const target = currentStepOf(this.planning.run(), this.hasPlan());
+    if (this.planning.run()?.status === 'Running') {
+      this.announcer.announce(PLANNING_STARTED_ANNOUNCEMENT);
+    }
+    void this.router.navigate(['/projects', this.projectId(), target], { replaceUrl: true });
   }
 
   /** The list page may have loaded the limits already; then they are not asked for again. */
   private ensureRules(): Promise<boolean> {
     return this.form.rules() === null ? this.form.loadRules() : Promise.resolve(true);
+  }
+
+  /** Another project (or a reload) starts from nothing; a new run of this project keeps its plan. */
+  private resetPlanStores(): void {
+    this.plan.reset();
+    this.commentary.reset();
+    this.risks.reset();
+    this.versions.reset();
   }
 
   private closeEditForm(): void {

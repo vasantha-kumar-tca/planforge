@@ -1,6 +1,6 @@
 <rm-view>
   <div rmViewSummary class="summary">
-    <h2 #heading class="title" tabindex="-1">Documents</h2>
+    <h2 #heading class="title" tabindex="-1">Requirements</h2>
     <rm-documents-summary [rows]="rows.rows()" />
   </div>
 
@@ -19,6 +19,23 @@
     <rm-clarification-panel [clarification]="needed" />
   }
 
+  @if (runBeforeBlueprint(); as run) {
+    <div class="run">
+      <rm-planning-run-panel
+        [run]="run"
+        [streamState]="planning.streamState()"
+        [draftLines]="planning.draftLines()"
+        [externalCalls]="planning.externalCalls()"
+        [busy]="planning.busy()"
+        [error]="planning.error()"
+        [notResumable]="planning.notResumable()"
+        (retryRequested)="retryRun()"
+        (startNewRequested)="openScopeDialog()"
+        (refreshRequested)="refreshRun()"
+      />
+    </div>
+  }
+
   <div class="layout" [class.is-empty]="isEmpty()">
     <section class="documents" aria-label="Documents">
       @if (isEmpty()) {
@@ -34,57 +51,78 @@
           (cancelUploadRequested)="cancelUpload($event)"
           (retryUploadRequested)="retryUpload($event)"
           (removeRequested)="removeRow($event)"
-          (refreshStatusRequested)="refreshStatus($event)"
+          (refreshStatusRequested)="refreshDocument($event)"
         />
       }
     </section>
 
-    <section class="add" aria-labelledby="add-heading">
-      <h3 id="add-heading" class="add-title">Add requirements</h3>
-      <div class="block">
-        <h4 class="block-title">Upload files</h4>
-        <rm-file-drop-zone
-          zoneId="project-upload"
-          [accept]="acceptedExtensions()"
-          [hint]="uploadHint()"
-          [messages]="intake.fileMessages()"
-          (filesSelected)="addFiles($event)"
-        />
-      </div>
-      <div class="block">
-        <h4 class="block-title">Paste text</h4>
-        <rm-paste-text-form
-          [error]="intake.pasteMessage()"
-          [submitting]="intake.isPasting()"
-          [clearSignal]="clearPaste()"
-          (submitted)="addPastedText($event)"
-          (edited)="intake.clearPasteMessage()"
-        />
+    <section
+      class="add"
+      [attr.aria-labelledby]="isEmpty() ? null : 'add-heading'"
+      [attr.aria-label]="isEmpty() ? 'Add requirements' : null"
+    >
+      @if (!isEmpty()) {
+        <h3 id="add-heading" class="add-title">Add requirements</h3>
+      }
+      <div class="blocks">
+        <div class="block">
+          <p class="block-label">Upload files</p>
+          <p id="upload-hint" class="block-hint">{{ uploadHint() }}</p>
+          <rm-file-drop-zone
+            zoneId="project-upload"
+            describedBy="upload-hint"
+            [accept]="acceptedExtensions()"
+            [messages]="intake.fileMessages()"
+            (filesSelected)="addFiles($event)"
+          />
+        </div>
+        <div class="block">
+          <rm-paste-text-form
+            [error]="intake.pasteMessage()"
+            [submitting]="intake.isPasting()"
+            [clearSignal]="clearPaste()"
+            (submitted)="addPastedText($event)"
+            (edited)="intake.clearPasteMessage()"
+          />
+        </div>
       </div>
     </section>
   </div>
 
-  @if (planning.loadStatus() === 'loaded') {
+  @if (planning.loadStatus() === 'loaded' && actionBarKind() !== 'none') {
     <rm-action-bar rmViewActions label="Documents actions">
-      @if (planning.run() === null || clarification() !== null) {
-        <div class="start">
-          <p id="start-note" class="start-note">{{ startNote() }}</p>
-          <button
-            #startButton
-            rmButton
-            type="button"
-            variant="primary"
-            [unavailable]="clarification() !== null && !hasReadyDocuments()"
-            [attr.aria-describedby]="hasReadyDocuments() ? null : 'start-note'"
-            (click)="openScopeDialog()"
-          >
-            {{ clarification() === null ? 'Start planning' : 'Start planning again' }}
-          </button>
-        </div>
-      } @else {
-        <a class="standalone-link" [routerLink]="['/projects', projectId(), 'blueprint']">
-          Review the blueprint
-        </a>
+      @switch (actionBarKind()) {
+        @case ('start') {
+          <div class="start">
+            <p id="start-note" class="start-note">{{ startNote() }}</p>
+            <button
+              #startButton
+              rmButton
+              type="button"
+              variant="primary"
+              [unavailable]="!hasReadyDocuments()"
+              [attr.aria-describedby]="hasReadyDocuments() ? null : 'start-note'"
+              (click)="openScopeDialog()"
+            >
+              {{ clarification() === null ? 'Start planning' : 'Start planning again' }}
+            </button>
+          </div>
+        }
+        @case ('review-blueprint') {
+          <a class="standalone-link" [routerLink]="['/projects', projectId(), 'blueprint']">
+            Review the blueprint
+          </a>
+        }
+        @case ('open-blueprint') {
+          <a class="standalone-link" [routerLink]="['/projects', projectId(), 'blueprint']">
+            Open the blueprint
+          </a>
+        }
+        @case ('open-plan') {
+          <a class="standalone-link" [routerLink]="['/projects', projectId(), 'plan']">
+            Open the plan
+          </a>
+        }
       }
     </rm-action-bar>
   }

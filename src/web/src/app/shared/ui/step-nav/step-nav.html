@@ -1,0 +1,46 @@
+<nav [attr.aria-label]="label()">
+  <ol class="steps">
+    @for (item of items(); track item.link; let number = $index) {
+      <li class="step" [class.locked]="item.state === 'locked'">
+        @if (item.state === 'locked') {
+          <span class="item">
+            <span class="marker" aria-hidden="true"><rm-icon name="lock" /></span>
+            <span class="text">
+              <span class="name">{{ item.label }}</span>
+              <span class="visually-hidden">, locked</span>
+            </span>
+          </span>
+        } @else {
+          <a
+            class="item"
+            [routerLink]="item.link"
+            routerLinkActive="current"
+            ariaCurrentWhenActive="step"
+          >
+            <span class="marker" aria-hidden="true">
+              @if (item.state === 'done') {
+                <rm-icon name="check" />
+              } @else {
+                {{ number + 1 }}
+              }
+            </span>
+            <span class="text">
+              <span class="name">{{ item.label }}</span>
+              @if (item.state === 'done') {
+                <span class="visually-hidden">, done</span>
+              }
+              @if (item.note; as note) {
+                <span class="note" [class.collapses]="note.icon === undefined">
+                  @if (note.icon; as icon) {
+                    <rm-icon [name]="icon" />
+                  }
+                  <span class="note-text">{{ note.text }}</span>
+                </span>
+              }
+            </span>
+          </a>
+        }
+      </li>
+    }
+  </ol>
+</nav>

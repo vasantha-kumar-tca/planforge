@@ -1,4 +1,3 @@
-@use 'breakpoints' as bp;
 @use 'view-inset';
 
 // Fills the workspace column. The content row takes what the fixed rows leave and scrolls; the
@@ -76,7 +75,7 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 0 var(--space-5) var(--space-6);
+  padding: 0 0 var(--space-6);
   scroll-padding-top: calc(var(--size-table-head-height) + var(--space-2));
 }
 
@@ -89,33 +88,12 @@
   }
 }
 
-// Tighter gutters below 1440px so a table keeps its full names beside an open panel.
-@media (max-width: bp.$breakpoint-source - 1px) {
-  .content {
-    padding-inline: var(--space-3);
-  }
-}
-
-// Below 600px every left edge is the same: header, tabs, summary, error and content.
+// One gutter for every fixed row and the content, at every width (see the view-inset partial).
 .header,
 .tabs,
 .summary,
 .filters,
 .error,
 .content {
-  @include view-inset.narrow-inset;
-}
-
-@media (min-width: bp.$breakpoint-ultrawide) {
-  .content {
-    padding-inline: var(--space-6);
-  }
-
-  .header,
-  .tabs,
-  .summary,
-  .filters,
-  .error {
-    padding-inline: var(--space-6);
-  }
+  @include view-inset.inline-inset;
 }

@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { leaveChange } from '../testing/what-if.testing';
+import { RUN_IN_PROGRESS_MESSAGE } from './plan-messages';
 import { classifyWhatIfError } from './what-if-errors';
 import {
   WHAT_IF_FIELD_ERROR,
@@ -70,6 +71,26 @@ describe('classifyWhatIfError', () => {
     const error = classifyWhatIfError(problem(409, code), 3);
 
     expect(error).toMatchObject({ stale: true, action: 'reload', message: WHAT_IF_STALE_MESSAGE });
+  });
+
+  it('says a running planning run blocks the change, in the API sentence', () => {
+    const error = classifyWhatIfError(
+      failure(409, {
+        title: 'Conflict',
+        status: 409,
+        code: 'Plans.RunInProgress',
+        detail: 'Wait.',
+      }),
+      3,
+    );
+
+    expect(error).toMatchObject({ stale: false, action: 'none', message: 'Wait.' });
+  });
+
+  it('uses the standard run-in-progress sentence when the API sends none', () => {
+    const error = classifyWhatIfError(problem(409, 'Plans.RunInProgress'), 3);
+
+    expect(error).toMatchObject({ stale: false, action: 'none', message: RUN_IN_PROGRESS_MESSAGE });
   });
 
   it('says the model is not set up, with nothing to retry', () => {

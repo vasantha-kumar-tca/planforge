@@ -1,5 +1,6 @@
 using ReqMapper.Application.Contracts.Models.Plans;
 using ReqMapper.Application.Contracts.Repositories.Plans;
+using ReqMapper.Application.Contracts.Repositories.Planning;
 using ReqMapper.Application.Contracts.Repositories.Projects;
 using ReqMapper.Application.Contracts.Repositories.ResourcePool;
 using ReqMapper.Application.Helpers.Plans;
@@ -17,6 +18,7 @@ public sealed class ComparePlanVersionsHandlerTests
 {
     private readonly IProjectRepository _projects = Substitute.For<IProjectRepository>();
     private readonly IPlanVersionRepository _plans = Substitute.For<IPlanVersionRepository>();
+    private readonly IPlanningRunRepository _runs = Substitute.For<IPlanningRunRepository>();
     private readonly ITeamMemberRepository _members = Substitute.For<ITeamMemberRepository>();
     private readonly StoredPlanVersion _first = PlanVersionBuilder.First();
     private readonly StoredPlanVersion _second;
@@ -37,6 +39,7 @@ public sealed class ComparePlanVersionsHandlerTests
             new NextPlanVersionWriter(
                 _projects,
                 _plans,
+                _runs,
                 Substitute.For<ReqMapper.Agents.Abstractions.Allocation.IPlanAllocator>(),
                 finder,
                 new PlanVersionPresenter(_members, FakeSkillAliasGroups.Empty(), _plans, FakePlanningRunScopes.Empty(), finder),
