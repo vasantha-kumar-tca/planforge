@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { auditRoutes, fixtureFor, routeKindFor, scenarioFor } from './audit-fixtures.mjs';
 import { selectScrollRoot } from './plan.mjs';
-import { colorSchemes, formatReport, hasFailures, parseArgs, prepareSnapshot, runChecks, wcagTags, widths } from './audit-checks.mjs';
+import { colorSchemes, formatReport, hasFailures, overlayProbePoints, parseArgs, prepareSnapshot, runChecks, wcagTags, widths } from './audit-checks.mjs';
 
 const toolDir = path.dirname(fileURLToPath(import.meta.url));
 const LaunchTimeoutMs = 30_000;
@@ -106,6 +106,7 @@ function collectSnapshot() {
       name: describe(el),
       background: getComputedStyle(el).backgroundColor,
       backdropFilter: getComputedStyle(el).backdropFilter,
+      inTooltipOverlay: Boolean(el.closest('.tooltip-hit-area, .tooltip') || el.querySelector('.tooltip')),
     }));
   const sizeOf = (el) => {
     const rect = el.getBoundingClientRect();
@@ -183,12 +184,22 @@ function collectSnapshot() {
       })),
     stickies,
     rawRows: rows,
-    links: { rest: links.map((el) => ({ name: describe(el), decoration: decorationOf(el), inSidebarNav: Boolean(el.closest('rm-sidebar-nav')) })), hover: null, focus: null },
+    links: { rest: links.map((el) => ({ name: describe(el), decoration: decorationOf(el) })), hover: null, focus: null },
     iconButtons,
     detailsCount: document.querySelectorAll('details, summary').length,
     fontSizes: [...fontSizes],
     fontWeights: [...fontWeights],
     headers,
+    overlays: [...document.querySelectorAll('.tooltip')].filter(visible).map((el, index) => {
+      const rect = el.getBoundingClientRect();
+      el.setAttribute('data-audit-overlay', String(index));
+      return {
+        name: describe(el),
+        rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+        radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0,
+        viewport: { width: innerWidth, height: innerHeight },
+      };
+    }),
     alerts: [...document.querySelectorAll('[role="alert"]')].map((el) => (el.textContent || '').trim().slice(0, 80)),
   };
 }
@@ -201,16 +212,25 @@ function markProbeLink() {
   const link = [...scope.querySelectorAll('a[href]')].find((el) => {
     const rect = el.getBoundingClientRect();
     const inView = rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.left >= 0 && rect.bottom <= innerHeight && rect.right <= innerWidth;
-    return inView && !el.getAttribute('href').startsWith('#') && !el.closest('rm-sidebar-nav'); // the sidebar nav is exempt from C5 (see checkLinkDecoration)
+    return inView && !el.getAttribute('href').startsWith('#');
   });
   link?.setAttribute('data-audit-probe', '');
   return Boolean(link);
 }
 
-// Runs in the page: name and decoration of the tagged link now (used after a hover or a focus).
+// Runs in the page: name, decoration, colours and focus ring of the tagged link now (after a rest, hover or focus read).
 function readProbeLink() {
   const el = document.querySelector('[data-audit-probe]');
-  return { name: el.textContent.trim().slice(0, 30) || el.getAttribute('href'), decoration: getComputedStyle(el).textDecorationLine };
+  const style = getComputedStyle(el);
+  return {
+    name: el.textContent.trim().slice(0, 30) || el.getAttribute('href'),
+    decoration: style.textDecorationLine,
+    color: style.color,
+    background: style.backgroundColor,
+    outlineStyle: style.outlineStyle,
+    outlineWidth: style.outlineWidth,
+    boxShadow: style.boxShadow,
+  };
 }
 
 async function settle(page) {
@@ -219,16 +239,40 @@ async function settle(page) {
   await page.waitForTimeout(SettleMs);
 }
 
+// Runs in the page: for each tagged overlay, whether the element at every probe point is the overlay (or inside it).
+function hitOverlayPoints({ index, points }) {
+  const overlay = document.querySelector(`[data-audit-overlay="${index}"]`);
+  return points.map(([x, y]) => {
+    const hit = document.elementFromPoint(x, y);
+    return Boolean(overlay) && Boolean(hit) && overlay.contains(hit);
+  });
+}
+
+// Probe points come from the pure overlayProbePoints (inside the rounded box), so the probe is not fooled by the corner radius.
+async function probeOverlays(page, snapshot) {
+  for (const [index, overlay] of snapshot.overlays.entries()) {
+    overlay.pointsHit = await page.evaluate(hitOverlayPoints, { index, points: overlayProbePoints(overlay.rect, overlay.radius) });
+  }
+}
+
 async function probeLinkStates(page, snapshot) {
   if (snapshot.links.rest.length === 0) return;
   const marked = await page.evaluate(markProbeLink);
   if (!marked) return;
   const link = page.locator('[data-audit-probe]');
+  // A fixture's click leaves the page in pointer modality, where a programmatic focus() is not :focus-visible.
+  // A Tab press puts it in keyboard modality, which is what C5 means by "keyboard focus".
+  await page.keyboard.press('Tab');
   await link.focus({ timeout: SettleTimeoutMs });
   snapshot.links.focus = await page.evaluate(readProbeLink);
   await page.evaluate(() => document.activeElement?.blur());
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(SettleMs);
+  const before = await page.evaluate(readProbeLink);
   await link.hover({ timeout: SettleTimeoutMs });
-  snapshot.links.hover = await page.evaluate(readProbeLink);
+  await page.waitForTimeout(SettleMs);
+  const hovered = await page.evaluate(readProbeLink);
+  snapshot.links.hover = { ...hovered, before: { color: before.color, background: before.background } };
 }
 
 async function runAxe(page) {
@@ -275,13 +319,15 @@ try {
           await settle(page);
           for (const action of route.actions ?? []) {
             const target = page.getByRole(action.role, { name: action.name, exact: true });
-            if (action.fill !== undefined) await target.fill(action.fill, { timeout: SettleTimeoutMs });
+            if (action.hover) await target.hover({ timeout: SettleTimeoutMs });
+            else if (action.fill !== undefined) await target.fill(action.fill, { timeout: SettleTimeoutMs });
             else if (action.press !== undefined) await target.press(action.press, { timeout: SettleTimeoutMs });
             else await target.click({ timeout: SettleTimeoutMs });
             await settle(page);
           }
           const snapshot = prepareSnapshot(await page.evaluate(collectSnapshot));
           snapshot.scrollRoot = selectScrollRoot(snapshot).box;
+          await probeOverlays(page, snapshot);
           if (width > 320) {
             await probeLinkStates(page, snapshot);
             snapshot.axeViolations = await runAxe(page);

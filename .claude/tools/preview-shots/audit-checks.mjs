@@ -1,4 +1,4 @@
-// Pure layout checks C1-C11 of the browser audit (ADR 0036, plan ux-redesign section 5).
+// Pure layout checks C1-C12 of the browser audit (ADR 0036, plan ux-redesign section 5).
 // Input is a plain snapshot taken in the page by audit-app.mjs; output is a list of violation strings.
 // No Playwright and no I/O, so `node --test` runs these without a browser.
 
@@ -18,8 +18,8 @@ const blueprintScrollWidth = 2560;
 
 /** Which checks apply to a page: 320 px is for C10 only; C9 needs 1280+, C2 the Blueprint at 2560. */
 export function applicableChecks(width, routeKind) {
-  if (width <= narrowWidth) return ['C10'];
-  const ids = ['C1', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C11', 'axe'];
+  if (width <= narrowWidth) return ['C10', 'C12'];
+  const ids = ['C1', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C11', 'C12', 'axe'];
   if (width <= phoneWidth) ids.push('C10');
   if (width >= wideFrom) ids.push('C9');
   if (width === blueprintScrollWidth && routeKind === 'blueprint') ids.push('C2');
@@ -78,6 +78,7 @@ export function checkBlueprintScrolls(s) {
 /** C3: sticky and fixed surfaces are fully opaque and have no backdrop-filter. */
 export function checkStickySurfaces(s) {
   return s.stickies.flatMap((el) => {
+    if (el.inTooltipOverlay) return []; // the icon-button tooltip's positioned wrappers hold a .tooltip; any other popover or overlay is checked
     const found = [];
     const alpha = parseAlpha(el.background);
     if (alpha !== 1) found.push(`${el.name}: sticky background alpha is ${alpha ?? 'unknown'} (${el.background}), expected 1`);
@@ -181,14 +182,31 @@ export function checkRowCentres(s) {
 
 const underlined = (decoration) => String(decoration ?? '').includes('underline');
 
+const hasFocusRing = (focus) => {
+  const outline = focus.outlineStyle !== undefined && focus.outlineStyle !== 'none' && parseFloat(focus.outlineWidth) !== 0;
+  const shadow = focus.boxShadow !== undefined && focus.boxShadow !== 'none';
+  return outline || shadow;
+};
+
 /**
- * C5: links have no underline at rest and an underline on hover and on keyboard focus.
- * Sidebar nav links are exempt (product decision): they signal state by fill and the focus ring, never an underline.
+ * C5 (design-system "Links and navigation text"): links and navigation text are never underlined, at rest, on hover
+ * or on keyboard focus. Hover must still show something (a colour or background change against `hover.before`), and
+ * focus must show the global focus ring (outline or box-shadow). `hover` and `focus` are the probed link or null.
+ * hover: { name, decoration, color, background, before: { color, background } }
+ * focus: { name, decoration, outlineStyle, outlineWidth, boxShadow }
  */
 export function checkLinkDecoration(s) {
-  const found = s.links.rest.filter((link) => !link.inSidebarNav && underlined(link.decoration)).map((link) => `${link.name}: underlined at rest`);
-  if (s.links.hover && !underlined(s.links.hover.decoration)) found.push(`${s.links.hover.name}: no underline on hover`);
-  if (s.links.focus && !underlined(s.links.focus.decoration)) found.push(`${s.links.focus.name}: no underline on focus`);
+  const { rest, hover, focus } = s.links;
+  const found = rest.filter((link) => underlined(link.decoration)).map((link) => `${link.name}: underlined at rest`);
+  if (hover) {
+    if (underlined(hover.decoration)) found.push(`${hover.name}: underlined on hover`);
+    const unchanged = hover.before && hover.color === hover.before.color && hover.background === hover.before.background;
+    if (unchanged) found.push(`${hover.name}: hover shows no change (colour and background unchanged)`);
+  }
+  if (focus) {
+    if (underlined(focus.decoration)) found.push(`${focus.name}: underlined on focus`);
+    if (!hasFocusRing(focus)) found.push(`${focus.name}: no focus ring on focus (outline and box-shadow are none)`);
+  }
   return found;
 }
 
@@ -239,6 +257,44 @@ export function checkNoAlerts(s) {
   return s.alerts.map((text) => `role="alert" present: ${text || '(empty)'}`);
 }
 
+/**
+ * Points to probe with elementFromPoint, all inside the rounded box: the four corners inset so they fall inside the
+ * border-radius arc (an inset of radius * (1 - 1/sqrt 2) reaches the arc; 0.3 * radius plus 1 px is just inside it),
+ * and the four edge midpoints. A point on a rounded corner itself would hit whatever lies behind the box.
+ */
+export function overlayProbePoints(rect, radius = 0) {
+  const inset = 1 + 0.3 * Math.max(0, radius);
+  const midX = (rect.left + rect.right) / 2;
+  const midY = (rect.top + rect.bottom) / 2;
+  return [
+    [rect.left + inset, rect.top + inset],
+    [rect.right - inset, rect.top + inset],
+    [rect.right - inset, rect.bottom - inset],
+    [rect.left + inset, rect.bottom - inset],
+    [midX, rect.top + 1],
+    [rect.right - 1, midY],
+    [midX, rect.bottom - 1],
+    [rect.left + 1, midY],
+  ];
+}
+
+/**
+ * C12: every visible overlay (.tooltip) lies inside the viewport, and the element found at each probe point inside it
+ * (overlayProbePoints: inset corners and edge midpoints) is the overlay itself, so a clipped or covered tooltip fails.
+ * `overlays` is [{ name, rect, viewport, pointsHit }]: rect { left, top, right, bottom }, viewport { width, height },
+ * pointsHit one boolean per probe point, taken in the page with elementFromPoint.
+ */
+export function checkOverlayVisible(s) {
+  return (s.overlays ?? []).flatMap(({ name, rect, viewport, pointsHit }) => {
+    const found = [];
+    const inside = rect.left >= 0 && rect.top >= 0 && rect.right <= viewport.width && rect.bottom <= viewport.height;
+    if (!inside) found.push(`${name}: outside the viewport (left ${rect.left}, top ${rect.top}, right ${rect.right}, bottom ${rect.bottom}; viewport ${viewport.width}x${viewport.height})`);
+    const covered = pointsHit.filter((hit) => !hit).length;
+    if (covered > 0) found.push(`${name}: clipped or covered, ${covered} of ${pointsHit.length} probe points do not hit it`);
+    return found;
+  });
+}
+
 /** axe-core: serious and critical WCAG 2.2 AA violations. `violations` is axe's result list. */
 export function checkAxe(violations) {
   return (violations ?? [])
@@ -261,6 +317,7 @@ export const checkFunctions = {
   C9: checkHeadersNotTruncated,
   C10: checkNoHorizontalOverflow,
   C11: checkNoAlerts,
+  C12: checkOverlayVisible,
 };
 
 /** Runs the applicable checks on one snapshot. Returns [{ check, violations }] for every check that ran. */

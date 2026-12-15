@@ -11,9 +11,11 @@ import {
   checkNoDetails,
   checkNoHorizontalOverflow,
   checkOneScrollRoot,
+  checkOverlayVisible,
   checkRowCentres,
   checkStickySurfaces,
   checkTypeScale,
+  overlayProbePoints,
   formatReport,
   hasFailures,
   parseAlpha,
@@ -96,22 +98,24 @@ test('C4 allows 1 px centre spread only', () => {
   assert.deepEqual(checkRowCentres({ rows: [row('tr', [10]), row('tr', [])] }), []);
 });
 
-test('C5 checks link decoration at rest, hover and focus', () => {
+test('C5 forbids underlines everywhere and wants a hover change and a focus ring', () => {
+  const before = { color: 'rgb(0, 0, 255)', background: 'rgba(0, 0, 0, 0)' };
   const links = {
     rest: [{ name: 'a', decoration: 'none' }],
-    hover: { name: 'a', decoration: 'underline' },
-    focus: { name: 'a', decoration: 'underline' },
+    hover: { name: 'a', decoration: 'none', color: 'rgb(0, 0, 200)', background: before.background, before },
+    focus: { name: 'a', decoration: 'none', outlineStyle: 'solid', outlineWidth: '2px', boxShadow: 'none' },
   };
+  const withLinks = (patch) => checkLinkDecoration({ links: { ...links, ...patch } });
   assert.deepEqual(checkLinkDecoration({ links }), []);
-  assert.equal(checkLinkDecoration({ links: { ...links, rest: [{ name: 'a', decoration: 'underline' }] } }).length, 1);
-  assert.equal(checkLinkDecoration({ links: { ...links, hover: { name: 'a', decoration: 'none' } } }).length, 1);
-  assert.equal(checkLinkDecoration({ links: { ...links, focus: { name: 'a', decoration: 'none' } } }).length, 1);
+  assert.equal(withLinks({ rest: [{ name: 'a', decoration: 'underline' }] }).length, 1);
+  assert.equal(withLinks({ hover: { ...links.hover, decoration: 'underline' } }).length, 1);
+  assert.equal(withLinks({ focus: { ...links.focus, decoration: 'underline' } }).length, 1);
+  assert.deepEqual(withLinks({ hover: { ...links.hover, color: before.color, background: 'rgb(9, 9, 9)' } }), []);
+  assert.equal(withLinks({ hover: { ...links.hover, color: before.color } }).length, 1);
+  assert.equal(withLinks({ focus: { ...links.focus, outlineStyle: 'none', outlineWidth: '0px' } }).length, 1);
+  assert.deepEqual(withLinks({ focus: { ...links.focus, outlineStyle: 'none', outlineWidth: '0px', boxShadow: '0 0 0 2px blue' } }), []);
   assert.deepEqual(checkLinkDecoration({ links: { rest: [], hover: null, focus: null } }), []);
-  const nav = { name: 'Projects', decoration: 'none', inSidebarNav: true };
-  assert.deepEqual(checkLinkDecoration({ links: { rest: [nav], hover: null, focus: null } }), []);
-  assert.deepEqual(checkLinkDecoration({ links: { rest: [{ ...nav, decoration: 'underline' }], hover: null, focus: null } }), []);
-  assert.equal(checkLinkDecoration({ links: { rest: [nav, { name: 'b', decoration: 'underline' }], hover: null, focus: null } }).length, 1);
-  assert.equal(checkLinkDecoration({ links: { rest: [{ name: 'b', decoration: 'none' }], hover: { name: 'b', decoration: 'none' }, focus: null } }).length, 1);
+  assert.equal(checkLinkDecoration({ links: { rest: [{ name: 'nav', decoration: 'underline' }], hover: null, focus: null } }).length, 1);
 });
 
 test('C6 wants name and tooltip on icon buttons', () => {
@@ -150,7 +154,7 @@ test('C11 flags role=alert', () => {
   assert.equal(checkNoAlerts({ alerts: ['Could not load', ''] }).length, 2);
 });
 
-test('C12 fails serious and critical axe violations only', () => {
+test('axe fails serious and critical axe violations only', () => {
   const node = { target: ['#a', '.b'] };
   const violations = [
     { id: 'color-contrast', impact: 'serious', nodes: [node, node] },
@@ -165,8 +169,44 @@ test('C12 fails serious and critical axe violations only', () => {
   assert.equal(checkAxe([{ id: 'x', impact: 'serious' }]).length, 1);
 });
 
+const tooltip = (over = {}) => ({
+  name: 'span "Increase duration"',
+  rect: { left: 20, top: 40, right: 180, bottom: 70 },
+  viewport: { width: 320, height: 700 },
+  pointsHit: Array(8).fill(true),
+  ...over,
+});
+
+test('C12 passes a tooltip inside the viewport that nothing covers, and a page without one', () => {
+  assert.deepEqual(checkOverlayVisible({ overlays: [tooltip()] }), []);
+  assert.deepEqual(checkOverlayVisible({ overlays: [] }), []);
+  assert.deepEqual(checkOverlayVisible({}), []);
+});
+
+test('C12 fails a tooltip that sticks out of the viewport on any side', () => {
+  const sides = [{ left: -4 }, { top: -1 }, { right: 321 }, { bottom: 701 }];
+  for (const side of sides) {
+    const found = checkOverlayVisible({ overlays: [tooltip({ rect: { left: 20, top: 40, right: 180, bottom: 70, ...side } })] });
+    assert.equal(found.length, 1, JSON.stringify(side));
+    assert.match(found[0], /outside the viewport/);
+  }
+});
+
+test('C12 fails a tooltip that another element covers', () => {
+  const found = checkOverlayVisible({ overlays: [tooltip({ pointsHit: [true, false, true, false, true, true, true, true] })] });
+  assert.equal(found.length, 1);
+  assert.match(found[0], /covered, 2 of 8 probe points/);
+  assert.equal(checkOverlayVisible({ overlays: [tooltip(), tooltip({ pointsHit: Array(8).fill(false) })] }).length, 1);
+});
+
+test('runChecks runs C12 at 320 px', () => {
+  const results = runChecks({ ...clean(), overlays: [tooltip({ pointsHit: [false, true, true, true, true, true, true, true] })] }, 320, 'page');
+  assert.equal(results.find((result) => result.check === 'C12').violations.length, 1);
+});
+
 test('applicableChecks follows width and route kind', () => {
-  assert.deepEqual(applicableChecks(320, 'page'), ['C10']);
+  assert.deepEqual(applicableChecks(320, 'page'), ['C10', 'C12']);
+  assert.ok(applicableChecks(390, 'page').includes('C12') && applicableChecks(2560, 'page').includes('C12'));
   const phone = applicableChecks(390, 'blueprint');
   assert.ok(phone.includes('C10') && !phone.includes('C9') && !phone.includes('C2'));
   const desktop = applicableChecks(1280, 'page');
@@ -347,4 +387,36 @@ test('discussion fixture: feedback is given by click, fill and click; the reply 
   assert.equal(reply.remainingTurns, 0);
   assert.equal(reply.maxMessageCharacters, 500);
   assert.equal(fixtureFor('GET', runUrl(`${runId}/blueprint/discussion`)), null);
+});
+
+test('C3 skips only the tooltip overlay wrappers and still flags a translucent sticky bar', () => {
+  const wrapper = { name: 'div "Increase duration"', background: 'rgba(0, 0, 0, 0)', backdropFilter: 'none', inTooltipOverlay: true };
+  assert.deepEqual(checkStickySurfaces({ stickies: [wrapper] }), []);
+  assert.equal(checkStickySurfaces({ stickies: [{ ...wrapper, inTooltipOverlay: false }] }).length, 1);
+  assert.equal(checkStickySurfaces({ stickies: [{ ...wrapper, inTooltipOverlay: undefined }] }).length, 1);
+});
+
+test('C3 flags a translucent sticky element inside a non-tooltip popover', () => {
+  const menu = { name: 'div "Actions menu"', background: 'rgba(255, 255, 255, 0.9)', backdropFilter: 'blur(4px)', inTooltipOverlay: false };
+  assert.equal(checkStickySurfaces({ stickies: [menu] }).length, 2);
+});
+
+test('overlayProbePoints insets corners past the border radius and adds edge midpoints', () => {
+  const rect = { left: 20, top: 40, right: 180, bottom: 70 };
+  const points = overlayProbePoints(rect, 6);
+  assert.equal(points.length, 8);
+  assert.deepEqual(points[0], [20 + 2.8, 40 + 2.8]);
+  assert.deepEqual(points[2], [180 - 2.8, 70 - 2.8]);
+  assert.deepEqual(points.slice(4), [[100, 41], [179, 55], [100, 69], [21, 55]]);
+  // every corner point lies inside the rounded corner: its distance to the arc centre is at most the radius
+  const [cx, cy] = [rect.left + 6, rect.top + 6];
+  assert.ok(Math.hypot(points[0][0] - cx, points[0][1] - cy) <= 6);
+  assert.deepEqual(overlayProbePoints(rect)[0], [21, 41]);
+});
+
+test('C12 passes when only a rounded corner would miss, and fails when another element covers an edge', () => {
+  assert.deepEqual(checkOverlayVisible({ overlays: [tooltip({ pointsHit: Array(8).fill(true) })] }), []);
+  const covered = checkOverlayVisible({ overlays: [tooltip({ pointsHit: [true, true, true, true, false, true, true, true] })] });
+  assert.equal(covered.length, 1);
+  assert.match(covered[0], /1 of 8 probe points/);
 });

@@ -51,6 +51,9 @@ const projectRules = {
   maxChunksPerDocument: 200,
 };
 
+// The last action of the (only) project row: Delete, after Edit (project-table deleteLabel).
+const lastProjectRowAction = `Delete project ${projectDetail.name}`;
+
 const blueprintStage = 'DesigningBlueprint';
 const planStage = 'ReviewingRisks';
 const reviewScenario = { run: 'review', stage: blueprintStage };
@@ -630,7 +633,7 @@ export function fixtureFor(method, pathname, scenario = reviewScenario) {
 
 /**
  * The routes the audit visits. Optional: `widths` (only these), `actions` (before the checks: click `{ role, name }`,
- * fill it when `fill` is set, or press `press` on it), `fixedRun`.
+ * fill it when `fill` is set, press `press` on it, or hover it when `hover` is set), `fixedRun`.
  * `kind: 'blueprint'` adds C2. `run` is the planning run state of Pass A;
  * `runningStage` the stage of the run in Pass B (AUDIT_RUNNING=1). Routes the app does not have yet fail C1 and the others.
  */
@@ -725,6 +728,28 @@ export const auditRoutes = [
     path: '/resource-pool#member-form',
     kind: 'page',
     actions: [{ role: 'button', name: 'Add team member' }],
+  },
+  // Icon button tooltips (number-field-stepper-ends plan): the tooltip is open while the checks run (C12: not clipped, not covered).
+  {
+    path: '/projects#duration-tooltip',
+    kind: 'page',
+    actions: [
+      { role: 'button', name: 'Create project' },
+      { role: 'button', name: 'Increase duration (weeks)', hover: true },
+    ],
+  },
+  {
+    path: '/resource-pool#member-form-tooltip',
+    kind: 'page',
+    actions: [
+      { role: 'button', name: 'Add team member' },
+      { role: 'button', name: 'Increase weekly capacity (hours)', hover: true },
+    ],
+  },
+  {
+    path: '/projects#row-action-tooltip',
+    kind: 'page',
+    actions: [{ role: 'button', name: lastProjectRowAction, hover: true }],
   },
   { path: '/skills', kind: 'page' },
   { path: '/settings', kind: 'page' },

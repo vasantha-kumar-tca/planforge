@@ -38,8 +38,30 @@ test('the none scenario has no run yet', () => {
 });
 
 test('every dialog route opens its dialog through actions and keeps its own run state', () => {
-  const dialogRoutes = auditRoutes.filter((route) => /#(planning-scope|new-team|rename-team|team-members|member-form)/.test(route.path));
+  const dialogRoutes = auditRoutes.filter((route) => /#(planning-scope|new-team|rename-team|team-members|member-form)(?!-tooltip)/.test(route.path));
   assert.equal(dialogRoutes.length, 7);
   for (const route of dialogRoutes) assert.ok(route.actions.length > 0, route.path);
   assert.equal(scenarioFor(auditRoutes.find((route) => route.path.endsWith('#planning-scope')), false).run, 'none');
+});
+
+test('tooltip routes open their overlay by hover as the last action', () => {
+  const tooltipRoutes = auditRoutes.filter((route) => route.path.endsWith('-tooltip'));
+  assert.deepEqual(
+    tooltipRoutes.map((route) => route.path),
+    ['/projects#duration-tooltip', '/resource-pool#member-form-tooltip', '/projects#row-action-tooltip'],
+  );
+  for (const route of tooltipRoutes) {
+    assert.equal(route.actions.at(-1).hover, true, route.path);
+    assert.equal(route.widths, undefined, `${route.path} runs at every width, 320 px included`);
+  }
+  assert.equal(tooltipRoutes[0].actions[0].name, 'Create project');
+  assert.equal(tooltipRoutes[0].actions[1].name, 'Increase duration (weeks)');
+  assert.equal(tooltipRoutes[1].actions[0].name, 'Add team member');
+  assert.equal(tooltipRoutes[1].actions[1].name, 'Increase weekly capacity (hours)');
+});
+
+test('the row action tooltip names the delete button of the fixture project', () => {
+  const route = auditRoutes.find((candidate) => candidate.path === '/projects#row-action-tooltip');
+  const [project] = json('GET', '/api/projects');
+  assert.equal(route.actions[0].name, `Delete project ${project.name}`);
 });
