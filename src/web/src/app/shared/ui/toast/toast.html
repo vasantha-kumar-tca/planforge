@@ -6,13 +6,7 @@
       {{ label }}
     </button>
   }
-  <button
-    rmIconButton
-    type="button"
-    tooltipAlign="end"
-    label="Close message"
-    (click)="closed.emit()"
-  >
+  <button rmIconButton type="button" label="Close message" (click)="closed.emit()">
     <rm-icon name="close" />
   </button>
 </div>

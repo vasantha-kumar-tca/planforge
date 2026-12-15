@@ -118,6 +118,20 @@ describe('ToastHost', () => {
     expect(document.activeElement).toBe(other);
   });
 
+  it('closes on Escape pressed on its own close button while that button shows its tooltip', () => {
+    show();
+    const close = requireElement(root, 'button', HTMLButtonElement);
+    close.dispatchEvent(new FocusEvent('focus'));
+    fixture.detectChanges();
+
+    close.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+
+    expect(toasts.toast()).toBeNull();
+  });
+
   it('leaves Escape alone when another component already used it', () => {
     show();
     const used = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });

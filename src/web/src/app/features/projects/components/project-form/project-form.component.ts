@@ -38,6 +38,12 @@ import {
 /** One click or arrow key changes the duration by this many weeks. */
 const DURATION_STEP_WEEKS = 1;
 
+/** A new project starts at the shortest common plan length: one week. */
+const DEFAULT_DURATION_WEEKS = 1;
+
+/** The lowest duration the buttons step to until the rules arrive and give the real minimum. */
+const DURATION_MIN_WEEKS_WITHOUT_RULES = 1;
+
 /** Width of the duration field until the rules arrive (the number field's own default). */
 const DURATION_CHARS_WITHOUT_RULES = 6;
 
@@ -101,7 +107,9 @@ export class ProjectFormComponent {
   protected readonly nameHint = computed(() => nameHint(this.rules()));
   protected readonly durationHint = computed(() => durationHint(this.rules()));
   protected readonly durationStep = DURATION_STEP_WEEKS;
-  protected readonly durationMin = computed(() => this.rules()?.minDurationWeeks ?? null);
+  protected readonly durationMin = computed(
+    () => this.rules()?.minDurationWeeks ?? DURATION_MIN_WEEKS_WITHOUT_RULES,
+  );
   protected readonly durationMax = computed(() => this.rules()?.maxDurationWeeks ?? null);
   protected readonly durationChars = computed(() => {
     const max = this.durationMax();
@@ -109,7 +117,11 @@ export class ProjectFormComponent {
   });
 
   protected readonly name = linkedSignal(() => this.project()?.name ?? '');
-  protected readonly duration = linkedSignal(() => String(this.project()?.durationWeeks ?? ''));
+  protected readonly duration = linkedSignal(() =>
+    this.mode() === 'create'
+      ? String(DEFAULT_DURATION_WEEKS)
+      : String(this.project()?.durationWeeks ?? ''),
+  );
 
   /** What the user sees: the API's errors, with the UI's own shape error over them. */
   private readonly shapeErrors = signal<FieldErrors>({});

@@ -20,8 +20,9 @@ const MINIMUM_CHARS = 2;
  * `type="number"` (which changes the value on mouse-wheel scroll and reads badly in screen
  * readers). It holds the text as typed; the owning form converts and validates it.
  *
- * It is as wide as its largest value (`chars`), and has a − / + stepper plus ArrowUp / ArrowDown
- * that step by `step` within `min` and `max`. Typing stays free: the limits only bound stepping.
+ * It is as wide as its largest value (`chars`), and has a − button at its left end and a +
+ * button at its right end, plus ArrowUp / ArrowDown, that step by `step` within `min` and `max`.
+ * Typing stays free: the limits only bound stepping.
  */
 @Component({
   selector: 'rm-number-field',

@@ -810,7 +810,7 @@ and their buttons have the same accessible name, told apart by position, size an
 |                                                            |
 | Duration (weeks)                                           |
 | Whole weeks, for example 12.                               |
-| [ 12  ]                                                    |
+| [ −  12  + ]                                               |
 +------------------------------------------------------------+
 |                         [Cancel]  [Create project | Save]  |
 +------------------------------------------------------------+
@@ -823,7 +823,7 @@ Narrow: full screen, Cancel and the primary button at equal width.
 | Field | Control | Starts with (create) | Starts with (edit) | Sent as |
 |---|---|---|---|---|
 | Name | text field, `autocomplete="off"`, no `maxlength`; hint "At most {maxNameLength} characters." from `ProjectRules` | empty | the project's `name` | `ProjectRequest.name`, as typed (empty is sent too) |
-| Duration (weeks) | number field with `inputmode="numeric"` (text input, design system); hint from `ProjectRules` | empty | the project's `durationWeeks` | `ProjectRequest.durationWeeks`, a whole number, or missing when the box is empty |
+| Duration (weeks) | number field with `inputmode="numeric"` (text input, design system); hint from `ProjectRules`; − at the left end, + at the right end, value centred; − is disabled at 1 until the rules arrive | 1 (`DEFAULT_DURATION_WEEKS`, [plan](../plans/number-field-stepper-ends.md)) | the project's `durationWeeks` | `ProjectRequest.durationWeeks`, a whole number, or missing when the box is empty |
 
 **UI shape checks** (the request cannot be built otherwise; not business rules):
 

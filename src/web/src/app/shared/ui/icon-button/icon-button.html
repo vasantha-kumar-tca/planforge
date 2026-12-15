@@ -1,9 +1,17 @@
 <ng-content />
-<span
-  class="tooltip"
-  aria-hidden="true"
-  [id]="tooltipId"
-  [class.align-end]="tooltipAlign() === 'end'"
-  [class.visually-hidden]="!tipVisible()"
-  >{{ tipText() }}</span
+<span class="visually-hidden" [id]="tooltipId">{{ tipText() }}</span>
+<ng-template
+  [cdkConnectedOverlay]="{
+    origin: host,
+    usePopover: 'inline',
+    disableClose: true,
+    positions: positions,
+    push: true,
+    viewportMargin: viewportMargin,
+  }"
+  [cdkConnectedOverlayOpen]="tipVisible()"
 >
+  <span class="tooltip-hit-area" aria-hidden="true" (mouseleave)="onTipLeave($event)">
+    <span class="tooltip">{{ tipText() }}</span>
+  </span>
+</ng-template>

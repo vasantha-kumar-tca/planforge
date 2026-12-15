@@ -97,10 +97,58 @@ describe('ProjectFormComponent', () => {
     expect(submitted).toHaveBeenCalledWith({ name: 'Payments', durationWeeks: 12 });
   });
 
+  it('opens a new project at one week, before and after the rules arrive', async () => {
+    const { fixture, root } = await render();
+    expect(input(root, 'Duration').value).toBe('1');
+
+    fixture.componentRef.setInput('rules', rules);
+    await fixture.whenStable();
+
+    expect(input(root, 'Duration').value).toBe('1');
+  });
+
+  it('keeps what the user typed when the rules arrive', async () => {
+    const { fixture, root } = await render();
+    type(root, 'Duration', '8');
+
+    fixture.componentRef.setInput('rules', rules);
+    await fixture.whenStable();
+
+    expect(input(root, 'Duration').value).toBe('8');
+  });
+
+  it('disables the decrease button at one week before the rules arrive', async () => {
+    const { root } = await render();
+
+    const decrease = requireElement(
+      root,
+      'button[aria-label^="Decrease duration"]',
+      HTMLButtonElement,
+    );
+    const increase = requireElement(
+      root,
+      'button[aria-label^="Increase duration"]',
+      HTMLButtonElement,
+    );
+
+    expect(decrease.disabled).toBe(true);
+    expect(increase.disabled).toBe(false);
+  });
+
+  it('steps the duration up from the default with the increase button', async () => {
+    const { fixture, root } = await render();
+
+    requireElement(root, 'button[aria-label^="Increase duration"]', HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(input(root, 'Duration').value).toBe('2');
+  });
+
   it('submits an empty duration as null and lets the API report it', async () => {
     const { fixture, root, submitted } = await render();
 
     type(root, 'Name', 'Payments');
+    type(root, 'Duration', '');
     await fixture.whenStable();
     save(root);
 

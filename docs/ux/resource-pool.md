@@ -488,7 +488,7 @@ the dialog is full screen, so space is not a reason for a page.
 | Weekly capacity (hours)                                    |
 | New members start at 40 hours. Up to 60 hours, with at     |
 | most 2 decimal places, for example 37.5.                   |
-| [ 40      ]                                                |
+| [ −  40  + ]                                               |
 |                                                            |
 | Skills (fieldset legend)                                   |
 | Proficiency: {min} is the lowest, {max} the highest.       |
@@ -515,7 +515,7 @@ the dialog is full screen, so space is not a reason for a page.
 | Error: Weekly capacity must be more than 0 and at most     |
 |        60 hours.                                           |
 | Error: Weekly capacity can have at most 2 decimal places.  |
-| [ 60.125  ]   (invalid border)                             |
+| [ − 60.125 + ] (invalid border)                            |
 ```
 
 The error summary lists the same two messages as two items, in the same order, each moving focus
@@ -1748,17 +1748,17 @@ means "not recorded" and is always allowed.
 | Name                                                         |
 | [______________________________________]                     |
 | Weekly capacity (hours)                                      |
-| [ 40      ]                                                  |
+| [ −  40  + ]                                                 |
 | Total years of experience (optional)                         |
 | Whole years from 0 to 50. Leave blank if not known.          |
 | Error: Years of experience must be a whole number from 0 ... |
-| [ 8  ] [-][+]                                                |
+| [ −  8  + ]                                                  |
 | Skills (legend)                                              |
 | Proficiency: 1 is the lowest, 5 the highest. Years in a      |
 | skill cannot be more than the total years.                   |
 |  Skill 1                                                     |
 |  Name                 Proficiency   Years (optional)         |
-|  [ .NET          ]    [ 4    v ]    [ 5  ][-][+]   [Remove]  |
+|  [ .NET          ]    [ 4    v ]    [ −  5  + ]    [Remove]  |
 |  Error: Years in this skill cannot be more than the ...      |
 |  [Add skill]                                                 |
 ```

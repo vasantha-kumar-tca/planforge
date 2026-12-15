@@ -108,6 +108,21 @@ describe('NumberField', () => {
       expect(input().hasAttribute('aria-valuemax')).toBe(false);
     });
 
+    it('puts the decrease button first, the input in the middle and the increase button last', async () => {
+      await render(limits);
+
+      const frame = requireElement(root(), '.input-frame', HTMLElement);
+      const order = Array.from(frame.children).map(
+        (child) => child.getAttribute('aria-label') ?? child.tagName,
+      );
+
+      expect(order).toEqual([
+        'Decrease weekly capacity (hours)',
+        'INPUT',
+        'Increase weekly capacity (hours)',
+      ]);
+    });
+
     it('names the buttons after the action and the lower-cased label', async () => {
       await render(limits);
 
@@ -119,7 +134,7 @@ describe('NumberField', () => {
       await render(limits);
 
       for (const name of ['Decrease weekly capacity (hours)', 'Increase weekly capacity (hours)']) {
-        const tooltip = requireElement(button(name), '.tooltip', HTMLElement);
+        const tooltip = requireElement(button(name), '.visually-hidden', HTMLElement);
 
         expect(tooltip.textContent).toBe(name);
         expect(button(name).getAttribute('aria-describedby')).toBe(tooltip.id);

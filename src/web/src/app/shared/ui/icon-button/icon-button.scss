@@ -1,5 +1,4 @@
 :host {
-  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -12,6 +11,8 @@
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-text-muted);
+  // The hidden tooltip text inside would otherwise take the browser's button font size.
+  font: inherit;
   cursor: pointer;
   transition:
     background-color var(--motion-duration-fast) var(--motion-easing-standard),
@@ -30,12 +31,21 @@
   opacity: 0.6;
 }
 
-// Opens below the button so a sticky table header never covers it.
+// The transparent padding bridges the gap between the button and the text, so the pointer can
+// travel onto the tooltip (WCAG 1.4.13 hoverable).
+.tooltip-hit-area {
+  display: block;
+  padding-block: var(--space-1);
+
+  // No hover, no tooltip: the aria-label is the name.
+  @media (hover: none) {
+    display: none;
+  }
+}
+
 .tooltip {
-  position: absolute;
-  z-index: 10;
-  top: calc(100% + var(--space-1));
-  left: 50%;
+  display: block;
+  max-width: calc(100vw - 2 * var(--space-2));
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-xs);
   background: var(--color-tooltip);
@@ -43,21 +53,7 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-regular);
   line-height: var(--line-height-tight);
-  transform: translateX(-50%);
-  white-space: nowrap;
-  pointer-events: auto;
-
-  // For buttons at the right edge of the page: open leftwards from the button's right edge.
-  &.align-end {
-    left: auto;
-    right: 0;
-    transform: none;
-  }
-
-  // No hover, no tooltip: the aria-label is the name.
-  @media (hover: none) {
-    display: none;
-  }
+  overflow-wrap: anywhere;
 
   @media (forced-colors: active) {
     border: var(--size-border) solid CanvasText;

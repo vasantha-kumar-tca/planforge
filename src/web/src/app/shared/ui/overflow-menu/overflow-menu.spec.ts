@@ -66,8 +66,16 @@ describe('OverflowMenu', () => {
     await fixture.whenStable();
   }
 
-  it('opens the trigger tooltip leftwards because the menu sits at the right edge of a row', () => {
-    expect(trigger().querySelector('.tooltip')?.classList.contains('align-end')).toBe(true);
+  it('closes the trigger tooltip when the menu opens, so it never covers the menu', async () => {
+    trigger().dispatchEvent(new MouseEvent('mouseenter'));
+    await fixture.whenStable();
+    expect(document.querySelector('.tooltip')).not.toBeNull();
+
+    trigger().click();
+    await fixture.whenStable();
+
+    expect(document.querySelector('.tooltip')).toBeNull();
+    expect(menu()).not.toBeNull();
   });
 
   it('leaves the trigger out of the Tab order when it is not tabbable', async () => {

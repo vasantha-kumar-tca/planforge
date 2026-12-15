@@ -1,5 +1,17 @@
 <rm-field-shell [fieldId]="fieldId()" [label]="label()" [hint]="hint()" [errors]="errors()">
   <div class="input-frame">
+    <button
+      rmIconButton
+      type="button"
+      class="step-button step-decrease"
+      tabindex="-1"
+      [label]="decreaseLabel()"
+      [disabled]="decreaseDisabled()"
+      (mousedown)="$event.preventDefault()"
+      (click)="stepBy('down')"
+    >
+      <rm-icon name="minus" />
+    </button>
     <input
       #control
       class="control"
@@ -20,33 +32,17 @@
       (keydown.arrowup)="stepOnArrow($event, 'up')"
       (keydown.arrowdown)="stepOnArrow($event, 'down')"
     />
-    <div class="stepper">
-      <button
-        rmIconButton
-        tooltipAlign="end"
-        type="button"
-        class="step-button"
-        tabindex="-1"
-        [label]="decreaseLabel()"
-        [disabled]="decreaseDisabled()"
-        (mousedown)="$event.preventDefault()"
-        (click)="stepBy('down')"
-      >
-        <rm-icon name="minus" />
-      </button>
-      <button
-        rmIconButton
-        tooltipAlign="end"
-        type="button"
-        class="step-button"
-        tabindex="-1"
-        [label]="increaseLabel()"
-        [disabled]="increaseDisabled()"
-        (mousedown)="$event.preventDefault()"
-        (click)="stepBy('up')"
-      >
-        <rm-icon name="plus" />
-      </button>
-    </div>
+    <button
+      rmIconButton
+      type="button"
+      class="step-button step-increase"
+      tabindex="-1"
+      [label]="increaseLabel()"
+      [disabled]="increaseDisabled()"
+      (mousedown)="$event.preventDefault()"
+      (click)="stepBy('up')"
+    >
+      <rm-icon name="plus" />
+    </button>
   </div>
 </rm-field-shell>

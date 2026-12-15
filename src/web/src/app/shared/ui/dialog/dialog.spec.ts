@@ -149,6 +149,27 @@ describe('Dialog', () => {
       expect(nativeDialog().open).toBe(true);
     });
 
+    it('still reaches the dialog when the focused close button shows its tooltip', async () => {
+      fixture.componentInstance.closeLabel.set('Close details');
+      await setOpen(true);
+      const close = requireElement(nativeDialog(), 'header button', HTMLButtonElement);
+      close.dispatchEvent(new FocusEvent('focus'));
+      await fixture.whenStable();
+      const keydown = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        keyCode: 27,
+        bubbles: true,
+        cancelable: true,
+      });
+
+      close.dispatchEvent(keydown);
+      const cancel = pressEscape();
+
+      expect(keydown.defaultPrevented).toBe(false);
+      expect(cancel.defaultPrevented).toBe(true);
+      expect(fixture.componentInstance.cancelRequests()).toBe(1);
+    });
+
     it('is ignored while the owner reports busy', async () => {
       await setOpen(true);
       fixture.componentInstance.busy.set(true);

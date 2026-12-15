@@ -1,12 +1,12 @@
 @use 'control';
 
-// As wide as the largest value: its characters, the left padding, both buttons with their three
+// As wide as the largest value: its characters, both buttons with their two outer and two inner
 // gaps, and the two borders. `1ch` is one tabular digit at the input's font size.
 .input-frame {
   position: relative;
   width: calc(
-    var(--number-field-chars) * 1ch + var(--space-3) + 2 * var(--size-stepper-button) + 3 *
-      var(--space-1) + 2 * var(--size-border)
+    var(--number-field-chars) * 1ch + 2 * var(--size-stepper-button) + 4 * var(--space-1) + 2 *
+      var(--size-border)
   );
   max-width: 100%;
   font-size: var(--font-size-input);
@@ -15,21 +15,24 @@
 .control {
   @include control.field-control;
 
-  // Room for the buttons so text never runs under them.
-  padding-right: calc(2 * var(--size-stepper-button) + 3 * var(--space-1));
+  // The value sits in the middle; the padding keeps it clear of the buttons at both ends.
+  padding-inline: calc(var(--size-stepper-button) + 2 * var(--space-1));
   font-variant-numeric: var(--font-numeric);
+  text-align: center;
 }
 
-.stepper {
-  position: absolute;
-  top: 50%;
-  right: var(--space-1);
-  display: flex;
-  gap: var(--space-1);
-  transform: translateY(-50%);
+// − at the left end, + at the right end, each centred on the box's height.
+.step-decrease {
+  inset-inline-start: var(--space-1);
+}
+
+.step-increase {
+  inset-inline-end: var(--space-1);
 }
 
 .step-button {
+  position: absolute;
+  top: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -41,6 +44,7 @@
   background: transparent;
   color: var(--color-text-muted);
   cursor: pointer;
+  transform: translateY(-50%);
 
   &:hover:not(:disabled) {
     background: var(--color-surface-muted);

@@ -519,6 +519,39 @@ New (2026-11-30, [skills.md](skills.md), [resource-pool.md §5.1](resource-pool.
   (`standard | compact`), `busy` (boolean) and `busyLabel` (text). **Changed**: sizes,
   type, radius and the quiet variant's use in tables.
 
+### Icon button tooltip
+
+- **Purpose**: shows the name of an icon-only button (and its shortcut) to sighted pointer and
+  keyboard users. It is never the only source of the name: the button's `aria-label` is.
+- **Anatomy**: `button[rmIconButton]` (`shared/ui/icon-button/`, 32 × 32 px; the number field's
+  stepper buttons are 28 px) with inputs `label` (required) and `shortcut`. Two copies of the
+  text: a permanent `visually-hidden` span inside the button, the target of its
+  `aria-describedby`, so the description exists at rest; and the visible tooltip, `aria-hidden`,
+  rendered only while shown.
+- **Placement**: the visible tooltip renders in the **top layer** through the CDK connected
+  overlay with `usePopover: 'inline'` (the same mechanism as the [Option list](#option-list-select-and-combobox),
+  ADR 0045). No `overflow` ancestor (dialog body, details panel, table scroller) can clip it and
+  it sits above an open modal dialog. Preferred position: below the button, centred (below, so a
+  sticky table header never covers it). When that does not fit the viewport it tries below with
+  left edges aligned, below with right edges aligned, then the same three above; if none fits it
+  is pushed inside the viewport, at least `--space-2` (8 px) from its edge. It follows scroll.
+  Positions live in `tooltip-positions.ts`; callers never choose a side (`tooltipAlign` is
+  retired).
+- **Look**: fill `--color-tooltip`, text `--color-on-tooltip` (17.6:1 light / 16.4:1 dark),
+  `--font-size-sm`, `--font-weight-regular`, `--line-height-tight`, padding
+  `--space-1 --space-2`, `--radius-xs`, one line; `max-width: calc(100vw - 2 * var(--space-2))`,
+  after which it wraps (reflow at 320 px). A transparent `--space-1` hit area above and below
+  the text bridges the gap to the button.
+- **Behaviour (WCAG 1.4.13)**: opens on pointer enter and on keyboard focus. Stays open while
+  the pointer is over the button or the tooltip (moving between them keeps it) or the button has
+  focus. Closes on pointer leaving both, on blur, on Escape and on activating the button (so it
+  never covers a menu or panel the button opens). No delays, no animation. It never takes focus
+  and is not a Tab stop.
+- **No hover**: under `(hover: none)` the visible tooltip is not shown; the `aria-label` is the
+  name.
+- **Forced colours**: `Canvas` fill, `CanvasText` text and a `--size-border` `CanvasText` border.
+- **Implementation**: `shared/ui/icon-button/` (only `shared/ui/` imports the CDK, ADR 0045).
+
 ### Form field (text, number, select, text area)
 
 - **Purpose**: one labelled input with its hint and its error.
@@ -531,25 +564,30 @@ New (2026-11-30, [skills.md](skills.md), [resource-pool.md §5.1](resource-pool.
   the on-screen keyboard or an autocomplete popup.
 - **Kinds**:
   - **Text field**: `<input type="text">`.
-  - **Number field** (changed 2026-12-08, [plan](../plans/number-fields.md)):
+  - **Number field** (changed 2026-12-08, [plan](../plans/number-fields.md); stepper at the
+    ends 2026-12-15, [plan](../plans/number-field-stepper-ends.md)):
     `<input type="text" inputmode="decimal" role="spinbutton">`. Never `type="number"` anywhere
     in the app: it changes values on mouse-wheel scroll, reads badly in screen readers and draws
     browser spinners that differ per browser; with `type="text"` there are no native spinners to
-    hide. The text is **left-aligned** like every other input (an input is not a column of
-    figures; tables keep right-aligned numbers) and uses `--font-numeric`. The field accepts any
+    hide. The text is **centred** between the − and + buttons (a quantity picker: the value
+    sits between the two actions that change it; tables keep right-aligned numbers) and uses
+    `--font-numeric`. The field accepts any
     text; the owning form converts it. No HTML `step`, `min` or `max` attributes (invalid on a
     text input); limits are stated in the hint, from API values, and enforced by the API. A
     pre-filled value is shown in its shortest form (40, 37.5; never 40.00) with a dot as the
     decimal separator. `inputMode` is `decimal` (default) or `numeric` (whole numbers).
     - **Width**: sized to its content, not the row. The input is
-      `calc(var(--number-field-chars) * 1ch + var(--space-3) + 2 * var(--size-stepper-button) + 3 * var(--space-1) + 2 * var(--size-border))`
+      `calc(var(--number-field-chars) * 1ch + 2 * var(--size-stepper-button) + 4 * var(--space-1) + 2 * var(--size-border))`
       wide (`1ch` is one tabular digit at `--font-size-input`), `max-width: 100%`. The
       component sets `--number-field-chars` from its `chars` input (at least 2). Label, hint and
       error keep the full row width.
-    - **Stepper**: two icon buttons inside the right edge of the input, like the combobox
-      chevron: `[ 37.5        (−)(+) ]`. Each is `--size-stepper-button` square, `--space-1`
-      apart and `--space-1` from the right border, vertically centred; the input's right padding
-      makes room so text never runs under them. Look: transparent, `--radius-xs`, icon `minus` /
+    - **Stepper**: two icon buttons inside the two ends of the input: `[ (−)   37.5   (+) ]`.
+      DOM order is − button, input, + button, so reading order matches the screen. Each is
+      `--size-stepper-button` square, `--space-1` from its border (logical
+      `inset-inline-start` / `inset-inline-end`), vertically centred; the input keeps the
+      border and focus glow and has `padding-inline: calc(var(--size-stepper-button) + 2 * var(--space-1))`
+      on both sides, so text never runs under them. Tooltips place themselves (see
+      [Icon button tooltip](#icon-button-tooltip)). Look: transparent, `--radius-xs`, icon `minus` /
       `plus` (Lucide, 16 px, `--color-text-muted`, 7.3:1 / 7.5:1 on `--color-surface`); hover
       fill `--color-surface-muted` (icon 6.9:1 / 7.0:1). Disabled: `disabled` attribute,
       opacity 0.6, `cursor: not-allowed`; the button also stops responding, so opacity is not the
@@ -592,7 +630,8 @@ New (2026-11-30, [skills.md](skills.md), [resource-pool.md §5.1](resource-pool.
 - **Implementation**: `shared/ui/field-shell/`, `text-field/`, `number-field/`, `select-field/`,
   `combobox-field/`, `text-area-field/`. **Changed**: control height, text size token, padding,
   radius, label and hint type, spacing; 2026-12-08 the select is themed, the combobox is new,
-  and the number field is content-width, left-aligned and has a stepper.
+  and the number field is content-width and has a stepper; 2026-12-15 the stepper moves to the
+  two ends and the value is centred.
 
 ### Option list (select and combobox)
 
@@ -1152,4 +1191,5 @@ New (Draft, Gate 1, 2026-12-11, [team planning scope](team-planning-scope.md)).
 | 2026-12-09 | Approved (Gate 1): *Icon* gains `users` (Lucide `users`, the same paths as `nav-pool`) for the people-in-the-pool count on a swap suggestion. *Text field* gains `readOnly` and `disabled` inputs (both default `false`; the chat composer is read-only while asking and disabled at the turn limit). No new tokens. | [Swap suggestions](swap-suggestions.md) |
 | 2026-12-10 | Draft (Gate 1): *Skill chip* gains an optional years segment ("· 6 yrs", muted, hidden ", 6 years"). No new tokens. | [Resource pool §9](resource-pool.md#9-years-of-experience-draft-gate-1-2026-12-10) |
 | 2026-12-11 | Draft (Gate 1): new pattern *Choice group* (native radio and checkbox in a `fieldset`, 24 px targets, option hints, nested checkbox list under a radio, disabled options state a reason). No new tokens. | [Team planning scope](team-planning-scope.md) |
+| 2026-12-15 | Draft (Gate 1, user request): *Number field* puts − at the left end and + at the right end with the value centred (was left-aligned text with both buttons at the right); width formula drops the `--space-3` left padding for a fourth `--space-1`. New pattern *Icon button tooltip* (user report: clipped tooltip): the tooltip renders in the top layer through the CDK connected overlay (ADR 0045 mechanism), places itself below / sideways / above and stays inside the viewport; closes on activation; `tooltipAlign` retired from the icon button and all usages. No new tokens. | [Number field stepper ends](../plans/number-field-stepper-ends.md) |
 | 2026-11-30 | Draft (Gate 1): new pattern *Fit-to-screen panel* (`shared/ui/fit-panel/`); fit-to-screen media query `(min-width: 1024px) and (min-height: 640px)` with `$breakpoint-fit-height`; new size tokens `--size-fit-content-min` and `--size-sticky-head-offset`; App shell gains the "Skills" link and a fit-mode grid; Data table gains a sticky header inside a fit panel. No new colours. | [Skills](skills.md), [Resource pool](resource-pool.md), [Projects](projects.md) |
