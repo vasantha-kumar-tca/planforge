@@ -96,6 +96,56 @@ public sealed class LocalDocumentFileStoreTests : IDisposable
         File.Exists(Path.Combine(absolute, "documents", id.Value.ToString())).ShouldBeTrue();
     }
 
+    [Fact]
+    public async Task TryOpenRead_returns_the_stored_content()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        LocalDocumentFileStore store = StoreWith("data");
+        var id = DocumentId.New();
+        await store.WriteAsync(id, TextStream("text"), ct);
+
+        await using Stream? opened = store.TryOpenRead(id);
+
+        opened.ShouldNotBeNull();
+        using var reader = new StreamReader(opened);
+        (await reader.ReadToEndAsync(ct)).ShouldBe("text");
+    }
+
+    [Fact]
+    public void TryOpenRead_returns_null_when_the_data_folder_was_never_created()
+    {
+        LocalDocumentFileStore store = StoreWith("never-created");
+
+        store.TryOpenRead(DocumentId.New()).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task TryOpenRead_returns_null_when_the_file_was_deleted()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        LocalDocumentFileStore store = StoreWith("data");
+        var id = DocumentId.New();
+        await store.WriteAsync(id, TextStream("text"), ct);
+        await store.DeleteAsync(id, ct);
+
+        store.TryOpenRead(id).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_file_can_be_deleted_while_TryOpenRead_has_it_open()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        LocalDocumentFileStore store = StoreWith("data");
+        var id = DocumentId.New();
+        await store.WriteAsync(id, TextStream("text"), ct);
+
+        await using Stream? opened = store.TryOpenRead(id);
+        await store.DeleteAsync(id, ct);
+
+        opened.ShouldNotBeNull();
+        File.Exists(Path.Combine(_contentRoot, "data", "documents", id.Value.ToString())).ShouldBeFalse();
+    }
+
     private LocalDocumentFileStore StoreWith(string dataFolder) =>
         new(Options.Create(new IngestionOptions { DataFolder = dataFolder }), IngestionData.HostAt(_contentRoot));
 

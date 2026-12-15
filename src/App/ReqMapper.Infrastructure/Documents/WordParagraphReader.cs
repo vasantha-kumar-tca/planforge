@@ -104,7 +104,7 @@ internal sealed class WordParagraphReader : IDisposable
         }
     }
 
-    private static WordHeadingStyles ReadHeadingStyles(MainDocumentPart main, OpenXmlGuard guard)
+    internal static WordHeadingStyles ReadHeadingStyles(MainDocumentPart main, OpenXmlGuard guard)
     {
         StyleDefinitionsPart? stylesPart = main.StyleDefinitionsPart;
         if (stylesPart is null)
@@ -141,7 +141,7 @@ internal sealed class WordParagraphReader : IDisposable
         lines.Add(new ExtractedLine(_lastLineNumber, text, level));
     }
 
-    private static string TextOf(Paragraph paragraph)
+    internal static string TextOf(Paragraph paragraph)
     {
         var text = new StringBuilder();
         foreach (OpenXmlElement element in paragraph.Descendants())

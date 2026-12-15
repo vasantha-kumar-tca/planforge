@@ -1,0 +1,9 @@
+<p class="note">Shown as plain text.</p>
+@if (isTruncated()) {
+  <p class="note">{{ truncatedNote }}</p>
+}
+@if (text() === '') {
+  <p class="note">{{ noTextMessage }}</p>
+} @else {
+  <div class="text" role="region" aria-label="Document text" tabindex="0">{{ text() }}</div>
+}

@@ -67,3 +67,5 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0060 | [Teams and a run scope snapshot](0060-teams-and-a-run-scope-snapshot.md) (extends 0059) | Accepted |
 | 0061 | [Bounded connections for parallel database tests](0061-bounded-connections-for-parallel-database-tests.md) (extends 0019) | Accepted |
 | 0062 | [Project steps unlock from run state behind a route guard](0062-project-steps-unlock-from-run-state-behind-a-route-guard.md) (extends 0035) | Proposed |
+| 0063 | [Owner-checked document file endpoint and Word preview blocks](0063-owner-checked-document-file-endpoint-and-word-preview-blocks.md) (extends 0011, 0012, 0026) | Accepted |
+| 0064 | [PDF preview renders with pdf.js (pdfjs-dist)](0064-pdf-preview-with-pdfjs.md) (extends 0063) | Accepted |

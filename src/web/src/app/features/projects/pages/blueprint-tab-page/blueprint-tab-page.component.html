@@ -1,6 +1,9 @@
 <rm-view>
   <div rmViewSummary class="summary">
-    <h2 #heading class="title" tabindex="-1">Technology blueprint</h2>
+    <div class="heading-row">
+      <h2 #heading class="title" tabindex="-1">Technology blueprint</h2>
+      <rm-view-documents-menu [projectId]="projectId()" />
+    </div>
     @if (view() === 'blueprint') {
       @if (blueprint.blueprint(); as loaded) {
         <rm-blueprint-summary

@@ -1,0 +1,93 @@
+<rm-dialog
+  size="lg"
+  closeLabel="Close preview"
+  [open]="open()"
+  [heading]="fileName()"
+  (cancelRequested)="closed.emit()"
+>
+  <div class="body">
+    @switch (state().kind) {
+      @case ('loading') {
+        <div role="status">
+          <rm-loading-state [label]="loadingLabel" />
+        </div>
+      }
+      @case ('pdf') {
+        @if (state(); as current) {
+          @if (current.kind === 'pdf') {
+            <rm-pdf-pages [file]="current.file" (loadFailed)="pdfFailed.emit()" />
+          }
+        }
+      }
+      @case ('word') {
+        @if (state(); as current) {
+          @if (current.kind === 'word') {
+            <rm-word-preview
+              [blocks]="current.preview.blocks"
+              [isTruncated]="current.preview.isTruncated"
+            />
+          }
+        }
+      }
+      @case ('text') {
+        @if (state(); as current) {
+          @if (current.kind === 'text') {
+            <rm-text-preview
+              [text]="current.preview.text"
+              [isTruncated]="current.preview.isTruncated"
+            />
+          }
+        }
+      }
+      @case ('notAvailable') {
+        <rm-empty-state
+          [heading]="notAvailableHeading"
+          [headingLevel]="3"
+          [message]="notAvailableMessage"
+        />
+      }
+      @case ('unsupported') {
+        @if (state(); as current) {
+          @if (current.kind === 'unsupported') {
+            <rm-empty-state
+              [heading]="unsupportedHeading"
+              [headingLevel]="3"
+              [message]="current.message"
+            />
+          }
+        }
+      }
+      @case ('error') {
+        <rm-error-state
+          retryLabel="Try again"
+          [heading]="errorHeading"
+          [headingLevel]="3"
+          [message]="errorMessage"
+          (retry)="retried.emit()"
+        />
+      }
+    }
+  </div>
+
+  <ng-container rmDialogFooter>
+    @if (downloadState() === 'failed') {
+      <p class="download-error" role="alert">{{ downloadFailedMessage }}</p>
+    }
+    @if (canDownload()) {
+      <button
+        rmButton
+        type="button"
+        variant="secondary"
+        busyLabel="Downloading…"
+        [busy]="downloadState() === 'busy'"
+        (click)="downloaded.emit()"
+      >
+        <rm-icon name="download" />
+        Download
+      </button>
+    }
+    <button rmButton type="button" variant="secondary" data-initial-focus (click)="closed.emit()">
+      Close
+    </button>
+  </ng-container>
+</rm-dialog>

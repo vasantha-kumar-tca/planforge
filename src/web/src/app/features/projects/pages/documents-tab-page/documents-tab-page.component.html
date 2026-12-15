@@ -47,6 +47,7 @@
       } @else {
         <rm-document-list
           [rows]="rows.rows()"
+          (previewRequested)="openPreview($event)"
           (deleteRequested)="openDeleteDialog($event)"
           (cancelUploadRequested)="cancelUpload($event)"
           (retryUploadRequested)="retryUpload($event)"

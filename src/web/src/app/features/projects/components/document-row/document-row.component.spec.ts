@@ -44,6 +44,16 @@ describe('DocumentRowComponent', () => {
     ).toBe('Refresh status');
   });
 
+  it('reports the row key when Preview is pressed', async () => {
+    const { fixture, root } = await render(rowFromDocument(document({ id: 'd1' })));
+    const keys: string[] = [];
+    fixture.componentInstance.previewRequested.subscribe((key) => keys.push(key));
+
+    requireElement(root, '[data-action=preview]', HTMLButtonElement).click();
+
+    expect(keys).toEqual(['d1']);
+  });
+
   it('shows an upload with Cancel only', async () => {
     const { root } = await render(uploadingRow('u1', 'big.txt', 10));
 
@@ -52,11 +62,11 @@ describe('DocumentRowComponent', () => {
     expect(buttonLabels(root)).toEqual(['Cancel upload big.txt']);
   });
 
-  it('shows a ready document with its chunk count and Delete', async () => {
+  it('shows a ready document with its chunk count, Preview and Delete', async () => {
     const { root } = await render(rowFromDocument(document({ chunkCount: 12 })));
 
     expect(root.textContent).toContain('Ready · 12 chunks');
-    expect(buttonLabels(root)).toEqual(['Delete scope.md']);
+    expect(buttonLabels(root)).toEqual(['Preview scope.md', 'Delete scope.md']);
   });
 
   it('lets a long file name break after an underscore, a dot or a hyphen', async () => {
@@ -110,7 +120,11 @@ describe('DocumentRowComponent', () => {
     const { root } = await render({ ...rowFromDocument(document()), liveProgress: 'lost' });
 
     expect(root.querySelector('.live-note')?.textContent).toContain('Live progress lost');
-    expect(buttonLabels(root)).toEqual(['Refresh status scope.md', 'Delete scope.md']);
+    expect(buttonLabels(root)).toEqual([
+      'Preview scope.md',
+      'Refresh status scope.md',
+      'Delete scope.md',
+    ]);
   });
 
   it('shows the busy label on Refresh status while checking', async () => {

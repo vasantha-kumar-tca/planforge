@@ -13,8 +13,11 @@ export class FileDownload {
     link.download = fileName;
     link.hidden = true;
     this.document.body.append(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    try {
+      link.click();
+    } finally {
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
   }
 }

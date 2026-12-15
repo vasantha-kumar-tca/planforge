@@ -17,6 +17,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { DocumentPreviewStore } from '../../data-access/document-preview.store';
+import { DocumentPreviewHostComponent } from '../document-preview-host/document-preview-host.component';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ErrorState } from '../../../../shared/ui/error-state/error-state';
 import { LoadingState } from '../../../../shared/ui/loading-state/loading-state';
@@ -64,6 +66,7 @@ function isRead(status: string): boolean {
   selector: 'rm-project-frame-page',
   imports: [
     ConfirmDialog,
+    DocumentPreviewHostComponent,
     ErrorState,
     LoadingState,
     ProjectFormComponent,
@@ -74,6 +77,7 @@ function isRead(status: string): boolean {
   ],
   providers: [
     DocumentRowsStore,
+    DocumentPreviewStore,
     DocumentLiveProgressStore,
     DocumentIntakeStore,
     ProjectDetailStore,

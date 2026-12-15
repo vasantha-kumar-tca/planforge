@@ -188,19 +188,11 @@ internal static class PlanVersionEndpoints
 
         PlanDeckFile deck = result.Value;
         IHeaderDictionary headers = context.Response.Headers;
-        headers[HeaderNames.ContentDisposition] = DeckContentDisposition(deck.FileName);
+        AttachmentHeaders.SetContentDisposition(headers, deck.FileName);
         headers[DeckNarrativeHeader] = deck.NarrativeSource;
         headers.AccessControlExposeHeaders = $"{HeaderNames.ContentDisposition}, {DeckNarrativeHeader}";
 
         return TypedResults.File(deck.Content, DeckContentType);
-    }
-
-    // Both forms, so every client finds the name: the plain one and the RFC 5987 one.
-    private static string DeckContentDisposition(string fileName)
-    {
-        var disposition = new ContentDispositionHeaderValue("attachment") { FileName = fileName, FileNameStar = fileName };
-
-        return disposition.ToString();
     }
 
     private static async Task<Results<ServerSentEventsResult<AgentTextResponse>, ProblemHttpResult>> WatchCommentaryTextAsync(

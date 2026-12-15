@@ -52,6 +52,14 @@ export function isProcessing(row: DocumentRow): boolean {
   return row.documentId !== null && PROCESSING_STAGES.includes(row.stage);
 }
 
+/**
+ * True when the API has the document, so Preview can ask it. The server decides what can be
+ * shown (a .pptx still opens the dialog so the file can be downloaded), so the format is ignored.
+ */
+export function canPreview(row: DocumentRow): boolean {
+  return row.documentId !== null;
+}
+
 export function rowFromDocument(document: RequirementsDocument, key = document.id): DocumentRow {
   return {
     key,

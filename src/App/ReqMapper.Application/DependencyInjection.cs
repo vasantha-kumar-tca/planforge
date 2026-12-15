@@ -56,6 +56,8 @@ public static class DependencyInjection
         services.AddScoped<DeleteRequirementsDocumentHandler>();
         services.AddScoped<GetRequirementsDocumentHandler>();
         services.AddScoped<WatchDocumentProgressHandler>();
+        services.AddScoped<OpenDocumentFileHandler>();
+        services.AddScoped<GetDocumentPreviewHandler>();
         services.AddScoped<DocumentContentInspector>();
         services.AddScoped<DocumentExtractorSelector>();
 

@@ -39,6 +39,7 @@ import { ProjectFormStore } from '../../data-access/project-form.store';
 import { type StartPlanningRunRequest } from '../../models/planning.model';
 import { formatSize } from '../../format-size';
 import { type ProjectTabPage } from '../../project-tab-page';
+import { DocumentPreviewStore } from '../../data-access/document-preview.store';
 import { ProjectFocus } from '../../project-focus';
 import { blueprintPhaseOf } from '../../blueprint-phase';
 import { isPlanInProgress } from '../../plan-progress';
@@ -85,6 +86,7 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
   protected readonly planning = inject(PlanningRunStore);
   protected readonly scope = inject(PlanningScopeStore);
   private readonly plan = inject(PlanStore);
+  private readonly preview = inject(DocumentPreviewStore);
 
   protected readonly clearPaste = signal(0);
   protected readonly deletingKey = signal<string | null>(null);
@@ -174,6 +176,18 @@ export class DocumentsTabPageComponent implements ProjectTabPage {
     });
     inject(DestroyRef).onDestroy(() => {
       this.focus.detachDocuments();
+    });
+  }
+
+  protected openPreview(key: string): void {
+    const row = this.rows.find(key);
+    if (row === undefined || row.documentId === null) {
+      return;
+    }
+    void this.preview.open({
+      projectId: this.projectId(),
+      documentId: row.documentId,
+      fileName: row.fileName,
     });
   }
 

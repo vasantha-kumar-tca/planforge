@@ -2,6 +2,7 @@ import { document, progress } from '../testing/projects.testing';
 import {
   applyDocument,
   applyProgress,
+  canPreview,
   isProcessing,
   rowFromDocument,
   sizeOfSource,
@@ -9,6 +10,15 @@ import {
 } from './document-row';
 
 describe('document rows', () => {
+  it('can preview a row the API stored, whatever its stage', () => {
+    expect(canPreview(rowFromDocument(document({ status: 'Failed' })))).toBe(true);
+    expect(canPreview(rowFromDocument(document({ status: 'Queued' })))).toBe(true);
+  });
+
+  it('cannot preview a row that is still being uploaded', () => {
+    expect(canPreview(uploadingRow('u', 'a.md', 1))).toBe(false);
+  });
+
   it.each([
     ['Queued', 'queued'],
     ['Checking', 'checking'],

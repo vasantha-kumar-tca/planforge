@@ -1,0 +1,11 @@
+<rm-document-preview-dialog
+  [open]="preview.isOpen()"
+  [fileName]="preview.fileName()"
+  [state]="preview.state()"
+  [canDownload]="preview.canDownload()"
+  [downloadState]="preview.downloadState()"
+  (closed)="preview.close()"
+  (retried)="preview.retry()"
+  (downloaded)="preview.download()"
+  (pdfFailed)="preview.pdfFailed()"
+/>

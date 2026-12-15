@@ -10,7 +10,7 @@ using ReqMapper.Domain.Results;
 
 namespace ReqMapper.Api.Endpoints.Documents;
 
-/// <summary>The document routes of a project: upload, read, delete and the progress stream. No rules live here.</summary>
+/// <summary>The document routes of a project: upload, read, delete, file, preview and the progress stream. No rules live here.</summary>
 internal static class DocumentEndpoints
 {
     private const string ProgressEventType = "progress";
@@ -24,6 +24,8 @@ internal static class DocumentEndpoints
         group.MapPost("/", UploadDocumentAsync).WithName("UploadRequirementsDocument");
         group.MapGet("/{documentId:guid}", GetDocumentAsync).WithName(GetDocumentName);
         group.MapDelete("/{documentId:guid}", DeleteDocumentAsync).WithName("DeleteRequirementsDocument");
+        group.MapGet("/{documentId:guid}/file", GetDocumentFileAsync).WithName("GetRequirementsDocumentFile");
+        group.MapGet("/{documentId:guid}/preview", GetDocumentPreviewAsync).WithName("GetRequirementsDocumentPreview");
         group.MapGet("/{documentId:guid}/events", WatchDocumentAsync).WithName("WatchDocumentProgress");
 
         return app;
@@ -79,6 +81,36 @@ internal static class DocumentEndpoints
             new DeleteRequirementsDocumentCommand(projectId, documentId), cancellationToken);
 
         return result.IsSuccess ? TypedResults.NoContent() : result.Errors.ToProblem();
+    }
+
+    // The original bytes, saved never shown: the headers keep an uploaded .html or .svg from running as a page.
+    private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> GetDocumentFileAsync(
+        Guid projectId,
+        Guid documentId,
+        HttpContext context,
+        OpenDocumentFileHandler handler,
+        CancellationToken cancellationToken)
+    {
+        Result<DocumentFile> result = await handler.HandleAsync(
+            new OpenDocumentFileQuery(projectId, documentId), cancellationToken);
+        if (result.IsFailure)
+        {
+            return result.Errors.ToProblem();
+        }
+
+        DocumentFile file = result.Value;
+        AttachmentHeaders.SetSafeDownload(context.Response.Headers, file.FileName);
+
+        return TypedResults.File(file.Content, file.ContentType);
+    }
+
+    private static async Task<Results<Ok<DocumentPreviewResponse>, ProblemHttpResult>> GetDocumentPreviewAsync(
+        Guid projectId, Guid documentId, GetDocumentPreviewHandler handler, CancellationToken cancellationToken)
+    {
+        Result<DocumentPreviewResponse> result = await handler.HandleAsync(
+            new GetDocumentPreviewQuery(projectId, documentId), cancellationToken);
+
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Errors.ToProblem();
     }
 
     private static async Task<Results<ServerSentEventsResult<DocumentProgressEvent>, ProblemHttpResult>> WatchDocumentAsync(

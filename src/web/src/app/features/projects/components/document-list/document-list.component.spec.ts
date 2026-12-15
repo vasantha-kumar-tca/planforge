@@ -71,7 +71,7 @@ describe('DocumentListComponent', () => {
       button.getAttribute('aria-label'),
     );
 
-    expect(names).toEqual(['Delete a.md', 'Delete b.md']);
+    expect(names).toEqual(['Preview a.md', 'Delete a.md', 'Preview b.md', 'Delete b.md']);
   });
 
   it('keeps the upload progress bar announced inside the stage cell', async () => {
@@ -120,7 +120,7 @@ describe('DocumentListComponent', () => {
 
     fixture.componentInstance.focusFirstAction('a');
     expect(window.document.activeElement).toBe(
-      requireElement(root, '[data-action="refresh"]', HTMLButtonElement),
+      requireElement(root, '[data-action="preview"]', HTMLButtonElement),
     );
   });
 

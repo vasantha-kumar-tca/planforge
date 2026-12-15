@@ -1,0 +1,16 @@
+@if (pages().length > 0) {
+  <p class="indicator">Page {{ currentPage() }} of {{ pages().length }}</p>
+}
+<div #region class="region" role="region" aria-label="Document pages" tabindex="0">
+  @for (page of pages(); track page.number) {
+    <div
+      class="page"
+      [attr.data-page]="page.number"
+      [style.width.px]="page.width"
+      [style.height.px]="page.height"
+    >
+      <canvas class="canvas" aria-hidden="true"></canvas>
+      <div class="text-layer"></div>
+    </div>
+  }
+</div>

@@ -11,6 +11,12 @@ public interface IDocumentFileStore
     /// <summary>Opens the document's file for reading. The caller disposes the stream.</summary>
     Stream OpenRead(DocumentId id);
 
+    /// <summary>
+    /// Opens the document's file for reading, or returns <see langword="null"/> when the file or its
+    /// folder is missing. Any other I/O problem throws. The caller disposes the stream.
+    /// </summary>
+    Stream? TryOpenRead(DocumentId id);
+
     /// <summary>Deletes the document's file. A missing file is fine.</summary>
     Task DeleteAsync(DocumentId id, CancellationToken cancellationToken);
 }

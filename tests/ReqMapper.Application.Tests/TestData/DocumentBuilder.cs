@@ -7,15 +7,16 @@ namespace ReqMapper.Application.Tests.TestData;
 internal static class DocumentBuilder
 {
     public static RequirementsDocument In(
-        ProjectId projectId, DocumentStatus status, string fileName = "spec.md", DateTimeOffset? createdAt = null)
+        ProjectId projectId, DocumentStatus status, string fileName = "spec.md", DateTimeOffset? createdAt = null,
+        DocumentSource source = DocumentSource.Uploaded)
     {
         DateTimeOffset now = createdAt ?? ProjectBuilder.Now;
         RequirementsDocument document = RequirementsDocument.Create(
             DocumentId.New(),
             ProjectBuilder.Owner,
             projectId,
-            DisplayFileName.Create(fileName),
-            DocumentSource.Uploaded,
+            source == DocumentSource.Pasted ? DisplayFileName.Pasted : DisplayFileName.Create(fileName),
+            source,
             1_024,
             now);
 

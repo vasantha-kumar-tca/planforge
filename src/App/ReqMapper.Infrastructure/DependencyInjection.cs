@@ -216,6 +216,17 @@ public static class DependencyInjection
             return new PackageLimits(options.MaxPackageEntries, options.MaxPackagePartBytes, options.MaxPackageElementCharacters);
         });
 
+        services.AddOptions<DocumentPreviewOptions>()
+            .BindConfiguration(DocumentPreviewOptions.SectionName)
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<DocumentPreviewOptions>, DocumentPreviewOptionsValidator>();
+        services.AddSingleton(provider =>
+        {
+            DocumentPreviewOptions options = provider.GetRequiredService<IOptions<DocumentPreviewOptions>>().Value;
+            return new DocumentPreviewLimits(options.MaxWordBlocks, options.MaxTextCharacters);
+        });
+        services.AddSingleton<IWordPreviewReader, OpenXmlWordPreviewReader>();
+
         // One instance serves both: the port for the use cases, the class itself for startup recovery's file listing.
         services.AddSingleton<LocalDocumentFileStore>();
         services.AddSingleton<IDocumentFileStore>(provider => provider.GetRequiredService<LocalDocumentFileStore>());

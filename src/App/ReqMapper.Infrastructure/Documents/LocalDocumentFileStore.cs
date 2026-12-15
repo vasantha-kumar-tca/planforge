@@ -43,6 +43,18 @@ public sealed class LocalDocumentFileStore : IDocumentFileStore
     public Stream OpenRead(DocumentId id) =>
         new FileStream(PathOf(id), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, bufferSize: BufferSize, useAsync: true);
 
+    public Stream? TryOpenRead(DocumentId id)
+    {
+        try
+        {
+            return OpenRead(id);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+    }
+
     public Task DeleteAsync(DocumentId id, CancellationToken cancellationToken)
     {
         // Checked first because File.Delete throws when the folder itself is missing.

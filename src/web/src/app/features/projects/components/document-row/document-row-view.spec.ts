@@ -80,14 +80,14 @@ describe('actionsOf', () => {
     expect(actionsOf({ ...uploadingRow('u', 'a.txt', 10), stage: 'failed' })).toEqual(['remove']);
   });
 
-  it('offers only Delete for a stored row that is live', () => {
-    expect(actionsOf(stored())).toEqual(['delete']);
+  it('offers Preview before Delete for a stored row that is live', () => {
+    expect(actionsOf(stored())).toEqual(['preview', 'delete']);
   });
 
   it.each(['lost', 'refreshing', 'refreshFailed'] as const)(
-    'offers Refresh status before Delete when progress is %s',
+    'offers Preview, then Refresh status, then Delete when progress is %s',
     (liveProgress) => {
-      expect(actionsOf(stored({ liveProgress }))).toEqual(['refresh', 'delete']);
+      expect(actionsOf(stored({ liveProgress }))).toEqual(['preview', 'refresh', 'delete']);
     },
   );
 });

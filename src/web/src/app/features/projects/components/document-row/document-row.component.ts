@@ -57,6 +57,7 @@ function liveNoteOf(row: DocumentRow): string | null {
 })
 export class DocumentRowComponent {
   readonly row = input.required<DocumentRow>();
+  readonly previewRequested = output<string>();
   readonly deleteRequested = output<string>();
   readonly cancelUploadRequested = output<string>();
   readonly retryUploadRequested = output<string>();
@@ -83,6 +84,9 @@ export class DocumentRowComponent {
   protected request(action: RowAction): void {
     const { key } = this.row();
     switch (action) {
+      case 'preview':
+        this.previewRequested.emit(key);
+        break;
       case 'cancel':
         this.cancelUploadRequested.emit(key);
         break;

@@ -10,6 +10,9 @@ public sealed class DocumentErrorsTests
     public static TheoryData<ResultError, string, ErrorType, string?, string> Errors => new()
     {
         { DocumentErrors.DocumentNotFound, "Documents.DocumentNotFound", ErrorType.NotFound, null, "This document no longer exists." },
+        { DocumentErrors.FileMissing, "Documents.FileMissing", ErrorType.NotFound, null, "The original file is no longer stored." },
+        { DocumentErrors.PreviewNotSupported, "Documents.PreviewNotSupported", ErrorType.Unprocessable, null, "Only PDF, Word and text files can be previewed. You can download the original." },
+        { DocumentErrors.PreviewUnreadable, "Documents.PreviewUnreadable", ErrorType.Unprocessable, null, "This file could not be read for preview. You can download the original." },
         { DocumentErrors.Empty, "Documents.Empty", ErrorType.Validation, "Content", "The document is empty." },
         { DocumentErrors.TooLarge(OneHundredMegabytes), "Documents.TooLarge", ErrorType.TooLarge, null, "The file is larger than the 100 MB limit. Split it into smaller documents." },
         { DocumentErrors.UnsupportedType([".txt", ".md"]), "Documents.UnsupportedType", ErrorType.Failure, null, "This file type is not supported. Accepted types: .txt or .md. Paste the text instead, or save it as .txt or .md." },

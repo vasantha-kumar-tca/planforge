@@ -4,9 +4,13 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
 import { setViewport } from '../../../../shared/ui/testing/viewport.testing';
+import { BlueprintPanelStore } from '../../data-access/blueprint-panel.store';
 import { BlueprintReviewStore } from '../../data-access/blueprint-review.store';
 import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { EVENT_SOURCE_FACTORY } from '../../data-access/document-events.service';
+import { DocumentPreviewStore } from '../../data-access/document-preview.store';
+import { rowFromDocument } from '../../data-access/document-row';
+import { DocumentRowsStore } from '../../data-access/document-rows.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { PlanningScopeStore } from '../../data-access/planning-scope.store';
 import { type PlanningRun, type TechBlueprint } from '../../models/planning.model';
@@ -20,7 +24,8 @@ import {
   techChoice,
 } from '../../testing/planning.testing';
 import { proposedChange } from '../../testing/blueprint-chat.testing';
-import { PROJECT_ID } from '../../testing/projects.testing';
+import { PROJECT_ID, document as storedDocument } from '../../testing/projects.testing';
+import { DocumentPreviewHostComponent } from '../document-preview-host/document-preview-host.component';
 import { BlueprintTabPageComponent } from './blueprint-tab-page.component';
 
 const RUNS_URL = `/api/projects/${PROJECT_ID}/planning-runs`;
@@ -44,6 +49,8 @@ describe('BlueprintTabPageComponent', () => {
         PlanningRunStore,
         PlanningScopeStore,
         BlueprintReviewStore,
+        DocumentRowsStore,
+        DocumentPreviewStore,
         DocumentAnnouncer,
         provideRouter([]),
         provideHttpClient(),
@@ -629,6 +636,82 @@ describe('BlueprintTabPageComponent', () => {
     fixture.componentInstance.focusHeading();
 
     expect(document.activeElement).toBe(requireElement(root(fixture), 'h2', HTMLElement));
+  });
+
+  describe('viewing the documents', () => {
+    it('offers View documents only when a stored document exists, and stays on the blueprint', async () => {
+      const without = await openReview();
+      expect(root(without).querySelector('rm-view-documents-menu button')).toBeNull();
+      without.destroy();
+
+      TestBed.inject(DocumentRowsStore).replaceAll([
+        rowFromDocument(storedDocument({ id: 'd1', fileName: 'scope.pdf' })),
+      ]);
+      const fixture = open();
+      const opened = vi.spyOn(TestBed.inject(DocumentPreviewStore), 'open').mockResolvedValue();
+      const page = await fixture;
+
+      buttonNamed(page, 'View documents').click();
+      await page.whenStable();
+      requireElement(root(page), '[role="menuitem"]', HTMLButtonElement).click();
+
+      expect(opened).toHaveBeenCalledWith({
+        projectId: PROJECT_ID,
+        documentId: 'd1',
+        fileName: 'scope.pdf',
+      });
+      expect(root(page).querySelector('rm-blueprint-table')).not.toBeNull();
+    });
+  });
+
+  describe('previewing a document', () => {
+    it('returns focus to View documents and leaves the open technology as it was', async () => {
+      setViewport('column');
+      TestBed.inject(DocumentRowsStore).replaceAll([
+        rowFromDocument(storedDocument({ id: 'd1', fileName: 'scope.txt' })),
+      ]);
+      const fixture = await openReview(
+        blueprint([techChoice(), databaseChoice({ potentialGap: true })]),
+      );
+      const host = TestBed.createComponent(DocumentPreviewHostComponent);
+      // Creating a fixture removes the earlier test roots from the page; put the page back beside it.
+      document.body.append(root(fixture), host.nativeElement as HTMLElement);
+      await press(fixture, 'PostgreSQL');
+      const panel = fixture.debugElement.injector.get(BlueprintPanelStore);
+      expect(panel.selectedLayer()).toBe('Database');
+      const trigger = buttonNamed(fixture, 'View documents');
+      trigger.focus();
+
+      trigger.click();
+      await fixture.whenStable();
+      requireElement(root(fixture), '[role="menuitem"]', HTMLButtonElement).click();
+      http.expectOne(`/api/projects/${PROJECT_ID}/documents/d1/preview`).flush({
+        documentId: 'd1',
+        fileName: 'scope.txt',
+        kind: 'Text',
+        word: null,
+        text: { text: 'Hello', isTruncated: false },
+      });
+      await vi.waitFor(() => {
+        host.detectChanges();
+        expect(document.querySelector('rm-document-preview-dialog dialog[open]')).not.toBeNull();
+        expect(document.querySelector('rm-text-preview')?.textContent).toContain('Hello');
+      });
+      requireElement(
+        host.nativeElement as HTMLElement,
+        'rm-document-preview-dialog [data-initial-focus]',
+        HTMLButtonElement,
+      ).click();
+      host.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.querySelector('rm-document-preview-dialog dialog[open]')).toBeNull();
+      await vi.waitFor(() => {
+        expect(document.activeElement).toBe(trigger);
+      });
+      expect(panel.selectedLayer()).toBe('Database');
+      expect(technology(fixture, 'Database').getAttribute('aria-expanded')).toBe('true');
+    });
   });
 
   describe('starting a new run', () => {

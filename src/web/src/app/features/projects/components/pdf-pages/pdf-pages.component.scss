@@ -1,0 +1,114 @@
+rm-pdf-pages {
+  display: block;
+
+  .indicator {
+    margin: 0 0 var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  .region {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    max-height: 60vh;
+    overflow: auto;
+    padding: var(--space-4);
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+
+    &:focus-visible {
+      outline: var(--size-focus-ring) solid var(--color-focus-ring);
+      outline-offset: var(--size-focus-offset-inset);
+    }
+  }
+
+  .page {
+    position: relative;
+    flex: none;
+    background: var(--color-surface);
+    box-shadow: 0 0 0 var(--size-border) var(--color-border);
+  }
+
+  .canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  // The text layer rules are copied from pdf.js 6.5 (web/pdf_viewer.css, .textLayer): pdf.js sets
+  // --font-height, --scale-x and --rotate on each span and expects these rules to size, stretch and
+  // turn it over the canvas. `--total-scale-factor` is set by PdfPage.render. Highlight, annotation and
+  // editor rules are left out because this viewer never uses them.
+  .text-layer {
+    --min-font-size: 1;
+    --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+    --min-font-size-inv: calc(1 / var(--min-font-size));
+
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    opacity: 1;
+    z-index: 0;
+    line-height: 1;
+    letter-spacing: normal;
+    word-spacing: normal;
+    text-align: initial;
+    text-size-adjust: none;
+    forced-color-adjust: none;
+    transform-origin: 0 0;
+
+    :is(span, br) {
+      position: absolute;
+      color: transparent;
+      white-space: pre;
+      cursor: text;
+      transform-origin: 0 0;
+      user-select: text;
+    }
+
+    > :not(.markedContent),
+    .markedContent span:not(.markedContent) {
+      --font-height: 0;
+      --scale-x: 1;
+      --rotate: 0deg;
+
+      z-index: 1;
+      font-size: calc(var(--text-scale-factor) * var(--font-height));
+      transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+    }
+
+    .markedContent {
+      display: contents;
+    }
+
+    span[role='img'] {
+      cursor: default;
+      user-select: none;
+    }
+
+    ::selection {
+      background: color-mix(in srgb, var(--color-primary) 35%, transparent);
+      color: transparent;
+    }
+
+    br::selection {
+      background: transparent;
+    }
+
+    .endOfContent {
+      display: block;
+      position: absolute;
+      inset: 100% 0 0;
+      z-index: 0;
+      cursor: default;
+      user-select: none;
+    }
+
+    &.selecting .endOfContent {
+      top: 0;
+    }
+  }
+}

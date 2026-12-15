@@ -17,6 +17,7 @@
       <tr
         rmDocumentRow
         [row]="row"
+        (previewRequested)="previewRequested.emit($event)"
         (deleteRequested)="deleteRequested.emit($event)"
         (cancelUploadRequested)="cancelUploadRequested.emit($event)"
         (retryUploadRequested)="retryUploadRequested.emit($event)"

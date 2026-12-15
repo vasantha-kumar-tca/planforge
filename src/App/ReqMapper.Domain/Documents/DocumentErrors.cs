@@ -34,6 +34,20 @@ public static class DocumentErrors
         "Processing failed unexpectedly. Upload the document again.",
         ErrorType.Failure);
 
+    /// <summary>The document row exists but its stored file is gone from disk.</summary>
+    public static ResultError FileMissing { get; } = new(
+        "Documents.FileMissing", "The original file is no longer stored.", ErrorType.NotFound);
+
+    public static ResultError PreviewNotSupported { get; } = new(
+        "Documents.PreviewNotSupported",
+        "Only PDF, Word and text files can be previewed. You can download the original.",
+        ErrorType.Unprocessable);
+
+    public static ResultError PreviewUnreadable { get; } = new(
+        "Documents.PreviewUnreadable",
+        "This file could not be read for preview. You can download the original.",
+        ErrorType.Unprocessable);
+
     public static ResultError TooLarge(long maxFileBytes) => new(
         "Documents.TooLarge",
         $"The file is larger than the {FormatMegabytes(maxFileBytes)} MB limit. Split it into smaller documents.",

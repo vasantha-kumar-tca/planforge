@@ -65,7 +65,7 @@ export function fileNameSegments(fileName: string): string[] {
   return fileName.split(/(?<=[_.-])/);
 }
 
-export type RowAction = 'cancel' | 'retry' | 'remove' | 'refresh' | 'delete';
+export type RowAction = 'preview' | 'cancel' | 'retry' | 'remove' | 'refresh' | 'delete';
 
 /** The buttons of a row, in tab order. */
 export function actionsOf(row: DocumentRow): readonly RowAction[] {
@@ -75,10 +75,11 @@ export function actionsOf(row: DocumentRow): readonly RowAction[] {
   if (row.documentId === null) {
     return row.retrySource === null ? ['remove'] : ['retry', 'remove'];
   }
-  return row.liveProgress === 'live' ? ['delete'] : ['refresh', 'delete'];
+  return row.liveProgress === 'live' ? ['preview', 'delete'] : ['preview', 'refresh', 'delete'];
 }
 
 export const ACTION_LABELS: Readonly<Record<RowAction, string>> = {
+  preview: 'Preview',
   cancel: 'Cancel upload',
   retry: 'Retry upload',
   remove: 'Remove',

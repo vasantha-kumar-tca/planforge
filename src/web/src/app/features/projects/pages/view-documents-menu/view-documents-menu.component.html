@@ -1,0 +1,8 @@
+@if (items().length > 0) {
+  <rm-overflow-menu
+    label="View documents"
+    triggerText="View documents"
+    [items]="items()"
+    (selected)="open($event)"
+  />
+}

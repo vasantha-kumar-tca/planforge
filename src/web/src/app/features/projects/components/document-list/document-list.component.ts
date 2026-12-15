@@ -29,6 +29,7 @@ import { type RowAction } from '../document-row/document-row-view';
 })
 export class DocumentListComponent {
   readonly rows = input.required<readonly DocumentRow[]>();
+  readonly previewRequested = output<string>();
   readonly deleteRequested = output<string>();
   readonly cancelUploadRequested = output<string>();
   readonly retryUploadRequested = output<string>();

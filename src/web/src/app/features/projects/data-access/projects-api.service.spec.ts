@@ -30,6 +30,12 @@ describe('ProjectsApiService', () => {
     ['deletes a project', () => api.deleteProject(PROJECT_ID), 'DELETE', BASE],
     ['reads a document', () => api.getDocument(PROJECT_ID, 'd1'), 'GET', `${BASE}/documents/d1`],
     [
+      'reads what a document previews as',
+      () => api.getDocumentPreview(PROJECT_ID, 'd1'),
+      'GET',
+      `${BASE}/documents/d1/preview`,
+    ],
+    [
       'deletes a document',
       () => api.deleteDocument(PROJECT_ID, 'd1'),
       'DELETE',
@@ -44,6 +50,25 @@ describe('ProjectsApiService', () => {
 
     expect(request.request.method).toBe(method);
     request.flush(null);
+  });
+
+  it('reads the original file as a Blob with its response headers', () => {
+    let body: Blob | null = null;
+    let disposition: string | null = null;
+
+    api.getDocumentFile(PROJECT_ID, 'd1').subscribe((response) => {
+      body = response.body;
+      disposition = response.headers.get('Content-Disposition');
+    });
+    const request = http.expectOne(`${BASE}/documents/d1/file`);
+    request.flush(new Blob(['%PDF']), {
+      headers: { 'Content-Disposition': 'attachment; filename="a.pdf"' },
+    });
+
+    expect(request.request.method).toBe('GET');
+    expect(request.request.responseType).toBe('blob');
+    expect(body).toBeInstanceOf(Blob);
+    expect(disposition).toBe('attachment; filename="a.pdf"');
   });
 
   it('creates a project with POST and the draft as the body', () => {

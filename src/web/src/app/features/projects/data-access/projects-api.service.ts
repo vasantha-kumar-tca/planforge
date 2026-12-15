@@ -1,5 +1,6 @@
 import {
   HttpClient,
+  type HttpResponse,
   HttpEventType,
   HttpHeaders,
   type HttpEvent,
@@ -7,6 +8,7 @@ import {
 } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { type Observable, filter, map } from 'rxjs';
+import { type DocumentPreview } from '../models/document-preview.model';
 import { type RequirementsDocument } from '../models/document.model';
 import {
   type ProjectDetail,
@@ -58,6 +60,21 @@ export class ProjectsApiService {
     return this.http.get<RequirementsDocument>(
       `${PROJECTS_URL}/${projectId}/documents/${documentId}`,
     );
+  }
+
+  /** What the dialog shows: a kind, and for Word and text the content. 404 and 422 carry a problem `code`. */
+  getDocumentPreview(projectId: string, documentId: string): Observable<DocumentPreview> {
+    return this.http.get<DocumentPreview>(
+      `${PROJECTS_URL}/${projectId}/documents/${documentId}/preview`,
+    );
+  }
+
+  /** The original file as a Blob; the response carries the file name in `Content-Disposition`. */
+  getDocumentFile(projectId: string, documentId: string): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${PROJECTS_URL}/${projectId}/documents/${documentId}/file`, {
+      observe: 'response',
+      responseType: 'blob',
+    });
   }
 
   deleteDocument(projectId: string, documentId: string): Observable<null> {

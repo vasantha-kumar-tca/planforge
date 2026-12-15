@@ -38,7 +38,48 @@ public static class WordFixtures
     /// A .docx with the given body elements. The styles part defines the English heading styles 1 to 3
     /// and the <paramref name="extraStyles"/>.
     /// </summary>
-    public static byte[] Document(IEnumerable<OpenXmlElement> body, params Style[] extraStyles)
+    public static byte[] Document(IEnumerable<OpenXmlElement> body, params Style[] extraStyles) =>
+        Build(body, numbering: null, extraStyles);
+
+    /// <summary>A .docx like <see cref="Document"/> that also has the given numbering definitions, see <see cref="ListDefinitions"/>.</summary>
+    public static byte[] DocumentWithLists(IEnumerable<OpenXmlElement> body, Numbering numbering) =>
+        Build(body, numbering);
+
+    /// <summary>A list item of list <paramref name="numberId"/> at nesting <paramref name="level"/> (0 for the top).</summary>
+    public static Paragraph ListItem(int numberId, int level, string text) =>
+        new(
+            new ParagraphProperties(new NumberingProperties(
+                new NumberingLevelReference { Val = level }, new NumberingId { Val = numberId })),
+            new Run(new Text(text)));
+
+    /// <summary>List 1 is a bullet list and list 2 a decimal list, each defined for levels 0 and 1.</summary>
+    public static Numbering ListDefinitions() =>
+        new(
+            AbstractList(abstractNumberId: 0, NumberFormatValues.Bullet),
+            AbstractList(abstractNumberId: 1, NumberFormatValues.Decimal),
+            new NumberingInstance(new AbstractNumId { Val = 0 }) { NumberID = 1 },
+            new NumberingInstance(new AbstractNumId { Val = 1 }) { NumberID = 2 });
+
+    /// <summary>A table whose first row is marked as a header row (<c>w:tblHeader</c>).</summary>
+    public static Table TableWithHeader(string[] header, params string[][] rows)
+    {
+        var headerRow = new TableRow(new TableRowProperties(new TableHeader()));
+        headerRow.Append(header.Select(cell => new TableCell(Body(cell))));
+
+        var table = new Table(headerRow);
+        table.Append(rows.Select(row => new TableRow(row.Select(cell => new TableCell(Body(cell))))));
+        return table;
+    }
+
+    private static AbstractNum AbstractList(int abstractNumberId, NumberFormatValues format) =>
+        new(
+            new Level(new NumberingFormat { Val = format }) { LevelIndex = 0 },
+            new Level(new NumberingFormat { Val = format }) { LevelIndex = 1 })
+        {
+            AbstractNumberId = abstractNumberId,
+        };
+
+    private static byte[] Build(IEnumerable<OpenXmlElement> body, Numbering? numbering, params Style[] extraStyles)
     {
         using var buffer = new MemoryStream();
         using (WordprocessingDocument document = WordprocessingDocument.Create(buffer, WordprocessingDocumentType.Document))
@@ -47,6 +88,10 @@ public static class WordFixtures
             main.Document = new Document(new Body(body));
             main.AddNewPart<StyleDefinitionsPart>().Styles = new Styles(
                 [.. Enumerable.Range(1, DefinedHeadingLevels).Select(level => HeadingStyle(HeadingStyleId(level), $"heading {level}")), .. extraStyles]);
+            if (numbering is not null)
+            {
+                main.AddNewPart<NumberingDefinitionsPart>().Numbering = numbering;
+            }
         }
 
         return buffer.ToArray();

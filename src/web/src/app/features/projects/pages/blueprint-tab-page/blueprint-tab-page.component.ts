@@ -1,3 +1,4 @@
+import { ViewDocumentsMenuComponent } from '../view-documents-menu/view-documents-menu.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -62,6 +63,7 @@ const SKELETON_ROWS = 6;
   imports: [
     ExternalToolsSummaryComponent,
     ActionBar,
+    ViewDocumentsMenuComponent,
     ApproveOpenItemsDialogComponent,
     BlueprintChoiceDialogComponent,
     BlueprintDiscussionDialogComponent,

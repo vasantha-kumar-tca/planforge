@@ -8,6 +8,7 @@ import { DocumentAnnouncer } from '../../data-access/document-announcer.store';
 import { EVENT_SOURCE_FACTORY } from '../../data-access/document-events.service';
 import { DocumentIntakeStore } from '../../data-access/document-intake.store';
 import { DocumentLiveProgressStore } from '../../data-access/document-live-progress.store';
+import { DocumentPreviewStore } from '../../data-access/document-preview.store';
 import { DocumentRowsStore } from '../../data-access/document-rows.store';
 import {
   PASTE_ADDED_MESSAGE,
@@ -47,6 +48,7 @@ describe('DocumentsTabPageComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         DocumentRowsStore,
+        DocumentPreviewStore,
         DocumentLiveProgressStore,
         DocumentIntakeStore,
         ProjectDetailStore,
@@ -616,6 +618,21 @@ describe('DocumentsTabPageComponent', () => {
       await settle(fixture);
 
       expect(document.activeElement?.getAttribute('aria-label')).toBe('Delete scope.md');
+    });
+  });
+
+  describe('previewing a document', () => {
+    it('asks the preview store for the row document when Preview is pressed', async () => {
+      const fixture = await open();
+      const opened = vi.spyOn(TestBed.inject(DocumentPreviewStore), 'open').mockResolvedValue();
+
+      root(fixture).querySelector<HTMLButtonElement>('[data-action="preview"]')?.click();
+
+      expect(opened).toHaveBeenCalledWith({
+        projectId: PROJECT_ID,
+        documentId: 'doc-1',
+        fileName: 'scope.md',
+      });
     });
   });
 

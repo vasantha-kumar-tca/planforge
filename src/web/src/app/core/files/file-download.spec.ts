@@ -25,4 +25,19 @@ describe('FileDownload', () => {
     expect(revoke).toHaveBeenCalledWith('blob:deck');
     expect(document.querySelector('a[download]')).toBeNull();
   });
+
+  it('cleans up even when the click throws', () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:deck');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+
+    expect(() => {
+      TestBed.inject(FileDownload).save(new Blob(['x']), 'plan-v1.pptx');
+    }).toThrow('blocked');
+
+    expect(revoke).toHaveBeenCalledWith('blob:deck');
+    expect(document.querySelector('a[download]')).toBeNull();
+  });
 });
