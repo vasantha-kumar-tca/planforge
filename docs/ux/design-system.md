@@ -1099,7 +1099,8 @@ that floats over the page instead of a line that pushes the content down.
   Step 1 is named "Requirements" (label and page h2); its route stays `/documents`.
 - **Anatomy**: `nav` (named by the owner) holding an `ol`; per step a marker
   (`--size-step-marker`, 1.5 rem circle, 1 px `--color-border-strong`), the label, and an optional
-  note (text, optional `warning` icon). Steps are joined by a decorative `--color-divider` line.
+  note (text, optional `warning` icon) on the label's line after a 1 px `--color-divider` rule, so
+  every step is one line high and a note never makes its step taller. Steps are joined by a decorative `--color-divider` line.
 - **States** (each has text or an icon, never colour alone):
   - *open*: a link; marker shows the number;
   - *current*: open plus `aria-current="step"`, `--color-tab-selected` fill, weight 600, marker
