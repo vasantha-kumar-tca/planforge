@@ -118,7 +118,7 @@ file, so leaving asks first (§5.2 "Leaving during an upload").
 The create/edit form and both delete confirmations are **dialogs, not routes**, as on the
 Resource pool screen ([resource-pool.md §5.2](resource-pool.md#52-add-or-edit-team-member-dialog-on-resource-pool-opened-by-resource-pool-page)).
 The app shell nav gains a second link, **Projects**, after "Resource pool"; it is the current
-page (`aria-current="page"`) on both routes. `''` keeps redirecting to `/resource-pool`.
+page (`aria-current="page"`) on both routes. `''` redirects to `/projects`.
 
 Document titles: "Projects · ReqMapper"; "{project name} · ReqMapper" once the project is
 loaded, "Project · ReqMapper" while loading or when it is not found.

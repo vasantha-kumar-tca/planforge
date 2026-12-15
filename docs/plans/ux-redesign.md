@@ -70,7 +70,7 @@ re-written; their inputs do not change.
 `AppShellComponent` becomes a two-column grid: `SidebarNavComponent` (Projects, Resource pool,
 Skills; full from 1024 px, icon rail 600-1023, drawer `<dialog>` below 600) and `<main>`, which
 hosts the routed `rm-view`. Skip link and `main#main-content` stay. Collapse state is a local
-signal. The root `/` keeps redirecting to `resource-pool`, as today.
+signal. The root `/` redirects to `projects` (changed from `resource-pool`).
 
 ### 2.4 Routes (ADR 0035)
 
@@ -240,7 +240,7 @@ Decisions (user, Gate 1, 2026-12-01):
   (the code has only `PlanningRun.TopologyVersion`, an internal workflow version). The Plan
   summary leaves room for it.
 - axe-core is approved as a dev-only devDependency of the audit tool (audit C12, ADR 0036).
-- Root `/` keeps redirecting to Resource pool.
+- Root `/` redirects to Projects (changed from Resource pool).
 - Export deck, Re-plan, Reassign, over-capacity warnings and B7 stay out.
 
 ## 8. ADRs written

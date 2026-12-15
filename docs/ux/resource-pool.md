@@ -125,7 +125,7 @@ request.
 
 | Screen | Route | Page component | Purpose |
 |---|---|---|---|
-| Resource pool | `/resource-pool` (lazy `features/resource-pool/resource-pool.routes.ts`; `''` redirects here) | `features/resource-pool/pages/resource-pool-page/` | list, add, edit and delete team members |
+| Resource pool | `/resource-pool` (lazy `features/resource-pool/resource-pool.routes.ts`; `''` redirects to `/projects`) | `features/resource-pool/pages/resource-pool-page/` | list, add, edit and delete team members |
 
 | Skills (2026-11-30) | `/skills` | `features/resource-pool/pages/skills-page/` | alias suggestions, pool skill counts and alias groups ([skills.md](skills.md)) |
 

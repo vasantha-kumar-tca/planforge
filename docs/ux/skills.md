@@ -98,7 +98,7 @@ chose: `app.routes.ts` lazy-loads `SKILLS_ROUTES` under the path `skills`, next 
 
 **Nav**: the app shell's links become Resource pool (`/resource-pool`), Skills (`/skills`),
 Projects (`/projects`), in that order. Skills is current (`aria-current="page"`) on `/skills`
-only. `''` keeps redirecting to `/resource-pool`.
+only. `''` redirects to `/projects`.
 
 **Old links** (AC 6):
 
