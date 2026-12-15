@@ -114,10 +114,13 @@ describe('projectStepsOf and currentStepOf', () => {
     expect(requirements.note).toEqual({ text, warning });
   });
 
-  it('notes a blueprint waiting for review', () => {
+  it('calmly notes a blueprint waiting for approval, without a warning', () => {
     const run = planningRun({ status: 'AwaitingBlueprintReview', stage: 'DesigningBlueprint' });
 
-    expect(projectStepsOf(run, false)[1]?.note).toEqual({ text: 'Needs review', warning: true });
+    expect(projectStepsOf(run, false)[1]?.note).toEqual({
+      text: 'Ready to approve',
+      warning: false,
+    });
   });
 
   it.each([

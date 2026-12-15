@@ -226,12 +226,14 @@ describe('ProjectFramePageComponent', () => {
       expect(steps().at(1)?.querySelector('rm-icon')).not.toBeNull();
     });
 
-    it('asks for review when the blueprint waits for it', async () => {
+    it('calmly says the blueprint is ready to approve, with no warning icon', async () => {
       await open({ run: planningRun({ status: 'AwaitingBlueprintReview' }) });
       http.expectOne(`${RUNS_URL}/${RUN_ID}/blueprint`).flush(blueprint());
       await settle();
 
-      expect(tabLinks().at(1)?.querySelector('.note-text')?.textContent).toBe('Needs review');
+      const note = tabLinks().at(1)?.querySelector('.note');
+      expect(note?.querySelector('.note-text')?.textContent).toBe('Ready to approve');
+      expect(note?.querySelector('rm-icon')).toBeNull();
     });
 
     it('says planning is running on Requirements', async () => {

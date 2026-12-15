@@ -93,7 +93,7 @@ function blueprintNote(run: PlanningRun | null): ProjectStepNote | null {
     return null;
   }
   if (run.status === 'AwaitingBlueprintReview') {
-    return { text: 'Needs review', warning: true };
+    return { text: 'Ready to approve', warning: false };
   }
   if (!isPlanInProgress(run)) {
     return null;

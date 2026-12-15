@@ -17,7 +17,7 @@ class Host {
       label: 'Blueprint',
       link: '/projects/1/blueprint',
       state: 'open',
-      note: { text: 'Needs review', icon: 'warning' },
+      note: { text: 'Failed', icon: 'warning' },
     },
     {
       label: 'Plan',
@@ -98,6 +98,6 @@ describe('StepNav', () => {
     const note = element.querySelector('.note');
     expect(note?.querySelector('rm-icon')).not.toBeNull();
     expect(note?.classList.contains('collapses')).toBe(false);
-    expect(note?.querySelector('.note-text')?.textContent).toBe('Needs review');
+    expect(note?.querySelector('.note-text')?.textContent).toBe('Failed');
   });
 });

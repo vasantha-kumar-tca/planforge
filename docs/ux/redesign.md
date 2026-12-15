@@ -221,7 +221,7 @@ Every view is the same grid inside the workspace column:
 
 - One set: 16 px, 1.6 stroke, `currentColor`, `aria-hidden="true"`.
 - **One icon-to-label gap: 8 px** (`--gap-icon`, proposed token `--space-icon-gap`) everywhere an
-  icon sits next to text: buttons, links, tabs and tab notes ("Blueprint ⚠ Needs review"),
+  icon sits next to text: buttons, links, tabs and tab notes ("Requirements ⚠ Needs detail"),
   badges, the summary, sidebar items, the Reviewed checkbox label and the confirm list. Each of
   these is `inline-flex; align-items: center; gap: var(--gap-icon)`; no element relies on a
   space character for that gap.
@@ -310,9 +310,9 @@ tab).
   - a pencil "Edit project {name}".
 - Tabs are `nav aria-label="Project sections"` with links that carry `aria-current="page"`. They
   are not ARIA tabs, because each tab is a route.
-  - Each tab may carry a quiet note: Documents shows the count; Blueprint shows ⚠ "Needs review"
-    when the run status is `AwaitingBlueprintReview`. At < 600 px only the icon shows, with
-    visually hidden text "(needs review)".
+  - Each tab may carry a quiet note: Documents shows the count; Blueprint shows the quiet text "Ready to approve" (no icon)
+    when the run status is `AwaitingBlueprintReview`. Waiting for approval is normal, not a problem, so it never uses the warning icon. At < 600 px the note is
+    visually hidden text "(ready to approve)".
   - On arrival at a project (the first tab shown after the project loads), focus goes to the
     project's h1. On a later tab switch, focus moves to that tab's h2 and the scroll root resets
     to the top.
@@ -911,7 +911,7 @@ Technology blueprint   Proposing the blueprint…                      (summary 
 Rules:
 
 - **Tab note** (§6.2): Running shows the quiet text "Planning…" (no spinner icon; at < 600 px the
-  note is hidden text "(planning)"); `AwaitingBlueprintReview` shows ⚠ "Needs review";
+  note is hidden text "(planning)"); `AwaitingBlueprintReview` shows the quiet text "Ready to approve" (no icon);
   Failed shows ⚠ "Failed". The note is text plus icon, never colour alone.
 - **Order of copy** follows `planning-messages.ts`; the page does not reword `failure.message`.
 - The user can leave and come back: the run lives on the server, the page reads the latest run on
@@ -1080,7 +1080,7 @@ summary is a wrapping line of segments, so one more segment needs no new rule).
       progress view.
 - [ ] Blueprint tab: Failed shows Retry only when `canRetry`; otherwise Start new run with the
       not-resumable text.
-- [ ] Tab notes "Planning…", ⚠ "Needs review" and ⚠ "Failed" are text, with hidden text at
+- [ ] Tab notes "Planning…", "Ready to approve" (no icon) and ⚠ "Failed" are text, with hidden text at
       < 600 px.
 - [ ] Skills: the header holds Suggest aliases (primary) then Create alias group (secondary), text
       only, DOM order equal to visual order; stacked and full width at 390 px.

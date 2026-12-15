@@ -10,7 +10,7 @@
   Where this spec says "Planning section" or h2 "Planning", progress before a blueprint shows on
   step 1 **Requirements** (route `/documents`, run panel above the documents); blueprint review
   and plan-stage progress show on step 2 Blueprint; the plan on step 3 Plan. When a blueprint is
-  ready the app does **not** navigate: step 2 unlocks with "Needs review", the live region says
+  ready the app does **not** navigate: step 2 unlocks with "Ready to approve" (neutral, no warning icon), the live region says
   "The blueprint is ready for review." and the Requirements action bar links "Review the
   blueprint". The old plan stays visible and is **read-only only while the latest run is
   `Running`** (see §5.8, "Plan while a run is in progress").
