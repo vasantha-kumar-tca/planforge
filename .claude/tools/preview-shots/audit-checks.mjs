@@ -194,6 +194,7 @@ const hasFocusRing = (focus) => {
  * focus must show the global focus ring (outline or box-shadow). `hover` and `focus` are the probed link or null.
  * hover: { name, decoration, color, background, before: { color, background } }
  * focus: { name, decoration, outlineStyle, outlineWidth, boxShadow }
+ * Also runs checkFocusRings on s.focusRings (absent when the page has no tabindex="-1" button or heading).
  */
 export function checkLinkDecoration(s) {
   const { rest, hover, focus } = s.links;
@@ -207,6 +208,20 @@ export function checkLinkDecoration(s) {
     if (underlined(focus.decoration)) found.push(`${focus.name}: underlined on focus`);
     if (!hasFocusRing(focus)) found.push(`${focus.name}: no focus ring on focus (outline and box-shadow are none)`);
   }
+  return found.concat(checkFocusRings(s.focusRings));
+}
+
+/**
+ * Part of C5: a roving-focus control (tabindex="-1" button) keeps its ring when focused by keyboard (WCAG 2.4.7),
+ * while a heading focused from code (tabindex="-1") draws none. focusRings: { control, heading }, each null or
+ * { name, outlineStyle, outlineWidth, boxShadow }.
+ */
+export function checkFocusRings(focusRings) {
+  if (!focusRings) return [];
+  const found = [];
+  const { control, heading } = focusRings;
+  if (control && !hasFocusRing(control)) found.push(`${control.name}: tabindex="-1" control has no focus ring on keyboard focus`);
+  if (heading && heading.outlineStyle !== 'none') found.push(`${heading.name}: code-focused heading draws a focus ring (outline-style ${heading.outlineStyle})`);
   return found;
 }
 

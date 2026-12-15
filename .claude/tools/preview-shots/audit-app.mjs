@@ -275,6 +275,28 @@ async function probeLinkStates(page, snapshot) {
   snapshot.links.hover = { ...hovered, before: { color: before.color, background: before.background } };
 }
 
+// Runs in the page: outline and shadow of the first element matching selector that accepts focus (a hidden or disabled
+// one is skipped), or null when none does, so a page without such a target is skipped rather than judged.
+function readFocusTarget(selector) {
+  for (const el of document.querySelectorAll(selector)) {
+    el.focus();
+    if (document.activeElement !== el) continue;
+    const style = getComputedStyle(el);
+    const name = el.textContent.trim().slice(0, 30) || el.tagName.toLowerCase();
+    return { name, outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth, boxShadow: style.boxShadow };
+  }
+  return null;
+}
+
+// Keyboard modality (a Tab press first) so a programmatic focus() matches :focus-visible, as in probeLinkStates.
+async function probeFocusRings(page, snapshot) {
+  await page.keyboard.press('Tab');
+  const control = await page.evaluate(readFocusTarget, 'button[tabindex="-1"].link');
+  const heading = await page.evaluate(readFocusTarget, ':is(h1, h2, h3)[tabindex="-1"]');
+  await page.evaluate(() => document.activeElement?.blur());
+  if (control || heading) snapshot.focusRings = { control, heading };
+}
+
 async function runAxe(page) {
   await page.addScriptTag({ content: axeSource });
   const result = await withTimeout(
@@ -330,6 +352,7 @@ try {
           await probeOverlays(page, snapshot);
           if (width > 320) {
             await probeLinkStates(page, snapshot);
+            await probeFocusRings(page, snapshot);
             snapshot.axeViolations = await runAxe(page);
           }
           await page.screenshot({ path: path.join(outDir, `${route.path.replaceAll('/', '_')}${running ? '-running' : ''}-${width}-${scheme}.png`) });
