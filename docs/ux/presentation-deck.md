@@ -68,9 +68,8 @@ Errors never use a toast (design-system rule). The notice and alerts clear on th
 ```
 
 Busy (menu closed, trigger `aria-disabled="true"`):
-`[Exporting deck…]` (the *Button* busy state). No plan yet (`view() === 'none'` or a run is building):
-`No plan yet   [download Export deck v]` with the trigger `aria-disabled` and a visible muted
-hint "Export is available once a plan exists." linked by `aria-describedby`.
+`[Exporting deck…]` (the *Button* busy state). No plan yet (`view() === 'none'` or a run is building): Export deck is not shown; the
+summary reads only "No plan yet" or "Building the plan…".
 
 **Regions**: summary heading; plan summary; version row (label, tag, Versions, Rebalance,
 Export deck); the page's alert slot; the export notice under it.
@@ -80,14 +79,14 @@ Export deck); the page's alert slot; the export notice under it.
 | Component | Kind | Inputs (UX terms, DTO field) | Outputs (user intent) |
 |---|---|---|---|
 | `plan-tab-page` | page (smart) | `deckExport` flow state; `plan.plan().versionId`, `projectId` | none new |
-| `rm-overflow-menu`, labelled trigger | `shared/ui/overflow-menu/` | `label` "Export deck", `triggerText` "Export deck", `triggerIcon` `download`, `items` [{`executive`, "Executive deck"}, {`technical`, "Technical deck"}], `disabled` (no version), `busy`, `busyText` "Exporting deck…" | `selected` (tone id) |
+| `rm-overflow-menu`, labelled trigger | `shared/ui/overflow-menu/` | `label` "Export deck", `triggerText` "Export deck", `triggerIcon` `download`, `items` [{`executive`, "Executive deck"}, {`technical`, "Technical deck"}], `busy`, `busyText` "Exporting deck…" | `selected` (tone id) |
 | export notice | *Inline alert*, warning kind, rendered by the page (no shared component) | shown when `narrative` = `Fallback` | none; cleared on the next export or version change |
 
 **States**
 
 | State | When | What is shown |
 |---|---|---|
-| Unavailable | no `versionId` (no plan, building, or plan loading) | trigger `aria-disabled`, hint text |
+| Not shown | no plan version on screen (no plan, building, or plan loading) | no Export deck trigger and no hint |
 | Idle | version shown | trigger enabled |
 | Loading | request in flight | trigger "Exporting deck…" (Button busy state), `aria-disabled`; polite announcement "Exporting the executive deck." |
 | Error | ProblemDetails or network | §4 message in the alert slot; trigger enabled |
@@ -109,17 +108,17 @@ by the page's `role="status"` region. Targets are the 32 px compact button.
 form); the menu opens below and flips above when short of room, aligned to the trigger's end.
 
 **Copy**: trigger "Export deck"; items "Executive deck", "Technical deck"; busy "Exporting deck…";
-hint "Export is available once a plan exists."; toast and alerts as in §4.
+toast and alerts as in §4.
 
 ## 6. Acceptance checklist
 
-- [ ] Plan tab: Unavailable, Idle, Loading, Error and Done states render with the copy above.
+- [ ] Plan tab: Not shown (no plan), Idle, Loading, Error and Done states render with the copy above.
 - [ ] Plan tab: export in both tones is possible with the keyboard alone; focus returns to the
       trigger after Escape, Tab, a pick and an error.
 - [ ] Plan tab: busy is shown by text, not colour; the fallback notice has an icon
       and the word "standard wording".
 - [ ] Plan tab: the trigger has a visible label and `aria-haspopup="menu"`, `aria-expanded`; busy
-      and results are announced; disabled uses `aria-disabled` with a described reason.
+      and results are announced; busy uses `aria-disabled`.
 - [ ] Plan tab: the version row wraps below 600 px without clipping the trigger or the menu.
 
 ## 7. Open questions

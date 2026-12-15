@@ -10,7 +10,6 @@ import { type DeckTone } from '../../models/deck.model';
 
 export const DECK_FALLBACK_NOTICE =
   'Deck downloaded with standard wording: the AI summary was not available, so the narrative uses fixed text. All figures are from the plan.';
-export const DECK_NO_PLAN_HINT = 'Export is available once a plan exists.';
 
 /** The menu entries; each id is a `tone` the API knows. */
 export const DECK_MENU_ITEMS: readonly OverflowMenuItem[] = [
@@ -63,7 +62,6 @@ export class DeckExportFlow {
 
   readonly menuItems = DECK_MENU_ITEMS;
   readonly fallbackNotice = DECK_FALLBACK_NOTICE;
-  readonly noPlanHint = DECK_NO_PLAN_HINT;
   readonly busy = this.pending.asReadonly();
   /** The message for the page's alert slot; null when the last export did not fail. */
   readonly error = this.failure.asReadonly();

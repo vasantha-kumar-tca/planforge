@@ -10,7 +10,6 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ActionBar } from '../../../../shared/ui/action-bar/action-bar';
@@ -87,7 +86,6 @@ const SKELETON_ROWS = 6;
     EmptyState,
     ErrorState,
     Icon,
-    NgTemplateOutlet,
     OverflowMenu,
     PeopleTableComponent,
     PinMemberDialogComponent,

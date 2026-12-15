@@ -1,22 +1,3 @@
-<ng-template #deckMenu let-unavailable>
-  <rm-overflow-menu
-    label="Export deck"
-    triggerText="Export deck"
-    triggerIcon="download"
-    busyText="Exporting deck…"
-    describedBy="deck-export-hint"
-    [items]="deckExport.menuItems"
-    [disabled]="unavailable"
-    [busy]="deckExport.busy()"
-    (selected)="deckExport.exportShown(projectId(), $event)"
-  />
-</ng-template>
-<ng-template #deckUnavailable>
-  <div class="version-row">
-    <ng-container [ngTemplateOutlet]="deckMenu" [ngTemplateOutletContext]="{ $implicit: true }" />
-    <span id="deck-export-hint" class="deck-hint">{{ deckExport.noPlanHint }}</span>
-  </div>
-</ng-template>
 <rm-view>
   <div rmViewSummary class="summary">
     <div class="summary-text">
@@ -58,18 +39,21 @@
                 Rebalance
               </button>
             }
-            <ng-container
-              [ngTemplateOutlet]="deckMenu"
-              [ngTemplateOutletContext]="{ $implicit: false }"
+            <rm-overflow-menu
+              label="Export deck"
+              triggerText="Export deck"
+              triggerIcon="download"
+              busyText="Exporting deck…"
+              [items]="deckExport.menuItems"
+              [busy]="deckExport.busy()"
+              (selected)="deckExport.exportShown(projectId(), $event)"
             />
           </div>
         }
       } @else if (view() === 'run' && planning.run()?.status === 'Running') {
         <rm-summary-line>Building the plan…</rm-summary-line>
-        <ng-container [ngTemplateOutlet]="deckUnavailable" />
       } @else if (view() === 'none') {
         <rm-summary-line>No plan yet</rm-summary-line>
-        <ng-container [ngTemplateOutlet]="deckUnavailable" />
       }
     </div>
     @if (view() === 'plan' && !hasNoTasks()) {
