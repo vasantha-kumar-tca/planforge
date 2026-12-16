@@ -14,4 +14,16 @@ internal static class IntakeLimits
 
     /// <summary>The longest summary kept. A longer one is cut.</summary>
     public const int MaxSummaryCharacters = 400;
+
+    /// <summary>The longest product name kept from the model. A longer one is cut.</summary>
+    public const int MaxProductNameCharacters = 60;
+
+    /// <summary>The longest conflict description kept from the model. A longer one is cut.</summary>
+    public const int MaxConflictDescriptionCharacters = 200;
+
+    /// <summary>The longest file name shown in a text. A longer one is cut to this length, ending in an ellipsis.</summary>
+    public const int MaxFileNameCharacters = 60;
+
+    /// <summary>The most conflicts kept; one question each.</summary>
+    public const int MaxConflicts = MaxQuestions;
 }

@@ -9,8 +9,8 @@ using PlanForge.Agents.Agents.IntakeChecker;
 namespace PlanForge.Agents.Workflow.Executors;
 
 /// <summary>
-/// The first stage after the start step: the Intake Checker proposes whether the documents describe something to
-/// build, and <see cref="IntakeVerdictPolicy"/> decides. Something to build hands on to the batcher. Anything else
+/// The first stage after the start step: the Intake Checker proposes whether the documents describe one product to
+/// build and agree with each other, and <see cref="IntakeVerdictPolicy"/> decides. One product without conflicts hands on to the batcher. Anything else
 /// yields an <see cref="IntakeClarification"/> as the workflow's output and ends the run. An answer that stays unusable after the
 /// repair attempt fails open: a warning is raised and planning goes on. A failed model call goes to the failure step,
 /// so a retry runs only this step.
@@ -37,9 +37,10 @@ internal sealed class IntakeCheckExecutor(
         await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.CheckingScope, AgentNames.IntakeChecker, 0, StepCount), cancellationToken);
 
         AgentStepResult<IntakeVerdict> result;
+        IntakeSample sample;
         try
         {
-            IReadOnlyList<string> sample = await sampleReader.ReadAsync(run.Project, cancellationToken);
+            sample = await sampleReader.ReadAsync(run.Project, cancellationToken);
             result = await step.JudgeAsync(client, sample, cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
@@ -59,11 +60,11 @@ internal sealed class IntakeCheckExecutor(
             return;
         }
 
-        IntakeDecision decision = await DecideAsync(result, context, cancellationToken);
+        IntakeDecision decision = await DecideAsync(result, sample, context, cancellationToken);
         await context.AddEventAsync(new PlanningProgressEvent(PlanningStage.CheckingScope, AgentNames.IntakeChecker, StepCount, StepCount), cancellationToken);
         if (decision is IntakeDecision.Clarify clarify)
         {
-            await context.YieldOutputAsync(new IntakeClarification(clarify.Summary, clarify.Questions), cancellationToken);
+            await context.YieldOutputAsync(new IntakeClarification(clarify.Reason, clarify.Summary, clarify.Questions), cancellationToken);
             return;
         }
 
@@ -72,11 +73,11 @@ internal sealed class IntakeCheckExecutor(
     }
 
     /// <summary>A usable verdict goes through the policy. An unusable one fails open, with one warning.</summary>
-    private static async ValueTask<IntakeDecision> DecideAsync(AgentStepResult<IntakeVerdict> result, IWorkflowContext context, CancellationToken cancellationToken)
+    private static async ValueTask<IntakeDecision> DecideAsync(AgentStepResult<IntakeVerdict> result, IntakeSample sample, IWorkflowContext context, CancellationToken cancellationToken)
     {
         if (result.Output is { } verdict)
         {
-            return IntakeVerdictPolicy.Decide(verdict);
+            return IntakeVerdictPolicy.Decide(verdict, sample);
         }
 
         await context.AddEventAsync(new PlanningWarningEvent(PlanningStage.CheckingScope, AgentNames.IntakeChecker, WarningCode.IntakeCheckInconclusive), cancellationToken);

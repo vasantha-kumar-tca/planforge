@@ -362,7 +362,7 @@ sequenceDiagram
   follows every agent; the Requirements Analyst maps over chunks with fan-out and fan-in.
   Checkpoint 1 pauses the workflow; checkpoint 2 is a saved plan version. The topology is at
   version 5 (`PlanningTopology.Version`): the intake scope check ([ADR 0053](adr/0053-intake-scope-check-as-first-workflow-stage.md))
-  runs first and can end the run with `NeedsClarification`. A run paused under an older topology (4 or below) must be started again.
+  runs first and can end the run with `NeedsClarification` when the documents are not buildable, describe different products or contradict each other ([ADR 0066](adr/0066-intake-check-judges-one-product-and-cross-document-conflicts.md); the reason is stored on the run). A run paused under an older topology (4 or below) must be started again.
 - **C# assigns, the LLM explains.** A deterministic allocator assigns each task in full or
   leaves it unassigned, closest proficiency fit first, then specialists
   ([ADR 0057](adr/0057-closest-fit-proficiency-in-the-allocator.md)). An estimate edit recomputes the allocation in

@@ -27,11 +27,16 @@ export type PlanningStage =
   | 'AllocatingCapacity'
   | 'ReviewingRisks';
 
+/** Why planning stopped before it began. Matches the backend `ClarificationReason`. */
+export type ClarificationReason = 'NotBuildable' | 'DifferentProducts' | 'ConflictingDocuments';
+
 /**
- * Why a run ended without planning: the documents do not describe something to build. The summary
- * and the questions are the model's words, shown as plain text.
+ * Why a run ended without planning: the documents do not describe something to build, describe
+ * different products, or contradict each other. The summary and the questions are written by the
+ * server, naming the files, and shown as plain text.
  */
 export interface PlanningClarification {
+  readonly reason: ClarificationReason;
   readonly summary: string;
   readonly questions: readonly string[];
 }

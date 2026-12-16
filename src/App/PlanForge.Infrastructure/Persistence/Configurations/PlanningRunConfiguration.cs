@@ -88,8 +88,13 @@ internal sealed class PlanningRunConfiguration : IEntityTypeConfiguration<Planni
         });
         builder.Navigation(run => run.Warnings).UsePropertyAccessMode(PropertyAccessMode.Field);
 
-        // The clarification is a summary and a few questions read with the run, so it is one nullable jsonb column.
-        builder.OwnsOne(run => run.Clarification, clarification => clarification.ToJson("Clarification"));
+        // The clarification is a reason, a summary and a few questions read with the run, so it is one nullable jsonb column.
+        // The reason is stored as text. A row saved before reasons existed has no reason in its JSON and reads as the first value, NotBuildable.
+        builder.OwnsOne(run => run.Clarification, clarification =>
+        {
+            clarification.ToJson("Clarification");
+            clarification.Property(value => value.Reason).HasConversion<string>().HasMaxLength(EnumTextMaxLength);
+        });
 
         // The scope snapshot (ADR 0060) is one jsonb column: the mode as text, and the picked teams and their members as they were.
         // A run saved before scopes existed gets the column default "{}", which reads as the entire pool (the first mode,

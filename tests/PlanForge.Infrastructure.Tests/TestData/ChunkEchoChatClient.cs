@@ -17,7 +17,7 @@ internal sealed partial class ChunkEchoChatClient : IChatClient
 
     private const string IntakeInputMarker = "<documents>";
 
-    private const string IntakeAnswer = """{"isBuildable":true,"summary":"A reporting system.","questions":[]}""";
+    private const string IntakeAnswer = """{"isBuildable":true,"summary":"A reporting system.","questions":[],"products":[],"conflicts":[]}""";
 
     private const string ArchitectAnswer =
         """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"The team knows it.","evidenceIds":[],"externalReferences":[]}]}""";

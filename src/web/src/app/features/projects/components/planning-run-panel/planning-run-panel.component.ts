@@ -12,14 +12,14 @@ import { AgentDraftComponent } from '../agent-draft/agent-draft.component';
 import { Button } from '../../../../shared/ui/button/button';
 import { ProcessingStatus } from '../../../../shared/ui/processing-status/processing-status';
 import { ProgressBar } from '../../../../shared/ui/progress-bar/progress-bar';
-import { NOT_RESUMABLE_MESSAGE } from '../../data-access/planning-messages';
+import { CLARIFICATION_COPY, NOT_RESUMABLE_MESSAGE } from '../../data-access/planning-messages';
 import { type PlanningBusy, type StreamState } from '../../data-access/planning-run.store';
 import { type ExternalCall, type PlanningRun } from '../../models/planning.model';
 import { planningScopeLine } from '../../planning-scope-line';
 import { ExternalCallLinesComponent } from '../external-call-lines/external-call-lines.component';
 import { RunWarningsComponent } from '../run-warnings/run-warnings.component';
 
-const SCOPE_LABEL = 'Checking the documents describe something to build';
+const SCOPE_LABEL = 'Checking the documents describe one product to build';
 const COUNTING_PARTS_TEXT = 'Counting the document parts…';
 
 const STREAM_TEXT: Readonly<Record<StreamState, string>> = {
@@ -68,6 +68,9 @@ export class PlanningRunPanelComponent {
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
 
   protected readonly scopeLine = computed(() => planningScopeLine(this.run().scope));
+  protected readonly clarificationCopy = computed(
+    () => CLARIFICATION_COPY[this.run().clarification?.reason ?? 'NotBuildable'],
+  );
   protected readonly applying = computed(() => this.run().stage === 'ApplyingDecision');
   /** After approval the list is about tasks: the blueprint is done, then tasks, then people. */
   protected readonly taskPhase = computed(() => {

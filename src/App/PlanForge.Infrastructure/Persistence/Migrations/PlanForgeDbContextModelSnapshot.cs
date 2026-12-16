@@ -373,7 +373,8 @@ namespace PlanForge.Infrastructure.Persistence.Migrations
                     b.HasIndex("OwnerId");
 
                     b.HasIndex("OwnerId", "NameKey")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_Teams_OwnerId_NameKey");
 
                     b.ToTable("Teams", (string)null);
                 });
@@ -541,6 +542,10 @@ namespace PlanForge.Infrastructure.Persistence.Migrations
 
                             b1.PrimitiveCollection<string>("Questions")
                                 .IsRequired();
+
+                            b1.Property<string>("Reason")
+                                .IsRequired()
+                                .HasMaxLength(32);
 
                             b1.Property<string>("Summary")
                                 .IsRequired();

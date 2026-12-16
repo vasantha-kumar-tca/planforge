@@ -70,3 +70,4 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0063 | [Owner-checked document file endpoint and Word preview blocks](0063-owner-checked-document-file-endpoint-and-word-preview-blocks.md) (extends 0011, 0012, 0026) | Accepted |
 | 0064 | [PDF preview renders with pdf.js (pdfjs-dist)](0064-pdf-preview-with-pdfjs.md) (extends 0063) | Accepted |
 | 0065 | [Rename the product to PlanForge](0065-rename-the-product-to-planforge.md) (extends 0019, 0020, 0027) | Accepted |
+| 0066 | [Intake check also judges one product and conflicts between documents](0066-intake-check-judges-one-product-and-cross-document-conflicts.md) (extends 0053) | Accepted |

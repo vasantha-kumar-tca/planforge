@@ -44,7 +44,7 @@ internal static class PlanningRunBuilder
     public static PlanningRun NeedingClarification(ProjectId? projectId = null)
     {
         PlanningRun run = Running(projectId);
-        run.RequestClarification(PlanningClarification.Create("A story.", ["Which system should be built?", "Who will use it?"]).Value, ProjectBuilder.Now);
+        run.RequestClarification(PlanningClarification.Create(ClarificationReason.NotBuildable, "A story.", ["Which system should be built?", "Who will use it?"]).Value, ProjectBuilder.Now);
         return run;
     }
 }

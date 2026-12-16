@@ -7,6 +7,7 @@ export function clarifiedRun(overrides: Partial<PlanningRun> = {}): PlanningRun 
     status: 'NeedsClarification',
     stage: 'CheckingScope',
     clarification: {
+      reason: 'NotBuildable',
       summary: 'A story about heartbreak.',
       questions: ['Which system should be built?', 'Who will use it?'],
     },

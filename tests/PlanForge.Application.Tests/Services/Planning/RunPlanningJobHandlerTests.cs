@@ -18,6 +18,8 @@ using PlanForge.Domain.Projects;
 using PlanForge.Domain.Results;
 using DomainMemberId = PlanForge.Domain.ResourcePool.MemberId;
 using DomainRunId = PlanForge.Domain.Planning.PlanningRunId;
+using DomainReason = PlanForge.Domain.Planning.ClarificationReason;
+using LibraryReason = PlanForge.Agents.Abstractions.Planning.ClarificationReason;
 using LibraryRunId = PlanForge.Agents.Abstractions.Planning.PlanningRunId;
 
 namespace PlanForge.Application.Tests.Services.Planning;
@@ -519,6 +521,20 @@ public sealed class RunPlanningJobHandlerTests
         PlanningClarificationResponse clarification = published.Clarification.ShouldNotBeNull();
         clarification.Summary.ShouldBe("A story about heartbreak.");
         clarification.Questions.ShouldBe(["Which system should be built?", "Who will use it?"]);
+    }
+
+    [Theory]
+    [InlineData(LibraryReason.NotBuildable, DomainReason.NotBuildable)]
+    [InlineData(LibraryReason.DifferentProducts, DomainReason.DifferentProducts)]
+    [InlineData(LibraryReason.ConflictingDocuments, DomainReason.ConflictingDocuments)]
+    public async Task The_reason_of_a_clarification_is_kept_on_the_run_and_published(LibraryReason given, DomainReason expected)
+    {
+        GivenUpdates(new ClarificationRequested("Summary.", ["Which one?", "Is one out of date?"]) { Reason = given });
+
+        await RunAsync(PlanningJobKind.Start);
+
+        _run.Clarification.ShouldNotBeNull().Reason.ShouldBe(expected);
+        _published.Published.Last().Clarification.ShouldNotBeNull().Reason.ShouldBe(expected.ToString());
     }
 
     [Fact]

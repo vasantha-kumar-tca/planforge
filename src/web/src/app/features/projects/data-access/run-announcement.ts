@@ -4,10 +4,10 @@ import {
   ANALYSING_ANNOUNCEMENT,
   BLUEPRINT_APPROVED_ANNOUNCEMENT,
   BLUEPRINT_READY_ANNOUNCEMENT,
+  CLARIFICATION_COPY,
   CHECKING_SCOPE_ANNOUNCEMENT,
   DECOMPOSING_ANNOUNCEMENT,
   DESIGNING_ANNOUNCEMENT,
-  NEEDS_CLARIFICATION_ANNOUNCEMENT,
   PLAN_READY_ANNOUNCEMENT,
   REVIEWING_RISKS_ANNOUNCEMENT,
 } from './planning-messages';
@@ -52,7 +52,10 @@ function statusAnnouncement(run: PlanningRun): RunAnnouncement | null {
     case 'PlanReady':
       return { text: PLAN_READY_ANNOUNCEMENT, kind: 'success' };
     case 'NeedsClarification':
-      return { text: NEEDS_CLARIFICATION_ANNOUNCEMENT, kind: 'notice' };
+      return {
+        text: CLARIFICATION_COPY[run.clarification?.reason ?? 'NotBuildable'].announcement,
+        kind: 'notice',
+      };
     default:
       return null;
   }

@@ -11,14 +11,16 @@ public sealed class IntakeSampleReaderTests
     private static IntakeSampleReader Reader(MultiDocumentSource source, int maxCharacters = 12_000) =>
         new(source, Options.Create(new PlanForgeAgentsOptions { IntakeCheck = { MaxSampleCharacters = maxCharacters } }));
 
+    private static IEnumerable<string> Texts(IntakeSample sample) => sample.Documents.SelectMany(document => document.Excerpts);
+
     [Fact]
     public async Task The_first_chunk_of_every_document_comes_before_any_second_chunk()
     {
         MultiDocumentSource source = new(["a0", "a1", "a2"], ["b0", "b1"], ["c0"]);
 
-        IReadOnlyList<string> sample = await Reader(source).ReadAsync(source.Project, Token);
+        IntakeSample sample = await Reader(source).ReadAsync(source.Project, Token);
 
-        sample.ShouldBe(["a0", "b0", "c0", "a1", "b1", "a2"]);
+        sample.Documents.Select(document => document.Excerpts).ShouldBe([["a0", "a1", "a2"], ["b0", "b1"], ["c0"]]);
     }
 
     [Fact]
@@ -26,11 +28,11 @@ public sealed class IntakeSampleReaderTests
     {
         MultiDocumentSource source = new([new string('a', 600), new string('b', 600)], [new string('c', 600)]);
 
-        IReadOnlyList<string> sample = await Reader(source, maxCharacters: 1_000).ReadAsync(source.Project, Token);
+        IntakeSample sample = await Reader(source, maxCharacters: 1_000).ReadAsync(source.Project, Token);
 
-        sample.Sum(text => text.Length).ShouldBe(1_000);
-        sample[0].ShouldBe(new string('a', 500));
-        sample[1].ShouldBe(new string('c', 500));
+        Texts(sample).Sum(text => text.Length).ShouldBe(1_000);
+        sample.Documents[0].Excerpts.ShouldBe([new string('a', 500)]);
+        sample.Documents[1].Excerpts.ShouldBe([new string('c', 500)]);
     }
 
     [Fact]
@@ -38,13 +40,11 @@ public sealed class IntakeSampleReaderTests
     {
         MultiDocumentSource source = new([new string('a', 48_000)], [new string('b', 48_000)], [new string('c', 48_000)]);
 
-        IReadOnlyList<string> sample = await Reader(source, maxCharacters: 12_000).ReadAsync(source.Project, Token);
+        IntakeSample sample = await Reader(source, maxCharacters: 12_000).ReadAsync(source.Project, Token);
 
-        sample.Count.ShouldBe(3);
-        sample.ShouldAllBe(text => text.Length == 4_000);
-        sample[0][0].ShouldBe('a');
-        sample[1][0].ShouldBe('b');
-        sample[2][0].ShouldBe('c');
+        sample.Documents.Count.ShouldBe(3);
+        Texts(sample).ShouldAllBe(text => text.Length == 4_000);
+        sample.Documents.Select(document => document.Excerpts[0][0]).ShouldBe(['a', 'b', 'c']);
     }
 
     [Fact]
@@ -52,10 +52,10 @@ public sealed class IntakeSampleReaderTests
     {
         MultiDocumentSource source = new([new string('a', 100)], [new string('b', 5_000)], [new string('c', 5_000)]);
 
-        IReadOnlyList<string> sample = await Reader(source, maxCharacters: 1_000).ReadAsync(source.Project, Token);
+        IntakeSample sample = await Reader(source, maxCharacters: 1_000).ReadAsync(source.Project, Token);
 
-        sample.Select(text => text.Length).ShouldBe([100, 450, 450]);
-        sample.Sum(text => text.Length).ShouldBeLessThanOrEqualTo(1_000);
+        Texts(sample).Select(text => text.Length).ShouldBe([100, 450, 450]);
+        Texts(sample).Sum(text => text.Length).ShouldBeLessThanOrEqualTo(1_000);
     }
 
     [Fact]
@@ -63,10 +63,10 @@ public sealed class IntakeSampleReaderTests
     {
         MultiDocumentSource source = new([new string('a', 400), new string('b', 400), new string('c', 400)]);
 
-        IReadOnlyList<string> sample = await Reader(source, maxCharacters: 1_000).ReadAsync(source.Project, Token);
+        IntakeSample sample = await Reader(source, maxCharacters: 1_000).ReadAsync(source.Project, Token);
 
-        sample.Sum(text => text.Length).ShouldBe(1_000);
-        sample.Count.ShouldBe(3);
+        Texts(sample).Sum(text => text.Length).ShouldBe(1_000);
+        sample.Documents.ShouldHaveSingleItem().Excerpts.Count.ShouldBe(3);
     }
 
     [Fact]
@@ -74,9 +74,11 @@ public sealed class IntakeSampleReaderTests
     {
         MultiDocumentSource source = new([], ["b0"]);
 
-        IReadOnlyList<string> sample = await Reader(source).ReadAsync(source.Project, Token);
+        IntakeSample sample = await Reader(source).ReadAsync(source.Project, Token);
 
-        sample.ShouldBe(["b0"]);
+        IntakeSampleDocument document = sample.Documents.ShouldHaveSingleItem();
+        document.Number.ShouldBe(2);
+        document.Excerpts.ShouldBe(["b0"]);
     }
 
     [Fact]
@@ -84,7 +86,7 @@ public sealed class IntakeSampleReaderTests
     {
         MultiDocumentSource source = new();
 
-        (await Reader(source).ReadAsync(source.Project, Token)).ShouldBeEmpty();
+        (await Reader(source).ReadAsync(source.Project, Token)).Documents.ShouldBeEmpty();
     }
 
     [Fact]
@@ -95,5 +97,25 @@ public sealed class IntakeSampleReaderTests
         await Reader(source, maxCharacters: 1_000).ReadAsync(source.Project, Token);
 
         source.ReadCalls.ShouldBeLessThanOrEqualTo(4);
+    }
+
+    [Fact]
+    public async Task Documents_are_numbered_from_one_in_run_order_with_the_file_names_of_their_chunks()
+    {
+        MultiDocumentSource source = new(["a0"], ["b0"]) { FileNames = ["TalentFlowAI.pdf", "Event Planning PRD.pdf"] };
+
+        IntakeSample sample = await Reader(source).ReadAsync(source.Project, Token);
+
+        sample.Documents.Select(document => (document.Number, document.FileName)).ShouldBe([(1, "TalentFlowAI.pdf"), (2, "Event Planning PRD.pdf")]);
+    }
+
+    [Fact]
+    public async Task A_document_without_chunks_keeps_the_numbers_of_the_others()
+    {
+        MultiDocumentSource source = new(["a0"], [], ["c0"]);
+
+        IntakeSample sample = await Reader(source).ReadAsync(source.Project, Token);
+
+        sample.Documents.Select(document => document.Number).ShouldBe([1, 3]);
     }
 }

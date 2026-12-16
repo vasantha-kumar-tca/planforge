@@ -17,14 +17,15 @@ namespace PlanForge.Agents.Agents.IntakeChecker;
 /// </remarks>
 internal sealed class IntakeSampleReader(IRequirementsDocumentSource source, IOptions<PlanForgeAgentsOptions> options)
 {
-    public async Task<IReadOnlyList<string>> ReadAsync(ProjectRef project, CancellationToken cancellationToken)
+    public async Task<IntakeSample> ReadAsync(ProjectRef project, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(project);
 
         int remaining = options.Value.IntakeCheck.MaxSampleCharacters;
         int[] lastIndex = [.. project.DocumentIds.Select(_ => -1)];
         bool[] finished = new bool[project.DocumentIds.Count];
-        List<string> sample = [];
+        List<string>[] excerpts = [.. project.DocumentIds.Select(_ => new List<string>())];
+        string?[] fileNames = new string?[project.DocumentIds.Count];
 
         bool progressed = true;
         while (progressed && remaining > 0)
@@ -43,12 +44,15 @@ internal sealed class IntakeSampleReader(IRequirementsDocumentSource source, IOp
                 lastIndex[ordinal] = chunk.Position.ChunkIndex;
                 int share = Math.Max(1, remaining / DocumentsLeft(finished, ordinal));
                 string text = chunk.Text.Length <= share ? chunk.Text : chunk.Text[..share];
-                sample.Add(text);
+                excerpts[ordinal].Add(text);
+                fileNames[ordinal] ??= chunk.Location.DocumentName;
                 remaining -= text.Length;
             }
         }
 
-        return sample;
+        return new IntakeSample([.. excerpts
+            .Select((texts, ordinal) => new IntakeSampleDocument(ordinal + 1, fileNames[ordinal] ?? string.Empty, texts))
+            .Where(document => document.Excerpts.Count > 0)]);
     }
 
     /// <summary>How many documents, this one included, still take part in the round from this ordinal on. Never below one.</summary>

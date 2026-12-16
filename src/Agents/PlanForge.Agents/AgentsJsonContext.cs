@@ -33,6 +33,7 @@ namespace PlanForge.Agents;
 [JsonSerializable(typeof(BlueprintLayerChoice[]), TypeInfoPropertyName = "BlueprintLayerChoiceArray")]
 [JsonSerializable(typeof(ChunkAnalysis))]
 [JsonSerializable(typeof(DecomposerBlueprint))]
+[JsonSerializable(typeof(IntakeDocumentView[]), TypeInfoPropertyName = "IntakeDocumentViewArray")]
 [JsonSerializable(typeof(IntakeVerdict))]
 [JsonSerializable(typeof(MatcherAllocation))]
 [JsonSerializable(typeof(MatcherMember[]), TypeInfoPropertyName = "MatcherMemberArray")]

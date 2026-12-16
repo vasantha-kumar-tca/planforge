@@ -15,6 +15,7 @@ using PlanForge.Infrastructure.Persistence;
 using PlanForge.Infrastructure.Persistence.Repositories;
 using PlanForge.Infrastructure.Tests.TestData;
 
+using DomainReason = PlanForge.Domain.Planning.ClarificationReason;
 using DomainRunId = PlanForge.Domain.Planning.PlanningRunId;
 
 namespace PlanForge.Infrastructure.Tests.Persistence;
@@ -124,7 +125,7 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
         CancellationToken ct = TestContext.Current.CancellationToken;
         Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
         PlanningRun run = PlanningData.Run(_owner, project.Id);
-        run.RequestClarification(PlanningClarification.Create("A novel on heartbreak.", ["What should the system do?", "Who uses it?"]).Value, PlanningData.Now);
+        run.RequestClarification(PlanningClarification.Create(DomainReason.NotBuildable, "A novel on heartbreak.", ["What should the system do?", "Who uses it?"]).Value, PlanningData.Now);
         await PlanningData.SaveAsync(database, _owner, run, ct);
 
         PlanningRun loaded = await FindAsync(run.Id, _owner, ct);
@@ -133,6 +134,44 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
         PlanningClarification clarification = loaded.Clarification.ShouldNotBeNull();
         clarification.Summary.ShouldBe("A novel on heartbreak.");
         clarification.Questions.ShouldBe(["What should the system do?", "Who uses it?"]);
+    }
+
+    [Theory]
+    [InlineData(DomainReason.NotBuildable)]
+    [InlineData(DomainReason.DifferentProducts)]
+    [InlineData(DomainReason.ConflictingDocuments)]
+    public async Task The_reason_of_a_clarification_is_read_back(DomainReason reason)
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
+        PlanningRun run = PlanningData.Run(_owner, project.Id);
+        run.RequestClarification(PlanningClarification.Create(reason, "Two products.", ["Which one?", "Can one move?"]).Value, PlanningData.Now);
+        await PlanningData.SaveAsync(database, _owner, run, ct);
+
+        PlanningRun loaded = await FindAsync(run.Id, _owner, ct);
+
+        loaded.Clarification.ShouldNotBeNull().Reason.ShouldBe(reason);
+    }
+
+    [Fact]
+    public async Task A_clarification_saved_before_reasons_existed_reads_as_not_buildable()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
+        PlanningRun run = PlanningData.Run(_owner, project.Id);
+        run.RequestClarification(PlanningClarification.Create(DomainReason.DifferentProducts, "Old.", ["Q1?", "Q2?"]).Value, PlanningData.Now);
+        await PlanningData.SaveAsync(database, _owner, run, ct);
+        await using (PlanForgeDbContext context = database.CreateContext(_owner))
+        {
+            const string OldJson = """{"Summary":"Old.","Questions":["Q1?","Q2?"]}""";
+            await context.Database.ExecuteSqlAsync($"""UPDATE "PlanningRuns" SET "Clarification" = {OldJson}::jsonb WHERE "Id" = {run.Id.Value}""", ct);
+        }
+
+        PlanningRun loaded = await FindAsync(run.Id, _owner, ct);
+
+        PlanningClarification clarification = loaded.Clarification.ShouldNotBeNull();
+        clarification.Reason.ShouldBe(DomainReason.NotBuildable);
+        clarification.Summary.ShouldBe("Old.");
     }
 
     [Fact]
@@ -158,7 +197,7 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
         CancellationToken ct = TestContext.Current.CancellationToken;
         Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
         PlanningRun ended = PlanningData.Run(_owner, project.Id);
-        ended.RequestClarification(PlanningClarification.Create("A poem.", ["What should it do?", "Who uses it?"]).Value, PlanningData.Now);
+        ended.RequestClarification(PlanningClarification.Create(DomainReason.NotBuildable, "A poem.", ["What should it do?", "Who uses it?"]).Value, PlanningData.Now);
         await PlanningData.SaveAsync(database, _owner, ended, ct);
         await using PlanForgeDbContext context = database.CreateContext(_owner);
 

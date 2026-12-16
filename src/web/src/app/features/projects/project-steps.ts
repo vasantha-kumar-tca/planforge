@@ -69,7 +69,7 @@ function requirementsNote(run: PlanningRun | null): ProjectStepNote | null {
     return null;
   }
   if (run.status === 'NeedsClarification') {
-    return { text: 'Needs detail', warning: true };
+    return { text: 'Needs input', warning: true };
   }
   if (run.status === 'Running') {
     return { text: 'Planning…', warning: false };

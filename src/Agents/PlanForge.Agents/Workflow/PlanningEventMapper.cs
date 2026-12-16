@@ -16,7 +16,7 @@ internal static class PlanningEventMapper
         PlanningExternalCallEvent call => new ExternalToolCalled(call.Stage, call.Update),
         PlanningProgressEvent progress => new StageProgressed(progress.Stage, progress.AgentName, progress.Done, progress.Total),
         PlanningWarningEvent warning => new StepWarning(warning.Stage, warning.AgentName, warning.Code),
-        WorkflowOutputEvent output when output.Is<IntakeClarification>(out IntakeClarification? clarification) => new ClarificationRequested(clarification.Summary, clarification.Questions),
+        WorkflowOutputEvent output when output.Is<IntakeClarification>(out IntakeClarification? clarification) => new ClarificationRequested(clarification.Summary, clarification.Questions) { Reason = clarification.Reason },
         WorkflowOutputEvent output when output.Is<RequirementsDigest>(out RequirementsDigest? digest) => new RequirementsAnalysed(digest),
         WorkflowOutputEvent output when output.Is<TechBlueprint>(out TechBlueprint? blueprint) => new BlueprintApproved(blueprint),
         WorkflowOutputEvent output when output.Is<PlanProposal>(out PlanProposal? proposal) => new PlanProposed(proposal),

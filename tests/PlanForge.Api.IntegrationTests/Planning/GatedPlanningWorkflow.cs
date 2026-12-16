@@ -96,7 +96,10 @@ internal sealed class GatedPlanningWorkflow(PlanProposal? proposal = null) : IPl
         await _gate.Task.WaitAsync(cancellationToken);
         if (AsksForClarification)
         {
-            yield return new ClarificationRequested("A story about heartbreak.", ["Which system should be built?", "Who will use it?"]);
+            yield return new ClarificationRequested("A story about heartbreak.", ["Which system should be built?", "Who will use it?"])
+            {
+                Reason = ClarificationReason.DifferentProducts,
+            };
             yield break;
         }
 

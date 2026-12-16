@@ -458,6 +458,7 @@ public sealed class PlanningRunEndpointsTests(PlanForgeApiFactory factory) : ICl
         run.GetProperty("failure").ValueKind.ShouldBe(JsonValueKind.Null);
         JsonElement clarification = run.GetProperty("clarification");
         clarification.GetProperty("summary").GetString().ShouldBe("A story about heartbreak.");
+        clarification.GetProperty("reason").GetString().ShouldBe("DifferentProducts");
         clarification.GetProperty("questions").EnumerateArray().Select(question => question.GetString())
             .ShouldBe(["Which system should be built?", "Who will use it?"]);
         blueprint.StatusCode.ShouldBe(HttpStatusCode.Conflict);

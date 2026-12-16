@@ -22,10 +22,11 @@ internal sealed record RunContext(ProjectRef Project, int TotalChunks, int Proje
 /// <summary>Asks the Intake Checker to judge whether the documents describe something to build. Sent by the start step, and again by a retry.</summary>
 internal sealed record IntakeCheckRequest;
 
-/// <summary>The documents describe nothing to build. The workflow yields it as its output and ends.</summary>
+/// <summary>The documents cannot be planned as they are. The workflow yields it as its output and ends.</summary>
+/// <param name="Reason">Why the run stops.</param>
 /// <param name="Summary">What the documents seem to ask for, cleaned and capped by C#.</param>
 /// <param name="Questions">The cleaned questions, two to five.</param>
-internal sealed record IntakeClarification(string Summary, IReadOnlyList<string> Questions);
+internal sealed record IntakeClarification(ClarificationReason Reason, string Summary, IReadOnlyList<string> Questions);
 
 /// <summary>Asks the batcher for the next batch, or for a second try of failed chunks.</summary>
 /// <param name="After">Read the next chunks strictly after this position. Ignored when <paramref name="RetryChunks"/> is not empty.</param>

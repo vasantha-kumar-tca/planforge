@@ -105,7 +105,7 @@ describe('projectStepsOf and currentStepOf', () => {
   });
 
   it.each([
-    ['NeedsClarification', 'Needs detail', true],
+    ['NeedsClarification', 'Needs input', true],
     ['Running', 'Planning…', false],
     ['Failed', 'Failed', true],
   ] as const)('notes a pre-blueprint %s run on Requirements', (status, text, warning) => {

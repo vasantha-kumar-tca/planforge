@@ -155,7 +155,7 @@ describe('PlanningRunPanelComponent', () => {
       const steps = Array.from(root(fixture).querySelectorAll('li')).map(
         (step) => step.textContent,
       );
-      expect(steps[0]).toContain('Checking the documents describe something to build…');
+      expect(steps[0]).toContain('Checking the documents describe one product to build…');
       expect(steps[1]).toContain('Analysing documents');
       expect(root(fixture).textContent).not.toContain('Counting the document parts');
     });
@@ -164,7 +164,7 @@ describe('PlanningRunPanelComponent', () => {
       const fixture = await render({ run: planningRun() });
 
       const first = root(fixture).querySelectorAll('li')[0].textContent;
-      expect(first).toContain('Checking the documents describe something to build');
+      expect(first).toContain('Checking the documents describe one product to build');
       expect(first).not.toContain('…');
     });
 
@@ -320,6 +320,27 @@ describe('PlanningRunPanelComponent', () => {
     expect(link.getAttribute('href')).toBe('/projects/' + planningRun().projectId + '/documents');
     expect(root(fixture).querySelector('[role="alert"]')).toBeNull();
     expect(button(fixture, 'Start new run')).toBeUndefined();
+  });
+
+  it.each([
+    ['DifferentProducts', 'The documents describe different products.'],
+    ['ConflictingDocuments', 'The documents contradict each other.'],
+  ] as const)('words the %s stop and still links to Documents', async (reason, message) => {
+    const run = clarifiedRun();
+    const fixture = await render({
+      run: {
+        ...run,
+        clarification: { ...(run.clarification ?? { summary: '', questions: [] }), reason },
+      },
+    });
+
+    expect(requireElement(root(fixture), 'h3', HTMLHeadingElement).textContent.trim()).toBe(
+      'Planning stopped',
+    );
+    expect(root(fixture).textContent).toContain(message);
+    expect(requireElement(root(fixture), 'a', HTMLAnchorElement).textContent.trim()).toBe(
+      'Go to Documents',
+    );
   });
 
   it('explains a run from before blueprint review and offers a new run', async () => {

@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { clarificationCopyFor } from '../../data-access/planning-messages';
 import { type PlanningClarification } from '../../models/planning.model';
 
 /**
- * Why planning stopped before it began: the documents do not yet describe something to build.
- * Shows the model's summary and its questions as plain text, then what to do next.
+ * Why planning stopped before it began. The words around the server's summary and questions
+ * follow the clarification reason; the summary and questions are shown as plain text.
  */
 @Component({
   selector: 'rm-clarification-panel',
@@ -13,4 +14,5 @@ import { type PlanningClarification } from '../../models/planning.model';
 })
 export class ClarificationPanelComponent {
   readonly clarification = input.required<PlanningClarification>();
+  protected readonly copy = computed(() => clarificationCopyFor(this.clarification().reason));
 }

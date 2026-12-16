@@ -8,10 +8,10 @@ namespace PlanForge.Agents.Tests.TestDoubles;
 /// </summary>
 internal sealed class IntakeChatClient : IChatClient
 {
-    public const string Buildable = """{"isBuildable":true,"summary":"A reporting system.","questions":[]}""";
+    public const string Buildable = """{"isBuildable":true,"summary":"A reporting system.","questions":[],"products":[],"conflicts":[]}""";
 
     public const string NotBuildable =
-        """{"isBuildable":false,"summary":"The documents ask for a novel about heartbreak.","questions":["What should the system do?","Who will use it?","Which technologies are required?"]}""";
+        """{"isBuildable":false,"summary":"The documents ask for a novel about heartbreak.","questions":["What should the system do?","Who will use it?","Which technologies are required?"],"products":[],"conflicts":[]}""";
 
     private readonly object _gate = new();
 

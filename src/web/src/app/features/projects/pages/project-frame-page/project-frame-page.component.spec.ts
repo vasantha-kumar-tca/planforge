@@ -245,7 +245,7 @@ describe('ProjectFramePageComponent', () => {
     it('says the documents need detail on Requirements, in text', async () => {
       await open({ run: clarifiedRun() });
 
-      expect(tabLinks().at(0)?.querySelector('.note-text')?.textContent).toBe('Needs detail');
+      expect(tabLinks().at(0)?.querySelector('.note-text')?.textContent).toBe('Needs input');
     });
 
     it('says planning failed', async () => {

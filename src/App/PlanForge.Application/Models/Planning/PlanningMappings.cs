@@ -21,7 +21,7 @@ internal static class PlanningMappings
         run.CreatedAt,
         run.UpdatedAt,
         [.. run.Warnings.Select(warning => new PlanningWarningResponse(warning.Stage.ToString(), warning.Code.ToString(), PlanningWarningMessages.For(warning)))],
-        run.Clarification is null ? null : new PlanningClarificationResponse(run.Clarification.Summary, run.Clarification.Questions),
+        run.Clarification is null ? null : new PlanningClarificationResponse(run.Clarification.Summary, run.Clarification.Questions, run.Clarification.Reason.ToString()),
         run.Scope.ToResponse());
 
     public static PlanningScopeResponse ToResponse(this PlanningScope scope) =>

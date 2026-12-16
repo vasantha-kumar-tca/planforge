@@ -293,12 +293,24 @@ describe('PlanningRunStore', () => {
       expect(sources.last().closed).toBe(true);
     });
 
+    it.each([
+      ['DifferentProducts', 'Planning stopped: the documents describe different products.'],
+      ['ConflictingDocuments', 'Planning stopped: the documents contradict each other.'],
+    ] as const)('announces the %s reason in its own words', async (reason, text) => {
+      await loadLatestWith();
+      const run = clarifiedRun();
+
+      emit({ ...run, clarification: { summary: 'S', questions: [], reason } });
+
+      expect(announcer.message()).toBe(text);
+    });
+
     it('announces the scope check when a new run starts there', async () => {
       await loadLatestWith();
 
       emit(planningRun({ runId: 'run-2', stage: 'CheckingScope' }));
 
-      expect(announcer.message()).toBe('Checking the documents describe something to build.');
+      expect(announcer.message()).toBe('Checking the documents describe one product to build.');
     });
 
     it('never announces chunk counts', async () => {

@@ -8,6 +8,9 @@ internal sealed class MultiDocumentSource(params string[][] documents) : IRequir
 {
     public ProjectRef Project { get; } = new(Guid.NewGuid(), [.. documents.Select(_ => Guid.NewGuid())]);
 
+    /// <summary>The file name of each document, in order. A document without one is called <c>doc{ordinal}.md</c>.</summary>
+    public IReadOnlyList<string> FileNames { get; init; } = [];
+
     public int ReadCalls { get; private set; }
 
     public ValueTask<int> CountChunksAsync(ProjectRef project, CancellationToken cancellationToken) =>
@@ -28,7 +31,7 @@ internal sealed class MultiDocumentSource(params string[][] documents) : IRequir
                 yield return new RequirementsChunk(
                     new ChunkPosition(ordinal, index),
                     documents[ordinal][index],
-                    new SourceLocation(project.DocumentIds[ordinal], $"doc{ordinal}.md", null, index + 1, index + 1, null, null));
+                    new SourceLocation(project.DocumentIds[ordinal], ordinal < FileNames.Count ? FileNames[ordinal] : $"doc{ordinal}.md", null, index + 1, index + 1, null, null));
             }
         }
     }

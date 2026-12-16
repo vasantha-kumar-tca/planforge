@@ -12,7 +12,7 @@ Available now:
 - The host must register `ISkillNameNormaliser`; startup fails without it.
 - `AgentNames` and `AgentCatalog` (with `AgentDescriptor`) are published.
 - Options bind to the `PlanForgeAgents` section.
-- `IPlanningWorkflow` starts with an intake scope check: the `IntakeChecker` agent (keyed `IChatClient`, one structured call over a bounded sample, `IntakeCheck.MaxSampleCharacters`) classifies whether the documents describe something to build, and `IntakeVerdictPolicy` (C#) decides. If not, the run ends with `ClarificationRequested` (summary and 2 to 5 questions). An unusable verdict continues with the warning `IntakeCheckInconclusive`. Then the Requirements Analyst reads the document in batches
+- `IPlanningWorkflow` starts with an intake scope check: the `IntakeChecker` agent (keyed `IChatClient`, one structured call over a bounded sample, `IntakeCheck.MaxSampleCharacters`) classifies whether the documents describe something to build, which products they describe and where they contradict each other. C# validates those findings (`IntakeFindingValidator`) and `IntakeVerdictPolicy` decides. If the documents are not buildable, describe different products or conflict, the run ends with `ClarificationRequested` (a `ClarificationReason`, a summary and 2 to 5 questions that C# composes and that name the files). An unusable verdict continues with the warning `IntakeCheckInconclusive`. Then the Requirements Analyst reads the document in batches
   over K parallel workers and a C# reducer builds a `RequirementsDigest` of quote-verified evidence. It
   checkpoints after every round and resumes from the host's checkpoint store.
 - For it the host must also register `IRequirementsDocumentSource` and `IPlanningCheckpointStore`

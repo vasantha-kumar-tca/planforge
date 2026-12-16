@@ -524,7 +524,7 @@ public sealed class PlanningRunTests
     }
 
     private static PlanningClarification Clarification() =>
-        PlanningClarification.Create("A novel on heartbreak.", ["What should the system do?", "Who uses it?"]).Value;
+        PlanningClarification.Create(ClarificationReason.NotBuildable, "A novel on heartbreak.", ["What should the system do?", "Who uses it?"]).Value;
 
     private static PlanningRun Start(IReadOnlyList<DocumentId>? documents = null)
     {

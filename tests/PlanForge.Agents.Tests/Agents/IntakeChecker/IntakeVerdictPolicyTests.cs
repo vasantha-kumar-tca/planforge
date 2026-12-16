@@ -1,16 +1,18 @@
+using PlanForge.Agents.Abstractions.Planning;
 using PlanForge.Agents.Agents.IntakeChecker;
+using PlanForge.Agents.Tests.TestData;
 
 namespace PlanForge.Agents.Tests.Agents.IntakeChecker;
 
 public sealed class IntakeVerdictPolicyTests
 {
     private static IntakeDecision.Clarify Clarify(string summary, params string[] questions) =>
-        IntakeVerdictPolicy.Decide(new IntakeVerdict(false, summary, questions)).ShouldBeOfType<IntakeDecision.Clarify>();
+        IntakeVerdictPolicy.Decide(IntakeBuilder.NotBuildable(summary, questions), IntakeBuilder.Sample("a.pdf")).ShouldBeOfType<IntakeDecision.Clarify>();
 
     [Fact]
     public void Something_to_build_proceeds_and_ignores_any_questions_and_summary()
     {
-        IntakeDecision decision = IntakeVerdictPolicy.Decide(new IntakeVerdict(true, "Write a poem", ["Q1?", "Q2?"]));
+        IntakeDecision decision = IntakeVerdictPolicy.Decide(new IntakeVerdict(true, "Write a poem", ["Q1?", "Q2?"], [], []), IntakeBuilder.Sample("a.pdf"));
 
         decision.ShouldBeOfType<IntakeDecision.Proceed>();
     }
@@ -108,6 +110,88 @@ public sealed class IntakeVerdictPolicyTests
     [Fact]
     public void A_null_verdict_is_rejected()
     {
-        Should.Throw<ArgumentNullException>(() => IntakeVerdictPolicy.Decide(null!));
+        Should.Throw<ArgumentNullException>(() => IntakeVerdictPolicy.Decide(null!, IntakeBuilder.Sample("a.pdf")));
+        Should.Throw<ArgumentNullException>(() => IntakeVerdictPolicy.Decide(IntakeBuilder.Buildable(), null!));
+    }
+
+    private static readonly IntakeSample _two = IntakeBuilder.Sample("TalentFlowAI.pdf", "Event Planning PRD.pdf");
+
+    [Fact]
+    public void Not_buildable_has_its_own_reason()
+    {
+        Clarify("Summary", "Q1?", "Q2?").Reason.ShouldBe(ClarificationReason.NotBuildable);
+    }
+
+    [Fact]
+    public void Two_checked_products_stop_the_run_as_different_products()
+    {
+        IntakeVerdict verdict = IntakeBuilder.Buildable([IntakeBuilder.Product("hiring", 1), IntakeBuilder.Product("events", 2)]);
+
+        IntakeDecision.Clarify decision = IntakeVerdictPolicy.Decide(verdict, _two).ShouldBeOfType<IntakeDecision.Clarify>();
+
+        decision.Reason.ShouldBe(ClarificationReason.DifferentProducts);
+        decision.Summary.ShouldContain("TalentFlowAI.pdf");
+        decision.Summary.ShouldContain("Event Planning PRD.pdf");
+    }
+
+    [Fact]
+    public void A_checked_conflict_stops_the_run_as_conflicting_documents()
+    {
+        IntakeVerdict verdict = IntakeBuilder.Buildable(
+            [IntakeBuilder.Product("one", 1, 2)],
+            [IntakeBuilder.Conflict(IntakeConflictTopic.MandatedTechnology, "React against Angular.", 1, 2)]);
+
+        IntakeVerdictPolicy.Decide(verdict, _two).ShouldBeOfType<IntakeDecision.Clarify>().Reason.ShouldBe(ClarificationReason.ConflictingDocuments);
+    }
+
+    [Fact]
+    public void One_product_and_no_conflict_proceeds()
+    {
+        IntakeVerdict verdict = IntakeBuilder.Buildable([IntakeBuilder.Product("one", 1, 2)]);
+
+        IntakeVerdictPolicy.Decide(verdict, _two).ShouldBeOfType<IntakeDecision.Proceed>();
+    }
+
+    [Fact]
+    public void Different_products_win_over_conflicts()
+    {
+        IntakeVerdict verdict = IntakeBuilder.Buildable(
+            [IntakeBuilder.Product("hiring", 1), IntakeBuilder.Product("events", 2)],
+            [IntakeBuilder.Conflict(IntakeConflictTopic.Budget, "Differs.", 1, 2)]);
+
+        IntakeVerdictPolicy.Decide(verdict, _two).ShouldBeOfType<IntakeDecision.Clarify>().Reason.ShouldBe(ClarificationReason.DifferentProducts);
+    }
+
+    [Fact]
+    public void Not_buildable_wins_over_products_and_conflicts()
+    {
+        IntakeVerdict verdict = new(
+            false,
+            "A poem.",
+            [],
+            [IntakeBuilder.Product("hiring", 1), IntakeBuilder.Product("events", 2)],
+            [IntakeBuilder.Conflict(IntakeConflictTopic.Budget, "Differs.", 1, 2)]);
+
+        IntakeVerdictPolicy.Decide(verdict, _two).ShouldBeOfType<IntakeDecision.Clarify>().Reason.ShouldBe(ClarificationReason.NotBuildable);
+    }
+
+    [Fact]
+    public void A_single_document_proceeds_whatever_the_model_claims()
+    {
+        IntakeVerdict verdict = IntakeBuilder.Buildable(
+            [IntakeBuilder.Product("first", 1), IntakeBuilder.Product("second", 1)],
+            [IntakeBuilder.Conflict(IntakeConflictTopic.Budget, "Against itself.", 1, 1)]);
+
+        IntakeVerdictPolicy.Decide(verdict, IntakeBuilder.Sample("a.pdf")).ShouldBeOfType<IntakeDecision.Proceed>();
+    }
+
+    [Fact]
+    public void Two_products_stop_the_run_even_when_a_third_document_is_unassigned()
+    {
+        IntakeVerdict verdict = IntakeBuilder.Buildable([IntakeBuilder.Product("hiring", 1), IntakeBuilder.Product("events", 2)]);
+
+        IntakeDecision.Clarify decision = IntakeVerdictPolicy.Decide(verdict, IntakeBuilder.Sample("a.pdf", "b.pdf", "unassigned.pdf")).ShouldBeOfType<IntakeDecision.Clarify>();
+
+        decision.Summary.ShouldNotContain("unassigned.pdf");
     }
 }

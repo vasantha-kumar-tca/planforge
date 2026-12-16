@@ -130,10 +130,10 @@
     }
     @case ('NeedsClarification') {
       <h3 #heading id="planning-run-heading" class="title" tabindex="-1">
-        Planning needs more detail
+        {{ clarificationCopy().runHeading }}
       </h3>
       <rm-run-warnings [warnings]="run().warnings" />
-      <p class="message">The documents do not yet describe something to build.</p>
+      <p class="message">{{ clarificationCopy().runMessage }}</p>
       <a class="standalone-link" [routerLink]="['/projects', run().projectId, 'documents']">
         Go to Documents
       </a>

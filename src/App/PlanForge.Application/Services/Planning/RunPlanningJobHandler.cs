@@ -253,7 +253,7 @@ public sealed class RunPlanningJobHandler(
     private async Task<Result> RequestClarificationAsync(PlanningRun run, ClarificationRequested requested, CancellationToken cancellationToken)
     {
         // The library promises the limits; the domain checks them again, and a broken promise fails the run.
-        Result<PlanningClarification> created = PlanningClarification.Create(requested.Summary, requested.Questions);
+        Result<PlanningClarification> created = PlanningClarification.Create(ToDomain(requested.Reason), requested.Summary, requested.Questions);
         if (created.IsFailure)
         {
             return await FailAsync(run, FailureCode.Unexpected.ToString(), UnexpectedMessage, cancellationToken);
@@ -270,6 +270,14 @@ public sealed class RunPlanningJobHandler(
         await presenter.PublishAsync(run, cancellationToken);
         return Result.Success();
     }
+
+    private static Domain.Planning.ClarificationReason ToDomain(Agents.Abstractions.Planning.ClarificationReason reason) => reason switch
+    {
+        Agents.Abstractions.Planning.ClarificationReason.NotBuildable => Domain.Planning.ClarificationReason.NotBuildable,
+        Agents.Abstractions.Planning.ClarificationReason.DifferentProducts => Domain.Planning.ClarificationReason.DifferentProducts,
+        Agents.Abstractions.Planning.ClarificationReason.ConflictingDocuments => Domain.Planning.ClarificationReason.ConflictingDocuments,
+        _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "Unknown clarification reason."),
+    };
 
     private async Task<Result> PauseForReviewAsync(PlanningRun run, TechBlueprint blueprint, CancellationToken cancellationToken)
     {
