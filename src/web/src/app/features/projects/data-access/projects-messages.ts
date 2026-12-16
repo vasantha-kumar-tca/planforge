@@ -58,14 +58,8 @@ export function uploadingAnnouncement(fileNames: readonly string[]): string {
     : `Uploading ${String(fileNames.length)} files.`;
 }
 
-/** "1 chunk" or "12 chunks". */
-export function chunkCountLabel(chunkCount: number | null): string {
-  const count = chunkCount ?? 0;
-  return `${String(count)} ${count === 1 ? 'chunk' : 'chunks'}`;
-}
-
-export function documentReadyAnnouncement(fileName: string, chunkCount: number | null): string {
-  return `${fileName} is ready: ${chunkCountLabel(chunkCount)}.`;
+export function documentReadyAnnouncement(fileName: string): string {
+  return `${fileName} is ready.`;
 }
 
 export function documentFailedAnnouncement(fileName: string, reason: string): string {

@@ -119,7 +119,7 @@ export class DocumentLiveProgressStore {
     }
     this.rows.update(key, (current) => applyProgress(current, event));
     if (event.status === 'Ready') {
-      this.announcer.announce(documentReadyAnnouncement(row.fileName, event.chunkCount), 'success');
+      this.announcer.announce(documentReadyAnnouncement(row.fileName), 'success');
     } else if (event.status === 'Failed') {
       this.announcer.announce(
         documentFailedAnnouncement(row.fileName, event.failure?.message ?? ''),

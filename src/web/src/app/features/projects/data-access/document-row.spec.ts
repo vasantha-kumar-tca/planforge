@@ -31,13 +31,12 @@ describe('document rows', () => {
   });
 
   it('builds a stored row that keeps the id as its key', () => {
-    const row = rowFromDocument(document({ id: 'd7', fileName: 'brief.md', chunkCount: 3 }));
+    const row = rowFromDocument(document({ id: 'd7', fileName: 'brief.md' }));
 
     expect(row).toMatchObject({
       key: 'd7',
       documentId: 'd7',
       fileName: 'brief.md',
-      chunkCount: 3,
       percent: null,
       failureMessage: null,
       liveProgress: 'live',
@@ -82,12 +81,12 @@ describe('document rows', () => {
     expect(isProcessing(uploadingRow('u', 'a.txt', 10))).toBe(false);
   });
 
-  it('replaces stage, percent, chunk count and failure with each event', () => {
-    const row = rowFromDocument(document({ status: 'Checking', chunkCount: null }));
+  it('replaces stage, percent and failure with each event', () => {
+    const row = rowFromDocument(document({ status: 'Checking' }));
 
     const next = applyProgress(row, progress({ status: 'Extracting', percent: 45 }));
 
-    expect(next).toMatchObject({ stage: 'extracting', percent: 45, chunkCount: null });
+    expect(next).toMatchObject({ stage: 'extracting', percent: 45 });
     expect(next.key).toBe(row.key);
   });
 

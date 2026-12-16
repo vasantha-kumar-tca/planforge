@@ -1,6 +1,5 @@
 import { type ProcessingKind } from '../../../../shared/ui/processing-status/processing-status';
 import { type DocumentRow, type RowStage } from '../../data-access/document-row';
-import { chunkCountLabel } from '../../data-access/projects-messages';
 
 /** What `rm-processing-status` shows for a row: the stage as words, a bar only when measurable. */
 export interface RowStatusView {
@@ -49,8 +48,7 @@ export function statusViewOf(row: DocumentRow): RowStatusView {
   const stageLabel = STAGE_LABELS[row.stage];
   return {
     kind: kindOf(row.stage),
-    label:
-      row.stage === 'ready' ? `${stageLabel} · ${chunkCountLabel(row.chunkCount)}` : stageLabel,
+    label: stageLabel,
     percentage: percentageOf(row),
     progressLabel: progressLabelOf(row),
     detail: row.stage === 'failed' ? row.failureMessage : null,

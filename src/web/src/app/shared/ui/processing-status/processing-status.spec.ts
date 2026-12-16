@@ -52,7 +52,7 @@ describe('ProcessingStatus', () => {
   });
 
   it('shows an icon, not a spinner, for the other kinds', async () => {
-    await render({ kind: 'done', label: 'Ready · 12 chunks' });
+    await render({ kind: 'done', label: 'Ready' });
 
     expect(root().querySelector('svg')).not.toBeNull();
     expect(root().querySelector('.spinner')).toBeNull();

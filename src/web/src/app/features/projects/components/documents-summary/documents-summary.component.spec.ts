@@ -10,7 +10,6 @@ function row(key: string, stage: DocumentRow['stage']): DocumentRow {
     sizeBytes: 10,
     stage,
     percent: null,
-    chunkCount: null,
     failureMessage: null,
     retrySource: null,
     liveProgress: 'live',

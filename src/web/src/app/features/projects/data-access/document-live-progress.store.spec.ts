@@ -81,8 +81,9 @@ describe('DocumentLiveProgressStore', () => {
 
     sources.last().emitProgress(progress({ status: 'Ready', chunkCount: 7 }));
 
-    expect(rows.find('doc-1')).toMatchObject({ stage: 'ready', chunkCount: 7 });
-    expect(announcer.message()).toBe(documentReadyAnnouncement('scope.md', 7));
+    expect(rows.find('doc-1')).toMatchObject({ stage: 'ready' });
+    expect(announcer.message()).toBe(documentReadyAnnouncement('scope.md'));
+    expect(announcer.message()).toBe('scope.md is ready.');
     expect(sources.last().closed).toBe(true);
   });
 

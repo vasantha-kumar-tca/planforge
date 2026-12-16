@@ -29,7 +29,6 @@ export interface DocumentRow {
   readonly stage: RowStage;
   /** Whole percent while uploading or extracting, otherwise null. */
   readonly percent: number | null;
-  readonly chunkCount: number | null;
   readonly failureMessage: string | null;
   /** Set on a never-stored row that failed because the network failed. */
   readonly retrySource: UploadSource | null;
@@ -68,7 +67,6 @@ export function rowFromDocument(document: RequirementsDocument, key = document.i
     sizeBytes: document.sizeBytes,
     stage: STAGE_OF_STATUS[document.status],
     percent: null,
-    chunkCount: document.chunkCount,
     failureMessage: document.failure?.message ?? null,
     retrySource: null,
     liveProgress: 'live',
@@ -84,7 +82,6 @@ export function uploadingRow(key: string, fileName: string, sizeBytes: number): 
     sizeBytes,
     stage: 'uploading',
     percent: 0,
-    chunkCount: null,
     failureMessage: null,
     retrySource: null,
     liveProgress: 'live',
@@ -96,13 +93,12 @@ export function sizeOfSource(source: UploadSource): number {
   return source.kind === 'file' ? source.file.size : new TextEncoder().encode(source.text).length;
 }
 
-/** Each event replaces stage, percent, chunk count and failure; nothing is merged. */
+/** Each event replaces stage, percent and failure; nothing is merged. */
 export function applyProgress(row: DocumentRow, event: DocumentProgressEvent): DocumentRow {
   return {
     ...row,
     stage: STAGE_OF_STATUS[event.status],
     percent: event.percent,
-    chunkCount: event.chunkCount,
     failureMessage: event.failure?.message ?? null,
     liveProgress: 'live',
   };

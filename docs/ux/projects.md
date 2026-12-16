@@ -101,7 +101,7 @@ flowchart TD
     Upload -- "413 / 400" --> ControlError["Message at the upload or paste control (no row)"]
     Upload -- "network lost / 5xx" --> UploadFailed["Row: Failed, Retry upload / Remove"]
     UploadFailed -- "Retry upload" --> Upload
-    Stream -- "Ready" --> Ready["Row: Ready, {n} chunks"]
+    Stream -- "Ready" --> Ready["Row: Ready"]
     Stream -- "Failed" --> Rejected["Row: Failed + reason + what to do"]
     Stream -- "stream lost" --> Lost["Row: 'Live progress lost' + Refresh status"]
     Lost -- "Refresh status" --> Stream
@@ -381,7 +381,7 @@ requirements, so the visual order, reading order and tab order agree at every wi
 |   |  Name              Size    Stage              (Actions) | 32 | Add the requirements |   |
 |   |------------------------------------------------------| px | as files or paste    |   |
 |   |  scope-v2.md      2.4 MB   (v) Ready        Delete   |    | them. Each file or   |   |
-|   |                            42 chunks                 |    | paste becomes one    |   |
+|   |                                                      |    | paste becomes one    |   |
 |   |  billing-rules.md  640 KB  (o) Chunking     Delete   |    | document.            |   |
 |   |  Pasted text     18.3 KB   (c) Queued       Delete   |    |                      |   |
 |   |  old-brief.doc    412 KB   (!) Failed       Delete   |    |  h3 Upload files     |   |
@@ -403,7 +403,7 @@ requirements, so the visual order, reading order and tab order agree at every wi
 ```
 
 `(o)`, `(^)`, `(v)`, `(!)`, `(c)` stand for the stage icons of the *Processing status* pattern
-(`Queued` is the clock). The stage detail (chunks, the failure reason, the bar with its
+(`Queued` is the clock). The stage detail (the failure reason, the bar with its
 percentage) sits on a second line **inside the Stage cell**, not in a second table row. Stored
 documents are listed oldest first, as the API sends them; uploads in progress sit below them.
 The side column is `20rem` wide; the table takes the rest.
@@ -488,7 +488,6 @@ On narrow screens the drop zone keeps its border but drops the "Drag files here,
 | Stage | `RequirementsDocument.status` (`DocumentStatus`) on load, then `DocumentProgressEvent.status` from the stream; *Uploading* is a UI-only stage before the API has the document (table below) |
 | Percentage while uploading | the browser's upload progress event for the request (bytes sent of total), the only value the UI derives, because only the browser knows it |
 | Percentage while extracting | `DocumentProgressEvent.percent` (0–100, `null` when not measurable). The API does not store the percent, so after a reload (or a stream reconnect snapshot) an extracting row shows the stage text only, with no bar and no number, until the next `progress` event that carries a percent |
-| "42 chunks" | `RequirementsDocument.chunkCount` / `DocumentProgressEvent.chunkCount` |
 | Failure reason | `RequirementsDocument.failure.message` / `DocumentProgressEvent.failure.message`, verbatim; for UI-only failures, the UI copy in §4 |
 | "Documents (3)" | the number of rows in the list, including uploads in progress |
 
@@ -502,7 +501,7 @@ UI-only stage; D8 adds `Queued`, shown before `Checking`):
 | `checking` | API status `Checking` | Checking | spinner (stops under reduced motion) | text only, no bar | Delete |
 | `extracting` | API status `Extracting` | Extracting | spinner | determinate bar + "{n} %" when `percent` is not `null`; text only when it is | Delete |
 | `chunking` | API status `Chunking` | Chunking | spinner | text only, no bar | Delete |
-| `ready` | API status `Ready` | Ready · {chunkCount} chunks ("1 chunk") | check, `--color-success` | none | Delete |
+| `ready` | API status `Ready` | Ready | check, `--color-success` | none | Delete |
 | `failed` | API status `Failed`, or a UI-only failure (connection lost, 5xx, project gone) | Failed | error, `--color-danger` | none; the reason under the label | Delete (stored) or Remove (never stored); plus Retry upload after a network failure |
 
 A stage that has no measurable percentage shows no bar at all, rather than a fake or
@@ -524,7 +523,7 @@ so this rule and the API's messages agree.
 | `file-drop-zone` | presentational, `shared/ui/file-drop-zone/` (new pattern) | accepted extensions (`ProjectRules.acceptedFileExtensions`), hint text, messages (`string[]`), button label, disabled | `filesSelected` (`File[]`, from the picker or a drop) |
 | `paste-text-form` | presentational, `features/projects/components/paste-text-form/` | error (`string \| null`), submitting (boolean), cleared signal after success | `submitted` (the text, as pasted), `edited` (to clear the error) |
 | `document-list` | presentational, `features/projects/components/document-list/` | rows (`DocumentRow[]`; each row's reason is text from the API or §4). Renders a data table at 600 px and up and stacked cards below, one structure at a time | `deleteRequested` (document `id`), `cancelUploadRequested` (row key), `retryUploadRequested` (row key), `removeRequested` (row key), `refreshStatusRequested` (document `id`); exposes `focusRowAction(rowKey)` |
-| `rm-processing-status` | presentational, `shared/ui/processing-status/` (new pattern) | kind (`running` for uploading, checking, extracting, chunking; `done` for ready; `failed`), label (the stage label from the stage table), percentage (`number \| null`), detail (chunk count text or reason), progress label (accessible name). `document-list` maps the row's UI stage to these inputs | none |
+| `rm-processing-status` | presentational, `shared/ui/processing-status/` (new pattern) | kind (`running` for uploading, checking, extracting, chunking; `done` for ready; `failed`), label (the stage label from the stage table), percentage (`number \| null`), detail (failure reason), progress label (accessible name). `document-list` maps the row's UI stage to these inputs | none |
 | `rm-progress-bar` | presentational, `shared/ui/progress-bar/` (new pattern) | value (0–100), label | none |
 | `rm-text-area-field` | presentational, `shared/ui/text-area-field/` (new form-field kind) | label, hint, errors, fieldId, rows | value (`model()`) |
 | `project-form`, `rm-dialog`, `rm-confirm-dialog`, `rmButton`, `ToastService` (success, via `DocumentAnnouncer` kind success), `rm-loading-state`, `rm-error-state`, `rm-empty-state` | as in §5.1 and the design system | | |
@@ -584,7 +583,7 @@ enforces.
 - After `202`, the row takes the created document from the response (`DocumentResponse`, status
   `Queued`) and the store opens `GET /api/projects/{projectId}/documents/{documentId}/events`
   (server-sent events, event type `progress`, data `DocumentProgressEvent`) for it.
-- Each event replaces the row's stage, percentage, chunk count and failure reason. The stream is
+- Each event replaces the row's stage, percentage and failure reason. The stream is
   closed when the row reaches `ready` or `failed`, or the row is deleted, or the user leaves the
   page.
 - Events for a row arrive in stage order; if an event carries a stage earlier than the row's
@@ -677,7 +676,7 @@ enforces.
 - **Announced** through the status region, polite, **only these moments**, never percentages:
   - files added: "Uploading {fileName}." (several at once: "Uploading {n} files.");
   - pasted text accepted: "Pasted text added. Processing has started.";
-  - a document reaches `ready`: "{fileName} is ready: {chunkCount} chunks.";
+  - a document reaches `ready`: "{fileName} is ready.";
   - a document reaches `failed` (including pre-check and network failures): "{fileName} failed:
     {reason}";
   - stream lost: "Live progress lost for {fileName}.";
@@ -700,7 +699,7 @@ enforces.
   requirements panel (`20rem`) second, gap `--space-6`, top-aligned. The documents table has
   columns Name (`minmax(12rem, 2fr)`, row header, wraps long names with `overflow-wrap:
   anywhere`), Size (`6rem`, right-aligned, `--font-numeric`), Stage (`minmax(14rem, 3fr)`: icon
-  and label on the first line; chunk count, failure reason or a `10rem` bar with "{n} %" on the
+  and label on the first line; failure reason or a `10rem` bar with "{n} %" on the
   second line) and Actions (`auto`, quiet compact buttons). Row minimum height
   `--size-row-height`; rows grow with their second line.
 - **Medium (600–1023 px)**: padding `--space-5`; one column, the Documents table (same columns)
@@ -727,7 +726,7 @@ applies, panels size to their content and the page scrolls.
 | | h2 Documents (30)                                          |  | h2 Add requirements  | |  <- headers stay
 | |------------------------------------------------------------|  | Add the requirements | |
 | | Name                     Size   Stage                      |  |----------------------| |  <- sticky thead
-| | scope.md                12 KB   (check) Ready: 14 chunks   |  | h3 Upload files      | |
+| | scope.md                12 KB   (check) Ready              |  | h3 Upload files      | |
 | |                                                    Delete  |  | [drop zone]          | |  <- bodies scroll
 | | notes.txt                3 KB   (bar) Extracting 45 %      |  | h3 Paste text        | |
 | | ...                                                        |  | [text area]          | |
@@ -785,7 +784,7 @@ applies, panels size to their content and the page scrolls.
 | No documents | No documents yet. Use Add requirements to upload a file or paste text. |
 | Documents table columns | Name · Size · Stage · (visually hidden) Actions |
 | Documents table caption (visually hidden) | Documents with size and processing stage |
-| Stage labels | Uploading {n} % · Queued · Checking · Extracting {n} % (or Extracting) · Chunking · Ready · {n} chunks (1 chunk) · Failed |
+| Stage labels | Uploading {n} % · Queued · Checking · Extracting {n} % (or Extracting) · Chunking · Ready · Failed |
 | Row buttons | Cancel upload · Retry upload · Remove · Refresh status · Delete (accessible names "{label} {fileName}", e.g. "Delete scope-v2.md", "Delete Pasted text") |
 | Stream lost | Live progress lost. The document may still be processing. |
 | Refresh status, busy | Refreshing… |
@@ -1041,7 +1040,7 @@ DOM-level test (test-engineer). Layout items are judged from code, not a rendere
       with text, it sends the text as typed, clears the box on `202` and adds a "Pasted text" row.
 - [ ] Each stage (including `Queued`, shown before `Checking`, D8) renders its label text and
       icon from the stage table; colour is never the only
-      difference between stages; `ready` shows "{chunkCount} chunks"; `failed` shows the API's
+      difference between stages; `ready` shows "Ready" only; `failed` shows the API's
       `failure.message` verbatim (or the UI reason for UI-only failures).
 - [ ] Uploading and extracting (with a non-null percentage) render a progress bar with value,
       min 0, max 100 and the accessible name "Upload progress for {fileName}" / "Extraction

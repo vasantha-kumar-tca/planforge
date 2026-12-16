@@ -62,10 +62,11 @@ describe('DocumentRowComponent', () => {
     expect(buttonLabels(root)).toEqual(['Cancel upload big.txt']);
   });
 
-  it('shows a ready document with its chunk count, Preview and Delete', async () => {
+  it('shows a ready document with Preview and Delete, and no chunk count', async () => {
     const { root } = await render(rowFromDocument(document({ chunkCount: 12 })));
 
-    expect(root.textContent).toContain('Ready · 12 chunks');
+    expect(root.textContent).toContain('Ready');
+    expect(root.textContent).not.toContain('chunk');
     expect(buttonLabels(root)).toEqual(['Preview scope.md', 'Delete scope.md']);
   });
 

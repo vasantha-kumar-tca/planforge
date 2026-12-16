@@ -43,10 +43,10 @@ describe('statusViewOf', () => {
     expect(view).toMatchObject({ kind: 'running', label: status, percentage: null });
   });
 
-  it('shows a ready document with its chunk count', () => {
+  it('shows a ready document as just Ready', () => {
     expect(statusViewOf(stored({}, document({ status: 'Ready', chunkCount: 12 })))).toMatchObject({
       kind: 'done',
-      label: 'Ready · 12 chunks',
+      label: 'Ready',
     });
   });
 

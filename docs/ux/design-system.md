@@ -1057,7 +1057,7 @@ that floats over the page instead of a line that pushes the content down.
 ### Processing status
 
 - **Purpose**: one line that says which stage a long-running item is in, with a percentage
-  when one is measured, and a detail line (a result such as "42 chunks" or a failure reason).
+  when one is measured, and a detail line (such as a failure reason).
   Will also serve the step states of *Streaming agent progress*.
 - **Anatomy**: first line: icon (decorative, `aria-hidden`) + stage label
   (`--font-weight-medium`) + "{n} %" when present. Second line, `--space-1` below, in

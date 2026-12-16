@@ -28,11 +28,11 @@ describe('DocumentAnnouncer', () => {
   });
 
   it('joins messages within a second, in order', () => {
-    announcer.announce('a.txt is ready: 3 chunks.');
+    announcer.announce('a.txt is ready.');
     now += 900;
     announcer.announce('b.txt failed: Not UTF-8.');
 
-    expect(announcer.message()).toBe('a.txt is ready: 3 chunks. b.txt failed: Not UTF-8.');
+    expect(announcer.message()).toBe('a.txt is ready. b.txt failed: Not UTF-8.');
   });
 
   it('replaces the message after a second', () => {
@@ -56,13 +56,13 @@ describe('DocumentAnnouncer', () => {
     const toast = TestBed.inject(ToastService);
     const show = vi.spyOn(toast, 'show');
 
-    announcer.announce('a.txt is ready: 3 chunks.', 'success');
+    announcer.announce('a.txt is ready.', 'success');
     now += 100;
     announcer.announce('b.txt failed: Not UTF-8.');
 
     expect(show).toHaveBeenCalledTimes(1);
-    expect(show).toHaveBeenCalledWith('a.txt is ready: 3 chunks.');
-    expect(announcer.message()).toBe('a.txt is ready: 3 chunks. b.txt failed: Not UTF-8.');
+    expect(show).toHaveBeenCalledWith('a.txt is ready.');
+    expect(announcer.message()).toBe('a.txt is ready. b.txt failed: Not UTF-8.');
   });
 
   it('shows no toast for a notice on its own', () => {
