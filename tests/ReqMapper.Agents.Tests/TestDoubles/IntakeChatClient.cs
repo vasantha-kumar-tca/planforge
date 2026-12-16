@@ -8,10 +8,10 @@ namespace ReqMapper.Agents.Tests.TestDoubles;
 /// </summary>
 internal sealed class IntakeChatClient : IChatClient
 {
-    public const string Buildable = """{"describesSomethingToBuild":true,"summary":"A reporting system.","questions":[]}""";
+    public const string Buildable = """{"isBuildable":true,"summary":"A reporting system.","questions":[]}""";
 
     public const string NotBuildable =
-        """{"describesSomethingToBuild":false,"summary":"The documents ask for a novel about heartbreak.","questions":["What should the system do?","Who will use it?","Which technologies are required?"]}""";
+        """{"isBuildable":false,"summary":"The documents ask for a novel about heartbreak.","questions":["What should the system do?","Who will use it?","Which technologies are required?"]}""";
 
     private readonly object _gate = new();
 

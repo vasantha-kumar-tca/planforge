@@ -10,7 +10,7 @@ internal static class IntakeVerdictPolicy
     {
         ArgumentNullException.ThrowIfNull(verdict);
 
-        return verdict.DescribesSomethingToBuild
+        return verdict.IsBuildable
             ? new IntakeDecision.Proceed()
             : new IntakeDecision.Clarify(CleanSummary(verdict.Summary), CleanQuestions(verdict.Questions));
     }

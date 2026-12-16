@@ -10,7 +10,7 @@ The user message contains a `<documents>` block with a sample of the documents a
 
 Answer with a single JSON value that matches the provided schema, and nothing else.
 
-- `describesSomethingToBuild`: `true` when the documents describe something to build, `false` when they ask for something else.
+- `isBuildable`: `true` when the documents describe something to build, `false` when they ask for something else.
 - `summary`: one or two plain sentences on what the documents seem to ask for.
 - `questions`: when the verdict is `false`, between {{min_questions}} and {{max_questions}} short questions on what is missing to describe something to build. An empty list when the verdict is `true`.
 

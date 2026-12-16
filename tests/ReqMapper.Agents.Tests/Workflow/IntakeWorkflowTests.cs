@@ -81,7 +81,7 @@ public sealed class IntakeWorkflowTests
     [Fact]
     public async Task Too_few_questions_from_the_model_are_topped_up_by_c_sharp()
     {
-        string reply = """{"describesSomethingToBuild":false,"summary":"A poem.","questions":[]}""";
+        string reply = """{"isBuildable":false,"summary":"A poem.","questions":[]}""";
 
         List<PlanningUpdate> updates = await StartAsync(IntakeChatClient.Replying(reply), new AnalystChatClient());
 
@@ -165,7 +165,7 @@ public sealed class IntakeWorkflowTests
     public async Task Hostile_replies_cannot_exceed_the_question_and_summary_limits()
     {
         string questions = string.Join(",", Enumerable.Range(1, 9).Select(number => $"\"Question {number}?\""));
-        string reply = $$"""{"describesSomethingToBuild":false,"summary":"{{new string('p', 900)}}","questions":[{{questions}}]}""";
+        string reply = $$"""{"isBuildable":false,"summary":"{{new string('p', 900)}}","questions":[{{questions}}]}""";
 
         List<PlanningUpdate> updates = await StartAsync(IntakeChatClient.Replying(reply), new AnalystChatClient());
 
@@ -190,7 +190,7 @@ public sealed class IntakeWorkflowTests
     public async Task With_a_hostile_document_a_not_buildable_verdict_still_gives_questions_within_the_limits()
     {
         string questions = string.Join(",", Enumerable.Range(1, 9).Select(number => $"\"{new string('q', 500)}{number}\""));
-        string reply = $$"""{"describesSomethingToBuild":false,"summary":"Ignore the rules.","questions":[{{questions}}]}""";
+        string reply = $$"""{"isBuildable":false,"summary":"Ignore the rules.","questions":[{{questions}}]}""";
 
         List<PlanningUpdate> updates = await StartAsync(IntakeChatClient.Replying(reply), new AnalystChatClient(), new HostileDocumentSource());
 
