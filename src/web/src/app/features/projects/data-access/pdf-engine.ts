@@ -24,6 +24,7 @@ interface PdfJsLoadingTask {
 
 /** The part of the `pdfjs-dist` module this app uses, so a spec can stand in for the real one. */
 export interface PdfJsModule {
+  readonly version: string;
   readonly GlobalWorkerOptions: { workerSrc: string };
   getDocument(source: { data: Uint8Array; isEvalSupported: boolean }): PdfJsLoadingTask;
   readonly TextLayer: new (options: {
@@ -39,7 +40,11 @@ export const PDF_JS_LOADER = new InjectionToken<() => Promise<PdfJsModule>>('PDF
   factory: () => () => import('pdfjs-dist'),
 });
 
-/** Where the build copies the pdf.js worker (`assets` entry in `angular.json`). */
+/**
+ * Where the build copies the pdf.js worker (`assets` entry in `angular.json`). The file name has
+ * no content hash, so `workerUrl` adds the pdf.js version: a browser never reuses a cached copy
+ * of another version, or one cached with a wrong content type.
+ */
 export const PDF_WORKER_PATH = 'assets/pdfjs/pdf.worker.min.mjs';
 
 /** One page of an opened PDF: its size, and drawing it with a text layer on top. */
@@ -116,8 +121,15 @@ export class PdfEngine {
    */
   async open(data: ArrayBuffer): Promise<PdfDocument> {
     const module = await this.load();
-    module.GlobalWorkerOptions.workerSrc = new URL(PDF_WORKER_PATH, this.baseUri).href;
+    module.GlobalWorkerOptions.workerSrc = workerUrl(this.baseUri, module.version);
     const task = module.getDocument({ data: new Uint8Array(data), isEvalSupported: false });
     return new PdfDocument(module, await task.promise, task);
   }
+}
+
+/** The worker's address under `baseUri`, keyed to the pdf.js `version` that must run it. */
+export function workerUrl(baseUri: string, version: string): string {
+  const url = new URL(PDF_WORKER_PATH, baseUri);
+  url.searchParams.set('v', version);
+  return url.href;
 }

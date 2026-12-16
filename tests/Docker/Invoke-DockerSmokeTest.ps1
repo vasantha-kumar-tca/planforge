@@ -296,6 +296,9 @@ try {
         Assert-That ($root.Status -eq 200 -and $root.Body.Contains('<rm-app-shell')) 'GET / has no <rm-app-shell'
         $route = Invoke-Curl @("$baseUrl/projects")
         Assert-That ($route.Status -eq 200 -and $route.Body.Contains('<rm-app-shell')) "GET /projects returned $($route.Status) without index.html"
+        # The PDF preview's worker is a module; served as octet-stream (with nosniff) it never runs.
+        $worker = Invoke-Curl @("$baseUrl/assets/pdfjs/pdf.worker.min.mjs")
+        Assert-That ($worker.Status -eq 200 -and $worker.ContentType -like 'text/javascript*') "pdf.js worker returned $($worker.Status) $($worker.ContentType)"
     }
 
     Invoke-Check '5. the seeded sample team is served through the proxy' {

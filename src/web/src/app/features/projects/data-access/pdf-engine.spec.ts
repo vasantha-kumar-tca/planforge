@@ -11,6 +11,7 @@ function fakeModule(opens: Promise<unknown>): Fake {
   const sources: Fake['sources'] = [];
   const destroyed = { count: 0 };
   const module = {
+    version: '9.9.9',
     GlobalWorkerOptions: { workerSrc: '' },
     getDocument: (source: { data: Uint8Array; isEvalSupported: boolean }) => {
       sources.push(source);
@@ -54,14 +55,14 @@ describe('PdfEngine', () => {
     expect(Array.from(fake.sources[0]?.data ?? [])).toEqual([1, 2, 3]);
   });
 
-  it('points pdf.js at the worker file the build copies', async () => {
+  it('points pdf.js at the worker file the build copies, keyed to the pdf.js version', async () => {
     const fake = fakeModule(Promise.resolve());
     const engine = engineWith(fake);
 
     await engine.open(new ArrayBuffer(1));
 
     expect(fake.module.GlobalWorkerOptions.workerSrc).toMatch(
-      new RegExp(`${PDF_WORKER_PATH.replaceAll('.', '\\.')}$`),
+      new RegExp(`${PDF_WORKER_PATH.replaceAll('.', '\\.')}\\?v=9\\.9\\.9$`),
     );
   });
 

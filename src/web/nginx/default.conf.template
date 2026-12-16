@@ -33,6 +33,17 @@ server {
         add_header Cache-Control "public, max-age=31536000, immutable";
     }
 
+    # JavaScript modules: the pdf.js worker (assets/pdfjs/pdf.worker.min.mjs, ADR 0064). The stock
+    # mime.types has no .mjs entry, and with nosniff the browser refuses to run a worker served as
+    # application/octet-stream. The file name has no content hash, so the browser revalidates it.
+    location ~* \.mjs$ {
+        types { }
+        default_type text/javascript;
+        try_files $uri =404;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache";
+    }
+
     # The API. Also carries uploads and the document progress stream (Server-Sent Events).
     # ^~ stops the static-asset regex above from catching /api/... paths that end in .png etc.
     location ^~ /api/ {
