@@ -30,10 +30,10 @@ The field is filled **only when the run's status is `AwaitingBlueprintReview`**,
 `DiscussBlueprintHandler` makes before it answers. So "limits present" means exactly "the
 discussion endpoint will accept a turn now". Otherwise the field is `null`.
 
-- **ReqMapper.Domain**: no change.
-- **ReqMapper.Application.Contracts**: no change. `BlueprintChatLimits(MaxTurns,
+- **PlanForge.Domain**: no change.
+- **PlanForge.Application.Contracts**: no change. `BlueprintChatLimits(MaxTurns,
   MaxMessageCharacters)` is already registered as a singleton by Infrastructure.
-- **ReqMapper.Application**:
+- **PlanForge.Application**:
   - `Models/BlueprintDiscussion/BlueprintDiscussionLimitsResponse` (new record): the limits as
     the client sees them, so the API shape does not depend on the Contracts record.
   - `Models/Planning/BlueprintResponse`: new last positional parameter
@@ -45,12 +45,12 @@ discussion endpoint will accept a turn now". Otherwise the field is `null`.
     when `run.Status == PlanningRunStatus.AwaitingBlueprintReview`, else `null`.
   - `Services/Plans/ExportPlanDeckHandler`: passes `null` (the deck has no chat).
   - `DiscussBlueprintHandler`, `DiscussBlueprintValidator`: unchanged (AC5, server validation).
-- **ReqMapper.Infrastructure**: no change. `BlueprintChatOptions` stays the one source; the
+- **PlanForge.Infrastructure**: no change. `BlueprintChatOptions` stays the one source; the
   existing `AddBlueprintChat()` maps it to `BlueprintChatLimits`. Dependency direction is
   untouched: Application reads the Contracts record, never the options class.
-- **ReqMapper.Api**: no code change; the endpoint already returns `BlueprintResponse`. The
+- **PlanForge.Api**: no code change; the endpoint already returns `BlueprintResponse`. The
   OpenAPI document picks up the new field.
-- **ReqMapper.Agents.\***: no change.
+- **PlanForge.Agents.\***: no change.
 - **src/web**:
   - `models/planning.model.ts`: `BlueprintDiscussionLimits` interface; `TechBlueprint` gains
     `discussionLimits: BlueprintDiscussionLimits | null`.
@@ -79,7 +79,7 @@ without a new project, package, dependency or pattern; this plan records the dec
 C#:
 
 ```csharp
-// ReqMapper.Application/Models/BlueprintDiscussion/BlueprintDiscussionLimitsResponse.cs
+// PlanForge.Application/Models/BlueprintDiscussion/BlueprintDiscussionLimitsResponse.cs
 /// <summary>How long a blueprint discussion may be; from BlueprintChat configuration.</summary>
 /// <param name="MaxTurns">The most messages one discussion can hold.</param>
 /// <param name="MaxMessageCharacters">The most characters one message can have.</param>
@@ -179,7 +179,7 @@ Review action bar when the discussion is unavailable (and not busy):
 
 ## 6. Tests
 
-`ReqMapper.Application.Tests`
+`PlanForge.Application.Tests`
 
 - `GetPlanningRunBlueprintHandlerTests`: awaiting review → `DiscussionLimits` equals the injected
   limits (use non-default values, e.g. 3 turns, 300 characters, so a hard-coded 8/500 fails);
@@ -188,7 +188,7 @@ Review action bar when the discussion is unavailable (and not busy):
 - `ExportPlanDeckHandlerTests` (or deck mapper tests): still pass with `null` limits.
 - `DiscussBlueprintHandlerTests`: unchanged; still green (AC5).
 
-`ReqMapper.Api.IntegrationTests`
+`PlanForge.Api.IntegrationTests`
 
 - `PlanningRunEndpointsTests`: GET blueprint at checkpoint 1 returns
   `discussionLimits.maxTurns` and `.maxMessageCharacters` from configuration, with the factory

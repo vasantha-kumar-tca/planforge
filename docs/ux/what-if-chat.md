@@ -81,7 +81,7 @@ Versions button. It is shown only on the current version with a plan; in the rea
 |------------------------------------------------------------------------------------------|
 | (log, scrolls)                                                                           |
 | You: Rahul is on leave for two weeks and pin T14 to Chen                                 |
-| ReqMapper: Preview for version 3                                                         |
+| PlanForge: Preview for version 3                                                         |
 |   +------------------------------------------------------------------------------------+ |
 |   | ✓ Leave        Rahul Sharma, 2 weeks = 80 h                                        | |
 |   | ✕ Pin          T14 Payment gateway → Chen Li                                       | |
@@ -90,9 +90,9 @@ Versions button. It is shown only on the current version with a plan; in the rea
 |   |                                                             [Discard]              | |
 |   +------------------------------------------------------------------------------------+ |
 | You: Rahul is on leave for two weeks                                                     |
-| ReqMapper: Which Rahul do you mean?                                                      |
+| PlanForge: Which Rahul do you mean?                                                      |
 |   [Rahul Sharma · 40 h a week · Angular 4, C# 3]  [Rahul Verma · 32 h a week · Java 4]    |
-| ReqMapper: Preview for version 3                                                         |
+| PlanForge: Preview for version 3                                                         |
 |   | ✓ Leave        Rahul Sharma, 2 weeks = 80 h                                        | |
 |   | Effect         Rahul Sharma 250 → 186 h · Asha Rao 120 → 184 h                     | |
 |   |                ⚠ Newly unassigned: none                                            | |

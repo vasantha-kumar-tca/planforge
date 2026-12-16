@@ -1,6 +1,6 @@
 # Architecture
 
-ReqMapper is a **Clean Architecture** ASP.NET Core application plus a **separately packaged
+PlanForge is a **Clean Architecture** ASP.NET Core application plus a **separately packaged
 agents library**. The agents library knows nothing about this application, so it can be reused
 in any .NET host by registering it in the service container.
 
@@ -8,17 +8,17 @@ in any .NET host by registering it in the service container.
 
 ```mermaid
 flowchart LR
-    subgraph App["ReqMapper application (src/App)"]
-        Api["ReqMapper.Api<br/>minimal API endpoints<br/>composition root"]
-        Application["ReqMapper.Application<br/>use cases (Services), Models, Helpers"]
-        Contracts["ReqMapper.Application.Contracts<br/>ports: Repositories, Services, Handlers;<br/>boundary Models"]
-        Domain["ReqMapper.Domain<br/>entities, rules"]
-        Infrastructure["ReqMapper.Infrastructure<br/>EF Core + PostgreSQL, ingestion and planning workers,<br/>IChatClient per agent, agent port adapters"]
+    subgraph App["PlanForge application (src/App)"]
+        Api["PlanForge.Api<br/>minimal API endpoints<br/>composition root"]
+        Application["PlanForge.Application<br/>use cases (Services), Models, Helpers"]
+        Contracts["PlanForge.Application.Contracts<br/>ports: Repositories, Services, Handlers;<br/>boundary Models"]
+        Domain["PlanForge.Domain<br/>entities, rules"]
+        Infrastructure["PlanForge.Infrastructure<br/>EF Core + PostgreSQL, ingestion and planning workers,<br/>IChatClient per agent, agent port adapters"]
     end
     subgraph Lib["Reusable agents library (src/Agents), NuGet packages"]
-        Abstractions["ReqMapper.Agents.Abstractions<br/>contracts, ports, on-demand facades"]
-        Agents["ReqMapper.Agents<br/>MAF agents, tools, workflow"]
-        Presentation["ReqMapper.Agents.Presentation<br/>optional .pptx add-on"]
+        Abstractions["PlanForge.Agents.Abstractions<br/>contracts, ports, on-demand facades"]
+        Agents["PlanForge.Agents<br/>MAF agents, tools, workflow"]
+        Presentation["PlanForge.Agents.Presentation<br/>optional .pptx add-on"]
     end
     Web["src/web<br/>Angular"] -- "HTTP /api" --> Api
     Api --> Application
@@ -40,7 +40,7 @@ flowchart LR
 
 Arrows point from a project to what it depends on; a dotted arrow is a limited or not yet used
 dependency. There is no arrow from Infrastructure to Application. The rules (enforced by
-`tests/ReqMapper.ArchitectureTests`, see
+`tests/PlanForge.ArchitectureTests`, see
 [ADR 0038](adr/0038-application-contracts-project-and-category-feature-layout.md)):
 
 - **Domain** depends on nothing. Business rules live here.
@@ -48,7 +48,7 @@ dependency. There is no arrow from Infrastructure to Application. The rules (enf
   on Domain and Agents.Abstractions, and on no package: no EF Core, Npgsql, ASP.NET Core or
   `Microsoft.Extensions.AI` provider package. Application owns it (the consumer declares what it
   needs); Infrastructure fulfils it. Its files sit under four categories, each split by feature
-  (`<Category>/<Feature>/`, namespace `ReqMapper.Application.Contracts.<Category>.<Feature>`):
+  (`<Category>/<Feature>/`, namespace `PlanForge.Application.Contracts.<Category>.<Feature>`):
   - `Repositories/`: the `I*Repository` ports, database-backed `I*Store` ports such as
     `IDocumentChunkStore`, and the types a repository method returns.
   - `Services/`: every other outbound port Infrastructure implements, such as the file store,
@@ -66,19 +66,19 @@ dependency. There is no arrow from Infrastructure to Application. The rules (enf
   (adapters), registers the LLM clients from the configured model profiles (one keyed `IChatClient`
   per agent that has an `Llm:Agents` entry, plus the unkeyed default for all others, or none
   when the LLM is not configured), probes each used profile once at startup, runs the
-  document ingestion worker and the planning worker, and calls `AddReqMapperAgents()`. The
-  adapters for the agents library's ports live in `ReqMapper.Infrastructure/Agents/` (MCP in
+  document ingestion worker and the planning worker, and calls `AddPlanForgeAgents()`. The
+  adapters for the agents library's ports live in `PlanForge.Infrastructure/Agents/` (MCP in
   `Agents/ExternalTools/`). It does **not** reference Application, so the compiler stops an
   adapter from calling a use case.
 - **Hosted services reach use cases only through inbound ports.** The four hosted services in
-  Infrastructure ([IngestionWorker](../src/App/ReqMapper.Infrastructure/Documents/IngestionWorker.cs),
-  [IngestionRecoveryService](../src/App/ReqMapper.Infrastructure/Documents/IngestionRecoveryService.cs),
-  [PlanningJobWorker](../src/App/ReqMapper.Infrastructure/Planning/PlanningJobWorker.cs) and
-  [PlanningRecoveryService](../src/App/ReqMapper.Infrastructure/Planning/PlanningRecoveryService.cs))
+  Infrastructure ([IngestionWorker](../src/App/PlanForge.Infrastructure/Documents/IngestionWorker.cs),
+  [IngestionRecoveryService](../src/App/PlanForge.Infrastructure/Documents/IngestionRecoveryService.cs),
+  [PlanningJobWorker](../src/App/PlanForge.Infrastructure/Planning/PlanningJobWorker.cs) and
+  [PlanningRecoveryService](../src/App/PlanForge.Infrastructure/Planning/PlanningRecoveryService.cs))
   resolve one-method interfaces from Contracts `Handlers/`: for documents
-  [IProcessRequirementsDocumentHandler](../src/App/ReqMapper.Application.Contracts/Handlers/Documents/IProcessRequirementsDocumentHandler.cs),
+  [IProcessRequirementsDocumentHandler](../src/App/PlanForge.Application.Contracts/Handlers/Documents/IProcessRequirementsDocumentHandler.cs),
   `IFailUnprocessedDocumentHandler` and `IRecoverInterruptedDocumentHandler`; for planning
-  [IRunPlanningJobHandler](../src/App/ReqMapper.Application.Contracts/Handlers/Planning/IRunPlanningJobHandler.cs),
+  [IRunPlanningJobHandler](../src/App/PlanForge.Application.Contracts/Handlers/Planning/IRunPlanningJobHandler.cs),
   `IFailPlanningRunHandler` and `IRecoverInterruptedPlanningRunHandler`. Application's
   `AddApplication()` registers each handler under its interface. Every other handler stays a
   concrete class that only the Api calls; there is still no mediator (ADR 0005).
@@ -86,7 +86,7 @@ dependency. There is no arrow from Infrastructure to Application. The rules (enf
   (`ISkillAliasSuggester`, `ISkillHolderCounter`, `IAllocationReviewer`, `IRiskReviewer`, `ISwapSuggester`, `IBlueprintAdvisor`) inside the request, and the planning workflow
   through a queued job ([ADR 0023](adr/0023-application-calls-on-demand-library-facades.md)).
 - **Api** maps HTTP to use cases. It never touches agents or the database directly. From the
-  Domain it may use only the `ReqMapper.Domain.Results` namespace (`Result`, `Result<T>`,
+  Domain it may use only the `PlanForge.Domain.Results` namespace (`Result`, `Result<T>`,
   `ResultError`, `ErrorType`), which the use cases return; it gets all data as Application DTOs
   ([ADR 0021](adr/0021-api-may-use-the-domain-result-types.md)).
 - **Agents library**: Agents and Agents.Presentation use Microsoft Agent Framework and
@@ -110,8 +110,8 @@ services.AddScoped<IRequirementsDocumentSource, EfRequirementsDocumentSource>();
 services.AddScoped<IPlanningCheckpointStore, EfPlanningCheckpointStore>();
 services.AddSingleton<IExternalToolSource, McpExternalToolSource>();       // optional MCP tools, only when ExternalTools:Servers is set (ADR 0015)
 services.AddSingleton<ISkillNameNormaliser, DomainSkillNameNormaliser>();   // stateless (ADR 0013)
-services.AddReqMapperAgents();
-services.AddReqMapperPresentation();                                        // optional
+services.AddPlanForgeAgents();
+services.AddPlanForgePresentation();                                        // optional
 ```
 
 The library resolves the keyed client for each agent and uses the unkeyed one when there is no
@@ -148,7 +148,7 @@ capabilities, fallback) and [ADR 0030](adr/0030-named-model-profiles-and-checked
 (model profiles, configuration shape).
 
 **Everything except the key is checked in.** The `Llm` section of
-[`appsettings.json`](../src/App/ReqMapper.Api/appsettings.json) holds the endpoints (without
+[`appsettings.json`](../src/App/PlanForge.Api/appsettings.json) holds the endpoints (without
 keys), the model profiles, `Llm:Default`, `Llm:Agents`, `Llm:Resilience` and
 `Llm:StartupProbe`. Today it has one endpoint, `LiteLlm` (the LiteLLM proxy at
 `http://127.0.0.1:4000/v1`), and two profiles on it: `Fast` (`planner-fast`) and `Reasoning`
@@ -168,7 +168,7 @@ From Day 2, a feature that needs a model treats "not configured" as an expected 
 (a `Result` mapped to ProblemDetails), never a crash or a fake answer.
 
 **Startup probe.** Once per start, in the background, `LlmEndpointProbe`
-(`ReqMapper.Infrastructure/Ai/`) sends one tiny chat completion to each profile used by a chain
+(`PlanForge.Infrastructure/Ai/`) sends one tiny chat completion to each profile used by a chain
 within `Llm:StartupProbe:Timeout` and caches the outcome, so a wrong URL, key or model alias all
 show up. It never blocks or fails startup.
 `GET /api/integrations/llm-endpoints` and the `/health` check only read that cache, so polling
@@ -202,14 +202,14 @@ sequenceDiagram
     end
 ```
 
-- `Result` and `ResultError` live in `ReqMapper.Domain/Results/`, because domain factories return
+- `Result` and `ResultError` live in `PlanForge.Domain/Results/`, because domain factories return
   them and the Domain references nothing; Application returns the same types, and the Api reads
   them. The Api may use nothing else from the Domain: only this namespace
   ([ADR 0021](adr/0021-api-may-use-the-domain-result-types.md)).
 - `ResultHttpMapping.ToProblem()` in the Api is the only place a `Result` becomes HTTP: it maps
   `ErrorType` to a status and `ResultError.Target` to a camelCase `errors` key in every path segment.
 - Every member has an `OwnerId`, set from `ICurrentUser` (a single built-in user in v1). The
-  `"Owner"` query filter in `ReqMapperDbContext` hides other owners' rows, so their IDs give
+  `"Owner"` query filter in `PlanForgeDbContext` hides other owners' rows, so their IDs give
   `404`, never `403` ([ADR 0012](adr/0012-single-user-v1-with-ownership-seam.md)).
 - The form's limits (default and maximum weekly hours, proficiency scale) come from
   `GET /api/resource-pool/member-rules`, read from configuration and Domain constants; the UI
@@ -230,7 +230,7 @@ sequenceDiagram
     participant Api as SkillAliasEndpoints (Api)
     participant H as SuggestSkillAliasesHandler (Application)
     participant F as ISkillAliasSuggester (Abstractions facade)
-    participant Lib as Skill Alias Suggester (ReqMapper.Agents)
+    participant Lib as Skill Alias Suggester (PlanForge.Agents)
     Web->>Api: request suggestions
     Api->>H: HandleAsync
     H->>F: SuggestAsync(ungrouped pool skill names)
@@ -252,7 +252,7 @@ sequenceDiagram
   outcomes, all `ErrorType.Unavailable` → 503: `LlmNotConfigured`, `LlmUnavailable`, and
   `InvalidModelResponse` (the model answered, but not in a usable form, even after a repair attempt), with codes
   `SkillAliases.LlmNotConfigured`, `SkillAliases.LlmUnavailable` and
-  `SkillAliases.InvalidModelResponse` ([SkillAliasErrors](../src/App/ReqMapper.Domain/SkillAliases/SkillAliasErrors.cs)).
+  `SkillAliases.InvalidModelResponse` ([SkillAliasErrors](../src/App/PlanForge.Domain/SkillAliases/SkillAliasErrors.cs)).
 - **Pool skill counts** are not stored. `GetPoolSkillsHandler` computes them on every read
   through `ISkillHolderCounter`, a synchronous facade over the library's deterministic
   `SkillMatcher`, so the Resource Pool screen and the planning workflow count holders with the
@@ -268,8 +268,8 @@ a user decision that replaced SQLite):
 ```mermaid
 flowchart LR
     Compose["compose.yaml<br/>postgres:18, 127.0.0.1:5432, named volume"] --> Server[("PostgreSQL")]
-    Api["ReqMapper.Api<br/>DatabaseInitializer: migrate, then seed once"] -- "database reqmapper" --> Server
-    Tests["Infrastructure.Tests (database classes),<br/>Api.IntegrationTests"] -- "one reqmapper_test_* database<br/>per test class, dropped after" --> Server
+    Api["PlanForge.Api<br/>DatabaseInitializer: migrate, then seed once"] -- "database planforge" --> Server
+    Tests["Infrastructure.Tests (database classes),<br/>Api.IntegrationTests"] -- "one planforge_test_* database<br/>per test class, dropped after" --> Server
 ```
 
 - `docker compose up -d --wait` once, then `dotnet run` or `dotnet test`. The server listens on
@@ -402,20 +402,20 @@ A plan is a tree: **epic → story → task**
 exactly three levels, and a parent is a typed id one level up, so the tree cannot contain a cycle.
 
 - **The LLM proposes, C# checks.** The Task Decomposer answers with a nested tree.
-  [PlanHierarchyValidator](../src/Agents/ReqMapper.Agents/Tasks/PlanHierarchyValidator.cs) rejects
+  [PlanHierarchyValidator](../src/Agents/PlanForge.Agents/Tasks/PlanHierarchyValidator.cs) rejects
   duplicate keys, a task in two stories, orphans, empty stories and epics, and over-limit plans.
-  [PlanHierarchyVerifier](../src/Agents/ReqMapper.Agents/Tasks/PlanHierarchyVerifier.cs) runs it
+  [PlanHierarchyVerifier](../src/Agents/PlanForge.Agents/Tasks/PlanHierarchyVerifier.cs) runs it
   after the agent, with the existing one-round repair and the `TasksInvalid` failure path
   (Retry). The agent can run the same check as the tool
-  [ValidatePlanHierarchyTool](../src/Agents/ReqMapper.Agents/Tools/ValidatePlanHierarchyTool.cs).
+  [ValidatePlanHierarchyTool](../src/Agents/PlanForge.Agents/Tools/ValidatePlanHierarchyTool.cs).
   C# numbers the ids (`E1`, `S1.1`, `T1`).
 - **Story owners are derived after allocation.**
-  [StoryOwnerSelector](../src/Agents/ReqMapper.Agents/Allocation/StoryOwnerSelector.cs), called by
-  [PlanAllocator](../src/Agents/ReqMapper.Agents/Allocation/PlanAllocator.cs), picks the person
+  [StoryOwnerSelector](../src/Agents/PlanForge.Agents/Allocation/StoryOwnerSelector.cs), called by
+  [PlanAllocator](../src/Agents/PlanForge.Agents/Allocation/PlanAllocator.cs), picks the person
   with the most hours in the story, then the most tasks, then the lowest member id. Owning costs no
   hours. The owners are part of `AllocationResult`, so every reallocation recomputes them.
 - **Roll-ups are computed on read, never stored.**
-  [PlanRollupCalculator](../src/App/ReqMapper.Application/Helpers/Plans/PlanRollupCalculator.cs)
+  [PlanRollupCalculator](../src/App/PlanForge.Application/Helpers/Plans/PlanRollupCalculator.cs)
   derives hours, task, unassigned and skill-gap counts and people for each story and epic. A task is
   `Assigned`, `Unassigned` or `SkillGap`.
 
@@ -423,12 +423,12 @@ exactly three levels, and a parent is a typed id one level up, so the tree canno
 
 The two plan-version reads and `POST estimate-changes` accept the optional query parameters `q`,
 `assignee`, `layer` and `status`
-([PlanFilterRequest](../src/App/ReqMapper.Application/Models/Plans/PlanFilterRequest.cs)). One call
+([PlanFilterRequest](../src/App/PlanForge.Application/Models/Plans/PlanFilterRequest.cs)). One call
 returns the tree (matches keep their ancestors as context rows), the roll-ups and the chart series
 for the matching tasks. Application computes everything: the filter dropdown values in
-[PlanFilterOptionsBuilder](../src/App/ReqMapper.Application/Helpers/Plans/PlanFilterOptionsBuilder.cs)
+[PlanFilterOptionsBuilder](../src/App/PlanForge.Application/Helpers/Plans/PlanFilterOptionsBuilder.cs)
 and the four chart series in
-[PlanChartsBuilder](../src/App/ReqMapper.Application/Helpers/Plans/PlanChartsBuilder.cs). Summary
+[PlanChartsBuilder](../src/App/PlanForge.Application/Helpers/Plans/PlanChartsBuilder.cs). Summary
 totals always cover the whole plan. The browser only expands and collapses nodes and draws the
 charts (SVG, no chart package); it sums nothing.
 
@@ -440,22 +440,22 @@ Matcher runs **on demand for one plan version, outside the planning workflow**. 
 step, so the topology stayed at 4 then. This replaces the earlier placement after the allocator in the
 [agentic architecture plan](plans/agentic-architecture.md) (§4.1, §4.4).
 
-- **Facade.** [IAllocationReviewer](../src/Agents/ReqMapper.Agents.Abstractions/Allocation/IAllocationReviewer.cs)
+- **Facade.** [IAllocationReviewer](../src/Agents/PlanForge.Agents.Abstractions/Allocation/IAllocationReviewer.cs)
   in Abstractions is called by `ReviewPlanVersionHandler` inside the request
   ([ADR 0023](adr/0023-application-calls-on-demand-library-facades.md)). The implementation is
-  [AllocationReviewer](../src/Agents/ReqMapper.Agents/Allocation/AllocationReviewer.cs).
+  [AllocationReviewer](../src/Agents/PlanForge.Agents/Allocation/AllocationReviewer.cs).
 - **The LLM proposes.** The matcher step
-  ([ResourceMatcherStep](../src/Agents/ReqMapper.Agents/Agents/ResourceMatcher/ResourceMatcherStep.cs),
-  prompt [ResourceMatcher.md](../src/Agents/ReqMapper.Agents/Prompts/ResourceMatcher.md)) writes an
+  ([ResourceMatcherStep](../src/Agents/PlanForge.Agents/Agents/ResourceMatcher/ResourceMatcherStep.cs),
+  prompt [ResourceMatcher.md](../src/Agents/PlanForge.Agents/Prompts/ResourceMatcher.md)) writes an
   explanation for allocation decisions and proposes pin suggestions (move a task to a person).
 - **C# checks.** The agent can call
-  [CheckAllocationAdjustmentTool](../src/Agents/ReqMapper.Agents/Tools/CheckAllocationAdjustmentTool.cs),
-  which uses [AllocationSuggestionChecker](../src/Agents/ReqMapper.Agents/Allocation/AllocationSuggestionChecker.cs)
+  [CheckAllocationAdjustmentTool](../src/Agents/PlanForge.Agents/Tools/CheckAllocationAdjustmentTool.cs),
+  which uses [AllocationSuggestionChecker](../src/Agents/PlanForge.Agents/Allocation/AllocationSuggestionChecker.cs)
   to re-run the deterministic allocator with the pin added. Then
-  [AllocationCommentaryVerifier](../src/Agents/ReqMapper.Agents/Allocation/AllocationCommentaryVerifier.cs)
+  [AllocationCommentaryVerifier](../src/Agents/PlanForge.Agents/Allocation/AllocationCommentaryVerifier.cs)
   rejects explanations that name made-up ids or numbers. Finally `AllocationReviewer` accepts or
   rejects each suggestion with a
-  [RejectionReason](../src/Agents/ReqMapper.Agents.Abstractions/Allocation/RejectionReason.cs)
+  [RejectionReason](../src/Agents/PlanForge.Agents.Abstractions/Allocation/RejectionReason.cs)
   (for example `UnknownTask`, `MemberNotQualified`, `ExceedsAvailableHours`,
   `WouldUnassignOtherTask`, `ConflictsWithUserPin`, `NoChange`). The LLM proposes, C# decides
   ([ADR 0014](adr/0014-deterministic-planning-workflow-with-csharp-allocation.md)).
@@ -464,12 +464,12 @@ step, so the topology stayed at 4 then. This replaces the earlier placement afte
   `Plans.CommentaryNotAvailable` until it exists). Nothing changes the plan by itself: applying a
   suggestion (`.../suggestions/{suggestionId}/apply`) or pinning a task (`.../pin-changes`) writes
   a **new plan version** through
-  [NextPlanVersionWriter](../src/App/ReqMapper.Application/Helpers/Plans/NextPlanVersionWriter.cs),
+  [NextPlanVersionWriter](../src/App/PlanForge.Application/Helpers/Plans/NextPlanVersionWriter.cs),
   which reallocates with the pin through `IPlanAllocator`.
 - **Failures never block the plan.** The review returns 503 ProblemDetails with the code
   `Plans.CommentaryLlmNotConfigured` (no LLM configured), `Plans.CommentaryLlmUnavailable` (the
   model did not respond) or `Plans.CommentaryInvalid` (its output was unusable), defined in
-  [PlanVersionErrors](../src/App/ReqMapper.Domain/Planning/PlanVersionErrors.cs). The UI shows an
+  [PlanVersionErrors](../src/App/PlanForge.Domain/Planning/PlanVersionErrors.cs). The UI shows an
   "unavailable" state.
 
 ### Gaps and risks (found on read, explained by the reviewer)
@@ -477,21 +477,21 @@ step, so the topology stayed at 4 then. This replaces the earlier placement afte
 Built (Day 6). [ADR 0042](adr/0042-gap-risk-findings-on-read-and-reviewer-facade.md) decides it;
 plan: [day6-gap-risk-review.md](plans/day6-gap-risk-review.md). The workflow topology stayed at 4 then.
 
-- **C# finds.** [PlanRiskAnalyzer](../src/Agents/ReqMapper.Agents/Risk/PlanRiskAnalyzer.cs) behind
+- **C# finds.** [PlanRiskAnalyzer](../src/Agents/PlanForge.Agents/Risk/PlanRiskAnalyzer.cs) behind
   `IPlanRiskAnalyzer` is pure and model-free. From a version's allocation it finds four kinds:
   unassignable tasks (with the members who could be upskilled), people at or above the overload
   threshold, skills with a single qualified holder (bus factor) and bottleneck tasks. The app runs
   it **on every read** through
-  [PlanRiskFinder](../src/App/ReqMapper.Application/Helpers/Plans/PlanRiskFinder.cs), so an estimate
+  [PlanRiskFinder](../src/App/PlanForge.Application/Helpers/Plans/PlanRiskFinder.cs), so an estimate
   edit gives the new version fresh findings without a new run. The thresholds (Planning policy:
   `OverloadThresholdPercent`, `BottleneckMinimumDependants`) are frozen on each version in
   `PlanContent.RiskPolicy`.
-- **The LLM explains.** [IRiskReviewer](../src/Agents/ReqMapper.Agents.Abstractions/Risk/IRiskReviewer.cs)
+- **The LLM explains.** [IRiskReviewer](../src/Agents/PlanForge.Agents.Abstractions/Risk/IRiskReviewer.cs)
   (facade, outcome enum) runs the
-  [GapRiskReviewerStep](../src/Agents/ReqMapper.Agents/Agents/GapRiskReviewer/GapRiskReviewerStep.cs):
+  [GapRiskReviewerStep](../src/Agents/PlanForge.Agents/Agents/GapRiskReviewer/GapRiskReviewerStep.cs):
   a sentence per finding and, for an unassignable task, Hire or Upskill. C# supplies the upskill
   candidates, and
-  [RiskReviewVerifier](../src/Agents/ReqMapper.Agents/Risk/RiskReviewVerifier.cs) drops anything it
+  [RiskReviewVerifier](../src/Agents/PlanForge.Agents/Risk/RiskReviewVerifier.cs) drops anything it
   cannot verify; no valid recommendation means none is shown. A version with no findings makes no
   model call.
 - **Storage.** The review is written once per version (`PlanVersions.RiskReview`, first write
@@ -524,18 +524,18 @@ One planning run is one trace, so a demo can show where the time and the tokens 
 context explicitly because the Agent Framework does not flow `Activity.Current` across a resume ([ADR 0048](adr/0048-traces-export-over-otlp-to-a-standalone-aspire-dashboard.md)).
 
 ```
-planning job (ReqMapper.Jobs)
-  stage span (analyse, design blueprint, decompose, allocate, ...)   ReqMapper.Agents
+planning job (PlanForge.Jobs)
+  stage span (analyse, design blueprint, decompose, allocate, ...)   PlanForge.Agents
     agent step span (carries the agent name)
-      LLM call span "chat {model}" (agent, model, duration, tokens, chain)  ReqMapper.Llm
+      LLM call span "chat {model}" (agent, model, duration, tokens, chain)  PlanForge.Llm
       external tool call span
-document ingestion (job span ReqMapper.Jobs; stage spans ReqMapper.Ingestion): checking, extracting, chunking, with page and chunk counts
+document ingestion (job span PlanForge.Jobs; stage spans PlanForge.Ingestion): checking, extracting, chunking, with page and chunk counts
 ```
 
 - Only the API exports spans and logs (OpenTelemetry packages, OTLP/gRPC). The libraries only create `ActivitySource`s, so they stay independent of the host.
 - Leave `Telemetry:OtlpEndpoint` empty and nothing is exported; a dashboard that is down never stops a run.
-- The `reqmapper.llm.chain` tag on an LLM call span is the model chain's name (the agent's name when it has its own `Llm:Agents` route, otherwise `Default`). Every LLM call span also carries `gen_ai.agent.name`, so on-demand calls (what-if, resource matcher review, skill aliases, deck narrative) show their agent too. They run outside a planning trace, so they appear as root spans ([ADR 0052](adr/0052-information-logs-export-over-otlp-and-agent-tagged-llm-spans.md); the exporter samples every `ReqMapper.*` span).
-- Logs: `ReqMapper` and `Microsoft.Hosting.Lifetime` export at Information, all other categories at Warning, each with the trace ID so the dashboard links a log to its span. Exported exceptions keep type and stack trace, not the message. Log levels come from code and are re-applied when configuration reloads, so a `Logging:OpenTelemetry:LogLevel` setting is ignored.
+- The `planforge.llm.chain` tag on an LLM call span is the model chain's name (the agent's name when it has its own `Llm:Agents` route, otherwise `Default`). Every LLM call span also carries `gen_ai.agent.name`, so on-demand calls (what-if, resource matcher review, skill aliases, deck narrative) show their agent too. They run outside a planning trace, so they appear as root spans ([ADR 0052](adr/0052-information-logs-export-over-otlp-and-agent-tagged-llm-spans.md); the exporter samples every `PlanForge.*` span).
+- Logs: `PlanForge` and `Microsoft.Hosting.Lifetime` export at Information, all other categories at Warning, each with the trace ID so the dashboard links a log to its span. Exported exceptions keep type and stack trace, not the message. Log levels come from code and are re-applied when configuration reloads, so a `Logging:OpenTelemetry:LogLevel` setting is ignored.
 - Spans and logs carry counts, names, models and durations. They never carry document text, prompts, keys or full model answers; `SampleScenarioTests` checks the spans and `ExportedLogTests` checks the logs.
 
 ## Cross-cutting decisions
@@ -556,7 +556,7 @@ document ingestion (job span ReqMapper.Jobs; stage spans ReqMapper.Ingestion): c
 | Swap suggestions | On-demand Swap Suggester behind `ISwapSuggester`; the browser holds the conversation, C# cleans the answer and enforces the limits | [0054](adr/0054-swap-suggestions-from-an-on-demand-agent-with-a-client-held-conversation.md) |
 | Blueprint discussion | On-demand Blueprint Advisor behind `IBlueprintAdvisor`; the browser holds the conversation, accepted changes become ordinary pending swaps | [0055](adr/0055-blueprint-discussion-through-an-advisor-agent-whose-changes-become-swaps.md) |
 | External tools | MCP owned by the host, supplied through `IExternalToolSource`; Microsoft Learn, HTTP only, two agents; calls stream live and a usage summary is stored with results | [0015](adr/0015-external-mcp-tools-through-a-host-port.md), [0047](adr/0047-external-tool-calls-stream-live-and-usage-is-stored-with-results.md) |
-| Application boundary | Ports and boundary records in `ReqMapper.Application.Contracts`; Infrastructure never references Application; hosted services call six inbound `Handlers/` ports; both projects laid out by category, then feature | [0038](adr/0038-application-contracts-project-and-category-feature-layout.md) |
+| Application boundary | Ports and boundary records in `PlanForge.Application.Contracts`; Infrastructure never references Application; hosted services call six inbound `Handlers/` ports; both projects laid out by category, then feature | [0038](adr/0038-application-contracts-project-and-category-feature-layout.md) |
 | HTTP API | Minimal APIs, one explicit endpoint group per feature; no mediator library | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md) |
 | On-demand library calls | Use cases call Abstractions facades inside the request; facades return an outcome enum, mapped to a `Result` | [0023](adr/0023-application-calls-on-demand-library-facades.md) |
 | Errors | `Result` (in the Domain) for expected failures → RFC 7807 ProblemDetails via `ToProblem()` (`Unavailable` → 503, top-level `code`); the Api may use only the Domain's `Results` namespace | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md), [0021](adr/0021-api-may-use-the-domain-result-types.md), [0023](adr/0023-application-calls-on-demand-library-facades.md) |

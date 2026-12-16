@@ -39,7 +39,7 @@ So the differences that matter are capabilities of an endpoint and model, not pr
 model or fallback; it only says which of its agents need tool calling.
 
 - **One concept: an OpenAI-compatible endpoint.** No provider classes, enums or branches named
-  after DeepSeek, Gemini or LiteLLM. `ReqMapper.Infrastructure` builds every client the same way:
+  after DeepSeek, Gemini or LiteLLM. `PlanForge.Infrastructure` builds every client the same way:
   the OpenAI .NET SDK with `OpenAIClientOptions.Endpoint` = base URL, then
   `GetChatClient(model).AsIChatClient()` from `Microsoft.Extensions.AI.OpenAI` (both MIT,
   Infrastructure only; [dependency evaluation](../dependencies/openai-compatible-client.md)).
@@ -82,7 +82,7 @@ model or fallback; it only says which of its agents need tool calling.
   - *Streaming*: fallback happens only before the first update; a stream that fails midway
     surfaces the error.
   - When the whole chain fails, the last error is thrown.
-- **Which agents need tools.** `ReqMapper.Agents.Abstractions` publishes agent names and
+- **Which agents need tools.** `PlanForge.Agents.Abstractions` publishes agent names and
   `AgentDescriptor(Name, RequiresToolCalling)` for each agent
   ([ADR 0015](0015-external-mcp-tools-through-a-host-port.md) adds `AcceptsExternalTools`). At
   startup, validation fails if an agent that requires tools has no endpoint with

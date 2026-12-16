@@ -1,11 +1,11 @@
 ---
 paths:
-  - "src/Agents/ReqMapper.Agents/**"
-  - "src/Agents/ReqMapper.Agents.Presentation/**"
-  - "tests/ReqMapper.Agents.Tests/**"
-  - "tests/ReqMapper.Agents.Presentation.Tests/**"
-  - "src/App/ReqMapper.Infrastructure/Agents/**"
-  - "src/App/ReqMapper.Infrastructure/Planning/**"
+  - "src/Agents/PlanForge.Agents/**"
+  - "src/Agents/PlanForge.Agents.Presentation/**"
+  - "tests/PlanForge.Agents.Tests/**"
+  - "tests/PlanForge.Agents.Presentation.Tests/**"
+  - "src/App/PlanForge.Infrastructure/Agents/**"
+  - "src/App/PlanForge.Infrastructure/Planning/**"
 ---
 
 # Agents library: C# decides, orchestration, checkpoints, agent design

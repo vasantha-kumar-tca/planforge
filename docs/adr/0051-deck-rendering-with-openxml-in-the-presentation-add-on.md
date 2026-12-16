@@ -8,7 +8,7 @@
 
 ## Context
 
-Day 10 adds the optional `ReqMapper.Agents.Presentation` add-on: it turns the plan version a user
+Day 10 adds the optional `PlanForge.Agents.Presentation` add-on: it turns the plan version a user
 is looking at into a `.pptx` deck, in an Executive or a Technical tone, with a slide count that
 follows the content (Executive 3-12 slides, Technical 3-40). Three questions need an answer.
 
@@ -17,7 +17,7 @@ follows the content (Executive 3-12 slides, Technical 3-40). Three questions nee
    own evaluation. The add-on is a library inside `src/Agents/**`, which may only take Agent
    Framework, `Microsoft.Extensions.AI*` and `Microsoft.Extensions.*` abstractions without an ADR.
 2. **Where does the look live?** The user chose a clean 16:9 template in the design-system
-   colours and font with a small "ReqMapper" wordmark. A binary `template.pptx` cannot be
+   colours and font with a small "PlanForge" wordmark. A binary `template.pptx` cannot be
    reviewed in a pull request, and the toolchain has no PowerPoint to edit it.
 3. **How is the MAF Agent Skill loaded?** In .NET, Agent Skills are offered to the model through
    `load_skill` and `read_skill_resource` tools, which need tool calling and approval. The agent
@@ -29,7 +29,7 @@ The full comparison is in [docs/dependencies/pptx-rendering.md](../dependencies/
 ## Decision
 
 - We render decks with **`DocumentFormat.OpenXml` 3.5.1 directly**, referenced by
-  `ReqMapper.Agents.Presentation`. The version is already pinned in `Directory.Packages.props`;
+  `PlanForge.Agents.Presentation`. The version is already pinned in `Directory.Packages.props`;
   Infrastructure keeps its use for text extraction. `PdfPig` stays Infrastructure-only.
 - We **build the template in code**: a small `DeckTheme` class creates the slide master, theme
   (colours from `docs/ux/design-system.md`, Source Sans 3 as the theme font) and the three slide

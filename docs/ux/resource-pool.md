@@ -67,9 +67,9 @@ projects. Skill aliases were added on Day 2 (§8).
 ## 1. Users and jobs
 
 - **User role**: the *delivery manager*, who keeps the team's members, skills and capacity up
-  to date (settled, Q1). In demos, the delivery manager or a delivery lead presents ReqMapper.
+  to date (settled, Q1). In demos, the delivery manager or a delivery lead presents PlanForge.
 - **Jobs to be done**:
-  - "When I open ReqMapper for the first time, I want to see a realistic sample team, so I can
+  - "When I open PlanForge for the first time, I want to see a realistic sample team, so I can
     demo planning without typing a team in." (AC 1)
   - "When someone joins the team, I want to add them with their skills and weekly hours, so
     planning can assign work to them." (AC 2)
@@ -130,7 +130,7 @@ request.
 | Skills (2026-11-30) | `/skills` | `features/resource-pool/pages/skills-page/` | alias suggestions, pool skill counts and alias groups ([skills.md](skills.md)) |
 
 The add/edit form and the delete confirmation are **dialogs on this page, not routes** (reason
-in §5.2). Document title: "Resource pool · ReqMapper".
+in §5.2). Document title: "Resource pool · PlanForge".
 
 **Route providers (2026-11-30)**: `RESOURCE_POOL_ROUTES` provides `ResourcePoolStatusStore` and
 `ResourcePoolStore` only; `SkillAliasStore` moves to `SKILLS_ROUTES`. `ResourcePoolStore` no
@@ -147,7 +147,7 @@ copy.
 
 | Situation (API status / case) | What the user sees | What they can do |
 |---|---|---|
-| `GET members` or `GET member-rules` fails (network, 5xx) | Error state: "Could not load the resource pool" + "The ReqMapper API did not respond. Check that it is running, then try again." | **Try again** reloads both. |
+| `GET members` or `GET member-rules` fails (network, 5xx) | Error state: "Could not load the resource pool" + "The PlanForge API did not respond. Check that it is running, then try again." | **Try again** reloads both. |
 | `400` `errors.name` (API: "Enter a name." / "The name can have at most 100 characters.") | Message under **Name**; item in the error summary | Fix the name, Save. |
 | `400` `errors.weeklyCapacityHours` (API: "Weekly capacity must be more than 0 and at most 60 hours.") (AC 4) | Message under **Weekly capacity (hours)**; summary item | Fix the hours, Save. Nothing was saved. |
 | `400` `errors.weeklyCapacityHours` (API: "Weekly capacity can have at most 2 decimal places.", the number from the domain's limit) (D16) | Message under **Weekly capacity (hours)**; summary item | Round the hours (37.125 → 37.13 or 37.12), Save. Nothing was saved. |
@@ -158,7 +158,7 @@ copy.
 | `400` with an `errors` key the UI does not know | Summary item with the message as plain text (no link) | Read it, fix, Save. |
 | `400` from the framework without `errors` (malformed JSON; not produced by `ToProblem()`, D11; if it has `errors` with keys such as `$.skills[0].proficiency`, the row above applies: summary only) | Summary heading + item "The request could not be read. Try Save again; if it keeps failing, reload the page." | Save again or reload. |
 | `PUT` returns `404` (member deleted meanwhile) | In the dialog, instead of the form: "This team member no longer exists, so your changes were not saved." and one button **Close** | Close: the dialog closes and the pool reloads. |
-| `POST` / `PUT` network failure or 5xx | Summary heading + item "Could not save the team member. Your changes are still here; try Save again. If it keeps failing, check that the ReqMapper API is running." | Save again, or Cancel. |
+| `POST` / `PUT` network failure or 5xx | Summary heading + item "Could not save the team member. Your changes are still here; try Save again. If it keeps failing, check that the PlanForge API is running." | Save again, or Cancel. |
 | `DELETE` returns `404` (already gone) | Confirm dialog closes; pool reloads; status "{name} was already removed from the resource pool." | Nothing needed. |
 | `DELETE` network failure or 5xx | In the confirm dialog: "Could not delete {name}. Try again." | Delete again, or Cancel. |
 | Input the API never sees (UI shape checks, §5.2) | Message under the field; summary item; no request is sent | Fix, Save. |
@@ -181,7 +181,7 @@ unchanged. Token values come from the design system, in light and in dark.
 ```
 +------------------------------------------------------------------------------------------+
 | [Skip to main content]                                                                    |
-| ReqMapper (serif)     [Resource pool]  Projects                          56 px bar        |
+| PlanForge (serif)     [Resource pool]  Projects                          56 px bar        |
 +------------------------------------------------------------------------------------------+
 |                                                              (--space-6 page padding)    |
 | h1 Resource pool (serif)  10 team members                          [Add team member]     |
@@ -214,7 +214,7 @@ chips onto more lines.
 
 ```
 +------------------------------+
-| ReqMapper   [Resource pool]  |
+| PlanForge   [Resource pool]  |
 +------------------------------+
 | h1 Resource pool             |
 | 10 team members              |
@@ -306,7 +306,7 @@ does (plan D2).
 | State | When | What is shown |
 |---|---|---|
 | Loading | `GET members` and `GET member-rules` in flight (both are loaded together; the screen needs both) | Page header with `h1` only; loading state "Loading the resource pool…" in the status region |
-| Error | either load request failed | Page header with `h1` only; error state: heading "Could not load the resource pool", message "The ReqMapper API did not respond. Check that it is running, then try again.", button "Try again" |
+| Error | either load request failed | Page header with `h1` only; error state: heading "Could not load the resource pool", message "The PlanForge API did not respond. Check that it is running, then try again.", button "Try again" |
 | Empty | loaded, zero members (e.g. the user deleted everyone; the samples are not added again) | Page header with `h1` only; empty state: heading "No team members yet", message "Add the people you plan with, with their skills and weekly hours.", primary button "Add team member" |
 | Populated | loaded, one or more members (first start: the 10 sample members, AC 1) | The wireframe above |
 | Populated + status | after a successful add, edit or delete | As populated; the success message (copy below) is shown as a toast and written into the status region |
@@ -381,7 +381,7 @@ fit-to-screen media query); everything above stays the layout outside it.
 
 ```
 +------------------------------------------------------------------------------------------+
-| ReqMapper (serif)     [Resource pool]  Skills  Projects                       56 px bar   |
+| PlanForge (serif)     [Resource pool]  Skills  Projects                       56 px bar   |
 +------------------------------------------------------------------------------------------+
 | h1 Resource pool  40 team members                                     [Add team member]   |
 | The people, skills and weekly hours that planning assigns work to.                        |
@@ -429,7 +429,7 @@ fit-to-screen media query); everything above stays the layout outside it.
 
 | Element | Text |
 |---|---|
-| Document title | Resource pool · ReqMapper |
+| Document title | Resource pool · PlanForge |
 | Nav link | Resource pool |
 | Page heading | Resource pool |
 | Count | {n} team members · 1 team member |
@@ -445,7 +445,7 @@ fit-to-screen media query); everything above stays the layout outside it.
 | Row buttons | Edit · Delete (accessible names "Edit {name}", "Delete {name}") |
 | Loading | Loading the resource pool… |
 | Load error heading | Could not load the resource pool |
-| Load error message | The ReqMapper API did not respond. Check that it is running, then try again. |
+| Load error message | The PlanForge API did not respond. Check that it is running, then try again. |
 | Load error button | Try again |
 | Empty heading | No team members yet |
 | Empty message | Add the people you plan with, with their skills and weekly hours. |
@@ -653,7 +653,7 @@ is a grid `1fr 8rem auto` with `--space-3` gaps. Narrow: full screen, row stacks
 | Error summary heading | The team member was not saved |
 | Error prefix (visually hidden, before each field error) | Error: |
 | Shape messages | see "UI shape checks" |
-| Request failed | Could not save the team member. Your changes are still here; try Save again. If it keeps failing, check that the ReqMapper API is running. |
+| Request failed | Could not save the team member. Your changes are still here; try Save again. If it keeps failing, check that the PlanForge API is running. |
 | Malformed request | The request could not be read. Try Save again; if it keeps failing, reload the page. |
 | Member gone | This team member no longer exists, so your changes were not saved. |
 | Member gone button | Close |
@@ -1048,7 +1048,7 @@ confirmed (AC1, AC4).
 The alias group form and the delete confirmation are **dialogs on this page, not routes**, for
 the reasons in §5.2 (short form, the counts stay in view so the demo shows the change at once,
 exact focus return). No new route and no new nav link. Document title stays "Resource pool ·
-ReqMapper".
+PlanForge".
 
 **Page order** (DOM order = visual order): page header (§5.1) → page status region → section
 **Skills and aliases** (`h2`) → section **Team members** (`h2`, the Day 1 member list, member names `h3`; S1).
@@ -1064,12 +1064,12 @@ messages are shown verbatim, as on Day 1. No status code, ID, `title` or code is
 
 | Situation (API status / case) | What the user sees | What they can do |
 |---|---|---|
-| `GET skills` or `GET skill-alias-groups` fails (network, 5xx) | Section error state: "Could not load skills and aliases" + "The ReqMapper API did not respond. Check that it is running, then try again." The member list (Day 1) still works. | **Try again** reloads both. |
+| `GET skills` or `GET skill-alias-groups` fails (network, 5xx) | Section error state: "Could not load skills and aliases" + "The PlanForge API did not respond. Check that it is running, then try again." The member list (Day 1) still works. | **Try again** reloads both. |
 | Reload after a change fails | The change was saved (its status message stays); the section shows the same error state | **Try again**. |
 | `POST suggestions` → 503 `SkillAliases.LlmNotConfigured` (AC6) | Alert in the suggestions region: heading "Suggestions are not available", message "Suggestions need an AI model, and none is configured. You can still create groups by hand." | **Create alias group** opens the form. Counts and manual groups keep working. |
 | `POST suggestions` → 503 `SkillAliases.LlmUnavailable` | Alert: heading "No suggestions this time", message "The AI model did not respond. Try again later." | **Try again** suggests again. |
 | `POST suggestions` → 503 `SkillAliases.InvalidModelResponse` | Alert: heading "No suggestions this time", message "The AI model gave an answer that could not be used. Try again." | **Try again**. |
-| `POST suggestions` → network failure, other 5xx, or 503 without a known `code` | Alert: heading "No suggestions this time", message "The ReqMapper API did not respond. Check that it is running, then try again." | **Try again**. |
+| `POST suggestions` → network failure, other 5xx, or 503 without a known `code` | Alert: heading "No suggestions this time", message "The PlanForge API did not respond. Check that it is running, then try again." | **Try again**. |
 | `POST suggestions` → 200 with no `createdGroups` (zero suggestions, or fewer than two ungrouped skills so no LLM call) | Status message from §8.5.2 copy ("No new suggestions …") | Create a group by hand, or add members and suggest later. |
 | `POST …/confirm` → 409 `SkillAliases.SkillAlreadyInConfirmedGroup` (AC5) | Under that suggestion card: "Error: 'C#' is already in the confirmed group '.NET'." (API text) | **Edit** the suggestion to remove the skill, then Confirm; or **Reject** it; or edit the confirmed group. |
 | `POST …/confirm` or `…/reject` → 409 `SkillAliases.NotSuggested` | Store reloads; status "This suggestion was already handled. The list is up to date." | Nothing needed. |
@@ -1079,7 +1079,7 @@ messages are shown verbatim, as on Day 1. No status code, ID, `title` or code is
 | Form `POST` / `PUT` → 409 `SkillAliases.SkillAlreadyInConfirmedGroup` (AC5) | Error summary item with the API text, plain (no link, no field) | Remove that skill from the form, or edit the other group; Save again. |
 | Form `PUT` → 409 `SkillAliases.RejectedGroupNotEditable` (stale page only; Rejected groups are hidden) | Error summary item "A rejected group cannot be edited." (API text) | Cancel; the store reloads on close. |
 | Form `PUT` → 404 `SkillAliases.GroupNotFound` | Dialog body replaced by "This alias group no longer exists, so your changes were not saved." and one button **Close** | Close: dialog closes, store reloads. |
-| Form `POST` / `PUT` → network / 5xx, or 400 without `errors` | Summary item "Could not save the alias group. Your changes are still here; try Save again. If it keeps failing, check that the ReqMapper API is running." | Save again, or Cancel. |
+| Form `POST` / `PUT` → network / 5xx, or 400 without `errors` | Summary item "Could not save the alias group. Your changes are still here; try Save again. If it keeps failing, check that the PlanForge API is running." | Save again, or Cancel. |
 | `DELETE` → 404 | Confirm closes; store reloads; status "The alias group {name} was already deleted." | Nothing needed. |
 | `DELETE` → network / 5xx | In the confirm dialog: "Could not delete the alias group {name}. Try again." | Delete again, or Cancel. |
 
@@ -1314,7 +1314,7 @@ Every new action clears the page status message first (Day 1 rule).
 | Section intro | Skills that mean the same thing count as one once you confirm them as an alias group. Planning uses confirmed groups only. |
 | Section actions | Suggest aliases (busy: Suggesting…) · Create alias group |
 | Section loading | Loading skills and aliases… |
-| Section load error | heading "Could not load skills and aliases"; message "The ReqMapper API did not respond. Check that it is running, then try again."; button "Try again" |
+| Section load error | heading "Could not load skills and aliases"; message "The PlanForge API did not respond. Check that it is running, then try again."; button "Try again" |
 | Suggestions heading | Alias suggestions to review |
 | Suggestions count | 1 suggestion · {n} suggestions |
 | No suggestions | No suggestions to review. Choose Suggest aliases to ask the assistant which skills mean the same thing. |
@@ -1325,7 +1325,7 @@ Every new action clears the page status message first (Day 1 rule).
 | Not configured alert | heading "Suggestions are not available"; message "Suggestions need an AI model, and none is configured. You can still create groups by hand."; button "Create alias group" |
 | Unavailable alert | heading "No suggestions this time"; message "The AI model did not respond. Try again later."; button "Try again" |
 | Invalid response alert | heading "No suggestions this time"; message "The AI model gave an answer that could not be used. Try again."; button "Try again" |
-| Suggest request failed | heading "No suggestions this time"; message "The ReqMapper API did not respond. Check that it is running, then try again."; button "Try again" |
+| Suggest request failed | heading "No suggestions this time"; message "The PlanForge API did not respond. Check that it is running, then try again."; button "Try again" |
 | Skills heading | Skills in the pool |
 | Skills explanation | Holders count every team member with the skill, at any proficiency. A confirmed alias group is counted once, with all its aliases. |
 | Skills list label (visually hidden, via the `h3`) | Skills in the pool |
@@ -1496,7 +1496,7 @@ skill name, aliases group, rows in order, other items, then a 409 item.
 | Buttons | Cancel · Create group (create) / Save (edit) · busy: Saving… |
 | Error summary heading | The alias group was not saved |
 | Error prefix (visually hidden) | Error: |
-| Request failed | Could not save the alias group. Your changes are still here; try Save again. If it keeps failing, check that the ReqMapper API is running. |
+| Request failed | Could not save the alias group. Your changes are still here; try Save again. If it keeps failing, check that the PlanForge API is running. |
 | Group gone | This alias group no longer exists, so your changes were not saved. |
 | Group gone button | Close |
 

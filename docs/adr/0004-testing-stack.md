@@ -27,7 +27,7 @@ people exploring the code, so they must read clearly.
 
 ## Consequences
 
-- Positive: fast, readable tests; one command per side (`dotnet test --solution ReqMapper.slnx`,
+- Positive: fast, readable tests; one command per side (`dotnet test --solution PlanForge.slnx`,
   `npm run test:ci`).
 - Negative: no automated browser-level coverage of the demo flows.
 - Enforcement: `.claude/rules/testing.md`, the Stop hook, the definition of done.

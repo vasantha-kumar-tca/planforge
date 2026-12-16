@@ -5,9 +5,9 @@ description: Use when adding a planning workflow step or human checkpoint (execu
 
 # Add a workflow step or checkpoint
 
-Location: `src/Agents/ReqMapper.Agents/Workflow/`, executors in `Workflow/Executors/`. Contracts
+Location: `src/Agents/PlanForge.Agents/Workflow/`, executors in `Workflow/Executors/`. Contracts
 (message records, `PlanningUpdate`, facades, `IPlanningCheckpointStore`) in
-`ReqMapper.Agents.Abstractions`. Design: ADR 0014 and
+`PlanForge.Agents.Abstractions`. Design: ADR 0014 and
 [plan §4](../../../docs/plans/agentic-architecture.md#4-flow).
 
 ## Workflow model
@@ -48,7 +48,7 @@ Expected failures go to `RunFailure` and wait on a `RetryOffer` port; progress a
 
 ## Tests
 
-`tests/ReqMapper.Agents.Tests/Workflow/` with a fake `IChatClient`: full run to checkpoint 1;
+`tests/PlanForge.Agents.Tests/Workflow/` with a fake `IChatClient`: full run to checkpoint 1;
 resume with a decision in a new facade instance from an in-memory `IPlanningCheckpointStore`;
 decisions re-validated; unrestorable run fails clearly; failed run retried in a new facade
 instance analyses only failed chunks; progress and warning events in order. Full list:

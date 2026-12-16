@@ -45,7 +45,7 @@ describe('SettingsPageComponent', () => {
     expect(loadAll).toHaveBeenCalledTimes(1);
     expect(element.querySelector('h1')?.textContent).toContain('Settings');
     expect(element.textContent).toContain(
-      'How ReqMapper reaches language models and external sources.',
+      'How PlanForge reaches language models and external sources.',
     );
   });
 

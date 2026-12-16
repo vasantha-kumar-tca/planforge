@@ -100,7 +100,7 @@ call earlier. The validation ranges above are what keep this bound finite; do no
 without a new decision.
 
 **Which agents need tools** is declared by the library, not by configuration:
-`ReqMapper.Agents.Abstractions` publishes
+`PlanForge.Agents.Abstractions` publishes
 `AgentDescriptor(Name, RequiresToolCalling, AcceptsExternalTools)` for each agent through
 `AgentCatalog.All`, next to `AgentNames`. The validators read those descriptors for the rules
 above; at runtime the fallback client (section 4) skips non-`ToolCalling` profiles whenever

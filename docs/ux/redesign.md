@@ -69,7 +69,7 @@ flowchart LR
 | `/resource-pool` | `ResourcePoolPage` | none |
 | `/skills` | `SkillsPage` | none |
 
-The document title is "{tab} · {project name} · ReqMapper", or "{page} · ReqMapper" outside a
+The document title is "{tab} · {project name} · PlanForge", or "{page} · PlanForge" outside a
 project.
 
 ## 3. Information architecture: what replaces each accordion or stack
@@ -355,7 +355,7 @@ marked **(PO)**.
     Markdown.", and the primary button "Add text" (busy label "Adding…").
   - This column is not in a details panel. §6.3 wins over the plan's DetailsPanel line **(PO)**.
 - **Error slot** (above the action bar, `role="alert"`):
-  - the run could not be read: "The ReqMapper API did not respond. Check that it is running, then
+  - the run could not be read: "The PlanForge API did not respond. Check that it is running, then
     try again." with the button **"Try again"** **(PO)**;
   - Start planning failed: the API's message, with no Try again (the user presses Start planning
     again).
@@ -526,7 +526,7 @@ Synced with the build on 2026-12-02 (`pages/plan-tab-page/`). Product-owner deci
 
 | Run (from `PlanningRun`) | Summary line | Body |
 |---|---|---|
-| The run could not be read | none | Error state h3 "Could not load the plan", "The ReqMapper API did not respond. Check that it is running, then try again.", **Try again** |
+| The run could not be read | none | Error state h3 "Could not load the plan", "The PlanForge API did not respond. Check that it is running, then try again.", **Try again** |
 | Being read | none | 6 skeleton rows, label "Loading the plan…" |
 | No run, or a run before approval (analysing, designing, awaiting review, or failed before approval) | "No plan yet" | Empty state h3 **"No plan yet"**, "The plan appears after you approve the blueprint.", link "Go to the blueprint" → **(PO: only before approval)** |
 | Approved and running: stage `ApplyingDecision`, `DecomposingTasks` or `AllocatingCapacity` | "Building the plan…" | The planning-run panel with live progress **(PO)**: "Applying your decision…", then "Planning is running" with ✓ Blueprint approved, Breaking the work into tasks, Assigning people within capacity; "Refresh status" when the live stream is lost |

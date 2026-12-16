@@ -3,7 +3,7 @@
 Supports [ADR 0011](../adr/0011-large-document-ingestion-pipeline.md). Evaluated 2026-11-27 with
 the `evaluate-dependency` checklist. The packages were added in Day 3b (`feat/pdf-office-extraction`), referenced by Infrastructure only.
 
-All extraction packages are referenced directly only by `ReqMapper.Infrastructure`. The agents
+All extraction packages are referenced directly only by `PlanForge.Infrastructure`. The agents
 library receives text chunks through a port and takes none of them. (The optional deck add-on
 may later take ShapeCrawler, which depends on DocumentFormat.OpenXml itself; that is a
 transitive reference with its own evaluation, see
@@ -28,7 +28,7 @@ Maintenance: 0.1.16 released 2026-08-22, 0.1.15 in June, 0.1.14 in March; 0.1.17
 Compatibility: targets netstandard2.0/2.1, net6.0, net8.0, net9.0; net10.0 is computed
   compatible, no dependencies on modern targets.
 Footprint: no transitive packages on net8.0+; pure managed code, no native binaries.
-Allowed in: ReqMapper.Infrastructure.
+Allowed in: PlanForge.Infrastructure.
 Conditions: open from a file path, never a byte array; extract page by page with
   ContentOrderTextExtractor (the README warns against page.Text); detect encrypted and
   image-only PDFs and reject them; run under the job's cancellation token with an overall
@@ -58,7 +58,7 @@ Maintenance: 3.5.1 released 2026-03-18; ~500 M downloads; maintained by Microsof
 Compatibility: the DocumentFormat.OpenXml package itself targets net8.0 and netstandard2.0; the net10.0
   build comes from its dependency DocumentFormat.OpenXml.Framework 3.5.1.
 Footprint: DocumentFormat.OpenXml.Framework only.
-Allowed in: ReqMapper.Infrastructure.
+Allowed in: PlanForge.Infrastructure.
 Conditions: open read-only from the stored file; read body text with OpenXmlReader (forward
   only) part by part instead of loading the whole DOM; set OpenSettings.MaxCharactersInPart
   from configuration and reject packages with more ZIP entries than

@@ -1,15 +1,15 @@
 ---
 paths:
   - "src/Agents/**"
-  - "tests/ReqMapper.Agents*/**"
-  - "src/App/ReqMapper.Infrastructure/Agents/**"
-  - "src/App/ReqMapper.Infrastructure/Ai/**"
+  - "tests/PlanForge.Agents*/**"
+  - "src/App/PlanForge.Infrastructure/Agents/**"
+  - "src/App/PlanForge.Infrastructure/Ai/**"
 ---
 
 # Agents library: independence, layout, options
 
 `src/Agents/` is a **reusable library family** meant to be published as NuGet packages and
-plugged into any .NET host with `services.AddReqMapperAgents()`. Design every type as if a team
+plugged into any .NET host with `services.AddPlanForgeAgents()`. Design every type as if a team
 you have never met will consume it. The approved design is
 [the agentic architecture plan](../../docs/plans/agentic-architecture.md); decisions are in
 ADR 0010 (endpoints and models), ADR 0014 (workflow, C# decides) and ADR 0015 (external tools).
@@ -54,9 +54,9 @@ checkpoints, agent design), `external-tools.md` (MCP).
     `Tasks/`, `Risk/`.
   - `Tools/`: thin in-process `AIFunction`s over that logic. `ExternalTools/`: the guard and
     the per-step call ledger.
-  - `ReqMapperAgentsOptions`.
+  - `PlanForgeAgentsOptions`.
   - `Knowledge/` comes with the knowledge base (next release, ADR 0016); do not add it in v1.
-- Public surface: `AddReqMapperAgents`, its options, and the facade implementations behind the
+- Public surface: `AddPlanForgeAgents`, its options, and the facade implementations behind the
   Abstractions interfaces. Everything else is `internal`, including LLM-shaped agent outputs
   (`BlueprintProposal`, `AllocationCommentary`) and executor messages (`ChunkBatchRequest`).
   `RequirementsDigest` is the exception: it is public, as the evidence payload and a `PlanningUpdate`
@@ -67,13 +67,13 @@ checkpoints, agent design), `external-tools.md` (MCP).
 
 ## Options and registration
 
-- One `ReqMapperAgentsOptions` class, bound by the host to the **`ReqMapperAgents`** section and
+- One `PlanForgeAgentsOptions` class, bound by the host to the **`PlanForgeAgents`** section and
   validated with `ValidateOnStart`. It holds `MapParallelism`, `MapBatchSizePerWorker`,
   `MaxRepairAttempts` and `ExternalTools` (call timeout, max calls per step, argument and result
   caps). Shape: [plan §3.4](../../docs/plans/agentic-architecture.md#34-configuration-host-v1).
 - Do not confuse it with `Llm:Agents` (model per agent, host) or `ExternalTools:Servers:<Name>`
   (MCP servers and tool allow-lists, host).
-- `AddReqMapperAgents` is idempotent (`TryAdd*`), registers only library types, and throws a
+- `AddPlanForgeAgents` is idempotent (`TryAdd*`), registers only library types, and throws a
   clear message at startup if a required port is not registered.
 
 ## Testing
@@ -82,5 +82,5 @@ checkpoints, agent design), `external-tools.md` (MCP).
 - Agents and workflow: tests with a fake `IChatClient` returning canned structured responses, to
   verify prompt assembly, schema handling, tool calls, failure handling, checkpoint and resume.
   No test calls a real LLM or a real MCP server.
-- Optional, manually run evaluation scenarios live in `tests/ReqMapper.Agents.Evaluation`
+- Optional, manually run evaluation scenarios live in `tests/PlanForge.Agents.Evaluation`
   and are excluded from the default test run.

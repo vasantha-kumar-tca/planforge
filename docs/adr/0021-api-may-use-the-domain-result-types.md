@@ -9,17 +9,17 @@
 
 Expected failures are returned as `Result` / `Result<T>` with a list of `ResultError`s
 (ADR 0005). The Day 1 plan (D3) puts these types in
-[`ReqMapper.Domain/Results/`](../../src/App/ReqMapper.Domain/Results/Result.cs): domain factories
+[`PlanForge.Domain/Results/`](../../src/App/PlanForge.Domain/Results/Result.cs): domain factories
 such as `TeamMemberProfile.Create` return them, and the Domain may reference nothing, so the
 Domain is the only project both Domain and Application can share. Use cases such as
-[`AddTeamMemberHandler`](../../src/App/ReqMapper.Application/Services/ResourcePool/AddTeamMemberHandler.cs)
+[`AddTeamMemberHandler`](../../src/App/PlanForge.Application/Services/ResourcePool/AddTeamMemberHandler.cs)
 return the same types to their caller.
 
 The caller is the Api. Its endpoints check `IsSuccess`, read `Value`, and pass `Errors` to
-[`ResultHttpMapping.ToProblem()`](../../src/App/ReqMapper.Api/Http/ResultHttpMapping.cs), the
+[`ResultHttpMapping.ToProblem()`](../../src/App/PlanForge.Api/Http/ResultHttpMapping.cs), the
 one place where `ErrorType` becomes a status code and `ResultError.Target` becomes a camelCase
 `errors` key. Touching a member of `Result<T>` makes the compiler record a reference to
-`ReqMapper.Domain` in the Api assembly, even without a `using`. The layer table lets the Api
+`PlanForge.Domain` in the Api assembly, even without a `using`. The layer table lets the Api
 reference only Application and Infrastructure, so `DependencyRuleTests` fails. D3 implied an
 Api → Domain reference that the table never allowed.
 
@@ -29,20 +29,20 @@ codebase meant to be read by newcomers.
 
 ## Decision
 
-We allow the Api to reference `ReqMapper.Domain`, **limited to the types in the
-`ReqMapper.Domain.Results` namespace** (`Result`, `Result<T>`, `ResultError`, `ErrorType`).
+We allow the Api to reference `PlanForge.Domain`, **limited to the types in the
+`PlanForge.Domain.Results` namespace** (`Result`, `Result<T>`, `ResultError`, `ErrorType`).
 These types are the shared error vocabulary of the use cases, not domain model. Entities, value
 objects, policies and every other Domain namespace stay out of the Api; it gets data only as
 Application DTOs.
 
 Two architecture tests enforce it: the allow-list in `DependencyRuleTests` adds
-`ReqMapper.Domain` to the Api, and a new rule fails if any Api type depends on a Domain type
-outside `ReqMapper.Domain.Results`. The forbidden list is built from the Domain assembly by
+`PlanForge.Domain` to the Api, and a new rule fails if any Api type depends on a Domain type
+outside `PlanForge.Domain.Results`. The forbidden list is built from the Domain assembly by
 reflection, so a new Domain namespace is forbidden without editing the test.
 
 ## Alternatives considered
 
-- **Move the Result types to a new shared project** (for example `ReqMapper.SharedKernel`)
+- **Move the Result types to a new shared project** (for example `PlanForge.SharedKernel`)
   that Domain, Application and Api reference: the Domain would then reference something, a new
   project and two new table rows appear for four small types, and a newcomer has one more
   project to understand. It changes the table more than this decision does.
@@ -51,7 +51,7 @@ reflection, so a new Domain namespace is forbidden without editing the test.
   handler that returns one, and two types with one name for readers to tell apart. It touches
   five handlers, `TeamMemberLookup`, the mapping, the endpoints and their tests to gain nothing a
   test cannot already guarantee.
-- **Put the Result types in `ReqMapper.Agents.Abstractions`**, which every layer may see: a
+- **Put the Result types in `PlanForge.Agents.Abstractions`**, which every layer may see: a
   published library would carry this app's error contract, and the Domain still may not
   reference it.
 - **Move `ToProblem()` into Application**: Application would depend on ASP.NET Core types,
@@ -67,6 +67,6 @@ reflection, so a new Domain namespace is forbidden without editing the test.
   The rule file and `docs/architecture.md` say so next to the row.
 - Later: if Application ever needs result data the Domain should not know (for example a
   paging token), it adds a DTO around the value, not a second `Result`.
-- Enforcement: `tests/ReqMapper.ArchitectureTests/DependencyRuleTests.cs` (allow-list row and
+- Enforcement: `tests/PlanForge.ArchitectureTests/DependencyRuleTests.cs` (allow-list row and
   the `Api_uses_only_the_Result_types_of_the_Domain` rule); the Api row in
   `.claude/rules/architecture.md`; code review.

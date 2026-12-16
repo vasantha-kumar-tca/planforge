@@ -23,7 +23,7 @@ must be exact and must never depend on a model.
 
 - **Findings are deterministic and computed on read.** A pure library facade
   `IPlanRiskAnalyzer.Analyse(RiskAnalysisRequest)` (Abstractions `Risk/`, implemented in
-  `ReqMapper.Agents/Risk/`) returns `RiskFindings` from the allocation input, the allocation result
+  `PlanForge.Agents/Risk/`) returns `RiskFindings` from the allocation input, the allocation result
   and a `RiskPolicy`. Like `IPlanAllocator` it is model-free and throws `ArgumentException` on an
   invalid request. Findings are never stored; the plan version presenter computes them each read,
   so every new version (estimate edit, pin, applied suggestion) has fresh findings with no extra

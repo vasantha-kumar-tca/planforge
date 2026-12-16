@@ -36,7 +36,7 @@ them.
 
 ## 2. Design
 
-Only `ReqMapper.Agents.Presentation` changes. No public type, DTO, host code or package change.
+Only `PlanForge.Agents.Presentation` changes. No public type, DTO, host code or package change.
 All types below are `internal`.
 
 - `Fitting/CharacterWidths`: the conservative width table (em per character class).
@@ -74,7 +74,7 @@ only draws.
 
 Content chrome: purple title bar x 0-0.28 y 0.5 h 0.62; title x 0.6 y 0.35, 28 pt bold (24 pt if
 it does not fit one line; two lines at 24 pt max; then `TextFit` shortens); footer rule y 7.0,
-"ReqMapper · `ProjectName`" left, "n / total" right, 10 pt.
+"PlanForge · `ProjectName`" left, "n / total" right, 10 pt.
 
 Executive: Cover, Summary (Kpi), Stack (Table, pages), Timeline (Kpi), Utilisation (Chart, top 12
 members by `UtilisationPercent`, rest in "N more"), Risks and gaps (Chart of gaps or NoneFound,
@@ -165,7 +165,7 @@ the [preview](../ux/visual-directions/deck-redesign.html). States: populated, "n
 §2; colour paired with a word; each chart frame gets C#-built alt text (`descr`: "Bar chart:
 utilisation for 7 members; 2 over the 90 % ceiling"); drawing order = reading order.
 
-## 6. Tests (tests/ReqMapper.Agents.Presentation.Tests)
+## 6. Tests (tests/PlanForge.Agents.Presentation.Tests)
 
 - `TextMeasureTests`: widths per class, bold factor, wrap at spaces, long tokens break after
   `/ . - _`, empty text is 0 lines, Arial advances (spot values) ≤ the table.

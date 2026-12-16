@@ -44,7 +44,7 @@ No new route, no new page.
 | 400 `tone` (cannot happen from the menu) | Alert: "The deck could not be exported. Try again." | Pick a tone again |
 | 503 `Plans.DeckExportNotAvailable` (add-on not installed) | Alert: "Deck export is not available on this server." | Nothing in the app; the menu stays so the message is discoverable |
 | Network failure or 5xx | Alert: "The deck could not be exported. Check your connection and try again." | Pick a tone again |
-| 200 with `ReqMapper-Deck-Narrative: Fallback` | File saved; inline notice (warning, not error): "Deck downloaded with standard wording: the AI summary was not available, so the narrative uses fixed text. All figures are from the plan." | Present as is, or export again later |
+| 200 with `PlanForge-Deck-Narrative: Fallback` | File saved; inline notice (warning, not error): "Deck downloaded with standard wording: the AI summary was not available, so the narrative uses fixed text. All figures are from the plan." | Present as is, or export again later |
 
 Errors never use a toast (design-system rule). The notice and alerts clear on the next export.
 

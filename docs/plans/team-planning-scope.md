@@ -15,7 +15,7 @@ wastes an LLM run and teaches nothing. AC B7, the scope is a snapshot (ADR 0060)
 
 ## 2. Design
 
-- **ReqMapper.Domain** (`ResourcePool/`): `Team` aggregate (`TeamId`, `OwnerId`, `TeamName`;
+- **PlanForge.Domain** (`ResourcePool/`): `Team` aggregate (`TeamId`, `OwnerId`, `TeamName`;
   `Create`, `Rename`). `TeamName` value object (trimmed display name + case-insensitive `Key`,
   max `ResourcePoolLimits.MaxTeamNameLength` = 60, blank rejected). `TeamMember.TeamId?` and
   `AssignToTeam(TeamId?)`. `Planning/PlanningScope` value object (`PlanningScopeMode` {
@@ -35,9 +35,9 @@ wastes an LLM run and teaches nothing. AC B7, the scope is a snapshot (ADR 0060)
   (default `EntirePool` for old rows); `EfTeamRepository`; `EfResourcePoolSource` filters by
   the given member IDs.
 - **Api**: `Endpoints/ResourcePool/TeamEndpoints.cs`; start endpoint reads an optional body.
-- **ReqMapper.Agents.Abstractions**: `PlanningPoolScope`, `BlueprintStrategy` (ADR 0059);
+- **PlanForge.Agents.Abstractions**: `PlanningPoolScope`, `BlueprintStrategy` (ADR 0059);
   `StartPlanning.Scope`; port parameter `memberIds`; requests gain `Scope`.
-- **ReqMapper.Agents**: `RunContext.Scope` (nullable = entire pool); `PoolSkillIndexFactory` and
+- **PlanForge.Agents**: `RunContext.Scope` (nullable = entire pool); `PoolSkillIndexFactory` and
   `CapacityAllocatorExecutor` pass the member selection; `SolutionArchitectStep` offers no pool
   tools and renders the best-fit prompt section for `BestTechnicalFit`; `OriginTagPolicy.Derive`
   takes the strategy. Topology stays 5 (no graph change).

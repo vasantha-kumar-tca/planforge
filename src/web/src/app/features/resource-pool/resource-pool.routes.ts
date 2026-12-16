@@ -11,7 +11,7 @@ import { skillsFragmentGuard } from './skills-fragment.guard';
 export const RESOURCE_POOL_ROUTES: Routes = [
   {
     path: '',
-    title: 'Resource pool · ReqMapper',
+    title: 'Resource pool · PlanForge',
     canActivate: [skillsFragmentGuard],
     providers: [ResourcePoolStatusStore, ResourcePoolStore, TeamStore],
     component: ResourcePoolPageComponent,
@@ -25,7 +25,7 @@ export const RESOURCE_POOL_ROUTES: Routes = [
 export const SKILLS_ROUTES: Routes = [
   {
     path: '',
-    title: 'Skills · ReqMapper',
+    title: 'Skills · PlanForge',
     providers: [ResourcePoolStatusStore, SkillAliasStore],
     component: SkillsPageComponent,
   },

@@ -7,7 +7,7 @@ description: Use when adding an agent to src/Agents with Microsoft Agent Framewo
 
 Example: `ResourceMatcher`. Replace names. Check current MAF docs for any API you are unsure of.
 
-## 1. Contracts: `ReqMapper.Agents.Abstractions`
+## 1. Contracts: `PlanForge.Agents.Abstractions`
 
 Name in `AgentNames`, descriptor in `AgentCatalog.All` (`AcceptsExternalTools` false unless an
 ADR says so); only facade/port-exposed records here; LLM-shaped output stays internal and in the
@@ -21,17 +21,17 @@ ADR says so); only facade/port-exposed records here; LLM-shaped output stays int
   `ICapacityCalculator`).
 - Expose to the agent as an `AIFunction` through a thin adapter in `Tools/` that validates
   arguments and returns structured results or clear errors.
-- Exhaustive unit tests in `tests/ReqMapper.Agents.Tests/` (logic per area, adapters in `Tools/`).
+- Exhaustive unit tests in `tests/PlanForge.Agents.Tests/` (logic per area, adapters in `Tools/`).
 
-## 3. Prompt: `ReqMapper.Agents/Prompts/ResourceMatcher.md`
+## 3. Prompt: `PlanForge.Agents/Prompts/ResourceMatcher.md`
 
 - Sections: Role, Inputs, Tools and when to call them, Output format (refers to the JSON schema),
   Rules (e.g. "explain only assignments in the allocation; to propose a change, suggest a pin and
   check it with `check_allocation_adjustment` first").
 - Embedded resource (`<EmbeddedResource Include="Prompts\*.md" />`), loaded via the prompt
-  library, overridable through `ReqMapperAgentsOptions`.
+  library, overridable through `PlanForgeAgentsOptions`.
 
-## 4. The agent: `ReqMapper.Agents/Agents/ResourceMatcher/`
+## 4. The agent: `PlanForge.Agents/Agents/ResourceMatcher/`
 
 `internal sealed` agent from the keyed `IChatClient`, prompt and tools, `Id` = the `AgentNames`
 constant, run through `AgentStepRunner` (structured output, one repair, then `RunFailure`). A C#
@@ -40,16 +40,16 @@ assignment. Detail: [reference/contracts-and-agent.md](reference/contracts-and-a
 
 ## 5. Registration and workflow
 
-Register the agent and tools in `ServiceCollectionExtensions.AddReqMapperAgents` with `TryAdd*`.
+Register the agent and tools in `ServiceCollectionExtensions.AddPlanForgeAgents` with `TryAdd*`.
 Add the executor and verifier to `Workflow/Executors/` and the graph (`add-workflow-checkpoint`).
 
-## 6. Tests: `tests/ReqMapper.Agents.Tests/Agents/ResourceMatcher/`
+## 6. Tests: `tests/PlanForge.Agents.Tests/Agents/ResourceMatcher/`
 
 Fake `IChatClient` with canned structured responses (valid, invalid JSON, invariant-breaking):
 prompt assembly, tool invocation, failure handling. No real LLM.
 
 ## 7. Host side and verify
 
-A new port needs an adapter in `src/App/ReqMapper.Infrastructure/Agents/` (you own it:
-add it in the same brief). `dotnet build ReqMapper.slnx` and `dotnet test --solution
-ReqMapper.slnx` green; update the package README if registration or ports changed.
+A new port needs an adapter in `src/App/PlanForge.Infrastructure/Agents/` (you own it:
+add it in the same brief). `dotnet build PlanForge.slnx` and `dotnet test --solution
+PlanForge.slnx` green; update the package README if registration or ports changed.

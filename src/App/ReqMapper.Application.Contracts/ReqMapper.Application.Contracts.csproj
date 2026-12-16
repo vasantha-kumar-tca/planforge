@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="..\ReqMapper.Domain\ReqMapper.Domain.csproj" />
-    <ProjectReference Include="..\..\Agents\ReqMapper.Agents.Abstractions\ReqMapper.Agents.Abstractions.csproj" />
-  </ItemGroup>
-</Project>

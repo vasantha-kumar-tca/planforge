@@ -5,7 +5,7 @@ description: Use when changing EF Core + PostgreSQL persistence (DbContext, Flue
 
 # Add persistence
 
-Location: `src/App/ReqMapper.Infrastructure/Persistence/`. Decision record:
+Location: `src/App/PlanForge.Infrastructure/Persistence/`. Decision record:
 [ADR 0019](../../../docs/adr/0019-postgresql-on-localhost-for-the-app-database.md).
 
 Prerequisite for running the app and the database tests: PostgreSQL on localhost, started from the
@@ -18,7 +18,7 @@ Pinned in `Directory.Packages.props`: Npgsql provider in Infrastructure, EF Desi
 
 ## 2. DbContext
 
-`ReqMapperDbContext` with `UseNpgsql`, no `EnableRetryOnFailure`; `PersistenceOptions`
+`PlanForgeDbContext` with `UseNpgsql`, no `EnableRetryOnFailure`; `PersistenceOptions`
 (`Persistence:ConnectionString`, `Persistence:SeedSampleTeam`) validated on start; no connection
 string in `appsettings.json`. Detail: [reference/dbcontext-and-startup.md](reference/dbcontext-and-startup.md).
 
@@ -39,7 +39,7 @@ string in `appsettings.json`. Detail: [reference/dbcontext-and-startup.md](refer
 
 ## 4. Repositories: `Repositories/<Name>Repository.cs`
 
-- Implement the port declared in `ReqMapper.Application.Contracts/Repositories/<Feature>/` (e.g. `ITeamMemberRepository`; Infrastructure never references Application) with only the
+- Implement the port declared in `PlanForge.Application.Contracts/Repositories/<Feature>/` (e.g. `ITeamMemberRepository`; Infrastructure never references Application) with only the
   members the use cases need. No generic repository.
 - Reads: `AsNoTracking()`, project to what is needed. Writes: load aggregate, call domain
   methods, `SaveChangesAsync(cancellationToken)`. Pass the `CancellationToken` everywhere.
@@ -49,7 +49,7 @@ string in `appsettings.json`. Detail: [reference/dbcontext-and-startup.md](refer
 
 ```
 dotnet tool restore
-dotnet ef migrations add <PascalCaseName> --project src/App/ReqMapper.Infrastructure --startup-project src/App/ReqMapper.Api --output-dir Persistence/Migrations
+dotnet ef migrations add <PascalCaseName> --project src/App/PlanForge.Infrastructure --startup-project src/App/PlanForge.Api --output-dir Persistence/Migrations
 ```
 
 Applied at startup by `DatabaseInitializer`; never hand-edit migrations or the snapshot (remove
@@ -62,7 +62,7 @@ In `Infrastructure/DependencyInjection.cs`: `PersistenceOptions` (validated on s
 `AddDbContext` (scoped), `DatabaseInitializer` (as an `IHostedService`, awaited in
 `StartAsync`), the seeder, and each repository (scoped), explicitly.
 
-## 7. Tests: `tests/ReqMapper.Infrastructure.Tests/Persistence/`
+## 7. Tests: `tests/PlanForge.Infrastructure.Tests/Persistence/`
 
 Follow [the PostgreSQL test rules](../write-backend-tests/reference/postgres-tests.md): one
 throwaway migrated database per class, a fresh owner per test, never `EnsureCreated`, never skip.

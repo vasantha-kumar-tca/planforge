@@ -15,16 +15,16 @@ description: Use when writing .NET tests beyond a trivial case (find untested be
 
 | Code | Project | Style |
 |---|---|---|
-| Domain | `ReqMapper.Domain.Tests` | pure unit, real objects |
-| Application.Contracts | `ReqMapper.Application.Contracts.Tests` | pure unit (e.g. `ChunkingSettingsTests`) |
-| Application | `ReqMapper.Application.Tests` | unit, ports substituted; mirrors `Services/<Feature>/` and `Helpers/<Feature>/` |
-| Infrastructure | `ReqMapper.Infrastructure.Tests` | database classes: real EF on local PostgreSQL; other classes: unit |
-| Api | `ReqMapper.Api.IntegrationTests` | `WebApplicationFactory<Program>` on local PostgreSQL |
-| Agents | `ReqMapper.Agents.Tests` | see `test-agents-with-fake-llm` |
-| Layer rules | `ReqMapper.ArchitectureTests` | NetArchTest / assembly references |
+| Domain | `PlanForge.Domain.Tests` | pure unit, real objects |
+| Application.Contracts | `PlanForge.Application.Contracts.Tests` | pure unit (e.g. `ChunkingSettingsTests`) |
+| Application | `PlanForge.Application.Tests` | unit, ports substituted; mirrors `Services/<Feature>/` and `Helpers/<Feature>/` |
+| Infrastructure | `PlanForge.Infrastructure.Tests` | database classes: real EF on local PostgreSQL; other classes: unit |
+| Api | `PlanForge.Api.IntegrationTests` | `WebApplicationFactory<Program>` on local PostgreSQL |
+| Agents | `PlanForge.Agents.Tests` | see `test-agents-with-fake-llm` |
+| Layer rules | `PlanForge.ArchitectureTests` | NetArchTest / assembly references |
 
 Create a missing project with the same csproj shape as existing test projects, add it to
-`ReqMapper.slnx`.
+`PlanForge.slnx`.
 
 ## 3. How to write them
 
@@ -56,7 +56,7 @@ public sealed class AddTeamMemberHandlerTests
 ## 4. Tests that need PostgreSQL
 
 Start the server first: `docker compose up -d --wait`. Only database classes in
-`ReqMapper.Infrastructure.Tests` and every `ReqMapper.Api.IntegrationTests` class connect. Rules
+`PlanForge.Infrastructure.Tests` and every `PlanForge.Api.IntegrationTests` class connect. Rules
 (throwaway database per class, fresh owner per test, never `EnsureCreated`, never skip):
 [reference/postgres-tests.md](reference/postgres-tests.md).
 

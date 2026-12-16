@@ -31,7 +31,7 @@ line in `appsettings.json`.
 
 ## 2. Design
 
-- **ReqMapper.Infrastructure** (`Ai/`):
+- **PlanForge.Infrastructure** (`Ai/`):
   - `LlmEndpointOptions`: `BaseUrl`, `ApiKey` only.
   - `LlmModelProfileOptions` (new): `Endpoint`, `ModelId`, `StructuredOutput`, `ToolCalling`.
   - `LlmRouteOptions`: `Model` (profile name), `Fallbacks` (`List<string>` of profile names).
@@ -45,13 +45,13 @@ line in `appsettings.json`.
   - `LlmChainEntry`: adds `ProfileName`. `FallbackChatClient` and `LlmLog` log and tag profile,
     endpoint and model. Retry and skip logic unchanged.
   - `LlmEndpointProbe` / `LlmEndpointProbeResults`: one result per used profile, keyed by profile.
-  - `AddReqMapperLlm`: unchanged structure; registers clients only when `IsConfigured`.
+  - `AddPlanForgeLlm`: unchanged structure; registers clients only when `IsConfigured`.
   - `LlmUsage` (new, internal static): computes used profiles and used endpoints from Default
     and Agents. Shared by validator, probe and probe results, so "used" has one definition.
-- **ReqMapper.Application**: `LlmEndpointProbeResult` and `LlmEndpointStatusItem` gain the
+- **PlanForge.Application**: `LlmEndpointProbeResult` and `LlmEndpointStatusItem` gain the
   profile name; reasons point at `Llm:Endpoints:<endpoint>:ApiKey` or `Llm:Models:<profile>:ModelId`.
-- **ReqMapper.Api**: `appsettings.json` gets the LLM shape. No endpoint code change.
-- **ReqMapper.Agents.\***: none (see D2). **src/web**: none (no consumer of the status route).
+- **PlanForge.Api**: `appsettings.json` gets the LLM shape. No endpoint code change.
+- **PlanForge.Agents.\***: none (see D2). **src/web**: none (no consumer of the status route).
 - **compose.yaml**: api `environment` adds the container base URL.
 
 No new pattern or package. Profiles are a lookup table; `LlmUsage` exists because three
@@ -79,7 +79,7 @@ Checked-in `appsettings.json` (`Llm` section; values marked * are provisional):
 measured (support is a deliberate claim, ADR 0010); see D3.
 
 - `compose.yaml` api: `Llm__Endpoints__LiteLlm__BaseUrl: http://litellm:4000/v1`.
-- The one secret: host `dotnet user-secrets set "Llm:Endpoints:LiteLlm:ApiKey" "<virtual key>" --project src/App/ReqMapper.Api`;
+- The one secret: host `dotnet user-secrets set "Llm:Endpoints:LiteLlm:ApiKey" "<virtual key>" --project src/App/PlanForge.Api`;
   compose `.env.llm`: `Llm__Endpoints__LiteLlm__ApiKey=<virtual key>`.
 - `LlmEndpointProbeResult(string ProfileName, string EndpointName, string Model, ...)` (rest unchanged).
 - `GET /api/integrations/llm-endpoints` → 200; item `{ profile, endpoint, model, status,
@@ -93,7 +93,7 @@ Startup, AC1:
 1. Configuration merges `appsettings.json`, user secrets, environment.
 2. Validator: shape rules pass; `IsConfigured` (LiteLlm has a key); `LlmUsage` says Fast and
    Reasoning are used, both on LiteLlm, which has a key → success.
-3. `AddReqMapperLlm` registers the unkeyed client (Default) and a keyed one per `Llm:Agents` key.
+3. `AddPlanForgeLlm` registers the unkeyed client (Default) and a keyed one per `Llm:Agents` key.
 4. The probe sends one request per used profile and caches the results.
 5. `SolutionArchitect` resolves its keyed client: `FallbackChatClient` over [Reasoning, Fast].
    With tools in `ChatOptions`, Reasoning is skipped while its `ToolCalling` is `false`.
@@ -111,7 +111,7 @@ Llm:Endpoints (known: LiteLlm).`; `ValidateOnStart` stops the host with all mess
   existing chain tests over profiles; skip of a non-tool profile. Probe: one request per used
   profile, none for unused ones; `LlmUsage` cases.
 - **Application.Tests**: handler reasons name the endpoint key path and the profile's `ModelId`.
-- **Api.IntegrationTests**: `ReqMapperApiFactory` sets `Llm:Endpoints:LiteLlm:ApiKey` to empty
+- **Api.IntegrationTests**: `PlanForgeApiFactory` sets `Llm:Endpoints:LiteLlm:ApiKey` to empty
   last, so a developer's environment variable never turns tests into real calls. `LlmTestHost`
   reuses the checked-in names and overrides only `BaseUrl` and `ApiKey`. Startup tests for
   AC3 to AC7; status route shape (AC9).

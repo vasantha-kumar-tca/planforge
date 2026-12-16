@@ -5,7 +5,7 @@ description: Use when changing host LLM setup (OpenAI-compatible endpoints, mode
 
 # Configure LLM endpoints and per-agent clients
 
-Location: `src/App/ReqMapper.Infrastructure/Ai/`. ADRs: 0003 (`IChatClient` is the only way to a
+Location: `src/App/PlanForge.Infrastructure/Ai/`. ADRs: 0003 (`IChatClient` is the only way to a
 model), 0010 (OpenAI-compatible endpoints, model per agent), 0015 (external-tool checks), 0030
 (named model profiles, all settings checked in except the key; supersedes parts of 0010 and
 0017). Read 0030 and 0010 first; this recipe is how, not why.
@@ -38,5 +38,5 @@ through `evaluate-dependency` first; pin versions centrally.
 - OpenTelemetry and logging wrap the per-agent fallback client once, never each endpoint client.
 - Never write keys to a file; checked-in settings hold everything but `Llm:Endpoints:<N>:ApiKey`.
 - Only the startup probe calls a model; health reads a cache. Never block startup on reachability.
-- Tests use fakes, no network. Verify: `dotnet build ReqMapper.slnx`, `dotnet test --solution
-  ReqMapper.slnx`, and `DependencyRuleTests` show no provider package in `src/Agents/**`.
+- Tests use fakes, no network. Verify: `dotnet build PlanForge.slnx`, `dotnet test --solution
+  PlanForge.slnx`, and `DependencyRuleTests` show no provider package in `src/Agents/**`.

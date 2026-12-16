@@ -21,14 +21,14 @@ Applies to source, tests, architecture docs and build files. The full picture wi
 ```
       ··· Api ··► Domain.Results only (ADR 0021) ···
       ·                                            ▼
-ReqMapper.Api ──► ReqMapper.Application ──► ReqMapper.Application.Contracts ──► ReqMapper.Domain
+PlanForge.Api ──► PlanForge.Application ──► PlanForge.Application.Contracts ──► PlanForge.Domain
       │                                          ▲        │
       ▼                                          │        ▼
-ReqMapper.Infrastructure ────────────────────────┘   ReqMapper.Agents.Abstractions ◄── ReqMapper.Agents
- (implements ports, never references Application)                                   ◄── ReqMapper.Agents.Presentation
+PlanForge.Infrastructure ────────────────────────┘   PlanForge.Agents.Abstractions ◄── PlanForge.Agents
+ (implements ports, never references Application)                                   ◄── PlanForge.Agents.Presentation
 ```
 
-| Project | May reference (ReqMapper only) |
+| Project | May reference (PlanForge only) |
 |---|---|
 | Agents.Abstractions | nothing |
 | Agents, Agents.Presentation | Agents.Abstractions |
@@ -36,9 +36,9 @@ ReqMapper.Infrastructure ──────────────────�
 | Application.Contracts | Domain, Agents.Abstractions |
 | Application | Application.Contracts, Domain, Agents.Abstractions |
 | Infrastructure | Application.Contracts, Domain, Agents, Agents.Abstractions, Agents.Presentation (never Application; ADR 0038) |
-| Api | Application, Infrastructure, Application.Contracts, Domain (only the `ReqMapper.Domain.Results` namespace: `Result`, `Result<T>`, `ResultError`, `ErrorType`; ADR 0021) |
+| Api | Application, Infrastructure, Application.Contracts, Domain (only the `PlanForge.Domain.Results` namespace: `Result`, `Result<T>`, `ResultError`, `ErrorType`; ADR 0021) |
 
-`tests/ReqMapper.ArchitectureTests` enforces this table. Changing the table needs an ADR and an
+`tests/PlanForge.ArchitectureTests` enforces this table. Changing the table needs an ADR and an
 update to `DependencyRuleTests`, in the same change.
 
 ### Third-party placement
@@ -50,8 +50,8 @@ update to `DependencyRuleTests`, in the same change.
 | `Microsoft.Extensions.AI` types | Application uses none. It gets the package transitively through Abstractions, so the test checks types used, not references. |
 | Application.Contracts packages | No package references. No EF Core, Npgsql, ASP.NET Core or Microsoft.Extensions.AI provider packages or types (ADR 0038); the architecture tests enforce it. |
 | `Npgsql*` / `Npgsql.EntityFrameworkCore.PostgreSQL` (PostgreSQL provider) | Only Infrastructure references the provider. `Microsoft.EntityFrameworkCore.Design` goes in the Api with `PrivateAssets="all"`. The Api uses no EF Core types. `DependencyRuleTests` enforces it in the step 5 rework (ADR 0019). |
-| `PdfPig`, `DocumentFormat.OpenXml*` (document text extraction; deck rendering) | `DocumentFormat.OpenXml*`: Infrastructure (`Infrastructure/Documents/`, text extraction) and Agents.Presentation (deck rendering), plus test projects (e.g. `tests/ReqMapper.Testing.Documents`). `PdfPig` (`UglyToad.PdfPig*`): Infrastructure only (and test projects). Agents and Agents.Abstractions use neither; `DependencyRuleTests` enforces it (ADR 0011, ADR 0051). |
-| `OpenTelemetry*` (`Extensions.Hosting`, `Exporter.OpenTelemetryProtocol`) | Referenced only by `ReqMapper.Api`; no other assembly uses `OpenTelemetry*` types. Libraries (Agents, Application, Infrastructure) emit spans with the built-in `System.Diagnostics.ActivitySource`. `DependencyRuleTests` enforces it (ADR 0048). |
+| `PdfPig`, `DocumentFormat.OpenXml*` (document text extraction; deck rendering) | `DocumentFormat.OpenXml*`: Infrastructure (`Infrastructure/Documents/`, text extraction) and Agents.Presentation (deck rendering), plus test projects (e.g. `tests/PlanForge.Testing.Documents`). `PdfPig` (`UglyToad.PdfPig*`): Infrastructure only (and test projects). Agents and Agents.Abstractions use neither; `DependencyRuleTests` enforces it (ADR 0011, ADR 0051). |
+| `OpenTelemetry*` (`Extensions.Hosting`, `Exporter.OpenTelemetryProtocol`) | Referenced only by `PlanForge.Api`; no other assembly uses `OpenTelemetry*` types. Libraries (Agents, Application, Infrastructure) emit spans with the built-in `System.Diagnostics.ActivitySource`. `DependencyRuleTests` enforces it (ADR 0048). |
 
 Abstractions references `Microsoft.Extensions.AI.Abstractions` (for `AIFunction`), and no MAF.
 These three rules are owed to `DependencyRuleTests`: the test update lands with the first code

@@ -17,7 +17,7 @@ Testcontainers. Forces:
   ([blueprint](../product/blueprint.md) NFR-6).
 - Secrets come from user secrets or environment variables, never from checked-in configuration
   (NFR-7).
-- The Stop hook runs `dotnet test --solution ReqMapper.slnx` after every backend change.
+- The Stop hook runs `dotnet test --solution PlanForge.slnx` after every backend change.
   Skipping tests is forbidden (`no-shortcuts.md`), so a stopped server must produce one clear,
   fast failure, and unit tests must not need a server at all.
 - Test classes run in parallel, and the two database test assemblies run in parallel too.
@@ -34,8 +34,8 @@ Testcontainers. Forces:
   bound to `127.0.0.1:5432` only, with a named volume and a `pg_isready` health check.
   `docker compose up -d --wait` (Docker Desktop is a prerequisite) runs once before
   `dotnet run`; `--wait` returns when the server is healthy.
-- **Credentials**: the container uses a **dev-only** user and password (`reqmapper` /
-  `reqmapper-dev-only`, overridable through `REQMAPPER_POSTGRES_PASSWORD`). The Development
+- **Credentials**: the container uses a **dev-only** user and password (`planforge` /
+  `planforge-dev-only`, overridable through `PLANFORGE_POSTGRES_PASSWORD`). The Development
   connection string in `appsettings.Development.json` carries the same value. This is not a
   secret: the server accepts loopback connections only and holds throwaway demo data. The
   checked-in `appsettings.json` has **no** connection string; any other environment supplies
@@ -44,14 +44,14 @@ Testcontainers. Forces:
   rejects the login, it throws one exception whose message names host, port, database and user
   (never the password) and says "Start it with `docker compose up -d --wait`". The host does not
   start. There is no retry loop.
-- **Tests**: a test-support library, `tests/ReqMapper.Testing.Database`, gives each database
+- **Tests**: a test-support library, `tests/PlanForge.Testing.Database`, gives each database
   test class (and each `DatabaseInitializerTests` case) its **own empty database**
-  `reqmapper_test_<random>` on the local server, created at the start and dropped
-  (`WITH (FORCE)`) at the end. The server address is `REQMAPPER_TEST_POSTGRES` when set,
+  `planforge_test_<random>` on the local server, created at the start and dropped
+  (`WITH (FORCE)`) at the end. The server address is `PLANFORGE_TEST_POSTGRES` when set,
   otherwise the dev compose server. The first database test in a process checks the server
   once; if it is down, every database test fails at once with "Database tests failed:
   PostgreSQL is not reachable at ... Start PostgreSQL: docker compose up -d --wait". Only
-  `ReqMapper.Infrastructure.Tests` (its database classes) and `ReqMapper.Api.IntegrationTests`
+  `PlanForge.Infrastructure.Tests` (its database classes) and `PlanForge.Api.IntegrationTests`
   need the server.
 
 ## Alternatives considered
@@ -75,7 +75,7 @@ Testcontainers. Forces:
   the app; isolation per class comes from separate databases, and the owner filter isolates
   tests inside a class.
 - Negative: Docker Desktop becomes a prerequisite; `dotnet test` needs the server running;
-  each database test class pays one migration; crashed runs can leave `reqmapper_test_*`
+  each database test class pays one migration; crashed runs can leave `planforge_test_*`
   databases behind (`docker compose down -v` resets everything).
 - Later: pgvector becomes an option for the knowledge base ([ADR 0016](0016-knowledge-base-of-reference-projects.md)
   is not changed by this ADR).

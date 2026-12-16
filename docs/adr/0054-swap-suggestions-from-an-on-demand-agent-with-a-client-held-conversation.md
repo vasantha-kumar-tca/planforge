@@ -24,7 +24,7 @@ are all text a user or a model wrote, so they can carry injected instructions.
 ## Decision
 
 1. **A new library agent, `SwapSuggester`**, behind a new on-demand facade `ISwapSuggester` in
-   `ReqMapper.Agents.Abstractions/SwapSuggestions/`. It has its own `AgentNames` constant and an
+   `PlanForge.Agents.Abstractions/SwapSuggestions/`. It has its own `AgentNames` constant and an
    `AgentCatalog` entry (no tool calling, no external tools), so the host registers a keyed
    `IChatClient` for it and its spans carry `gen_ai.agent.name = SwapSuggester` (ADR 0052). One
    structured-output call per message, no tools. It sees the layer, the current choice, the other

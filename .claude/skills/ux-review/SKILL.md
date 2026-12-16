@@ -3,7 +3,7 @@ name: ux-review
 description: Use when a review covers changed visual files (spec, Nielsen heuristics, WCAG 2.2 AA, layout audit result).
 ---
 
-Adapted from https://github.com/anthropics/knowledge-work-plugins@0f9465302d18cc503f46846404d270678dc2e971 (design/skills/design-critique/SKILL.md), Apache-2.0. Changed by ReqMapper: trimmed and restated for an enterprise Angular tool.
+Adapted from https://github.com/anthropics/knowledge-work-plugins@0f9465302d18cc503f46846404d270678dc2e971 (design/skills/design-critique/SKILL.md), Apache-2.0. Changed by PlanForge: trimmed and restated for an enterprise Angular tool.
 
 # UX review
 

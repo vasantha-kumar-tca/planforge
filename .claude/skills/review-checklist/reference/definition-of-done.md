@@ -4,8 +4,8 @@ Check each item and report pass/fail with evidence (command output, file link).
 
 ## Build and tests
 
-- [ ] `dotnet build ReqMapper.slnx` succeeds with zero warnings (if backend changed).
-- [ ] `dotnet test --solution ReqMapper.slnx` passes, including `ReqMapper.ArchitectureTests`.
+- [ ] `dotnet build PlanForge.slnx` succeeds with zero warnings (if backend changed).
+- [ ] `dotnet test --solution PlanForge.slnx` passes, including `PlanForge.ArchitectureTests`.
 - [ ] In `src/web`: `npm run lint`, `npm run test:ci`, `npm run build` pass (if frontend changed).
 - [ ] No test was skipped, deleted or weakened to make the build pass.
 

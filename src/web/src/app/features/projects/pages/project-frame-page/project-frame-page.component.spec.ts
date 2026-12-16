@@ -321,7 +321,7 @@ describe('ProjectFramePageComponent', () => {
     it('names the tab, the project and the app', async () => {
       await open();
 
-      expect(TestBed.inject(Title).getTitle()).toBe('Requirements · Payments revamp · ReqMapper');
+      expect(TestBed.inject(Title).getTitle()).toBe('Requirements · Payments revamp · PlanForge');
     });
 
     it('follows the tab', async () => {
@@ -329,7 +329,7 @@ describe('ProjectFramePageComponent', () => {
 
       await switchTo('plan');
 
-      expect(TestBed.inject(Title).getTitle()).toBe('Plan · Payments revamp · ReqMapper');
+      expect(TestBed.inject(Title).getTitle()).toBe('Plan · Payments revamp · PlanForge');
     });
   });
 

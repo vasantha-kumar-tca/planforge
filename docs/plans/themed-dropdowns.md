@@ -7,7 +7,7 @@
 
 ## 1. Goal
 
-Every dropdown looks like ReqMapper, opened list included, in light, dark and forced colours.
+Every dropdown looks like PlanForge, opened list included, in light, dark and forced colours.
 The "Main skill name" field of the alias group dialog becomes a searchable combobox: typing
 filters the pool's skills, the user picks one or keeps the new name typed (user decision: pick
 or type). Validation and the error summary behave as today.

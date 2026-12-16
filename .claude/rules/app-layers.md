@@ -1,11 +1,11 @@
 ---
 paths:
   - "src/App/**"
-  - "tests/ReqMapper.Domain.Tests/**"
-  - "tests/ReqMapper.Application*/**"
-  - "tests/ReqMapper.Infrastructure.Tests/**"
-  - "tests/ReqMapper.Api.IntegrationTests/**"
-  - "tests/ReqMapper.ArchitectureTests/**"
+  - "tests/PlanForge.Domain.Tests/**"
+  - "tests/PlanForge.Application*/**"
+  - "tests/PlanForge.Infrastructure.Tests/**"
+  - "tests/PlanForge.Api.IntegrationTests/**"
+  - "tests/PlanForge.ArchitectureTests/**"
   - "docs/architecture.md"
   - "docs/plans/**"
 ---

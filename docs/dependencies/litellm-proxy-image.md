@@ -72,7 +72,7 @@ Conditions: see below.
      master key.
    - Provider keys are stored encrypted with `LITELLM_SALT_KEY`. LiteLLM connects as its own
      PostgreSQL role that owns only the `litellm` database, so even a SQL injection in LiteLLM
-     cannot read ReqMapper's tables.
+     cannot read PlanForge's tables.
    - Container hardening as in LiteLLM's own compose example: read-only root file system,
      `tmpfs` for `/tmp` and the cache, all Linux capabilities dropped, `no-new-privileges`.
 6. **Secrets stay out of git**: the keys live in the git-ignored `.env.litellm`; the committed

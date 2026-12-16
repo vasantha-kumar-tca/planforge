@@ -1,4 +1,4 @@
-# ReqMapper: AI Requirement-to-Resource Mapper
+# PlanForge: AI Requirement-to-Resource Mapper
 
 Enterprise planning assistant. It takes a plain functional requirements document, proposes a
 technology stack (mandated tech first, then the team's skills), breaks the work into technical
@@ -12,22 +12,22 @@ This codebase is also a **showcase**: clarity beats cleverness; justify every sh
 | Path | What lives there |
 |---|---|
 | `src/Agents/` | **Reusable agents library**, packable as NuGet. Knows nothing about this app. |
-| `src/Agents/ReqMapper.Agents.Abstractions` | Contracts and ports (interfaces the host implements) |
-| `src/Agents/ReqMapper.Agents` | Microsoft Agent Framework agents, deterministic tools, workflow, prompts |
-| `src/Agents/ReqMapper.Agents.Presentation` | Optional .pptx deck add-on |
-| `src/App/ReqMapper.Domain` | Entities, value objects, domain rules. No framework code. |
-| `src/App/ReqMapper.Application` | Use cases, application DTOs, ports for persistence |
-| `src/App/ReqMapper.Application.Contracts` | Ports and boundary records that Infrastructure implements and Application consumes; no packages |
-| `src/App/ReqMapper.Infrastructure` | EF Core + PostgreSQL, LLM provider, adapters for the agents library's ports |
-| `src/App/ReqMapper.Api` | ASP.NET Core minimal API endpoints; the composition root |
+| `src/Agents/PlanForge.Agents.Abstractions` | Contracts and ports (interfaces the host implements) |
+| `src/Agents/PlanForge.Agents` | Microsoft Agent Framework agents, deterministic tools, workflow, prompts |
+| `src/Agents/PlanForge.Agents.Presentation` | Optional .pptx deck add-on |
+| `src/App/PlanForge.Domain` | Entities, value objects, domain rules. No framework code. |
+| `src/App/PlanForge.Application` | Use cases, application DTOs, ports for persistence |
+| `src/App/PlanForge.Application.Contracts` | Ports and boundary records that Infrastructure implements and Application consumes; no packages |
+| `src/App/PlanForge.Infrastructure` | EF Core + PostgreSQL, LLM provider, adapters for the agents library's ports |
+| `src/App/PlanForge.Api` | ASP.NET Core minimal API endpoints; the composition root |
 | `src/web/` | Angular frontend |
 | `compose.yaml`, `docker/` | Compose stack and container helper scripts (`docker/litellm/setup.sh`) |
 | `samples/` | Synthetic demo requirements documents (PDFs) for trying the planning workflow; the app does not load them |
-| `tests/` | One test project per source project, plus `ReqMapper.ArchitectureTests`, `tests/Docker/` smoke script |
+| `tests/` | One test project per source project, plus `PlanForge.ArchitectureTests`, `tests/Docker/` smoke script |
 | `docs/` | Architecture, ADRs, UX specs (`docs/ux/`), codebase tour, product blueprint |
 | `tools/agent-board/` | Developer tool to watch the agent team. **Not part of the application**: never reference it from app code or change it unless asked. Three deny rules in `.claude/settings.json` block Claude; remove them or run Claude from that folder to work on it. |
 
-Dependency direction: [docs/architecture.md](docs/architecture.md); `ReqMapper.ArchitectureTests` fails the build on violations.
+Dependency direction: [docs/architecture.md](docs/architecture.md); `PlanForge.ArchitectureTests` fails the build on violations.
 
 ## Commands
 
@@ -35,10 +35,10 @@ From the repository root unless noted. Database tests need PostgreSQL (Docker De
 
 ```
 docker compose up -d --wait                 # start PostgreSQL
-dotnet build ReqMapper.slnx                 # backend build (warnings are errors)
-dotnet test --solution ReqMapper.slnx        # backend tests
-dotnet run --project src/App/ReqMapper.Api   # API on :5080
-dotnet format ReqMapper.slnx                 # apply .editorconfig style
+dotnet build PlanForge.slnx                 # backend build (warnings are errors)
+dotnet test --solution PlanForge.slnx        # backend tests
+dotnet run --project src/App/PlanForge.Api   # API on :5080
+dotnet format PlanForge.slnx                 # apply .editorconfig style
 pwsh ./cleanup.ps1                           # PowerShell: format + safe fixes, verify, build
 
 cd src/web

@@ -5,7 +5,7 @@ description: Use when testing agents or the workflow without a model (scripted f
 
 # Test agents with a fake LLM
 
-Location: `tests/ReqMapper.Agents.Tests/` (`Fakes/`, `<AgentName>/`, `Workflow/`).
+Location: `tests/PlanForge.Agents.Tests/` (`Fakes/`, `<AgentName>/`, `Workflow/`).
 
 ## 1. The fake (create once in `Fakes/`)
 

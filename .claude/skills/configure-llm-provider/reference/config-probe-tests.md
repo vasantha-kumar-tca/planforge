@@ -2,15 +2,15 @@
 
 ## 6. Configuration and secrets
 
-ADR 0030: `src/App/ReqMapper.Api/appsettings.json` holds everything except the key:
+ADR 0030: `src/App/PlanForge.Api/appsettings.json` holds everything except the key:
 `Llm:Endpoints:<N>:BaseUrl`, `Llm:Models:<P>`, `Llm:Default`, `Llm:Agents`, `Resilience`,
 `StartupProbe`. Only `Llm:Endpoints:<N>:ApiKey` is secret: user secrets on the host, `.env.llm`
 in compose (template `docs/setup/llm.env.example`). You never write a key to a file, and no
 `ApiKey` appears in `appsettings*.json`, `compose.yaml` or docs examples:
 
 ```
-dotnet user-secrets init --project src/App/ReqMapper.Api
-dotnet user-secrets set "Llm:Endpoints:<N>:ApiKey" "<key>" --project src/App/ReqMapper.Api
+dotnet user-secrets init --project src/App/PlanForge.Api
+dotnet user-secrets set "Llm:Endpoints:<N>:ApiKey" "<key>" --project src/App/PlanForge.Api
 ```
 
 A new alias is one `Llm:Models` entry; a new endpoint is a `BaseUrl` entry plus its key.
@@ -47,7 +47,7 @@ options validation fails startup, reachability is reported. Never include keys, 
 response bodies in the cache or the result. A fresh reachability check means restarting the
 app; do not add a re-probe timer without a decision.
 
-## 8. Tests (`tests/ReqMapper.Infrastructure.Tests/Ai/`)
+## 8. Tests (`tests/PlanForge.Infrastructure.Tests/Ai/`)
 
 No network calls. Use a fake `IChatClient` for middleware and a fake `HttpMessageHandler`
 (through `OpenAIClientOptions.Transport = new HttpClientPipelineTransport(new HttpClient(handler))`)
@@ -94,6 +94,6 @@ where the real SDK client is exercised.
 
 ## Verify
 
-`dotnet build ReqMapper.slnx` and `dotnet test --solution ReqMapper.slnx` green;
+`dotnet build PlanForge.slnx` and `dotnet test --solution PlanForge.slnx` green;
 `DependencyRuleTests` still show no OpenAI, provider or `ModelContextProtocol*` package
 referenced from `src/Agents/**`.

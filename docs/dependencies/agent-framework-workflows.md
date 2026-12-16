@@ -43,7 +43,7 @@ Conditions: one Microsoft.Extensions.AI* version across the solution (11.0.1 per
 
 `Microsoft.Agents.AI` 1.28.0 (MIT, 2026-11-06, ~14.3 M downloads) brings `ChatClientAgent`; same
 conditions and boundary. The rule is one family, `Microsoft.Agents.AI*`, allowed in
-`ReqMapper.Agents` and `ReqMapper.Agents.Presentation`; each project references only the
+`PlanForge.Agents` and `PlanForge.Agents.Presentation`; each project references only the
 packages it uses (Presentation is not expected to need `.Workflows`).
 
 Docs relied on: [edges](https://learn.microsoft.com/agent-framework/workflows/edges),

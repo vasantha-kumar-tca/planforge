@@ -4,9 +4,9 @@
     Smoke test of the whole app in Docker (ADR 0027, docs/plans/docker-compose.md section 5).
 
 .DESCRIPTION
-    Runs under its own compose project (reqmapper-smoke) on host ports 5434 (PostgreSQL), 8081 (web) and
+    Runs under its own compose project (planforge-smoke) on host ports 5434 (PostgreSQL), 8081 (web) and
     4001 (LiteLLM proxy), so it never touches the developer's containers, ports or data. LiteLLM keys are
-    generated into a throwaway env file in the work folder (REQMAPPER_LITELLM_ENV_FILE); the developer's
+    generated into a throwaway env file in the work folder (PLANFORGE_LITELLM_ENV_FILE); the developer's
     .env.litellm is never read. No provider is called: the model added to LiteLLM uses a dummy key. Always runs `down -v` at the end,
     also when a check fails. Needs Docker Desktop and curl.exe. Builds both images, so it takes minutes.
     Run it after changing a Dockerfile, the nginx template or compose.yaml. It is not part of `dotnet test`.
@@ -24,11 +24,11 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repositoryRoot = Resolve-Path (Join-Path $PSScriptRoot '..' '..')
-$projectName = 'reqmapper-smoke'
+$projectName = 'planforge-smoke'
 # 127.0.0.1, not localhost: compose publishes on IPv4 loopback only, and localhost may resolve to ::1.
 $baseUrl = "http://127.0.0.1:$WebPort"
 $liteLlmUrl = "http://127.0.0.1:$LiteLlmPort"
-$liteLlmDatabasePassword = 'litellm-dev-only'   # compose default of REQMAPPER_LITELLM_POSTGRES_PASSWORD
+$liteLlmDatabasePassword = 'litellm-dev-only'   # compose default of PLANFORGE_LITELLM_POSTGRES_PASSWORD
 $oneMegabyte = 1MB
 $maxFileBytes = 100 * 1MB                  # Ingestion:MaxFileBytes
 $smallUploadBytes = 31 * $oneMegabyte      # above Kestrel's 30 MB default and nginx's 1 MB default
@@ -36,7 +36,7 @@ $tooLargeUploadBytes = $maxFileBytes + 1KB
 $streamTimeoutSeconds = 60
 $healthTimeoutSeconds = 120
 
-$workFolder = Join-Path ([IO.Path]::GetTempPath()) "reqmapper-smoke-$([Guid]::NewGuid().ToString('N'))"
+$workFolder = Join-Path ([IO.Path]::GetTempPath()) "planforge-smoke-$([Guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $workFolder | Out-Null
 
 $results = [System.Collections.Generic.List[object]]::new()
@@ -134,16 +134,16 @@ function Send-File {
 # Runs a SQL statement as the app's admin role in the given database; returns the trimmed output.
 function Invoke-Sql {
     param([string] $Database, [string] $Sql)
-    (Compose exec -T postgres psql -U reqmapper -d $Database -tA -c $Sql | Out-String).Trim()
+    (Compose exec -T postgres psql -U planforge -d $Database -tA -c $Sql | Out-String).Trim()
 }
 
 # Tries to start only the proxy with the given env file; returns the setup container log once compose has refused.
 function Start-LiteLlmExpectingFailure {
     param([string] $EnvFile)
-    $env:REQMAPPER_LITELLM_ENV_FILE = $EnvFile
+    $env:PLANFORGE_LITELLM_ENV_FILE = $EnvFile
     docker compose -p $projectName -f (Join-Path $repositoryRoot 'compose.yaml') --profile app up -d --wait litellm 2>&1 | Out-Null
     $exitCode = $LASTEXITCODE
-    $env:REQMAPPER_LITELLM_ENV_FILE = $validEnvFile
+    $env:PLANFORGE_LITELLM_ENV_FILE = $validEnvFile
     Assert-That ($exitCode -ne 0) 'compose started litellm although the keys are missing'
     docker compose -p $projectName -f (Join-Path $repositoryRoot 'compose.yaml') --profile app logs litellm-setup 2>&1 | Out-String
 }
@@ -168,19 +168,19 @@ function Wait-ServiceHealthy {
     throw "$Service did not become healthy within $healthTimeoutSeconds seconds"
 }
 
-$previousPostgresPort = $env:REQMAPPER_POSTGRES_PORT
-$previousWebPort = $env:REQMAPPER_WEB_PORT
-$previousLiteLlmPort = $env:REQMAPPER_LITELLM_PORT
-$previousLiteLlmEnvFile = $env:REQMAPPER_LITELLM_ENV_FILE
-$previousDashboardPort = $env:REQMAPPER_DASHBOARD_PORT
-$previousOtlpPort = $env:REQMAPPER_OTLP_PORT
+$previousPostgresPort = $env:PLANFORGE_POSTGRES_PORT
+$previousWebPort = $env:PLANFORGE_WEB_PORT
+$previousLiteLlmPort = $env:PLANFORGE_LITELLM_PORT
+$previousLiteLlmEnvFile = $env:PLANFORGE_LITELLM_ENV_FILE
+$previousDashboardPort = $env:PLANFORGE_DASHBOARD_PORT
+$previousOtlpPort = $env:PLANFORGE_OTLP_PORT
 $dashboardUrl = "http://127.0.0.1:$DashboardPort"
-$env:REQMAPPER_DASHBOARD_PORT = "$DashboardPort"
-$env:REQMAPPER_OTLP_PORT = "$OtlpPort"
-$env:REQMAPPER_POSTGRES_PORT = "$PostgresPort"
-$env:REQMAPPER_WEB_PORT = "$WebPort"
-$env:REQMAPPER_LITELLM_PORT = "$LiteLlmPort"
-$env:REQMAPPER_LITELLM_ENV_FILE = $validEnvFile
+$env:PLANFORGE_DASHBOARD_PORT = "$DashboardPort"
+$env:PLANFORGE_OTLP_PORT = "$OtlpPort"
+$env:PLANFORGE_POSTGRES_PORT = "$PostgresPort"
+$env:PLANFORGE_WEB_PORT = "$WebPort"
+$env:PLANFORGE_LITELLM_PORT = "$LiteLlmPort"
+$env:PLANFORGE_LITELLM_ENV_FILE = $validEnvFile
 $projectId = $null
 $documentId = $null
 
@@ -199,7 +199,7 @@ try {
 
     Invoke-Check 'L5a. an existing volume gets a marker table before LiteLLM is ever started' {
         Compose up -d --wait
-        Invoke-Sql 'reqmapper' 'CREATE TABLE smoke_marker (id int); INSERT INTO smoke_marker VALUES (1);' | Out-Null
+        Invoke-Sql 'planforge' 'CREATE TABLE smoke_marker (id int); INSERT INTO smoke_marker VALUES (1);' | Out-Null
     }
 
     Invoke-Check 'L4a. a missing LiteLLM env file stops setup with a clear message' {
@@ -260,15 +260,15 @@ try {
     }
 
     Invoke-Check 'L5b. setup kept app data, created the litellm database owned by a least-privilege role that cannot read app tables' {
-        Assert-That ((Invoke-Sql 'reqmapper' 'SELECT count(*) FROM smoke_marker') -eq '1') 'Marker row is gone'
-        $databases = Invoke-Sql 'reqmapper' 'SELECT datname FROM pg_database'
-        Assert-That ($databases -match 'reqmapper_demo') "Databases: $databases"
-        $owner = Invoke-Sql 'reqmapper' "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'litellm'"
+        Assert-That ((Invoke-Sql 'planforge' 'SELECT count(*) FROM smoke_marker') -eq '1') 'Marker row is gone'
+        $databases = Invoke-Sql 'planforge' 'SELECT datname FROM pg_database'
+        Assert-That ($databases -match 'planforge_demo') "Databases: $databases"
+        $owner = Invoke-Sql 'planforge' "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'litellm'"
         Assert-That ($owner -eq 'litellm') "litellm database owner is '$owner'"
-        $privileged = Invoke-Sql 'reqmapper' "SELECT rolsuper OR rolcreatedb FROM pg_roles WHERE rolname = 'litellm'"
+        $privileged = Invoke-Sql 'planforge' "SELECT rolsuper OR rolcreatedb FROM pg_roles WHERE rolname = 'litellm'"
         Assert-That ($privileged -eq 'f') 'litellm role is superuser or may create databases'
         $output = docker compose -p $projectName -f (Join-Path $repositoryRoot 'compose.yaml') exec -T -e "PGPASSWORD=$liteLlmDatabasePassword" postgres `
-            psql -h 127.0.0.1 -U litellm -d reqmapper -c 'SELECT * FROM smoke_marker' 2>&1 | Out-String
+            psql -h 127.0.0.1 -U litellm -d planforge -c 'SELECT * FROM smoke_marker' 2>&1 | Out-String
         Assert-That ($LASTEXITCODE -ne 0 -and $output -match 'permission denied') "litellm role could read app tables: $output"
     }
 
@@ -386,7 +386,7 @@ try {
         Assert-That ($info.Status -eq 200 -and $info.Body.Contains('smoke-test-model')) 'Model is gone after restart'
         $models = Invoke-LiteLlm '/v1/models' $virtualKey
         Assert-That ($models.Status -eq 200) "Virtual key returned $($models.Status) after restart"
-        Assert-That ((Invoke-Sql 'reqmapper' 'SELECT count(*) FROM smoke_marker') -eq '1') 'Marker row is gone after second setup'
+        Assert-That ((Invoke-Sql 'planforge' 'SELECT count(*) FROM smoke_marker') -eq '1') 'Marker row is gone after second setup'
 
         # AC6: the api reaches the proxy from inside the compose network, with the virtual key.
         $withKey = (Compose --profile app exec -T api curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $virtualKey" http://litellm:4000/v1/models | Out-String).Trim()
@@ -398,12 +398,12 @@ try {
 finally {
     docker compose -p $projectName -f (Join-Path $repositoryRoot 'compose.yaml') --profile app down -v --remove-orphans | Out-Null
     Remove-Item -Recurse -Force -Path $workFolder -ErrorAction SilentlyContinue
-    $env:REQMAPPER_POSTGRES_PORT = $previousPostgresPort
-    $env:REQMAPPER_WEB_PORT = $previousWebPort
-    $env:REQMAPPER_LITELLM_PORT = $previousLiteLlmPort
-    $env:REQMAPPER_LITELLM_ENV_FILE = $previousLiteLlmEnvFile
-    $env:REQMAPPER_DASHBOARD_PORT = $previousDashboardPort
-    $env:REQMAPPER_OTLP_PORT = $previousOtlpPort
+    $env:PLANFORGE_POSTGRES_PORT = $previousPostgresPort
+    $env:PLANFORGE_WEB_PORT = $previousWebPort
+    $env:PLANFORGE_LITELLM_PORT = $previousLiteLlmPort
+    $env:PLANFORGE_LITELLM_ENV_FILE = $previousLiteLlmEnvFile
+    $env:PLANFORGE_DASHBOARD_PORT = $previousDashboardPort
+    $env:PLANFORGE_OTLP_PORT = $previousOtlpPort
 }
 
 $results | Format-Table -AutoSize -Wrap

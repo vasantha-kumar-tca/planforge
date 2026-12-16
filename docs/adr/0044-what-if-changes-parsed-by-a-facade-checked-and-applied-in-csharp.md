@@ -54,7 +54,7 @@ free of app types.
   `PinnedMemberNotQualified` or `PinnedMemberOverCapacity` rejects that change with
   `MemberNotQualified` or `ExceedsAvailableHours`, the same words as rejected suggestions.
 - **Plan-local people live in the version's content.** The pool in
-  [PlanContent](../../src/App/ReqMapper.Application.Contracts/Models/Plans/PlanContent.cs) is
+  [PlanContent](../../src/App/PlanForge.Application.Contracts/Models/Plans/PlanContent.cs) is
   already a frozen per-version copy, so leave, capacity, add and remove edit that copy.
   Placeholders are ordinary `MemberAvailability` rows with a new `MemberId`, plus a new init
   property `PlanContent.Placeholders` (member ID and label) for their names. The content is

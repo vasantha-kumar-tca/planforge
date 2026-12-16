@@ -7,12 +7,12 @@
 
 ## Context
 
-`dotnet test --solution ReqMapper.slnx` failed now and then with 13 to 33 failures in
-`ReqMapper.Infrastructure.Tests` and `ReqMapper.Api.IntegrationTests`. Each project passed when
+`dotnet test --solution PlanForge.slnx` failed now and then with 13 to 33 failures in
+`PlanForge.Infrastructure.Tests` and `PlanForge.Api.IntegrationTests`. Each project passed when
 run alone. Three independent defects caused it:
 
 1. **Connection exhaustion.** Each database test class creates its own throwaway database
-   ([TestDatabase](../../tests/ReqMapper.Testing.Database/TestDatabase.cs)), so each class has
+   ([TestDatabase](../../tests/PlanForge.Testing.Database/TestDatabase.cs)), so each class has
    its own Npgsql pool, and Npgsql allows 100 connections per pool. The two projects run up to
    about 22 classes at once against one server, and the compose server allows 100 connections in
    all. An unmodified run peaked at 94 of 100. A server limited to 60 reproduced
@@ -24,7 +24,7 @@ run alone. Three independent defects caused it:
    stale and was force-dropped (`3D000 database does not exist`; the server log showed
    `terminating connection due to administrator command`).
 3. **A short first-connection timeout.** The shared reachability check in
-   [TestPostgresServer](../../tests/ReqMapper.Testing.Database/TestPostgresServer.cs) used a 5 s
+   [TestPostgresServer](../../tests/PlanForge.Testing.Database/TestPostgresServer.cs) used a 5 s
    connect timeout. Under start-up load it timed out, and every database class in the process
    failed in 0 ms.
 
@@ -34,7 +34,7 @@ run teaches people to ignore red.
 ## Decision
 
 - We cap each test database's connection pool at **4** (`MaximumPoolSize` in
-  [TestDatabase](../../tests/ReqMapper.Testing.Database/TestDatabase.cs)). A test that needs more
+  [TestDatabase](../../tests/PlanForge.Testing.Database/TestDatabase.cs)). A test that needs more
   waits for a free connection.
 - Both database test projects link one shared runner file,
   [xunit.database.runner.json](../../tests/xunit.database.runner.json), as `xunit.runner.json`:

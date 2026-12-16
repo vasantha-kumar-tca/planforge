@@ -53,15 +53,15 @@ layout or flow, only the copy in §4 and §5.2 "Accepted types".
 ## 1. Users and jobs
 
 - **User role**: the *delivery manager* (from the backlog item). In demos, the delivery manager
-  or a delivery lead presents ReqMapper.
+  or a delivery lead presents PlanForge.
 - **Jobs to be done**:
   - "When a new piece of work comes in, I want to create a project with its name and duration in
     weeks, so I can plan it later." (FR-4)
-  - "When I come back to ReqMapper, I want to see my projects and how many documents each has,
+  - "When I come back to PlanForge, I want to see my projects and how many documents each has,
     so I can open the right one." (FR-4)
   - "When a project's name or duration changes, I want to edit it, so plans use the right
     length." (FR-4)
-  - "When I have the requirements as text, I want to paste it or upload a file, so ReqMapper can
+  - "When I have the requirements as text, I want to paste it or upload a file, so PlanForge can
     read it." (FR-5)
   - "While a document is processed, I want to see which stage it is in and how far along it is,
     so I know when it is ready and the demo does not look frozen." (FR-7)
@@ -130,8 +130,8 @@ Resource pool screen ([resource-pool.md §5.2](resource-pool.md#52-add-or-edit-t
 The app shell nav gains a second link, **Projects**, after "Resource pool"; it is the current
 page (`aria-current="page"`) on both routes. `''` redirects to `/projects`.
 
-Document titles: "Projects · ReqMapper"; "{project name} · ReqMapper" once the project is
-loaded, "Project · ReqMapper" while loading or when it is not found.
+Document titles: "Projects · PlanForge"; "{project name} · PlanForge" once the project is
+loaded, "Project · PlanForge" while loading or when it is not found.
 
 ## 4. Errors and recovery
 
@@ -145,7 +145,7 @@ Text that is not quoted from §3.4 is UI copy. Where each message is read from:
 
 | Situation (API status / case) | What the user sees | What they can do |
 |---|---|---|
-| `GET projects` fails (network, 5xx) | Error state "Could not load your projects" + "The ReqMapper API did not respond. Check that it is running, then try again." | **Try again** |
+| `GET projects` fails (network, 5xx) | Error state "Could not load your projects" + "The PlanForge API did not respond. Check that it is running, then try again." | **Try again** |
 | `GET project` or `GET rules` fails on the detail page | Error state "Could not load this project" + the same message | **Try again**; **Back to projects** |
 | `GET rules` fails on the projects page | The list still shows; the create/edit dialog leaves out the limit hints (name length, weeks range) | Nothing needed; the API still checks every value |
 | `GET project` returns `404` | Panel "This project no longer exists" + "It may have been deleted." | **Back to projects** |
@@ -154,7 +154,7 @@ Text that is not quoted from §3.4 is UI copy. Where each message is read from:
 | Create/edit, input the API never sees (UI shape checks, §5.3) | Message under the field; summary item; no request | Fix, Save |
 | Create/edit `400` with an unknown key, or without `errors` | Summary item with the message as plain text, or "The request could not be read. Try Save again; if it keeps failing, reload the page." | Save again or reload |
 | Edit `404` (project deleted meanwhile) | In the dialog: "This project no longer exists, so your changes were not saved." + **Close** | Close: on the list, the list reloads; on the detail page, the "no longer exists" panel shows |
-| Create/edit network or 5xx | Summary item "Could not save the project. Your changes are still here; try Save again. If it keeps failing, check that the ReqMapper API is running." | Save again, Cancel |
+| Create/edit network or 5xx | Summary item "Could not save the project. Your changes are still here; try Save again. If it keeps failing, check that the PlanForge API is running." | Save again, Cancel |
 | Delete project network or 5xx | In the confirm dialog: "Could not delete {name}. Try again." | Delete again, Cancel |
 | Delete project `204` (always, even when documents are still processing: the API stops their processing and deletes everything) | Confirm closes, row gone, status "Deleted {name}." | Nothing needed |
 | Delete project `404` (the API answers `204` for a missing project, so this is not expected; handled anyway) | Confirm closes, list reloads, status "{name} was already deleted." | Nothing needed |
@@ -175,7 +175,7 @@ Text that is not quoted from §3.4 is UI copy. Where each message is read from:
 | Stored failure `Documents.ProcessingInterrupted` (D6: three tries after restarts) | Row **Failed** with `failure.message` ("Processing was interrupted 3 times. Upload the document again.") | Delete, upload again |
 | Stored failure `Documents.ProcessingError` | Row **Failed** with `failure.message` ("Processing failed unexpectedly. Upload the document again.") | Delete, upload again |
 | Stored failure with any other `failure.code` | Row **Failed** with `failure.message` verbatim | Delete |
-| Network failure during an upload or paste (request error before `202`) | Row **Failed**: "The upload stopped because the connection was lost. Check that the ReqMapper API is running, then try again." | **Retry upload** (the file or text is still in the page), or **Remove** |
+| Network failure during an upload or paste (request error before `202`) | Row **Failed**: "The upload stopped because the connection was lost. Check that the PlanForge API is running, then try again." | **Retry upload** (the file or text is still in the page), or **Remove** |
 | Upload or paste `404` (project deleted meanwhile) | Row **Failed**: "This project no longer exists, so the document was not added." | Back to projects |
 | Upload or paste 5xx | Row **Failed**: "The document could not be added. Try again." | **Retry upload** or **Remove** |
 | Progress stream lost and not back after reconnecting (§5.2) | In the row, under the last known stage: "Live progress lost. The document may still be processing." + **Refresh status** | Refresh status (reloads the row's state and reopens the stream) |
@@ -200,7 +200,7 @@ shown.
 ```
 +------------------------------------------------------------------------------+
 | [Skip to main content]                                                        |
-| ReqMapper        Nav: [Resource pool] [Projects]                              |
+| PlanForge        Nav: [Resource pool] [Projects]                              |
 +------------------------------------------------------------------------------+
 | h1 Projects                                             [Create project]     |
 | 3 projects                                                                    |
@@ -351,7 +351,7 @@ least 640 px tall; outside it the layout above applies and the page scrolls.
 | Row values | {n} weeks · 1 week; {n} documents · 1 document · No documents; Updated {d MMM y} |
 | Row buttons | Edit · Delete (accessible names "Edit {name}", "Delete {name}") |
 | Loading | Loading your projects… |
-| Load error | Could not load your projects · The ReqMapper API did not respond. Check that it is running, then try again. · Try again |
+| Load error | Could not load your projects · The PlanForge API did not respond. Check that it is running, then try again. · Try again |
 | Empty | No projects yet · Create a project for each piece of work you want to plan. You add its requirements next. · Create project |
 | Status after edit / delete / delete `404` | Saved changes to {name}. · Deleted {name}. · {name} was already deleted. |
 
@@ -370,7 +370,7 @@ requirements, so the visual order, reading order and tab order agree at every wi
 
 ```
 +------------------------------------------------------------------------------------------+
-| ReqMapper        [Resource pool]  Projects                                    56 px bar   |
+| PlanForge        [Resource pool]  Projects                                    56 px bar   |
 +------------------------------------------------------------------------------------------+
 |   < Back to projects                                      (--space-6 page padding)       |
 |   h1 Billing portal (serif)   12 weeks                                          [Edit]   |
@@ -718,7 +718,7 @@ applies, panels size to their content and the page scrolls.
 
 ```
 +------------------------------------------------------------------------------------------+
-| ReqMapper (serif)     Resource pool  Skills  [Projects]                       56 px bar   |
+| PlanForge (serif)     Resource pool  Skills  [Projects]                       56 px bar   |
 +------------------------------------------------------------------------------------------+
 | Back to projects                                                                          |
 | h1 Billing portal  12 weeks                                                       [Edit]  |
@@ -765,7 +765,7 @@ applies, panels size to their content and the page scrolls.
 
 | Element | Text |
 |---|---|
-| Document title | {name} · ReqMapper |
+| Document title | {name} · PlanForge |
 | Back link | Back to projects |
 | Weeks | {n} weeks · 1 week |
 | Header button | Edit (accessible name "Edit project {name}") |
@@ -793,7 +793,7 @@ applies, panels size to their content and the page scrolls.
 | UI failure reasons (row) | see §4 (connection lost, project gone, could not be added) |
 | Upload control messages (no row) | {fileName}: {the API's message}; over the limit before sending: {fileName}: The file is larger than the {maxFileSize} limit. Split it into smaller documents. |
 | Loading | Loading the project… |
-| Load error | Could not load this project · The ReqMapper API did not respond. Check that it is running, then try again. · Try again |
+| Load error | Could not load this project · The PlanForge API did not respond. Check that it is running, then try again. · Try again |
 | Not found | This project no longer exists · It may have been deleted. · Back to projects |
 | Status after create (arriving from §5.1) | Created {name}. Next, add its requirements. ("below" is dropped: the Add requirements panel is on the right on wide screens) |
 | Status after edit | Saved changes to {name}. |
@@ -864,7 +864,7 @@ close: see §5.1 and §5.2.
 | Hints without `ProjectRules` (rules failed to load) | Name hint left out; duration hint "Whole weeks, for example 12." |
 | Buttons | Cancel · Create project (busy: Creating…) · Save (busy: Saving…) |
 | Error summary heading | The project was not saved |
-| Request failed | Could not save the project. Your changes are still here; try Save again. If it keeps failing, check that the ReqMapper API is running. |
+| Request failed | Could not save the project. Your changes are still here; try Save again. If it keeps failing, check that the PlanForge API is running. |
 | Project gone | This project no longer exists, so your changes were not saved. · Close |
 
 ### 5.4 Delete project (confirm dialog on `/projects`)

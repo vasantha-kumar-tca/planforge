@@ -74,7 +74,7 @@ keep working in every case (AC6).
 | to the AI model. Nothing is saved until you save the swap.       |
 | (conversation list)                                              |
 |  You: something lighter than Java                                |
-|  ReqMapper: 3 suggestions                                        |
+|  PlanForge: 3 suggestions                                        |
 |   +------------------------------------------------------------+ |
 |   | Go                                          [Use this]     | |
 |   | Skill: [Go]   (users) 2 people in the pool hold this skill  | |
@@ -85,7 +85,7 @@ keep working in every case (AC6).
 |   | ...                                                         | |
 |   +------------------------------------------------------------+ |
 |  You: which one runs on the JVM?                                 |
-|  ReqMapper: 2 suggestions ...                                    |
+|  PlanForge: 2 suggestions ...                                    |
 | Describe what you want (optional)                                |
 | [__________________________________________]  [Get suggestions]  |
 | 4 more messages in this conversation.                            |

@@ -13,7 +13,7 @@ describe('PROJECTS_ROUTES', () => {
   }
 
   it('shows the project list at the feature root', () => {
-    expect(children.find((route) => route.path === '')?.title).toBe('Projects · ReqMapper');
+    expect(children.find((route) => route.path === '')?.title).toBe('Projects · PlanForge');
   });
 
   it('shows a project in a frame that asks before leaving it', () => {

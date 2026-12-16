@@ -43,13 +43,13 @@ export const SUGGEST_ALERTS: Readonly<Record<SuggestFailure, SuggestAlertCopy>> 
   },
   unreachable: {
     heading: NO_SUGGESTIONS_HEADING,
-    message: 'The ReqMapper API did not respond. Check that it is running, then try again.',
+    message: 'The PlanForge API did not respond. Check that it is running, then try again.',
     action: 'retry',
   },
 };
 
 export const ALIAS_SAVE_FAILED_MESSAGE =
-  'Could not save the alias group. Your changes are still here; try Save again. If it keeps failing, check that the ReqMapper API is running.';
+  'Could not save the alias group. Your changes are still here; try Save again. If it keeps failing, check that the PlanForge API is running.';
 
 export const ALREADY_HANDLED_MESSAGE =
   'This suggestion was already handled. The list is up to date.';

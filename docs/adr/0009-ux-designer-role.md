@@ -6,7 +6,7 @@
 
 ## Context
 
-ReqMapper's UI is shown in live demos and read by newcomers. Until now, `frontend-dev` decided
+PlanForge's UI is shown in live demos and read by newcomers. Until now, `frontend-dev` decided
 layout, states, keyboard behaviour and copy while it was coding, from the plan's API contract
 only. That mixes two kinds of judgement in one step: what the user needs and how Angular builds
 it. Gaps show up late, such as a missing empty state, a flow with no way back from an error, or a

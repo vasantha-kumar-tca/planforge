@@ -2,21 +2,21 @@
 
 Detail for `add-maf-agent` §1 and §4 (example `ResourceMatcher`).
 
-## 1. Contracts: `ReqMapper.Agents.Abstractions`
+## 1. Contracts: `PlanForge.Agents.Abstractions`
 
 - Add the name to `AgentNames` and `AgentDescriptor(Name, RequiresToolCalling,
   AcceptsExternalTools)` to `AgentCatalog.All`. `AcceptsExternalTools` stays false unless an ADR
   says otherwise (ADR 0015).
 - Only records a facade, port, `PlanningUpdate` or `PlanProposal` exposes (directly or nested) go
   here: public immutable records with XML docs, library contract types only, never host types.
-- The agent's LLM-shaped output is **internal**, in `ReqMapper.Agents/Agents/ResourceMatcher/`
+- The agent's LLM-shaped output is **internal**, in `PlanForge.Agents/Agents/ResourceMatcher/`
   (e.g. `AllocationCommentary`), registered in the internal source-generated
   `JsonSerializerContext` so it serialises into checkpoints. Agents with external tools get
   member IDs, never display names.
 - Host data needs a **port** interface (e.g. `IResourcePoolSource`) with minimum members,
   documented; note in the package README that hosts must implement it.
 
-## 4. The agent: `ReqMapper.Agents/Agents/ResourceMatcher/`
+## 4. The agent: `PlanForge.Agents/Agents/ResourceMatcher/`
 
 - `ResourceMatcherAgent.cs` (`internal sealed`) builds the MAF agent from the keyed `IChatClient`,
   prompt and tools, `ChatClientAgentOptions.Id` = the `AgentNames` constant (stable IDs keep

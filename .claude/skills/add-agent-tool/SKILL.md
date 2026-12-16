@@ -6,7 +6,7 @@ description: Use when an agent needs a deterministic C# tool (pure logic, thin A
 # Add a deterministic agent tool
 
 The model proposes, C# computes and checks (ADR 0014). Logic lives in its area folder
-(`src/Agents/ReqMapper.Agents/Matching/`, `Allocation/`, `Tasks/`, `Risk/`); the thin
+(`src/Agents/PlanForge.Agents/Matching/`, `Allocation/`, `Tasks/`, `Risk/`); the thin
 `AIFunction` adapter in `.../Tools/`. The verifier re-checks the same rules, so a tool helps the
 model and is never the only check. External (MCP) tools come from the host through
 `IExternalToolSource`, not here.
@@ -31,11 +31,11 @@ the current MAF equivalent; check the docs for the pinned version):
 
 ## 3. Registration
 
-Register the logic interface and the adapter with `TryAdd*` in `AddReqMapperAgents`. Give the
+Register the logic interface and the adapter with `TryAdd*` in `AddPlanForgeAgents`. Give the
 tool only to the agents that need it (the Requirements Analyst never gets a tool), and set
 `RequiresToolCalling` in that agent's `AgentDescriptor`.
 
-## 4. Tests: `tests/ReqMapper.Agents.Tests/<Area>/` and `tests/ReqMapper.Agents.Tests/Tools/`
+## 4. Tests: `tests/PlanForge.Agents.Tests/<Area>/` and `tests/PlanForge.Agents.Tests/Tools/`
 
 Exhaustive: exactly at capacity, one hour over, zero capacity, multiple existing assignments,
 multi-skilled members, unknown IDs, invalid arguments through the adapter. Use

@@ -86,7 +86,7 @@ For each entry in order:
 
 ## 5. Keyed per-agent clients (`Ai/ServiceCollectionExtensions.cs`)
 
-`AddReqMapperLlm(this IServiceCollection services, IConfiguration configuration)` (called from the Api
+`AddPlanForgeLlm(this IServiceCollection services, IConfiguration configuration)` (called from the Api
 composition root; it reads `Llm:Agents` at registration time because keyed clients need their keys then):
 
 - registers the options, validator and registry, plus the startup probe, its result cache and

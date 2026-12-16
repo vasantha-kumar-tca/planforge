@@ -19,18 +19,18 @@ Two facts shape the design:
 
 ## 2. Design
 
-- **ReqMapper.Agents.Abstractions**
+- **PlanForge.Agents.Abstractions**
   - `Streaming/AgentTextUpdate` (record): one line of an agent's draft text, so far.
   - `Streaming/IAgentTextSink`: the callback the caller gives to receive updates. It is a test seam
     and has two implementations now: a workflow event in the library, and a hub adapter in the app.
   - `Planning/AgentTextWritten : PlanningUpdate`: the workflow's draft text for a stage.
   - `IAllocationReviewer.ReviewAsync` gets an optional `IAgentTextSink?` parameter.
-- **ReqMapper.Agents**
+- **PlanForge.Agents**
   - `Agents/StreamedTextExtractor`: a pure state machine. It is fed JSON chunks and reports the
     partial value of the watched string properties (it handles escapes and chunks split mid-token).
   - `AgentStep<T>` gets `StreamedFields` and `TextSink` (both optional). When `TextSink` is set,
     `AgentStepRunner` uses `RunStreamingAsync`, feeds the extractor, and sends a line at most once
-    per `ReqMapperAgentsOptions.StreamedTextInterval` (default 250 ms, measured with `TimeProvider`).
+    per `PlanForgeAgentsOptions.StreamedTextInterval` (default 250 ms, measured with `TimeProvider`).
     It always flushes a line when its string value closes. Each repair attempt raises `Attempt`.
     Without a sink, the runner keeps today's `RunAsync` path, so the other agents are unchanged.
   - `Workflow/AgentTextEvent` (WorkflowEvent). `SolutionArchitectExecutor` and
@@ -39,23 +39,23 @@ Two facts shape the design:
   - `AllocationReviewer` passes the caller's sink with `StreamedFields` limited to the explanation text.
   - Limits live in `AgentTextLimits` (maximum lines per attempt, maximum characters per line);
     anything beyond them is dropped, never sent.
-- **ReqMapper.Application.Contracts**
+- **PlanForge.Application.Contracts**
   - `Models/Planning/PlanningRunEvent`: an abstract record with two cases,
     `PlanningRunSnapshot(PlanningRunResponse)` and `PlanningAgentText(PlanningRunId, AgentTextResponse)`.
   - `IPlanningProgressPublisher` gains `PublishAgentText(...)`. `IPlanningProgressFeed.Subscribe`
     now returns `ProgressSubscription<PlanningRunEvent>`.
   - `Services/Plans/ICommentaryTextPublisher` and `ICommentaryTextFeed`, keyed by `PlanVersionId`.
-- **ReqMapper.Application**
+- **PlanForge.Application**
   - `RunPlanningJobHandler.ApplyAsync`: `AgentTextWritten` is published and not saved.
   - `WatchPlanningRunHandler` streams `PlanningRunEvent`. The `UpdatedAt` filter and the end on a
     finished snapshot apply to snapshots only.
   - `ReviewPlanVersionHandler` passes a `CommentaryTextSink` adapter (in `Helpers/Plans/`) that
     publishes to `ICommentaryTextPublisher`.
   - New `WatchPlanCommentaryTextHandler`: it returns `VersionNotFound` or the stream of updates.
-- **ReqMapper.Infrastructure**: `PlanningProgressHub` carries `PlanningRunEvent`, and its finished
+- **PlanForge.Infrastructure**: `PlanningProgressHub` carries `PlanningRunEvent`, and its finished
   rule looks at snapshots only. A new `CommentaryTextHub` reuses `ProgressHub<PlanVersionId, ...>`.
   Text updates use DropOldest, which is safe because each one replaces its line.
-- **ReqMapper.Api**: the planning SSE endpoint sends `SseItem`s with the event type `progress`
+- **PlanForge.Api**: the planning SSE endpoint sends `SseItem`s with the event type `progress`
   (unchanged) or `agent-text`. New endpoint for commentary text.
 - **src/web**: the event services parse `agent-text`. The stores hold the draft lines per stage
   (planning) and per version (commentary). The step and commentary components show them in a

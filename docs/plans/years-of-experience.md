@@ -24,7 +24,7 @@ Acceptance criteria (from the backlog item):
 
 ## 2. Design
 
-- **ReqMapper.Domain** (`ResourcePool/`)
+- **PlanForge.Domain** (`ResourcePool/`)
   - `YearsOfExperience`: value object, whole years from `Minimum = 0` to the policy maximum;
     `Create(int, ExperiencePolicy)` returns `Result<YearsOfExperience>`.
   - `ExperiencePolicy(int MaximumYears)`: record, throws if `MaximumYears < 1` (same shape as
@@ -36,13 +36,13 @@ Acceptance criteria (from the backlog item):
   - `TeamMember.YearsOfExperience` and `MemberSkill.YearsOfExperience` (both nullable).
   - `ResourcePoolErrors`: `YearsOfExperienceOutOfRange(max)`, `SkillYearsAboveTotal(position,
     total)`; property constant `YearsOfExperience`.
-- **ReqMapper.Application.Contracts**: no change.
-- **ReqMapper.Application**
+- **PlanForge.Application.Contracts**: no change.
+- **PlanForge.Application**
   - Requests, responses and the rules response gain the fields in §3.
   - `AddTeamMemberHandler`, `UpdateTeamMemberHandler` and `GetTeamMemberRulesHandler` inject
     `ExperiencePolicy`. `ResourcePoolMappings` maps years both ways.
   - `WhatIfContentEditor` AddMember copies the member's total and skill years (open question 5).
-- **ReqMapper.Infrastructure**
+- **PlanForge.Infrastructure**
   - `PlanningPolicyOptions.MaximumYearsOfExperience = 50`; validator requires 1 to 100.
     `AddPlanningPolicy` registers the `ExperiencePolicy` singleton.
   - `TeamMemberConfiguration`: optional owned `YearsOfExperience` on both the member and the
@@ -51,11 +51,11 @@ Acceptance criteria (from the backlog item):
     no data change).
   - `EfResourcePoolSource` copies years into `MemberAvailability` and `SkillLevel`.
   - `SampleTeam` gets the seed values in §8 (only seeds an empty pool).
-- **ReqMapper.Api**: no new route. `appsettings.json` `PlanningPolicy:MaximumYearsOfExperience: 50`.
+- **PlanForge.Api**: no new route. `appsettings.json` `PlanningPolicy:MaximumYearsOfExperience: 50`.
   Field errors use the existing ProblemDetails mapping.
-- **ReqMapper.Agents.Abstractions**: `MemberAvailability` and `SkillLevel` gain an optional
+- **PlanForge.Agents.Abstractions**: `MemberAvailability` and `SkillLevel` gain an optional
   `int? YearsOfExperience = null` (positional, last, defaulted, so callers and JSON stay valid).
-- **ReqMapper.Agents**
+- **PlanForge.Agents**
   - `SkillMatcher.HeldYears(PoolMemberSkills member, string skillKey)`: among the alias-group
     entries whose proficiency equals the held maximum, the largest known years; `null` if none.
     Taking the largest is deterministic and conservative (the member is not shown as more

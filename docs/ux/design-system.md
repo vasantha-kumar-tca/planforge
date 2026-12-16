@@ -4,7 +4,7 @@
   on 2026-11-30 (see [visual-direction.md](visual-direction.md) for the reasoning and the
   preview; this file is the source of truth for values and patterns).
 
-The visual and interaction rules every ReqMapper screen follows. Token names are the CSS custom
+The visual and interaction rules every PlanForge screen follows. Token names are the CSS custom
 properties that `frontend-dev` declares on `:root` in
 [src/web/src/styles.scss](../../src/web/src/styles.scss). Patterns name the `shared/ui/`
 component that implements them. This file is written by `architect`; `frontend-dev` builds
@@ -420,7 +420,7 @@ Components live in `src/web/src/app/shared/ui/<name>/` and take inputs and emit 
 - **Purpose**: the frame around every routed page.
 - **Anatomy**: a "Skip to main content" link (first focusable element, visible on focus), a
   56 px (`--size-header-height`) header on `--color-surface` with a `--color-border` hairline
-  below, holding the product name "ReqMapper" (text, not a heading: each page owns its `h1`) in
+  below, holding the product name "PlanForge" (text, not a heading: each page owns its `h1`) in
   `--font-family-display`, then `<nav aria-label="Main">` with one link per module (links 36 px
   high, `--font-weight-medium`, `--radius-xs` hover fill in `--color-surface-muted`), and
   `<main id="main-content" tabindex="-1">` holding the router outlet. The content column is at
@@ -432,7 +432,7 @@ Components live in `src/web/src/app/shared/ui/<name>/` and take inputs and emit 
   `--color-surface-muted` fill).
 - **Keyboard**: Tab order is skip link, nav links, then page content. The skip link moves focus
   to `<main>`.
-- **Document title**: each route sets `<page name> · ReqMapper` (Angular route `title`).
+- **Document title**: each route sets `<page name> · PlanForge` (Angular route `title`).
 - **Toast host** (2026-12-03): the shell renders `rm-toast-host` once, after `<main>` in the
   DOM, so Tab reaches a toast after the page content (see *Toast*).
 - **Implementation**: `core/layout/` (an app singleton, not `shared/`). Links, in order:

@@ -1,12 +1,12 @@
 ---
 name: add-domain-model
-description: Use when adding or changing a ReqMapper.Domain entity, value object, enum or invariant, with exhaustive unit tests.
+description: Use when adding or changing a PlanForge.Domain entity, value object, enum or invariant, with exhaustive unit tests.
 ---
 
 # Add a domain model
 
 Example: `TeamMember` with skills and weekly capacity. Location:
-`src/App/ReqMapper.Domain/<Feature>/` (e.g. `ResourcePool/`).
+`src/App/PlanForge.Domain/<Feature>/` (e.g. `ResourcePool/`).
 
 ## Entities (have identity and a lifecycle)
 
@@ -47,12 +47,12 @@ public sealed class TeamMember
 - Throw only for programmer errors (null arguments).
 - No EF attributes, DI, logging, async or I/O in Domain. No `DateTime.Now`: pass time in.
 
-## Tests: `tests/ReqMapper.Domain.Tests/<Feature>/<Type>Tests.cs`
+## Tests: `tests/PlanForge.Domain.Tests/<Feature>/<Type>Tests.cs`
 
 Every invariant, including boundaries (0, the maximum, the maximum + 1, duplicates, empty).
 Create the test project if missing (copy an existing test csproj shape; reference only
-ReqMapper.Domain; add it to `ReqMapper.slnx`).
+PlanForge.Domain; add it to `PlanForge.slnx`).
 
 ## Verify
 
-`dotnet build ReqMapper.slnx` and `dotnet test --solution ReqMapper.slnx` green.
+`dotnet build PlanForge.slnx` and `dotnet test --solution PlanForge.slnx` green.

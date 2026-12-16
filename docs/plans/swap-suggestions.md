@@ -22,7 +22,7 @@ UX spec: [docs/ux/swap-suggestions.md](../ux/swap-suggestions.md).
     call through `AgentStepRunner`, hands the output to the policy.
   - `SwapProposal`, `SwapProposalItem`: internal LLM output records (in `AgentsJsonContext`).
   - `SwapSuggestionPolicy`: deterministic cleaning and counting (AC4, AC5), see §3.3.
-  - `SwapSuggesterOptions` under `ReqMapperAgentsOptions.SwapSuggester`: `MaxPoolSkillNames`.
+  - `SwapSuggesterOptions` under `PlanForgeAgentsOptions.SwapSuggester`: `MaxPoolSkillNames`.
   - `Prompts/SwapSuggester.md` with JSON-escaped delimited blocks and the ADR 0053 guard (AC7).
 - **Application.Contracts**: `SwapChatLimits(int MaxTurns, int MaxMessageCharacters)` record.
 - **Application** (`Services/SwapSuggestions/`): `SuggestSwapsHandler` (loads run and blueprint,
@@ -41,7 +41,7 @@ table, re-validated every turn.
 
 ## 3. Contracts
 
-### 3.1 Library (public, `ReqMapper.Agents.Abstractions.SwapSuggestions`)
+### 3.1 Library (public, `PlanForge.Agents.Abstractions.SwapSuggestions`)
 
 ```csharp
 public interface ISwapSuggester
@@ -139,7 +139,7 @@ choices with Origin `Mandated`) → facade → map outcome.
 
 ```json
 "SwapChat": { "MaxTurns": 6, "MaxMessageCharacters": 500 },
-"ReqMapperAgents": { "SwapSuggester": { "MaxPoolSkillNames": 200 } }
+"PlanForgeAgents": { "SwapSuggester": { "MaxPoolSkillNames": 200 } }
 ```
 Validated on start: `MaxTurns` 1–20, `MaxMessageCharacters` 1–2000, `MaxPoolSkillNames` 1–1000.
 Optional model per agent: `Llm:Agents:SwapSuggester` (existing mechanism).

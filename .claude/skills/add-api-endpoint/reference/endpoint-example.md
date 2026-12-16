@@ -1,6 +1,6 @@
 # Endpoint example
 
-`src/App/ReqMapper.Api/Endpoints/ResourcePool/ResourcePoolEndpoints.cs`, for `add-api-endpoint` §3.
+`src/App/PlanForge.Api/Endpoints/ResourcePool/ResourcePoolEndpoints.cs`, for `add-api-endpoint` §3.
 
 ```csharp
 internal static class ResourcePoolEndpoints

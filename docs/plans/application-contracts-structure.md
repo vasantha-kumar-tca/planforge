@@ -1,15 +1,15 @@
 # Plan: Application contracts boundary and category-first layout
 
 Decision record: [ADR 0038](../adr/0038-application-contracts-project-and-category-feature-layout.md).
-Structural refactor only: no new packages, no behaviour change, `src/Agents/**` and `ReqMapper.Domain` untouched.
+Structural refactor only: no new packages, no behaviour change, `src/Agents/**` and `PlanForge.Domain` untouched.
 
 ## 1. Goal and acceptance criteria
 
 Infrastructure should depend on what it implements, not on the use cases; today it can call any
-handler. We move ports and boundary types into a new `ReqMapper.Application.Contracts` project and
+handler. We move ports and boundary types into a new `PlanForge.Application.Contracts` project and
 regroup both projects by category, then feature.
 
-- `ReqMapper.Infrastructure.csproj` has no `ProjectReference` to Application. Application and Infrastructure reference Contracts.
+- `PlanForge.Infrastructure.csproj` has no `ProjectReference` to Application. Application and Infrastructure reference Contracts.
 - Architecture tests fail the build when Infrastructure references Application, Contracts references an infrastructure package, or an Application or Contracts file sits outside the allowed folders.
 - Existing tests pass with only namespace and location changes; test projects mirror the new layout.
 - Namespaces follow folders. No warning is suppressed.
@@ -19,10 +19,10 @@ regroup both projects by category, then feature.
 
 | Project | Change |
 |---|---|
-| `ReqMapper.Application.Contracts` (new, `src/App/`) | Outbound ports Infrastructure implements, inbound ports Infrastructure drives, and the records that cross the boundary. References Domain and Agents.Abstractions, no packages. |
-| `ReqMapper.Application` | References Contracts. Regrouped as `Services/`, `Models/`, `Helpers/<Feature>/`. DI registers the six host-driven handlers under their inbound port. |
-| `ReqMapper.Infrastructure` | Application reference replaced by Contracts. The four hosted services resolve inbound ports. `ProgressHub<TKey,TItem>` moves in from Application. |
-| `ReqMapper.Api` | Still references Application and Infrastructure; also references Contracts for types such as `PlanningRunResponse`. |
+| `PlanForge.Application.Contracts` (new, `src/App/`) | Outbound ports Infrastructure implements, inbound ports Infrastructure drives, and the records that cross the boundary. References Domain and Agents.Abstractions, no packages. |
+| `PlanForge.Application` | References Contracts. Regrouped as `Services/`, `Models/`, `Helpers/<Feature>/`. DI registers the six host-driven handlers under their inbound port. |
+| `PlanForge.Infrastructure` | Application reference replaced by Contracts. The four hosted services resolve inbound ports. `ProgressHub<TKey,TItem>` moves in from Application. |
+| `PlanForge.Api` | Still references Application and Infrastructure; also references Contracts for types such as `PlanningRunResponse`. |
 
 **Pattern: inbound (driving) port.** Each handler the four ingestion and planning hosted services call
 gets a one-method interface in Contracts with its current signature. The workers stay in
@@ -31,7 +31,7 @@ Infrastructure: they need `JobCurrentUser`, channel readers, recovery queries an
 
 ## 3. Contracts
 
-### 3.1 Contracts tree (namespace = `ReqMapper.Application.Contracts.<Category>.<Feature>`)
+### 3.1 Contracts tree (namespace = `PlanForge.Application.Contracts.<Category>.<Feature>`)
 
 Each type sits in exactly one category:
 
@@ -43,7 +43,7 @@ Each type sits in exactly one category:
 - **Handlers**: the six inbound ports. **Models**: boundary records, including their commands.
 
 ```
-ReqMapper.Application.Contracts/
+PlanForge.Application.Contracts/
   AssemblyReference.cs
   Repositories/
     Documents/    IRequirementsDocumentRepository, IDocumentChunkStore
@@ -96,10 +96,10 @@ public interface IRunPlanningJobHandler
 The other five match. Register with `services.AddScoped<IRunPlanningJobHandler, RunPlanningJobHandler>();`
 and drop the concrete registration once unused.
 
-### 3.3 Application tree (namespace = `ReqMapper.Application.<Category>.<Feature>`)
+### 3.3 Application tree (namespace = `PlanForge.Application.<Category>.<Feature>`)
 
 ```
-ReqMapper.Application/
+PlanForge.Application/
   AssemblyReference.cs, DependencyInjection.cs
   Services/            (flat: handlers, their validators and log classes)
     Documents/ Integrations/ Planning/ Plans/ Projects/ ResourcePool/ SkillAliases/
@@ -124,9 +124,9 @@ ReqMapper.Application/
 - Ownership and Progress lose their Application folder; the feature list keeps them.
 - `ProgressHub<TKey,TItem>` moves to `Infrastructure/Progress/`, its only users.
 
-### 3.4 Where each Infrastructure `using ReqMapper.Application.*` lands
+### 3.4 Where each Infrastructure `using PlanForge.Application.*` lands
 
-`C.` = `ReqMapper.Application.Contracts`.
+`C.` = `PlanForge.Application.Contracts`.
 
 | Old namespace | New namespace(s) |
 |---|---|
@@ -138,13 +138,13 @@ ReqMapper.Application/
 | `.Planning` | `C.Repositories.Planning`, `C.Services.Planning`, `C.Models.Planning` |
 | `.Planning.RunPlanningJob`, `.FailPlanningRun`, `.RecoverInterruptedPlanningRun` | `C.Handlers.Planning`, `C.Models.Planning` |
 | `.Plans` | `C.Repositories.Plans`, `C.Models.Plans` |
-| `.Progress` (`ProgressHub`, `ProgressSubscription`) | `ReqMapper.Infrastructure.Progress`, `C.Models.Progress` |
+| `.Progress` (`ProgressHub`, `ProgressSubscription`) | `PlanForge.Infrastructure.Progress`, `C.Models.Progress` |
 | `.Projects` | `C.Repositories.Projects`, `C.Models.Projects` |
 | `.ResourcePool` | `C.Repositories.ResourcePool` |
 | `.SkillAliases` | `C.Repositories.SkillAliases` |
 
 **Write every `using` in full.** Both projects have `Services.<Feature>` and `Models.<Feature>`, and
-Contracts sits under `ReqMapper.Application`, so a partial `using Services.Planning;` resolves to the
+Contracts sits under `PlanForge.Application`, so a partial `using Services.Planning;` resolves to the
 nearer project. No short type name collides (Contracts `Services` holds only `I*` interfaces).
 
 ## 4. Flow
@@ -161,7 +161,7 @@ Only the resolved type changes; hosted service order (ADR 0026) is unchanged.
 
 - **Architecture (test-engineer):**
   - `Infrastructure_project_does_not_reference_Application`: csproj and assembly references,
-    by exact name, because `ReqMapper.Application.Contracts` shares the prefix.
+    by exact name, because `PlanForge.Application.Contracts` shares the prefix.
   - `Application_contracts_reference_no_infrastructure_packages`: no `PackageReference` to, and no
     types from, the packages listed in ADR 0038 "Enforcement" (EF Core, Npgsql, ASP.NET Core, AI providers).
   - `Application_files_live_under_Services_Models_or_Helpers`: every `.cs` file is under
@@ -179,7 +179,7 @@ Only the resolved type changes; hosted service order (ADR 0026) is unchanged.
   Application and Api: add Contracts. Infrastructure: Application replaced by Contracts. Add
   Contracts to `Layers` and `Layers.All` so the convention tests cover it.
 - **Moved tests:** `Application.Tests` mirrors `Services/` and `Helpers/<Feature>/`. New
-  `tests/ReqMapper.Application.Contracts.Tests` holds `ChunkingSettingsTests` (D2).
+  `tests/PlanForge.Application.Contracts.Tests` holds `ChunkingSettingsTests` (D2).
   `Infrastructure.Tests` keeps its Application reference: its test hosts wire real handlers.
 - **New code:** `ApplicationRegistrationTests` checks each inbound port resolves to its handler.
 
@@ -189,10 +189,10 @@ Each backend-dev step ends with `dotnet build` and `dotnet test` green.
 
 | # | Owner · skill | Step |
 |---|---|---|
-| 1 | backend-dev · add-persistence | Create `src/App/ReqMapper.Application.Contracts` (csproj, `AssemblyReference`), add to `ReqMapper.slnx`. Move the `Repositories/`, `Services/` and `Models/` types of §3.1 except the six commands. Move `ProgressHub` and `ToEvent` (§3.3). Application and Infrastructure reference Contracts. Fix usings (full names, §3.4), allow-list and `Layers`. |
+| 1 | backend-dev · add-persistence | Create `src/App/PlanForge.Application.Contracts` (csproj, `AssemblyReference`), add to `PlanForge.slnx`. Move the `Repositories/`, `Services/` and `Models/` types of §3.1 except the six commands. Move `ProgressHub` and `ToEvent` (§3.3). Application and Infrastructure reference Contracts. Fix usings (full names, §3.4), allow-list and `Layers`. |
 | 2 | backend-dev · add-use-case | Move the six commands to `Models/<Feature>/`, add the inbound ports in `Handlers/<Feature>/`; handlers implement them, `AddApplication` registers them, hosted services resolve them. Remove Infrastructure's Application `ProjectReference`; update the allow-list. Add the registration test. |
 | 3 | backend-dev · add-use-case | Regroup Application into `Services/Models/Helpers/<Feature>/` (§3.3), flatten use-case folders, fix namespaces and usings in Api, DI and tests. |
-| 4 | backend-dev · add-use-case | Mirror the layout in `ReqMapper.Application.Tests`; create `tests/ReqMapper.Application.Contracts.Tests` with `ChunkingSettingsTests`, add it to `ReqMapper.slnx`. |
+| 4 | backend-dev · add-use-case | Mirror the layout in `PlanForge.Application.Tests`; create `tests/PlanForge.Application.Contracts.Tests` with `ChunkingSettingsTests`, add it to `PlanForge.slnx`. |
 | 5 | test-engineer · write-backend-tests | The architecture tests in §5. |
 | 6 | devex-engineer · trim-context | Update `.claude/rules/architecture.md` (diagram, table, "What goes where" with the §3.1 categories, Contracts package rule), `no-shortcuts.md` line 13 (below), skills `add-use-case`, `add-api-endpoint`, `add-persistence` (port locations), `write-backend-tests` (Contracts.Tests row). |
 | 7 | solution-architect | Update `docs/architecture.md`: project diagram, rules text, worker paragraph. |
@@ -201,7 +201,7 @@ Each backend-dev step ends with `dotnet build` and `dotnet test` green.
 New wording for `no-shortcuts.md` line 13:
 
 > Create "God" classes, `Util`/`Manager`/`Common` dumping grounds, or service locators.
-> `Helpers/<Feature>/` folders are allowed in `ReqMapper.Application` only (ADR 0038); each class
+> `Helpers/<Feature>/` folders are allowed in `PlanForge.Application` only (ADR 0038); each class
 > inside is named for what it does (never `*Helper`) and has one responsibility.
 
 ## 7. Risks and decisions
@@ -215,7 +215,7 @@ Risks:
 Decisions (gate 1, user chose the recommended option each time):
 
 - **D1.** `LimitedReadStream` goes in `Contracts/Models/Documents`.
-- **D2.** New `tests/ReqMapper.Application.Contracts.Tests` holds `ChunkingSettingsTests`.
+- **D2.** New `tests/PlanForge.Application.Contracts.Tests` holds `ChunkingSettingsTests`.
 - **D3.** Links to moved files in accepted ADRs 0021 and 0024 and in `day1-foundation.md` are fixed
   as a link-only exception (docs-sync, step 8), noted in ADR 0038.
 - **D4.** `PlanningRunResponse` stays in `Contracts/Models/Planning`.

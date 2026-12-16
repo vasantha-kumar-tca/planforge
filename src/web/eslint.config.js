@@ -1,5 +1,5 @@
 // @ts-check
-// ReqMapper frontend lint rules. Type-aware and strict on purpose: see .claude/rules/angular.md.
+// PlanForge frontend lint rules. Type-aware and strict on purpose: see .claude/rules/angular.md.
 // Change a rule here, never with eslint-disable comments in code.
 const eslint = require('@eslint/js');
 const { defineConfig } = require('eslint/config');

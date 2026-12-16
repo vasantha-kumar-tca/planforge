@@ -58,7 +58,7 @@ Nothing here changes checkpoint 1 or 2: the summary is read-only context next to
 ```
 +--------------------------------------------------------------------+
 | Settings                                                            |
-| How ReqMapper reaches language models and external sources.         |
+| How PlanForge reaches language models and external sources.         |
 +--------------------------------------------------------------------+
 | Language model endpoints                       [status chip summary]|
 |  Profile   Endpoint host   Model   Status        Checked            |
@@ -108,7 +108,7 @@ card's heading (`h2`, `tabindex="-1"`); the card's
 **Responsive**: cards stack full width at every size; under 600 px the agent table becomes a
 list (agent name as a bold line, tools beneath).
 
-**Copy**: title "Settings"; intro "How ReqMapper reaches language models and external
+**Copy**: title "Settings"; intro "How PlanForge reaches language models and external
 sources."; card headings "Language model endpoints", "External tools"; "On", "Off";
 "Checked {date}"; "Not offered by the server: {tools}".
 

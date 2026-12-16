@@ -21,9 +21,9 @@ The Requirements Analyst must stay tool-less (NFR-4).
 
 - **The host owns MCP; the library sees `AIFunction`s.** A new port in Abstractions,
   `IExternalToolSource.GetToolsAsync(agentName)`, returns
-  `ExternalTool(SourceName, AIFunction, AllowedUrlHosts)` items. ReqMapper's adapters
+  `ExternalTool(SourceName, AIFunction, AllowedUrlHosts)` items. PlanForge's adapters
   `McpServerCatalog` and `McpExternalToolSource` live in
-  `ReqMapper.Infrastructure/Agents/ExternalTools/` (with the other port adapters, ADR 0002) and
+  `PlanForge.Infrastructure/Agents/ExternalTools/` (with the other port adapters, ADR 0002) and
   are the only code that uses `ModelContextProtocol.Core`
   ([evaluation](../dependencies/mcp-client.md)). Without a
   registration the library uses `NoExternalToolSource` (Null Object), so MCP is off by default.

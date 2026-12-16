@@ -150,7 +150,7 @@ count exceeds 10 000 > `Failed PackageLimitExceeded`; `ZipArchive` and Open XML 
 Fixture files are generated in the tests: PDFs with PdfPig's `PdfDocumentBuilder` (scanned = a
 page with only an image), Office files with the Open XML SDK, ZIPs with `ZipArchive`, OLE as the
 signature plus bytes. Two committed encrypted PDF fixtures, made with pypdf, are documented in
-`tests/ReqMapper.Testing.Documents/Fixtures/README.md`. Test projects may reference both packages.
+`tests/PlanForge.Testing.Documents/Fixtures/README.md`. Test projects may reference both packages.
 
 | AC | Tests |
 |---|---|
@@ -235,7 +235,7 @@ Licence: Apache-2.0.
 Maintenance: 0.1.16 stable 2026-08-22, 0.1.17 alphas through 2026-11-29; 50.4 M downloads.
 Compatibility: targets net6.0/netstandard2.0; net10.0 computed compatible; no conflicts.
 Footprint: no transitive packages on net6.0+; managed only.
-Allowed in: ReqMapper.Infrastructure (and its test projects for fixtures).
+Allowed in: PlanForge.Infrastructure (and its test projects for fixtures).
 Conditions: stable only, no alpha; seekable stream; ContentOrderTextExtractor per page;
   step 2 measurement.
 
@@ -247,6 +247,6 @@ Maintenance: 3.5.1 2026-03-18, 3.4.1 2026-01-06, about 3 releases a year; 503 M 
 Compatibility: package targets net8.0/netstandard2.0 (net10.0 computed); its dependency
   DocumentFormat.OpenXml.Framework 3.5.1 has a net10.0 build.
 Footprint: DocumentFormat.OpenXml.Framework, System.IO.Packaging 10.0.2 (Microsoft).
-Allowed in: ReqMapper.Infrastructure (and its test projects).
+Allowed in: PlanForge.Infrastructure (and its test projects).
 Conditions: read-only; forward-only readers; MaxCharactersInPart; inspector runs first.
 ```

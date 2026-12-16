@@ -196,7 +196,7 @@ describe('ResourcePoolStore', () => {
         await store.addMember(request);
 
         expect(store.formError()).toBe(
-          'Could not save the team member. Your changes are still here; try Save again. If it keeps failing, check that the ReqMapper API is running.',
+          'Could not save the team member. Your changes are still here; try Save again. If it keeps failing, check that the PlanForge API is running.',
         );
         expect(store.isMemberGone()).toBe(false);
       },

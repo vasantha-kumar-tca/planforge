@@ -2,7 +2,7 @@
 
 ## 1. Goal
 
-Users can see whether and how ReqMapper uses external tools (MCP servers): a Settings page with
+Users can see whether and how PlanForge uses external tools (MCP servers): a Settings page with
 the startup probe's result, a live line per guarded call in the run panel, a stored per-step
 usage summary in the blueprint and risk views, and an "External · Microsoft Learn" badge on every
 cited link. Satisfies acceptance criteria 1-8 of the backlog item. Decisions:
@@ -20,7 +20,7 @@ header name, no URL query or fragment, no target over 80 characters.
     Category, string Message)?` instead of a string. The message still goes to the model.
   - `ExternalCallTarget` (pure, internal): builds the display target. URL → `host + path`
     (no query, fragment, user info, port). Other → first string argument, whitespace collapsed,
-    control and format characters removed. Capped at `ExternalToolLimitsOptions.MaxDisplayTargetLength` (library, `ReqMapperAgents:ExternalTools`)
+    control and format characters removed. Capped at `ExternalToolLimitsOptions.MaxDisplayTargetLength` (library, `PlanForgeAgents:ExternalTools`)
     (default 80) with "…". Returns null for HiddenCharacter, ArgumentTooLong and
     UnsupportedArgument; returns the parsed host only for UrlNotAllowed.
   - `ExternalCallReporter` (internal): wraps the optional sink. On a sink exception it logs once,

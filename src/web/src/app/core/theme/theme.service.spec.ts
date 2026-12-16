@@ -29,7 +29,7 @@ describe('ThemeService', () => {
     service.set('dark');
 
     expect(document.documentElement.dataset['theme']).toBe('dark');
-    expect(window.localStorage.getItem('reqmapper-theme')).toBe('dark');
+    expect(window.localStorage.getItem('planforge-theme')).toBe('dark');
   });
 
   it('removes the attribute for system', () => {
@@ -37,6 +37,6 @@ describe('ThemeService', () => {
     service.set('system');
 
     expect(document.documentElement.dataset['theme']).toBeUndefined();
-    expect(window.localStorage.getItem('reqmapper-theme')).toBe('system');
+    expect(window.localStorage.getItem('planforge-theme')).toBe('system');
   });
 });

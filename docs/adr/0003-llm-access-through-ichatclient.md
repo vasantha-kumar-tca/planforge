@@ -13,7 +13,7 @@ Foundry. Switching providers must not touch agent code.
 ## Decision
 
 All model access goes through `Microsoft.Extensions.AI.IChatClient`. The agents library only
-resolves `IChatClient` from DI. `ReqMapper.Infrastructure` registers the concrete provider from
+resolves `IChatClient` from DI. `PlanForge.Infrastructure` registers the concrete provider from
 configuration (provider name, endpoint, model ID in a validated options class).
 
 ## Alternatives considered

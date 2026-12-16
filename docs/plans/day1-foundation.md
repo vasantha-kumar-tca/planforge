@@ -43,9 +43,9 @@ Satisfies acceptance criteria 1–11 of the backlog item (mapped in §5 and §6)
 |---|---|---|
 | D1 | **No keys yet → LLM is "not configured", and the app starts.** Checked-in settings hold no endpoints. All of `Llm:Endpoints`, `Llm:Default`, `Llm:Agents` live in user secrets, applied from `docs/setup/llm-user-secrets.example.json`. Empty = not configured (warning log, status `NotConfigured`, no `IChatClient`). Anything present = full ADR 0010 validation, no exceptions. | A clone without keys must run; the rule "every endpoint has a key" must stay strict (AC 9, NFR-7). [ADR 0017](../adr/0017-opt-in-llm-configuration-outside-checked-in-settings.md). |
 | D2 | **All team member rules live in the Domain**, once, in `TeamMemberProfile.Create`, which returns every error at once. No separate Application validator for these use cases. | Name, capacity range, proficiency range, at least one skill and the duplicate rule are invariants of a team member; writing them twice (validator + domain) is the drift this codebase avoids. |
-| D3 | **`Result`/`ResultError` live in `ReqMapper.Domain/Results/`**, used by Domain and Application, and read by the Api (only this namespace, [ADR 0021](../adr/0021-api-may-use-the-domain-result-types.md)). | The Domain returns `Result` for rule violations (add-domain-model skill) and cannot reference Application. The add-use-case skill's `Application/Common/` location (and the banned name "Common") needs aligning. *Note (2026-11-27, step 2): the planned name `Error` became `ResultError`. `.editorconfig` treats CA1716 as an error and `Error` is a reserved VB keyword; renaming the type keeps the rule intact. For the same reason (CA1000, no static members on generic types) the factories live on the non-generic `Result`.* |
+| D3 | **`Result`/`ResultError` live in `PlanForge.Domain/Results/`**, used by Domain and Application, and read by the Api (only this namespace, [ADR 0021](../adr/0021-api-may-use-the-domain-result-types.md)). | The Domain returns `Result` for rule violations (add-domain-model skill) and cannot reference Application. The add-use-case skill's `Application/Common/` location (and the banned name "Common") needs aligning. *Note (2026-11-27, step 2): the planned name `Error` became `ResultError`. `.editorconfig` treats CA1716 as an error and `Error` is a reserved VB keyword; renaming the type keeps the rule intact. For the same reason (CA1000, no static members on generic types) the factories live on the non-generic `Result`.* |
 | D4 | **Skill-name key** (the only copy, in `SkillName`, ADR 0013): trim; collapse every run of Unicode whitespace to one space; Unicode NFC; `ToUpperInvariant()`. Symbols are kept (`C#` ≠ `C`, `.NET` ≠ `NET`). The display name is the trimmed, space-collapsed text as typed. | ADR 0013's rule, made exact. NFC makes composed and decomposed accents equal; upper-case avoids CA1308. |
-| D5 | **Seed once, when this start applied the first migration** (revised for D13). Before `MigrateAsync`, `DatabaseInitializer` reads `GetAppliedMigrationsAsync()`; an empty result (no `__EFMigrationsHistory` table, or an empty one) means "this start creates the schema". Whether the *database* already existed does not matter: compose creates the empty `reqmapper` database, and `MigrateAsync` creates it when it is missing. After migrating, seed only if that flag is set, `Persistence:SeedSampleTeam` is true (true in `appsettings.Development.json`) and the built-in owner has no members. | Idempotent without a bookkeeping table: from the second start on, migrations are recorded, so nothing is seeded; deleting every member does not bring the samples back. Database existence is no longer a usable signal with a server. |
+| D5 | **Seed once, when this start applied the first migration** (revised for D13). Before `MigrateAsync`, `DatabaseInitializer` reads `GetAppliedMigrationsAsync()`; an empty result (no `__EFMigrationsHistory` table, or an empty one) means "this start creates the schema". Whether the *database* already existed does not matter: compose creates the empty `planforge` database, and `MigrateAsync` creates it when it is missing. After migrating, seed only if that flag is set, `Persistence:SeedSampleTeam` is true (true in `appsettings.Development.json`) and the built-in owner has no members. | Idempotent without a bookkeeping table: from the second start on, migrations are recorded, so nothing is seeded; deleting every member does not bring the samples back. Database existence is no longer a usable signal with a server. |
 | D6 | **EF Core migrations with the Npgsql provider**, applied at startup by `DatabaseInitializer` (`MigrateAsync`). Migrations in `Infrastructure/Persistence/Migrations`, generated for PostgreSQL; `Microsoft.EntityFrameworkCore.Design` stays in the Api with `PrivateAssets="all"` (startup project for `dotnet ef`); `dotnet-ef` in the local tool manifest. `dotnet ef migrations add` does not connect to the server. | `EnsureCreated` cannot evolve the schema on Days 2–3. |
 | D7 | **The endpoint check is one tiny chat completion per endpoint, once, in the background** (`BackgroundService`), with a configured overall timeout (`Llm:StartupProbe:Timeout`, default 15 s). Results are cached; the status route and `/health` only read the cache. | ADR 0010 and the skill: a probe verifies base URL, key **and** model; cost is a few tokens per endpoint per start; it can never block or fail startup (AC 10). |
 | D8 | **`StructuredOutputChatClient` waits for Day 2**, its first caller. `StructuredOutput` is still bound and validated on Day 1, because it is part of the FR-16 endpoint shape. `FallbackChatClient` is built on Day 1, because the per-agent chain is Day 1 scope. | No middleware without a caller. |
@@ -55,12 +55,12 @@ Satisfies acceptance criteria 1–11 of the backlog item (mapped in §5 and §6)
 | D12 | **G3: the store appends** a newly added member at the end of the list and replaces an edited member in place; neither re-sorts. The next `load()` returns the server order (name, case-insensitive, then ID). | Sorting on the client would copy the server's ordering rule into TypeScript (two copies that can drift, for example on culture). Appending also makes the new row easy to find in a demo. |
 | D13 | **PostgreSQL replaces SQLite (user decision, 2026-11-27).** Dev server from a checked-in `compose.yaml` (`postgres:18`, `127.0.0.1:5432`, named volume, health check), started with `docker compose up -d --wait`; dev-only credentials in `appsettings.Development.json`, none in `appsettings.json`. | The user's choice. [ADR 0019](../adr/0019-postgresql-on-localhost-for-the-app-database.md) records it with the dev and test design. |
 | D14 | **An unreachable database stops startup with one message.** `DatabaseInitializer` translates a connection failure or a rejected login into one `InvalidOperationException` naming host, port, database and user (never the password) and the command `docker compose up -d --wait`. No retry loop, no retrying execution strategy. | Nothing in the app works without the database; a clear, immediate failure beats a half-started API. On localhost a stopped server refuses the connection at once. |
-| D15 | **Tests use the local server, one empty database per test class** (`reqmapper_test_<random>`), created and dropped by `tests/ReqMapper.Testing.Database`; server from `REQMAPPER_TEST_POSTGRES` or the dev compose default. A stopped server fails every database test at once with "Database tests failed: PostgreSQL is not reachable at ... Start PostgreSQL: docker compose up -d --wait". Only database test classes need it. No Testcontainers (user decision). | Parallel classes and the two parallel test assemblies cannot share rows; separate databases need no reset logic and test the real migrations. The Stop hook stays unchanged and unskipped. |
+| D15 | **Tests use the local server, one empty database per test class** (`planforge_test_<random>`), created and dropped by `tests/PlanForge.Testing.Database`; server from `PLANFORGE_TEST_POSTGRES` or the dev compose default. A stopped server fails every database test at once with "Database tests failed: PostgreSQL is not reachable at ... Start PostgreSQL: docker compose up -d --wait". Only database test classes need it. No Testcontainers (user decision). | Parallel classes and the two parallel test assemblies cannot share rows; separate databases need no reset logic and test the real migrations. The Stop hook stays unchanged and unskipped. |
 | D16 | **Weekly hours take at most two decimals (user decision, 2026-11-27).** `WeeklyCapacity.Create` adds `ResourcePool.WeeklyCapacityTooPrecise` when `decimal.Round(hours, ResourcePoolLimits.MaxWeeklyCapacityDecimalPlaces) != hours`, next to the range rule, so both come back together. 37.5 and 37.25 are valid; 37.125 is rejected. The check compares values, not `decimal.Scale`, so `37.500` (scale 3, value 37.5) is valid. The column becomes `numeric(5,2)`; `TeamMemberRulesResponse` adds `MaximumWeeklyCapacityDecimalPlaces`, from which the UI derives its number field `step` (0.01) and hint. The planning policy values obey the same limit. | The user's choice: two decimals cover what a planner writes (37.5, 37.25), and a fixed scale lets the column match the Domain exactly. The limit has one home (`ResourcePoolLimits`); the UI reads it from the API for the same reason as D10. |
 
 ## 2. Design
 
-### ReqMapper.Domain (pure C#)
+### PlanForge.Domain (pure C#)
 `Results/`
 - `ResultError(string Code, string Message, ErrorType Type, string? Target = null)` (sealed
   record): one failure; `Target` is the domain property path (`WeeklyCapacityHours`,
@@ -101,7 +101,7 @@ Satisfies acceptance criteria 1–11 of the backlog item (mapped in §5 and §6)
 - `ResourcePoolLimits`: `MaxNameLength = 100`, `MaxSkillNameLength = 60`, `MaxSkillsPerMember = 30`,
   `MaxWeeklyCapacityDecimalPlaces = 2` (D16).
 
-### ReqMapper.Application
+### PlanForge.Application
 `Ownership/ICurrentUser` (port, ADR 0012): `UserId Id { get; }`.
 
 `ResourcePool/` (one folder per use case, one public `HandleAsync`, ADR 0005)
@@ -129,7 +129,7 @@ Satisfies acceptance criteria 1–11 of the backlog item (mapped in §5 and §6)
 
 `DependencyInjection.AddApplication()`: registers the handlers (scoped), explicitly.
 
-### ReqMapper.Infrastructure
+### PlanForge.Infrastructure
 `Ownership/`
 - `OwnershipOptions` (`Ownership:BuiltInUserId`, a non-empty GUID) and its validator.
 - `SingleUserCurrentUser` (`ICurrentUser`): returns the configured built-in user (ADR 0012).
@@ -148,7 +148,7 @@ Satisfies acceptance criteria 1–11 of the backlog item (mapped in §5 and §6)
   or the Persistence__ConnectionString environment variable; Development uses
   appsettings.Development.json and compose.yaml."), when `NpgsqlConnectionStringBuilder`
   cannot parse it, or when `Host` or `Database` is empty. The message never echoes the value.
-- `ReqMapperDbContext`: `DbSet<TeamMember>`; `CurrentOwnerId` instance property reading
+- `PlanForgeDbContext`: `DbSet<TeamMember>`; `CurrentOwnerId` instance property reading
   `ICurrentUser`; the owner filter applied in its own `OnModelCreating` as a **named** query
   filter (`"Owner"`, EF Core 10) referencing that property, never a captured value (ADR 0012).
   Registered with `UseNpgsql(connectionString)`, no `EnableRetryOnFailure` (D14).
@@ -212,7 +212,7 @@ Satisfies acceptance criteria 1–11 of the backlog item (mapped in §5 and §6)
 - `Middleware/FallbackChatClient` (Chain of Responsibility, ADR 0010): ordered chain, transient
   classification, blank-content retry, tool-calling skip, no fallback after the first streamed
   update.
-- `LlmServiceCollectionExtensions.AddReqMapperLlm()`: options, registry, unkeyed default client
+- `LlmServiceCollectionExtensions.AddPlanForgeLlm()`: options, registry, unkeyed default client
   and one keyed client per `Llm:Agents` entry (`ChatClientBuilder` + `UseOpenTelemetry()` +
   `UseLogging()` around each `FallbackChatClient`), probe, cache and health check. When not
   configured: only options, probe cache (state `NotConfigured`) and health check.
@@ -228,10 +228,10 @@ Satisfies acceptance criteria 1–11 of the backlog item (mapped in §5 and §6)
 - `LlmLog`: source-generated `[LoggerMessage]` methods (no key, prompt or body ever).
 
 `DependencyInjection.AddInfrastructure()`: persistence, ownership, planning policy,
-`TimeProvider.System`, explicitly. `AddReqMapperLlm()` is called from the Api composition root,
+`TimeProvider.System`, explicitly. `AddPlanForgeLlm()` is called from the Api composition root,
 as the skill says.
 
-### ReqMapper.Agents.Abstractions (ai-agent-engineer)
+### PlanForge.Agents.Abstractions (ai-agent-engineer)
 Pulled forward from the agents plan step 2, because the `Llm:Agents` validation needs it:
 - `AgentNames`: the eight constants (`RequirementsAnalyst`, `SolutionArchitect`,
   `TaskDecomposer`, `ResourceMatcher`, `GapRiskReviewer`, `SkillAliasSuggester`,
@@ -243,17 +243,17 @@ Pulled forward from the agents plan step 2, because the `Llm:Agents` validation 
 No package reference is added to Abstractions on Day 1. No port (`IResourcePoolSource`,
 `ISkillNameNormaliser`) is added before the day that uses it.
 
-### ReqMapper.Agents, ReqMapper.Agents.Presentation
+### PlanForge.Agents, PlanForge.Agents.Presentation
 No change.
 
-### ReqMapper.Api
+### PlanForge.Api
 - `Endpoints/ResourcePool/ResourcePoolEndpoints.MapResourcePoolEndpoints()` (routes in §3.4).
 - `Endpoints/Integrations/IntegrationsEndpoints.MapIntegrationsEndpoints()`.
 - `Http/ResultHttpMapping` (`ToProblem()`): `ErrorType` → status; validation errors →
   `HttpValidationProblemDetails` with keys from `ResultError.Target`, camel-cased in every path
   segment (D11); several errors on one key are kept in order.
 - `AddApi()`: adds `JsonStringEnumConverter` to the HTTP JSON options.
-- `Program`: adds `.AddReqMapperLlm()`; `UserSecretsId` in the csproj (`dotnet user-secrets init`).
+- `Program`: adds `.AddPlanForgeLlm()`; `UserSecretsId` in the csproj (`dotnet user-secrets init`).
 - `appsettings.json` / `appsettings.Development.json`: §3.5.
 
 ### src/web (Angular)
@@ -299,10 +299,10 @@ multi-skilled people for the allocator (Day 5); three capacities other than 40 h
 ### 3.1 Ports and public library API
 
 ```csharp
-// ReqMapper.Application/Ownership
+// PlanForge.Application/Ownership
 public interface ICurrentUser { UserId Id { get; } }
 
-// ReqMapper.Application/ResourcePool
+// PlanForge.Application/ResourcePool
 public interface ITeamMemberRepository
 {
     Task<IReadOnlyList<TeamMember>> ListAsync(CancellationToken cancellationToken);   // AsNoTracking
@@ -312,7 +312,7 @@ public interface ITeamMemberRepository
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }
 
-// ReqMapper.Application/Integrations
+// PlanForge.Application/Integrations
 public interface ILlmEndpointStatusReader { LlmProbeSnapshot Read(); }
 public sealed record LlmProbeSnapshot(LlmProbeState State, IReadOnlyList<LlmEndpointProbeResult> Endpoints);
 public enum LlmProbeState { NotConfigured, Running, Completed }
@@ -321,7 +321,7 @@ public sealed record LlmEndpointProbeResult(string EndpointName, string Model, L
 public enum LlmEndpointReachability { Pending, Reachable, Unreachable }
 public enum LlmProbeFailureKind { Timeout, ConnectionFailed, Unauthorized, HttpError, Unexpected }
 
-// ReqMapper.Agents.Abstractions (public, XML-documented)
+// PlanForge.Agents.Abstractions (public, XML-documented)
 public static class AgentNames { public const string RequirementsAnalyst = "RequirementsAnalyst"; /* ... eight in total */ }
 public sealed record AgentDescriptor(string Name, bool RequiresToolCalling, bool AcceptsExternalTools);
 public static class AgentCatalog { public static IReadOnlyList<AgentDescriptor> All { get; } }
@@ -354,7 +354,7 @@ HTTP 404; check BaseUrl and Model." · "Unexpected error; see the log." No key, 
 prompt or response body appears in any DTO or log line.
 
 *Settled in the build (2026-11-27,
-[`GetLlmEndpointStatusHandler`](../../src/App/ReqMapper.Application/Services/Integrations/GetLlmEndpointStatusHandler.cs)):*
+[`GetLlmEndpointStatusHandler`](../../src/App/PlanForge.Application/Services/Integrations/GetLlmEndpointStatusHandler.cs)):*
 
 | Status / failure kind | `Reason` |
 |---|---|
@@ -445,7 +445,7 @@ fails with the validator's message when it is missing.
 
 ```json
 "Persistence": {
-  "ConnectionString": "Host=127.0.0.1;Port=5432;Database=reqmapper;Username=reqmapper;Password=reqmapper-dev-only",
+  "ConnectionString": "Host=127.0.0.1;Port=5432;Database=planforge;Username=planforge;Password=planforge-dev-only",
   "SeedSampleTeam": true
 }
 ```
@@ -453,32 +453,32 @@ fails with the validator's message when it is missing.
 `127.0.0.1`, not `localhost`, so the driver does not try `::1` first while the container
 listens on IPv4 loopback only. The password is a **dev-only value, not a secret** (ADR 0019):
 the server accepts loopback connections only and holds throwaway demo data. A developer who
-changes it in `compose.yaml` (through `REQMAPPER_POSTGRES_PASSWORD`) or moves the port overrides
+changes it in `compose.yaml` (through `PLANFORGE_POSTGRES_PASSWORD`) or moves the port overrides
 the connection string with `dotnet user-secrets set "Persistence:ConnectionString" "..."`.
 
 `compose.yaml` (repository root, checked in):
 
 ```yaml
-name: reqmapper
+name: planforge
 services:
   postgres:
     image: postgres:18
     environment:
-      POSTGRES_USER: reqmapper
-      POSTGRES_PASSWORD: ${REQMAPPER_POSTGRES_PASSWORD:-reqmapper-dev-only}
-      POSTGRES_DB: reqmapper
+      POSTGRES_USER: planforge
+      POSTGRES_PASSWORD: ${PLANFORGE_POSTGRES_PASSWORD:-planforge-dev-only}
+      POSTGRES_DB: planforge
     ports:
-      - "127.0.0.1:${REQMAPPER_POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${PLANFORGE_POSTGRES_PORT:-5432}:5432"
     volumes:
-      - reqmapper-postgres-data:/var/lib/postgresql
+      - planforge-postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U reqmapper -d reqmapper"]
+      test: ["CMD-SHELL", "pg_isready -U planforge -d planforge"]
       interval: 2s
       timeout: 3s
       retries: 15
       start_period: 5s
 volumes:
-  reqmapper-postgres-data:
+  planforge-postgres-data:
 ```
 
 - Binding to `127.0.0.1` keeps the server off the network (NFR-6). From image 18 the volume is
@@ -515,9 +515,9 @@ until the provider spike, ADR 0010):
 README "Run it" (PowerShell):
 
 ```
-Get-Content docs/setup/llm-user-secrets.example.json -Raw | dotnet user-secrets set --project src/App/ReqMapper.Api
-dotnet user-secrets set "Llm:Endpoints:DeepSeek:ApiKey" "<key>" --project src/App/ReqMapper.Api
-dotnet user-secrets set "Llm:Endpoints:Gemini:ApiKey" "<key>" --project src/App/ReqMapper.Api
+Get-Content docs/setup/llm-user-secrets.example.json -Raw | dotnet user-secrets set --project src/App/PlanForge.Api
+dotnet user-secrets set "Llm:Endpoints:DeepSeek:ApiKey" "<key>" --project src/App/PlanForge.Api
+dotnet user-secrets set "Llm:Endpoints:Gemini:ApiKey" "<key>" --project src/App/PlanForge.Api
 ```
 
 The README also shows the one-endpoint variant (only Gemini, `Default` without fallbacks, no
@@ -530,8 +530,8 @@ The README also shows the one-endpoint variant (only Gemini, `Default` without f
 | No `Llm` endpoints anywhere (fresh clone, today) | starts | `probe: NotConfigured`, `endpoints: []` | one warning: "LLM endpoints are not configured; set Llm:Endpoints and Llm:Default (see README)" |
 | Example applied, a key missing | **fails** | n/a | `Llm:Endpoints:DeepSeek:ApiKey is required. Set it with dotnet user-secrets ...` (AC 9) |
 | Both keys set, one provider down | starts | that endpoint `Unreachable` with reason; the other `Reachable` | one warning per failing endpoint (AC 10) |
-| PostgreSQL not started (D14) | **fails** before serving | n/a | `PostgreSQL is not reachable at 127.0.0.1:5432 (database 'reqmapper', user 'reqmapper'). Start it with 'docker compose up -d --wait' from the repository root, then start the API again.` |
-| Wrong database password (D14) | **fails** | n/a | `PostgreSQL at 127.0.0.1:5432 rejected the login for user 'reqmapper'. Check Persistence:ConnectionString (user secrets) against compose.yaml.` |
+| PostgreSQL not started (D14) | **fails** before serving | n/a | `PostgreSQL is not reachable at 127.0.0.1:5432 (database 'planforge', user 'planforge'). Start it with 'docker compose up -d --wait' from the repository root, then start the API again.` |
+| Wrong database password (D14) | **fails** | n/a | `PostgreSQL at 127.0.0.1:5432 rejected the login for user 'planforge'. Check Persistence:ConnectionString (user secrets) against compose.yaml.` |
 | Not Development, no connection string | **fails** | n/a | `Persistence:ConnectionString is required. Set it with dotnet user-secrets or the Persistence__ConnectionString environment variable; ...` |
 
 **Validation messages** (each names the setting, AC 9), for example:
@@ -587,7 +587,7 @@ sorts; the next `load()` shows the server order.
 1. `Program` builds the host. `ValidateOnStart` runs every options validator (`Ownership`,
    `Persistence`, `PlanningPolicy`, `Llm`); any failure stops startup with the setting named (AC 9).
 2. `DatabaseInitializer.StartAsync`: `GetAppliedMigrationsAsync` is empty → this start applies
-   the first migration (the `reqmapper` database may already exist, empty, from compose) →
+   the first migration (the `planforge` database may already exist, empty, from compose) →
    `MigrateAsync` → in a new scope, `SampleTeamSeeder` adds the 9 members for the built-in owner
    if `SeedSampleTeam` and the owner has none (AC 1). Migrations already recorded → migrate
    only, never seed. Server unreachable or login rejected → the D14 exception; the host logs it
@@ -641,7 +641,7 @@ sequenceDiagram
 
 ### 4.5 Failure: PostgreSQL is down when the Stop hook runs the tests (D15)
 
-1. A backend file changed; the Stop hook runs `dotnet test --solution ReqMapper.slnx`
+1. A backend file changed; the Stop hook runs `dotnet test --solution PlanForge.slnx`
    (`.claude/hooks/verify-on-stop.mjs`, unchanged).
 2. Domain, Application, Agents, Architecture tests and the non-database Infrastructure tests
    pass: they never open a connection.
@@ -657,30 +657,30 @@ sequenceDiagram
 
 ## 5. Tests
 
-New test projects (same csproj shape as the existing ones, added to `ReqMapper.slnx`):
-`ReqMapper.Domain.Tests`, `ReqMapper.Application.Tests`, `ReqMapper.Infrastructure.Tests`,
-`ReqMapper.Agents.Abstractions.Tests`; and one test-support library (D15, ADR 0019).
+New test projects (same csproj shape as the existing ones, added to `PlanForge.slnx`):
+`PlanForge.Domain.Tests`, `PlanForge.Application.Tests`, `PlanForge.Infrastructure.Tests`,
+`PlanForge.Agents.Abstractions.Tests`; and one test-support library (D15, ADR 0019).
 
 ### The test database (D15)
 
-**Which projects need PostgreSQL**: only `ReqMapper.Infrastructure.Tests` (the classes marked
-"database" below) and `ReqMapper.Api.IntegrationTests` (every class, because host start runs
+**Which projects need PostgreSQL**: only `PlanForge.Infrastructure.Tests` (the classes marked
+"database" below) and `PlanForge.Api.IntegrationTests` (every class, because host start runs
 `DatabaseInitializer`). Domain, Application, Agents.Abstractions and Architecture tests, and
 every other Infrastructure test, never open a connection. `OwnershipModelTests` and
 `MigrationTests` build a context with `UseNpgsql(...)` but only read the model, which needs no
 server.
 
-`tests/ReqMapper.Testing.Database` (class library, `IsTestProject` false, no xUnit; references
+`tests/PlanForge.Testing.Database` (class library, `IsTestProject` false, no xUnit; references
 `Npgsql` only; referenced by both database test projects):
 - `TestPostgresServer`: the server's admin connection string, from the
-  `REQMAPPER_TEST_POSTGRES` environment variable (a full Npgsql connection string) or, when it
-  is unset, the dev compose server (`Host=127.0.0.1;Port=5432;Username=reqmapper;Password=reqmapper-dev-only;Database=postgres`).
+  `PLANFORGE_TEST_POSTGRES` environment variable (a full Npgsql connection string) or, when it
+  is unset, the dev compose server (`Host=127.0.0.1;Port=5432;Username=planforge;Password=planforge-dev-only;Database=postgres`).
   `EnsureReachableAsync(CancellationToken)` opens one connection **once per process** (a cached
   `Lazy<Task>`) and on failure throws `InvalidOperationException` with the §4.5 message (or, for
-  a rejected login, "Database tests failed: PostgreSQL at ... rejected user 'reqmapper'. Check
-  REQMAPPER_TEST_POSTGRES or compose.yaml.").
+  a rejected login, "Database tests failed: PostgreSQL at ... rejected user 'planforge'. Check
+  PLANFORGE_TEST_POSTGRES or compose.yaml.").
 - `TestDatabase` (`IAsyncDisposable`): `CreateAsync(CancellationToken)` ensures the server is
-  reachable, then `CREATE DATABASE "reqmapper_test_<12 hex chars>"` (random, so parallel classes,
+  reachable, then `CREATE DATABASE "planforge_test_<12 hex chars>"` (random, so parallel classes,
   the two parallel assemblies and two concurrent runs never collide) and exposes its
   `ConnectionString`. `DisposeAsync` clears that pool and runs
   `DROP DATABASE IF EXISTS ... WITH (FORCE)`. The database is **empty**: callers migrate it, so
@@ -696,12 +696,12 @@ server.
   app's own `DatabaseInitializer` migrates (the real startup path). About 15 small migrations per
   run on Day 1. If that grows slow on later days, migrate a template database once per run and
   `CREATE DATABASE ... TEMPLATE`; not built now.
-- A crashed run can leave `reqmapper_test_*` databases; they are harmless, and
+- A crashed run can leave `planforge_test_*` databases; they are harmless, and
   `docker compose down -v` removes them.
 
 Infrastructure.Tests: `Persistence/PostgresDatabaseFixture` (class fixture, `IAsyncLifetime`):
 a `TestDatabase` migrated with `MigrateAsync`, plus a factory for contexts with a given owner.
-Api.IntegrationTests: `ReqMapperApiFactory` (`WebApplicationFactory<Program>`, `IAsyncLifetime`)
+Api.IntegrationTests: `PlanForgeApiFactory` (`WebApplicationFactory<Program>`, `IAsyncLifetime`)
 creates a `TestDatabase` in `InitializeAsync` and sets `Persistence:ConnectionString` to it.
 
 ### Domain.Tests
@@ -806,7 +806,7 @@ creates a `TestDatabase` in `InitializeAsync` and sets `Persistence:ConnectionSt
 - `AgentCatalogTests`: one descriptor per `AgentNames` constant, no duplicates; tool calling
   exactly for the three agents; external tools exactly for the two.
 
-### Api.IntegrationTests (`ReqMapperApiFactory`: a PostgreSQL test database per class, test configuration)
+### Api.IntegrationTests (`PlanForgeApiFactory`: a PostgreSQL test database per class, test configuration)
 - `Startup/DevelopmentDatabaseSettingsTests`: the `Persistence:ConnectionString` in
   `appsettings.Development.json` has the same host, port, user and password as
   `TestPostgresServer`'s default, so the two dev copies cannot drift (`compose.yaml` is the
@@ -838,7 +838,7 @@ creates a `TestDatabase` in `InitializeAsync` and sets `Persistence:ConnectionSt
 - `Startup/LlmConfigurationStartupTests`: missing key, missing base URL and an agent naming an
   unknown endpoint each make host start throw `OptionsValidationException` naming the setting
   (AC 9).
-- `HealthEndpointTests` (existing): moved onto `ReqMapperApiFactory` so it uses its own test
+- `HealthEndpointTests` (existing): moved onto `PlanForgeApiFactory` so it uses its own test
   database, not the dev one; still `Healthy` when not configured.
 
 ### ArchitectureTests
@@ -849,7 +849,7 @@ creates a `TestDatabase` in `InitializeAsync` and sets `Persistence:ConnectionSt
   in place of `Microsoft.Data.Sqlite` (ADR 0019); the Api, Application and Domain use no
   `Npgsql` type; the allow-list lets the Api reference the Domain, and
   `Api_uses_only_the_Result_types_of_the_Domain` fails if an Api type uses a Domain type
-  outside `ReqMapper.Domain.Results` (ADR 0021).
+  outside `PlanForge.Domain.Results` (ADR 0021).
 
 ### Frontend (Vitest)
 - `resource-pool-api.service.spec.ts`: each call's method, URL and body (`HttpTestingController`).
@@ -902,28 +902,28 @@ creates a `TestDatabase` in `InitializeAsync` and sets `Persistence:ConnectionSt
    delete confirmation, empty state for a pool with no members. Fields from §3.6; gaps come back
    into §3. Before gate 1.
 2. [backend-dev · add-domain-model] Domain `Results/`, `Ownership/UserId`, `ResourcePool/`
-   types and `ResourcePoolErrors`; `ReqMapper.Domain.Tests`. (AC 4, 5, 6, 11)
+   types and `ResourcePoolErrors`; `PlanForge.Domain.Tests`. (AC 4, 5, 6, 11)
 3. [ai-agent-engineer · add-maf-agent] `AgentNames`, `AgentDescriptor`, `AgentCatalog` in
-   Abstractions (XML docs); `ReqMapper.Agents.Abstractions.Tests`. Parallel with 2. (AC 9)
+   Abstractions (XML docs); `PlanForge.Agents.Abstractions.Tests`. Parallel with 2. (AC 9)
 4. [backend-dev · add-use-case] `ICurrentUser`, `ITeamMemberRepository`, the six ResourcePool
-   use cases, DTOs, mappings, registration; `ReqMapper.Application.Tests`. After 2.
+   use cases, DTOs, mappings, registration; `PlanForge.Application.Tests`. After 2.
    (AC 2–7, 11)
 5. [backend-dev · add-persistence] Packages (`Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.4 in
    Infrastructure and `Npgsql` 10.0.4 pinned in `Directory.Packages.props`, Design in the Api
    with `PrivateAssets="all"`, `dotnet-ef` local tool manifest, the Microsoft.Extensions.*
    packages); `compose.yaml` at the repository root (§3.5); `OwnershipOptions` +
    `SingleUserCurrentUser`; `PlanningPolicyOptions` + validator + `WeeklyCapacityPolicy`
-   registration; `PersistenceOptions` + validator (Npgsql rules); `ReqMapperDbContext` with the
+   registration; `PersistenceOptions` + validator (Npgsql rules); `PlanForgeDbContext` with the
    named owner filter, `UseNpgsql`; configuration with the §2 column types and `Position`;
    repository; `InitialResourcePool` migration for PostgreSQL; `DatabaseInitializer` (D5, D14),
    `DatabaseConnectionFailure`, `SampleTeamSeeder`, `SampleTeam`; checked-in settings except
-   `Llm` (§3.5); `tests/ReqMapper.Testing.Database` added to `ReqMapper.slnx`;
-   `ReqMapper.Infrastructure.Tests` (persistence part, `PostgresDatabaseFixture`); the "Api uses
+   `Llm` (§3.5); `tests/PlanForge.Testing.Database` added to `PlanForge.slnx`;
+   `PlanForge.Infrastructure.Tests` (persistence part, `PostgresDatabaseFixture`); the "Api uses
    no EF Core types" rule and the `Npgsql` rules in `DependencyRuleTests`; README "Run it"
    (Docker Desktop prerequisite, `docker compose up -d --wait`) and its tech-stack line. After 4.
    (AC 1, 3, 6, 9, 11)
 6. [backend-dev · add-api-endpoint] `ResourcePoolEndpoints`, `ResultHttpMapping`, string enums,
-   `ReqMapperApiFactory`, `HealthEndpointTests` moved onto it, `TeamMemberEndpointsTests`,
+   `PlanForgeApiFactory`, `HealthEndpointTests` moved onto it, `TeamMemberEndpointsTests`,
    `TeamMemberRulesEndpointTests`, `ResultHttpMappingTests`. After 5. (AC 1–7)
    *Added during the build (2026-11-27):* `Http/BadHttpRequestExceptionHandler`, an
    `IExceptionHandler` registered in the Api. Without it, `UseExceptionHandler` turned the
@@ -932,14 +932,14 @@ creates a `TestDatabase` in `InitializeAsync` and sets `Persistence:ConnectionSt
    "`400` malformed JSON (framework)" row holds. *Also found:* the endpoints read the Domain's
    `Result` types, which the layer table did not allow for the Api; the fix is
    [ADR 0021](../adr/0021-api-may-use-the-domain-result-types.md) (Accepted 2026-11-28): the
-   Api may use the `ReqMapper.Domain.Results` namespace and nothing else from the Domain.
+   Api may use the `PlanForge.Domain.Results` namespace and nothing else from the Domain.
 7. [backend-dev · add-api-endpoint] `Integrations/ILlmEndpointStatusReader` and its records,
    `GetLlmEndpointStatusHandler` with the reason texts, `IntegrationsEndpoints`; handler unit
    tests (the reader substituted). Parallel with 5–6. (AC 8)
 8. [ai-agent-engineer · configure-llm-provider] `Infrastructure/Ai/`: packages (`OpenAI` 2.15.0,
    `Microsoft.Extensions.AI` and `.OpenAI` 10.11.1, pinned centrally), options + validator with
    D1, registry over the named `"Llm"` `HttpClient`, `FallbackChatClient`, keyed and default
-   clients, `AddReqMapperLlm()` in `Program`, `dotnet user-secrets init` for the Api, probe,
+   clients, `AddPlanForgeLlm()` in `Program`, `dotnet user-secrets init` for the Api, probe,
    cache (implements step 7's port), health check; `Llm` checked-in settings,
    `docs/setup/llm-user-secrets.example.json`, the README "Run it" key setup; Infrastructure `Ai/`
    tests, `LlmEndpointStatusEndpointTests`, `LlmConfigurationStartupTests`; the OpenAI placement
@@ -956,7 +956,7 @@ creates a `TestDatabase` in `InitializeAsync` and sets `Persistence:ConnectionSt
     table exists and passes; fill gaps (boundaries, ProblemDetails shapes, keyboard paths).
     After 6, 8, 10.
 12. [docs-sync · update-codebase-tour / update-adr-index] Codebase tour: ownership filter
-    (`ReqMapperDbContext`), `TeamMemberProfile` and `SkillName`, `Infrastructure/Ai/`, the probe,
+    (`PlanForgeDbContext`), `TeamMemberProfile` and `SkillName`, `Infrastructure/Ai/`, the probe,
     the Resource Pool feature; ADR index row for 0017 (Accepted, done in step 13).
 13. [solution-architect · write-adr] **Done at gate 1 (2026-11-27)**: ADR 0017 Accepted and its
     index row updated; `docs/architecture.md` has the "not configured" rule in "LLM endpoints",
@@ -981,7 +981,7 @@ Review (code-reviewer, plus ux-review for steps 9–10) and the sprint review fo
 - `Planning/` (`PlanningPolicyOptions`, validator, `WeeklyCapacityPolicy` registration).
 - `PersistenceOptions` (shape and section; its doc comment changes from "SQLite connection
   string" to "Npgsql connection string").
-- `ReqMapperDbContext` and the named `"Owner"` filter (provider-neutral).
+- `PlanForgeDbContext` and the named `"Owner"` filter (provider-neutral).
 - `TeamMemberConfiguration`: conversions, `OwnerId` index, max lengths, `OwnsMany`, unique
   (member, key) index. *Changes*: delete the "SQLite has no decimal type" comment, add
   `HasPrecision` (`numeric(5,2)`, D16) on hours and the `Position` column.
@@ -992,14 +992,14 @@ Review (code-reviewer, plus ux-review for steps 9–10) and the sprint review fo
 
 **Must be redone**:
 - Provider package: remove `Microsoft.EntityFrameworkCore.Sqlite` from `Directory.Packages.props`,
-  `ReqMapper.Infrastructure.csproj` and `ReqMapper.Infrastructure.Tests.csproj`; add
+  `PlanForge.Infrastructure.csproj` and `PlanForge.Infrastructure.Tests.csproj`; add
   `Npgsql.EntityFrameworkCore.PostgreSQL` and `Npgsql` 10.0.4; `UseSqlite` → `UseNpgsql`.
 - Delete `Persistence/DatabaseLocation.cs` and its registration/use (SQLite file path logic).
 - `PersistenceOptionsValidator`: add the parse, `Host` and `Database` checks and the new message.
 - Migration: delete any SQLite-generated `InitialResourcePool` and its snapshot and regenerate
   (never hand-edit); `MigrationTests` must stay green.
 - Test fixtures: replace every SQLite in-memory connection with `TestDatabase` /
-  `PostgresDatabaseFixture`; add `tests/ReqMapper.Testing.Database`; fresh `UserId` per test.
+  `PostgresDatabaseFixture`; add `tests/PlanForge.Testing.Database`; fresh `UserId` per test.
 - Connection string and settings: none in `appsettings.json`; the dev string in
   `appsettings.Development.json`; `compose.yaml`.
 - `DependencyRuleTests`: `"Microsoft.Data.Sqlite"` → `"Npgsql"` in the agents-library rule.
@@ -1052,8 +1052,8 @@ migration is regenerated, so it is generated once with `numeric(5,2)`):
   `TestPostgresServer`): two are checked by `DevelopmentDatabaseSettingsTests`; `compose.yaml`
   by review.
 - **Port 5432 already taken** by a locally installed PostgreSQL: set
-  `REQMAPPER_POSTGRES_PORT`, then override `Persistence:ConnectionString` (user secrets) and
-  `REQMAPPER_TEST_POSTGRES`.
+  `PLANFORGE_POSTGRES_PORT`, then override `Persistence:ConnectionString` (user secrets) and
+  `PLANFORGE_TEST_POSTGRES`.
 - **Leftover test databases** after a killed run; harmless, removed by `docker compose down -v`.
 - **Later timestamps** (Day 2+): Npgsql maps `DateTimeOffset` to `timestamptz` and accepts only
   offset 0; values from `TimeProvider.GetUtcNow()` already are.
@@ -1099,7 +1099,7 @@ None.
   (Accepted 2026-11-27), indexed.
 - [docs/adr/0021-api-may-use-the-domain-result-types.md](../adr/0021-api-may-use-the-domain-result-types.md)
   (proposed 2026-11-27 in step 6, Accepted 2026-11-28), indexed: the Api may reference the Domain, limited to
-  `ReqMapper.Domain.Results`. D3 implied this reference; the layer table did not allow it.
+  `PlanForge.Domain.Results`. D3 implied this reference; the layer table did not allow it.
 - [docs/dependencies/day1-foundation-packages.md](../dependencies/day1-foundation-packages.md):
   `Npgsql.EntityFrameworkCore.PostgreSQL` and `Npgsql` 10.0.4, the `postgres:18` image, EF Core
   Design, `dotnet-ef`, `Microsoft.Extensions.AI` 10.11.1, the Microsoft.Extensions.* platform

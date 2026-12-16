@@ -1,7 +1,7 @@
 # PlanningWorkflowFactory explained
 
 This page explains how the planning workflow is built and how it runs. The entry point is
-[`PlanningWorkflowFactory.cs`](../../src/Agents/ReqMapper.Agents/Workflow/PlanningWorkflowFactory.cs).
+[`PlanningWorkflowFactory.cs`](../../src/Agents/PlanForge.Agents/Workflow/PlanningWorkflowFactory.cs).
 It describes the code as it is in the working tree on branch `feat/day5-allocator`.
 
 It assumes you know C#. It explains only what is new: Microsoft Agent Framework (MAF) workflow
@@ -23,7 +23,7 @@ Contents:
 
 ## 1. The big picture
 
-ReqMapper turns a requirements document into a plan: a technology choice, tasks, and who does
+PlanForge turns a requirements document into a plan: a technology choice, tasks, and who does
 which task. Some steps call a model. Some are plain C#. Some stop and wait for a person.
 
 MAF describes such a job as a **workflow**: a graph of boxes (**executors**) joined by arrows
@@ -31,7 +31,7 @@ MAF describes such a job as a **workflow**: a graph of boxes (**executors**) joi
 not run anything.
 
 `PlanningWorkflowFacade`
-([file](../../src/Agents/ReqMapper.Agents/Workflow/PlanningWorkflowFacade.cs)) calls `Create`
+([file](../../src/Agents/PlanForge.Agents/Workflow/PlanningWorkflowFacade.cs)) calls `Create`
 **every time it opens a run**: start, resume after the blueprint review, retry, and resume after a
 restart. The graph is never shared between runs, for two reasons from the code comments:
 executors hold state, and a checkpoint only fits a graph of the same shape.
@@ -114,7 +114,7 @@ Reading notes:
 ## 3. How an executor works
 
 All executors live in
-[`Workflow/Executors/`](../../src/Agents/ReqMapper.Agents/Workflow/Executors/). There is one class per
+[`Workflow/Executors/`](../../src/Agents/PlanForge.Agents/Workflow/Executors/). There is one class per
 executor.
 
 ### What comes from MAF and what is ours
@@ -128,8 +128,8 @@ executor.
 | `ConfigureRoutes(...).AddHandler<T>(method)` | MAF | `RunFailure` only |
 | `OnCheckpointingAsync` / `OnCheckpointRestoredAsync` hooks | MAF | `EvidenceCollector`, `RunFailure` |
 | `IWorkflowContext` | MAF | the `context` parameter |
-| Message records (`ChunkSlice`, `ChunkEvidence`, ...) | Ours, in [`Messages.cs`](../../src/Agents/ReqMapper.Agents/Workflow/Messages.cs) | everywhere |
-| Executor IDs and state keys | Ours, in [`PlanningTopology.cs`](../../src/Agents/ReqMapper.Agents/Workflow/PlanningTopology.cs) | the base constructor call |
+| Message records (`ChunkSlice`, `ChunkEvidence`, ...) | Ours, in [`Messages.cs`](../../src/Agents/PlanForge.Agents/Workflow/Messages.cs) | everywhere |
+| Executor IDs and state keys | Ours, in [`PlanningTopology.cs`](../../src/Agents/PlanForge.Agents/Workflow/PlanningTopology.cs) | the base constructor call |
 | The work inside each handler | Ours | the handler bodies |
 
 No executor uses an attribute. No executor implements an interface itself. Everything comes from
@@ -198,7 +198,7 @@ ExecutorBinding reviewPort = RequestPort.Create<BlueprintReviewRequest, Blueprin
 
 When a `BlueprintReviewRequest` reaches the port, MAF raises a `RequestInfoEvent` and the run has a
 pending request. No thread waits. The facade stream
-([`PlanningRunStream`](../../src/Agents/ReqMapper.Agents/Workflow/PlanningRunStream.cs)) sees the
+([`PlanningRunStream`](../../src/Agents/PlanForge.Agents/Workflow/PlanningRunStream.cs)) sees the
 event, waits until the checkpoint holding the request is saved, then ends and hands the host a
 `BlueprintAwaitingReview` update.
 
@@ -217,7 +217,7 @@ pending => pending.PortInfo.PortId == PlanningTopology.ReviewPortId
 
 ### Walkthrough 1: a simple deterministic executor, `PlanningStart`
 
-[`PlanningStart.cs`](../../src/Agents/ReqMapper.Agents/Workflow/Executors/PlanningStart.cs) is the
+[`PlanningStart.cs`](../../src/Agents/PlanForge.Agents/Workflow/Executors/PlanningStart.cs) is the
 start executor. It receives the host's `StartPlanning` request.
 
 ```csharp
@@ -235,7 +235,7 @@ await context.QueueStateUpdateAsync(PlanningTopology.RunContextKey,
 
 Writes the run's facts into the **shared** scope `"planning"` under the key `"run"`. Every later
 executor reads them with
-[`RunContexts.ReadAsync`](../../src/Agents/ReqMapper.Agents/Workflow/RunContexts.cs). The scope name
+[`RunContexts.ReadAsync`](../../src/Agents/PlanForge.Agents/Workflow/RunContexts.cs). The scope name
 is required: without it the write would be private to `PlanningStart`.
 
 ```csharp
@@ -256,7 +256,7 @@ Asks the batcher for the first batch: "start from the beginning, no retry chunks
 These three form a loop. See [Chunks](#4-chunks) for the full flow. Here are the lines that use the
 framework.
 
-**[`ChunkBatcher`](../../src/Agents/ReqMapper.Agents/Workflow/Executors/ChunkBatcher.cs)** receives
+**[`ChunkBatcher`](../../src/Agents/PlanForge.Agents/Workflow/Executors/ChunkBatcher.cs)** receives
 `ChunkBatchRequest`.
 
 ```csharp
@@ -281,7 +281,7 @@ Deals the chunks round-robin (chunk 0 to worker 0, chunk 1 to worker 1, ...). It
 `ChunkSlice` per worker, even an empty one**. The fan-in barrier needs all K workers to report, so
 an idle worker must still run.
 
-**[`AnalystWorker`](../../src/Agents/ReqMapper.Agents/Workflow/Executors/AnalystWorker.cs)**
+**[`AnalystWorker`](../../src/Agents/PlanForge.Agents/Workflow/Executors/AnalystWorker.cs)**
 receives its `ChunkSlice`. Its ID is `PlanningTopology.WorkerId(slot)`, for example
 `RequirementsAnalystWorker0`. It loops over its chunks one after the other, so at most K model calls
 run at once. For each chunk:
@@ -300,7 +300,7 @@ kept so it can be sent again. At the end:
 await context.SendMessageAsync(new ChunkEvidence(message.Slot, findings, failures), targetId: null, cancellationToken);
 ```
 
-**[`EvidenceCollector`](../../src/Agents/ReqMapper.Agents/Workflow/Executors/EvidenceCollector.cs)**
+**[`EvidenceCollector`](../../src/Agents/PlanForge.Agents/Workflow/Executors/EvidenceCollector.cs)**
 is the target of the fan-in barrier edge. MAF delivers it the workers' `ChunkEvidence` messages.
 
 ```csharp
@@ -339,7 +339,7 @@ The last two lines of the class save and restore the collector's state at checkp
 
 Two pauses exist. Both use a request port in the graph and an executor on each side.
 
-**Pause 1: [`SolutionArchitectExecutor`](../../src/Agents/ReqMapper.Agents/Workflow/Executors/SolutionArchitectExecutor.cs)
+**Pause 1: [`SolutionArchitectExecutor`](../../src/Agents/PlanForge.Agents/Workflow/Executors/SolutionArchitectExecutor.cs)
 then the review port.** The architect receives the `RequirementsDigest`. `TryDesignAsync` asks the
 model for a blueprint and has `BlueprintVerifier` check it. A rejected answer gets one repair round
 with the list of errors (`MaxRounds = 2`). On success:
@@ -354,7 +354,7 @@ The blueprint is stored in shared state first, because the decision step needs i
 Then the `BlueprintReviewRequest` goes to the review port. The run pauses. On failure it sends a
 `RunFailureRequest` (with `Digest` set) to `RunFailure` instead.
 
-**After the answer: [`BlueprintDecisionExecutor`](../../src/Agents/ReqMapper.Agents/Workflow/Executors/BlueprintDecisionExecutor.cs).**
+**After the answer: [`BlueprintDecisionExecutor`](../../src/Agents/PlanForge.Agents/Workflow/Executors/BlueprintDecisionExecutor.cs).**
 It receives the `BlueprintDecision` that the port forwards.
 
 ```csharp
@@ -375,7 +375,7 @@ await context.SendMessageAsync(new TaskBreakdownRequest(approved, digest), targe
 The yield tells the host the blueprint is approved. The message continues the workflow to the
 decomposer. If the decision does not fit, it yields a `RunFailed` and sends nothing, so the run ends.
 
-**Pause 2: [`RunFailure`](../../src/Agents/ReqMapper.Agents/Workflow/Executors/RunFailure.cs) and
+**Pause 2: [`RunFailure`](../../src/Agents/PlanForge.Agents/Workflow/Executors/RunFailure.cs) and
 the retry port.** `RunFailure` handles two message types, so it uses the non-generic `Executor`:
 
 ```csharp
@@ -403,9 +403,9 @@ type picks the step to repeat. Only the failed step runs again.
 
 | Executor | Receives | Does | Sends or yields |
 |---|---|---|---|
-| [`EvidenceReducerExecutor`](../../src/Agents/ReqMapper.Agents/Workflow/Executors/EvidenceReducerExecutor.cs) | `AnalysisComplete` | `EvidenceReducer.Reduce` merges findings into a digest (C#). Saves it under `digest` in shared state. | Yields and sends `RequirementsDigest`. |
-| [`TaskDecomposerExecutor`](../../src/Agents/ReqMapper.Agents/Workflow/Executors/TaskDecomposerExecutor.cs) | `TaskBreakdownRequest` | Model proposes epics, stories, tasks. `PlanHierarchyVerifier` checks. One repair round. | `TaskBreakdown`, or `RunFailureRequest` (with `TaskInput`). |
-| [`CapacityAllocatorExecutor`](../../src/Agents/ReqMapper.Agents/Workflow/Executors/CapacityAllocatorExecutor.cs) | `TaskBreakdown` | Reads pool availability, `IPlanAllocator.Allocate` assigns tasks (C#, no model). | Yields `PlanProposal`. Sends nothing. |
+| [`EvidenceReducerExecutor`](../../src/Agents/PlanForge.Agents/Workflow/Executors/EvidenceReducerExecutor.cs) | `AnalysisComplete` | `EvidenceReducer.Reduce` merges findings into a digest (C#). Saves it under `digest` in shared state. | Yields and sends `RequirementsDigest`. |
+| [`TaskDecomposerExecutor`](../../src/Agents/PlanForge.Agents/Workflow/Executors/TaskDecomposerExecutor.cs) | `TaskBreakdownRequest` | Model proposes epics, stories, tasks. `PlanHierarchyVerifier` checks. One repair round. | `TaskBreakdown`, or `RunFailureRequest` (with `TaskInput`). |
+| [`CapacityAllocatorExecutor`](../../src/Agents/PlanForge.Agents/Workflow/Executors/CapacityAllocatorExecutor.cs) | `TaskBreakdown` | Reads pool availability, `IPlanAllocator.Allocate` assigns tasks (C#, no model). | Yields `PlanProposal`. Sends nothing. |
 
 ---
 
@@ -415,7 +415,7 @@ type picks the step to repeat. Only the failed step runs again.
 
 A chunk is a piece of one requirements document, small enough for one model call. It is a
 `RequirementsChunk`
-([file](../../src/Agents/ReqMapper.Agents.Abstractions/Planning/RequirementsChunk.cs)): the text, a
+([file](../../src/Agents/PlanForge.Agents.Abstractions/Planning/RequirementsChunk.cs)): the text, a
 `ChunkPosition` and a `SourceLocation` (document, heading path, lines, page or slide). The position is
 `(DocumentOrdinal, ChunkIndex)`: which document in the run's list, and which chunk within it. Positions
 sort in reading order, so "the chunk after position P" always has one meaning.
@@ -424,21 +424,21 @@ sort in reading order, so "the chunk after position P" always has one meaning.
 
 The agents library does **not** cut documents. The host does, once, when a document is uploaded:
 
-1. [`ProcessRequirementsDocumentHandler`](../../src/App/ReqMapper.Application/Services/Documents/ProcessRequirementsDocumentHandler.cs)
+1. [`ProcessRequirementsDocumentHandler`](../../src/App/PlanForge.Application/Services/Documents/ProcessRequirementsDocumentHandler.cs)
    extracts the text, creates a `StructureAwareChunker`, feeds it the extracted parts with `Add(...)`
    and calls `Finish()`. A `ChunkWriter` stores each chunk in the `DocumentChunks` table. A document that
    needs more than `MaxChunksPerDocument` chunks is failed.
-2. [`StructureAwareChunker`](../../src/App/ReqMapper.Application/Helpers/Documents/Chunking/StructureAwareChunker.cs)
+2. [`StructureAwareChunker`](../../src/App/PlanForge.Application/Helpers/Documents/Chunking/StructureAwareChunker.cs)
    applies these rules (from its code and class comment):
    - A section starts at each heading, and at each new page or slide.
    - Small neighbouring sections are merged until the character budget is reached.
    - A section over the budget is split by
-     [`PieceSplitter`](../../src/App/ReqMapper.Application/Helpers/Documents/Chunking/PieceSplitter.cs).
+     [`PieceSplitter`](../../src/App/PlanForge.Application/Helpers/Documents/Chunking/PieceSplitter.cs).
      Its pieces are never merged with other sections. Consecutive pieces overlap by a few characters.
    - A chunk gets the heading path of its first section and the exact range of its lines.
    - The same input always gives the same chunks.
 3. The sizes are configuration, in the `Ingestion` section of
-   [`appsettings.json`](../../src/App/ReqMapper.Api/appsettings.json):
+   [`appsettings.json`](../../src/App/PlanForge.Api/appsettings.json):
 
    | Setting | Value | Meaning |
    |---|---|---|
@@ -446,9 +446,9 @@ The agents library does **not** cut documents. The host does, once, when a docum
    | `ChunkOverlapCharacters` | 400 | Overlap between pieces of a split section. |
    | `MaxChunksPerDocument` | 500 | Limit per document. |
 
-   [`IngestionOptions`](../../src/App/ReqMapper.Infrastructure/Documents/IngestionOptions.cs) binds
+   [`IngestionOptions`](../../src/App/PlanForge.Infrastructure/Documents/IngestionOptions.cs) binds
    them, and
-   [`DependencyInjection.cs`](../../src/App/ReqMapper.Infrastructure/DependencyInjection.cs) turns them
+   [`DependencyInjection.cs`](../../src/App/PlanForge.Infrastructure/DependencyInjection.cs) turns them
    into `ChunkingSettings` and `IngestionPolicy`.
 
 So chunks exist before any run starts. A planning run only **reads** them.
@@ -456,15 +456,15 @@ So chunks exist before any run starts. A planning run only **reads** them.
 ### How the workflow reads them
 
 The library asks for chunks through the port
-[`IRequirementsDocumentSource`](../../src/Agents/ReqMapper.Agents.Abstractions/Planning/IRequirementsDocumentSource.cs):
+[`IRequirementsDocumentSource`](../../src/Agents/PlanForge.Agents.Abstractions/Planning/IRequirementsDocumentSource.cs):
 `CountChunksAsync(project, ct)` and `ReadChunksAsync(project, after, maxCount, ct)`. The host's
-[`EfRequirementsDocumentSource`](../../src/App/ReqMapper.Infrastructure/Agents/EfRequirementsDocumentSource.cs)
+[`EfRequirementsDocumentSource`](../../src/App/PlanForge.Infrastructure/Agents/EfRequirementsDocumentSource.cs)
 implements it. Reads are **paged by position**: it returns up to `maxCount` chunks strictly after
 `after`, walking the run's documents in the snapshot's order. That is why a checkpoint can hold just a
 position and not the chunks.
 
 The two settings that shape a round, in
-[`ReqMapperAgentsOptions`](../../src/Agents/ReqMapper.Agents/ReqMapperAgentsOptions.cs):
+[`PlanForgeAgentsOptions`](../../src/Agents/PlanForge.Agents/PlanForgeAgentsOptions.cs):
 
 | Setting | Default | Range | Meaning |
 |---|---|---|---|
@@ -472,7 +472,7 @@ The two settings that shape a round, in
 | `MapBatchSizePerWorker` | 2 | 1 to 10 | Chunks per worker per round. |
 
 Neither is set in `appsettings.json`, so the defaults apply. `DependencyInjection.cs` binds the
-`ReqMapperAgents` section, and reads `MapParallelism` when a run is queued. One round reads
+`PlanForgeAgents` section, and reads `MapParallelism` when a run is queued. One round reads
 `K x batch size` chunks (8 by default):
 
 ```csharp
@@ -519,8 +519,8 @@ Progress is `Findings.Count` against `TotalChunks`. The collector raises it as a
 ### Where results are combined
 
 In
-[`EvidenceReducer`](../../src/Agents/ReqMapper.Agents/Analysis/EvidenceReducer.cs), called by
-[`EvidenceReducerExecutor`](../../src/Agents/ReqMapper.Agents/Workflow/Executors/EvidenceReducerExecutor.cs):
+[`EvidenceReducer`](../../src/Agents/PlanForge.Agents/Analysis/EvidenceReducer.cs), called by
+[`EvidenceReducerExecutor`](../../src/Agents/PlanForge.Agents/Workflow/Executors/EvidenceReducerExecutor.cs):
 
 ```csharp
 RequirementsDigest digest = reducer.Reduce(message.Findings);
@@ -547,18 +547,18 @@ code or the docs.
 
 | State | Where | Owner | Lifetime | Saved and restored at checkpoints |
 |---|---|---|---|---|
-| Collector progress (`CollectorState`: counters, `After`, findings, failures) | Field `_state` in [`EvidenceCollector`](../../src/Agents/ReqMapper.Agents/Workflow/Executors/EvidenceCollector.cs) | Our field. Saved through MAF's state API. | Per run. Survives a pause or restart. | Our hook `OnCheckpointingAsync` calls `QueueStateUpdateAsync("collector", _state)`. Our hook `OnCheckpointRestoredAsync` sets `_state = await ReadStateAsync<CollectorState>("collector") ?? new()`. MAF calls the hooks and stores the value in the checkpoint. |
-| Pending failure (`RunFailureRequest`) | Field `_pending` in [`RunFailure`](../../src/Agents/ReqMapper.Agents/Workflow/Executors/RunFailure.cs) | Same pattern as the collector. | Until the retry is accepted. Survives a restart. | `OnCheckpointingAsync` saves it under `"failure"` only when it is not null. `OnCheckpointRestoredAsync` reads it back. See open point 3. |
-| Run context (`RunContext`), digest, proposed blueprint | Shared scope `"planning"`, keys `run`, `digest`, `proposedBlueprint` ([`PlanningTopology`](../../src/Agents/ReqMapper.Agents/Workflow/PlanningTopology.cs)) | MAF holds the store. We choose keys and values. | Per run. Survives a pause or restart. | MAF captures shared state in each checkpoint. Writes are queued and committed between supersteps (builder docs). Our executors only read and write. |
-| Messages between executors (`ChunkSlice`, `ChunkEvidence`, ...) | Pending messages inside the MAF run | MAF holds them. We define the records. | One superstep, then consumed. The pending ones survive in a checkpoint. | MAF saves pending messages. Our [`PlanningJsonContext`](../../src/Agents/ReqMapper.Agents/Workflow/PlanningJsonContext.cs) serialises our record types. |
+| Collector progress (`CollectorState`: counters, `After`, findings, failures) | Field `_state` in [`EvidenceCollector`](../../src/Agents/PlanForge.Agents/Workflow/Executors/EvidenceCollector.cs) | Our field. Saved through MAF's state API. | Per run. Survives a pause or restart. | Our hook `OnCheckpointingAsync` calls `QueueStateUpdateAsync("collector", _state)`. Our hook `OnCheckpointRestoredAsync` sets `_state = await ReadStateAsync<CollectorState>("collector") ?? new()`. MAF calls the hooks and stores the value in the checkpoint. |
+| Pending failure (`RunFailureRequest`) | Field `_pending` in [`RunFailure`](../../src/Agents/PlanForge.Agents/Workflow/Executors/RunFailure.cs) | Same pattern as the collector. | Until the retry is accepted. Survives a restart. | `OnCheckpointingAsync` saves it under `"failure"` only when it is not null. `OnCheckpointRestoredAsync` reads it back. See open point 3. |
+| Run context (`RunContext`), digest, proposed blueprint | Shared scope `"planning"`, keys `run`, `digest`, `proposedBlueprint` ([`PlanningTopology`](../../src/Agents/PlanForge.Agents/Workflow/PlanningTopology.cs)) | MAF holds the store. We choose keys and values. | Per run. Survives a pause or restart. | MAF captures shared state in each checkpoint. Writes are queued and committed between supersteps (builder docs). Our executors only read and write. |
+| Messages between executors (`ChunkSlice`, `ChunkEvidence`, ...) | Pending messages inside the MAF run | MAF holds them. We define the records. | One superstep, then consumed. The pending ones survive in a checkpoint. | MAF saves pending messages. Our [`PlanningJsonContext`](../../src/Agents/PlanForge.Agents/Workflow/PlanningJsonContext.cs) serialises our record types. |
 | Pending requests (review port, retry port) | Inside the MAF run | MAF. | Until answered. Survive a restart. | MAF saves them in the checkpoint. When a restored run starts, it announces them again as `RequestInfoEvent`. `PlanningRunStream` answers the first one the host's callback accepts. |
 | Checkpoint payload (the whole snapshot) | A JSON document | MAF creates it. Our code stores it. | Replaced after every superstep. | `CheckpointManager.CreateJson(new PortCheckpointStore(...), PlanningJsonContext.CheckpointOptions)` in the facade. |
-| Checkpoint store | [`PortCheckpointStore`](../../src/Agents/ReqMapper.Agents/Workflow/PortCheckpointStore.cs) (library), [`EfPlanningCheckpointStore`](../../src/App/ReqMapper.Infrastructure/Agents/EfPlanningCheckpointStore.cs) (host), table `WorkflowCheckpoints` | Ours: both classes. | Survives restarts. One row per run. | MAF's store interface (`ICheckpointStore<JsonElement>`) is implemented by `PortCheckpointStore`, which forwards to the host port. `SaveAsync` deletes the run's older checkpoint and inserts the new one in one transaction. The session ID is the run ID. The index it returns has at most one entry. |
+| Checkpoint store | [`PortCheckpointStore`](../../src/Agents/PlanForge.Agents/Workflow/PortCheckpointStore.cs) (library), [`EfPlanningCheckpointStore`](../../src/App/PlanForge.Infrastructure/Agents/EfPlanningCheckpointStore.cs) (host), table `WorkflowCheckpoints` | Ours: both classes. | Survives restarts. One row per run. | MAF's store interface (`ICheckpointStore<JsonElement>`) is implemented by `PortCheckpointStore`, which forwards to the host port. `SaveAsync` deletes the run's older checkpoint and inserts the new one in one transaction. The session ID is the run ID. The index it returns has at most one entry. |
 | Resume handle | `ResumeStreamingAsync(workflow, latest, ct)` in the facade | MAF API, our call | Per resume | The facade fetches `FindLatestAsync` and resumes from it. The workflow must have the same shape and IDs as the one that saved it. |
 | Graph shape (K, executor IDs, version) | Rebuilt by `Create` each time. `PlanningTopology.Version` is 4. | Our code | Per run | Not saved in the checkpoint by our code. K is stored in the `PlanningRun` row and passed back as `MapParallelism`. Bump `Version` when the shape changes. |
 | Run status, K, chunks analysed and total, plan | `PlanningRun` and plan rows (PostgreSQL) | Host (Application, Infrastructure) | Permanent | Not part of the checkpoint. Updated from `PlanningUpdate` records the facade yields. |
 | Source text of chunks | `DocumentChunks` table | Host | Permanent | Not in the checkpoint. The checkpoint holds positions. The collector's `Failures` list holds copies of failed chunks. |
-| Stream bookkeeping (`paused`, `plan`, `checkpointed`) | Local variables in [`PlanningRunStream`](../../src/Agents/ReqMapper.Agents/Workflow/PlanningRunStream.cs) | Our code | One call of the stream | Not saved. It holds a pause or a plan back until the checkpoint that holds it is saved (`SuperStepCompletedEvent` with a checkpoint and pending requests). |
+| Stream bookkeeping (`paused`, `plan`, `checkpointed`) | Local variables in [`PlanningRunStream`](../../src/Agents/PlanForge.Agents/Workflow/PlanningRunStream.cs) | Our code | One call of the stream | Not saved. It holds a pause or a plan back until the checkpoint that holds it is saved (`SuperStepCompletedEvent` with a checkpoint and pending requests). |
 | Progress events (`PlanningProgressEvent`) | Raised with `AddEventAsync` | Events are MAF. The record is ours. | Instant | Not state and not saved. |
 | Stateless collaborators (steps, verifiers, allocator, pool source) | Constructor parameters | Ours | One run, one graph | Not state. The factory builds a new graph per run, so nothing carries over. `AnalystWorker` has no field. |
 
@@ -654,17 +654,17 @@ The factory gets these through its constructor. Each is a small, separate piece.
 | `PlanHierarchyVerifier` | C#: checks epics, stories, tasks and the dependency graph, and assigns IDs. |
 | `IPlanAllocator` (`PlanAllocator`) | C#: assigns tasks within capacity. |
 | `PoolSkillIndexFactory` | Builds a skill index of the pool, read again at each use so counts are current. |
-| `IOptions<ReqMapperAgentsOptions>` | Batch size per worker. |
+| `IOptions<PlanForgeAgentsOptions>` | Batch size per worker. |
 
 The pause and checkpoint plumbing around the workflow:
 
-- [`PlanningWorkflowFacade`](../../src/Agents/ReqMapper.Agents/Workflow/PlanningWorkflowFacade.cs):
+- [`PlanningWorkflowFacade`](../../src/Agents/PlanForge.Agents/Workflow/PlanningWorkflowFacade.cs):
   the public `IPlanningWorkflow`. It starts or resumes runs.
-- [`PortCheckpointStore`](../../src/Agents/ReqMapper.Agents/Workflow/PortCheckpointStore.cs): MAF's
+- [`PortCheckpointStore`](../../src/Agents/PlanForge.Agents/Workflow/PortCheckpointStore.cs): MAF's
   store interface over the host's `IPlanningCheckpointStore`.
-- [`PlanningRunStream`](../../src/Agents/ReqMapper.Agents/Workflow/PlanningRunStream.cs): reads
+- [`PlanningRunStream`](../../src/Agents/PlanForge.Agents/Workflow/PlanningRunStream.cs): reads
   workflow events and yields updates. Holds a pause or the plan back until its checkpoint is saved.
-- [`PlanningEventMapper`](../../src/Agents/ReqMapper.Agents/Workflow/PlanningEventMapper.cs): maps MAF
+- [`PlanningEventMapper`](../../src/Agents/PlanForge.Agents/Workflow/PlanningEventMapper.cs): maps MAF
   events and requests to the public `PlanningUpdate` records.
 
 ---

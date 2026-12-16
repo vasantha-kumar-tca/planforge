@@ -29,7 +29,7 @@ export const BLUEPRINT_CHAT_INTRO =
   "Ask why a choice was made or say what you would change. Your messages, the blueprint and the pool's skill names are sent to the AI model. Accepted changes become pending swaps until you approve.";
 export const BLUEPRINT_CHAT_EMPTY_TEXT =
   'No messages yet. For example: Why was Kubernetes chosen? or We cannot use Java; what else fits?';
-export const BLUEPRINT_CHAT_THINKING_LABEL = 'ReqMapper is thinking…';
+export const BLUEPRINT_CHAT_THINKING_LABEL = 'PlanForge is thinking…';
 export const BLUEPRINT_CHAT_LIMIT_TEXT =
   'This conversation has reached its message limit. Accept a change, or start a new conversation.';
 export const BLUEPRINT_CHAT_ACCEPTED_TEXT = 'Accepted. Pending until you approve.';

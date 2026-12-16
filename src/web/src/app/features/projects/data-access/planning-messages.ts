@@ -2,7 +2,7 @@
 
 export const PLANNING_LOAD_FAILED_HEADING = 'Could not load planning';
 export const PLANNING_LOAD_FAILED_MESSAGE =
-  'The ReqMapper API did not respond. Check that it is running, then try again.';
+  'The PlanForge API did not respond. Check that it is running, then try again.';
 
 export const PLANNING_LOADING_LABEL = 'Loading planning…';
 export const BLUEPRINT_LOADING_LABEL = 'Loading the blueprint…';

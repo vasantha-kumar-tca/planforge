@@ -13,7 +13,7 @@ describe('resource pool and skills routes', () => {
   it('titles the Skills route and gives it the alias store', () => {
     const route = SKILLS_ROUTES.at(0);
 
-    expect(route?.title).toBe('Skills · ReqMapper');
+    expect(route?.title).toBe('Skills · PlanForge');
     expect(route?.providers).toContain(SkillAliasStore);
   });
 

@@ -33,7 +33,7 @@ file in full and the code it calls. Read the backlog item and plan if they were 
 6. **Readability and docs**: domain names; a newcomer can follow the main flow; codebase tour,
    architecture doc and ADRs updated where needed.
 
-Then run [the definition of done](reference/definition-of-done.md), and `dotnet build ReqMapper.slnx` / `dotnet test --solution ReqMapper.slnx` and/or the
+Then run [the definition of done](reference/definition-of-done.md), and `dotnet build PlanForge.slnx` / `dotnet test --solution PlanForge.slnx` and/or the
 frontend checks for the changed side, and include the results.
 
 ## Output

@@ -26,16 +26,16 @@ We give each chunk the start of every section it merges, and the verifier cites 
 which the verified quote starts.
 
 - **Library contract** (public, in Abstractions):
-  [`SectionStart(int CharacterOffset, SourceLocation Location)`](../../src/Agents/ReqMapper.Agents.Abstractions/Planning/SectionStart.cs)
+  [`SectionStart(int CharacterOffset, SourceLocation Location)`](../../src/Agents/PlanForge.Agents.Abstractions/Planning/SectionStart.cs)
   and `RequirementsChunk.Sections { get; init; } = []`. Offsets are 0-based indexes into
   `Text`, sorted ascending, and the first one is 0. An empty list means "use the chunk's
   `Location`", so hosts that do not track sections keep working.
 - **Verifier**: `QuoteVerifier` matches on whitespace-normalised text. It maps the normalised
   match offset back to the offset in the original text, and
-  [`SectionLocator`](../../src/Agents/ReqMapper.Agents/Analysis/SectionLocator.cs) picks the
+  [`SectionLocator`](../../src/Agents/PlanForge.Agents/Analysis/SectionLocator.cs) picks the
   last section whose offset is at or before it.
 - **Host**: the domain records each merged section as a
-  [`ChunkSection`](../../src/App/ReqMapper.Domain/Documents/ChunkSection.cs); Infrastructure
+  [`ChunkSection`](../../src/App/PlanForge.Domain/Documents/ChunkSection.cs); Infrastructure
   stores the list as a `jsonb` column on `DocumentChunks` (migration `AddChunkSections`), and
   `EfRequirementsDocumentSource` maps it to `SectionStart`. Rows written before the migration get
   `[]`.

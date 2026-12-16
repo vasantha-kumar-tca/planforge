@@ -1,0 +1,36 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="CLAUDE.md" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Agents/">
+    <Project Path="src/Agents/PlanForge.Agents.Abstractions/PlanForge.Agents.Abstractions.csproj" />
+    <Project Path="src/Agents/PlanForge.Agents/PlanForge.Agents.csproj" />
+    <Project Path="src/Agents/PlanForge.Agents.Presentation/PlanForge.Agents.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/App/">
+    <Project Path="src/App/PlanForge.Domain/PlanForge.Domain.csproj" />
+    <Project Path="src/App/PlanForge.Application.Contracts/PlanForge.Application.Contracts.csproj" />
+    <Project Path="src/App/PlanForge.Application/PlanForge.Application.csproj" />
+    <Project Path="src/App/PlanForge.Infrastructure/PlanForge.Infrastructure.csproj" />
+    <Project Path="src/App/PlanForge.Api/PlanForge.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PlanForge.Domain.Tests/PlanForge.Domain.Tests.csproj" />
+    <Project Path="tests/PlanForge.Application.Tests/PlanForge.Application.Tests.csproj" />
+    <Project Path="tests/PlanForge.Application.Contracts.Tests/PlanForge.Application.Contracts.Tests.csproj" />
+    <Project Path="tests/PlanForge.Agents.Abstractions.Tests/PlanForge.Agents.Abstractions.Tests.csproj" />
+    <Project Path="tests/PlanForge.Agents.Tests/PlanForge.Agents.Tests.csproj" />
+    <Project Path="tests/PlanForge.Agents.Presentation.Tests/PlanForge.Agents.Presentation.Tests.csproj" />
+    <Project Path="tests/PlanForge.Infrastructure.Tests/PlanForge.Infrastructure.Tests.csproj" />
+    <Project Path="tests/PlanForge.Testing.Database/PlanForge.Testing.Database.csproj" />
+    <Project Path="tests/PlanForge.Testing.Documents/PlanForge.Testing.Documents.csproj" />
+    <Project Path="tests/PlanForge.ArchitectureTests/PlanForge.ArchitectureTests.csproj" />
+    <Project Path="tests/PlanForge.Api.IntegrationTests/PlanForge.Api.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

@@ -61,7 +61,7 @@ rule; their Figma and connector sections do not apply here), and `theme-factory`
 - **Fit:** good for the "weak hierarchy, cards in cards, decoration" failures and for the
   process (plan tokens, check against brief, build the HTML preview, critique). Weak spots: it
   leans toward marketing pages (hero, orchestrated motion, distinctive aesthetics), while
-  ReqMapper is a dense enterprise tool where calm, consistency and tables matter more.
+  PlanForge is a dense enterprise tool where calm, consistency and tables matter more.
 - **Overlap:** partly with the agent's "Design quality bar" and "Previews" sections.
 - **Proposal:** new skill **`craft-visual-design`**, owner `ux-designer`, used for every HTML
   preview and visual-direction task. Keep: the process loop, restraint and one focal point,
@@ -133,7 +133,7 @@ it generates its own design system, which competes with `docs/ux/design-system.m
 2. **Attribution.** Apache-2.0 §4 requires a copy of the licence, retaining notices, and a
    prominent note on modified files. MIT requires keeping the copyright and permission notice.
    Put a short header in each adapted file ("Adapted from <repo>@<sha>, <licence>; changed by
-   ReqMapper: trimmed and restated") and one `.claude/skills/THIRD_PARTY_NOTICES.md` holding the
+   PlanForge: trimmed and restated") and one `.claude/skills/THIRD_PARTY_NOTICES.md` holding the
    licence texts. Check the budget test counts only `SKILL.md` and agent files, not the notices.
 3. **Review the content before vendoring.** Skill text is instructions to the model; read every
    copied line for tool calls, URLs to fetch or commands to run. Copy no scripts.

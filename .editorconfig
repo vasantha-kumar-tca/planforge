@@ -1,4 +1,4 @@
-# ReqMapper coding standards: formatting and code style.
+# PlanForge coding standards: formatting and code style.
 # Analyzer rules set to "warning" here fail the build, because
 # Directory.Build.props sets TreatWarningsAsErrors and EnforceCodeStyleInBuild.
 # Change a rule here, never with #pragma in code. See docs/adr for the reasons.

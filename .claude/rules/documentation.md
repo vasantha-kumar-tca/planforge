@@ -11,7 +11,7 @@ Docs exist so a newcomer can explore and demo the codebase without the original 
 - **`docs/architecture.md`**: layers, the agents library boundary, the agent workflow, and the
   request flow. Mermaid diagrams. Update it when the structure changes.
 - **`docs/codebase-tour.md`**: "start here" reading order with links to real files
-  (`[PlanningWorkflow](../src/Agents/ReqMapper.Agents/Workflow/PlanningWorkflow.cs)`).
+  (`[PlanningWorkflow](../src/Agents/PlanForge.Agents/Workflow/PlanningWorkflow.cs)`).
   Update it when a feature adds a place a newcomer should look.
 - **`docs/adr/NNNN-title.md`**: one Architecture Decision Record per significant decision,
   using `docs/adr/0000-template.md`. ADRs are never edited after acceptance except to mark

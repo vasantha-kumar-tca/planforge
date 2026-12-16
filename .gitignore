@@ -486,7 +486,7 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# ---- ReqMapper additions ----
+# ---- PlanForge additions ----
 # Angular / Node
 node_modules/
 src/web/dist/
@@ -502,7 +502,7 @@ src/web/coverage/
 appsettings.*.local.json
 
 # Uploaded requirements documents (Ingestion:DataFolder)
-src/App/ReqMapper.Api/data/
+src/App/PlanForge.Api/data/
 
 # Claude Code local state
 .claude/settings.local.json

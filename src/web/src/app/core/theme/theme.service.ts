@@ -3,7 +3,7 @@ import { Injectable, signal } from '@angular/core';
 /** The colour scheme: follow the system, or force light or dark. */
 export type Theme = 'light' | 'dark' | 'system';
 
-const STORAGE_KEY = 'reqmapper-theme';
+const STORAGE_KEY = 'planforge-theme';
 const ORDER: readonly Theme[] = ['light', 'dark', 'system'];
 
 /**

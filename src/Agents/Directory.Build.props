@@ -1,7 +1,7 @@
 <Project>
   <!--
-    ReqMapper.Agents.* is a reusable library family, published as NuGet packages.
-    It must stay independent of the ReqMapper application (enforced by ArchitectureTests).
+    PlanForge.Agents.* is a reusable library family, published as NuGet packages.
+    It must stay independent of the PlanForge application (enforced by ArchitectureTests).
   -->
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
   <PropertyGroup>

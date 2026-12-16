@@ -17,7 +17,7 @@ are long because of catalogues and field lists, which suit a table.
 - Each sample has a source in `samples/requirements/sources/`: Markdown (a small subset: `#`,
   `##`, paragraphs, `-` lists, an explicit `<!-- page -->` break) and, for the portal, one CSV
   service catalogue pulled in with a `<!-- catalogue: file.csv -->` line.
-- One renderer, `SampleDocumentRenderer` in `tests/ReqMapper.Testing.Documents/Samples/`, turns a
+- One renderer, `SampleDocumentRenderer` in `tests/PlanForge.Testing.Documents/Samples/`, turns a
   source into a PDF with PdfPig's `PdfDocumentBuilder` (already a dependency there; Standard 14
   Helvetica, A4, word wrap, page flow). It is compiled, analysed and tested with the solution.
 - `samples/requirements/generate-samples.cs` is a .NET 10 file-based app (`dotnet run
@@ -44,5 +44,5 @@ are long because of catalogues and field lists, which suit a table.
   package.
 - Negative: PdfPig's builder is basic (no bold, no tables), so samples look plain. The generator
   reaches into a test library, which is acceptable because samples are test data.
-- Enforcement: the drift test in `ReqMapper.Infrastructure.Tests`; review checks that a PDF change
+- Enforcement: the drift test in `PlanForge.Infrastructure.Tests`; review checks that a PDF change
   comes with its source change.

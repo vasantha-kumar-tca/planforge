@@ -8,6 +8,6 @@ describe('SETTINGS_ROUTES', () => {
 
     expect(route.component).toBe(SettingsPageComponent);
     expect(route.providers).toEqual([SettingsStore]);
-    expect(route.title).toBe('Settings · ReqMapper');
+    expect(route.title).toBe('Settings · PlanForge');
   });
 });

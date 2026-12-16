@@ -46,8 +46,8 @@ confirming "C#, ASP.NET Core ≈ .NET".
 - `AgentChatClientResolver`: keyed client, then unkeyed, else `null` (ADR 0023).
 - `Prompts/SkillAliasSuggester.md` via `PromptLibrary`; names in a delimited `<skills>` block as
   untrusted data.
-- `ReqMapperAgentsOptions` (`ReqMapperAgents`: `MaxRepairAttempts` 1,
-  `MaxSuggestionInputSkills` 200, `PromptOverrides`). `AddReqMapperAgents` uses `TryAdd*` and
+- `PlanForgeAgentsOptions` (`PlanForgeAgents`: `MaxRepairAttempts` 1,
+  `MaxSuggestionInputSkills` 200, `PromptOverrides`). `AddPlanForgeAgents` uses `TryAdd*` and
   fails at startup without `ISkillNameNormaliser`.
 - `Microsoft.Agents.AI` 1.28.0, Agents only, evaluated in
   [agent-framework-workflows.md](../dependencies/agent-framework-workflows.md).
@@ -185,7 +185,7 @@ still work (AC6).
 | 3 | `SkillMatcher`: `C#` at 4 qualifies for `.NET` at minimum 3; at 2 it does not (Agents.Tests). |
 | 4 | Matcher and `GetPoolSkillsHandler`: Suggested and Rejected groups change nothing. |
 | 5 | `ConfirmedAliasGroups` (Domain.Tests); confirm, create, edit give 409 with the exact message (Application.Tests, Api). |
-| 6 | Resolver for keyed-only, unkeyed, neither (Agents.Tests); `ReqMapperApiFactory` without LLM gives 503 and the code (Api); store shows the message (web). |
+| 6 | Resolver for keyed-only, unkeyed, neither (Agents.Tests); `PlanForgeApiFactory` without LLM gives 503 and the code (Api); store shows the message (web). |
 | 7 | `Edit` a Suggested group, then Confirm, keeps the edited members (Domain, Api). |
 | 8 | `SkillName.ToKey`: ` c# ` → `C#`, `C#` ≠ `C` (Domain.Tests); a `C` holder does not count for `C#`. |
 | 9 | Counter twice on shuffled input gives identical rows and order. |
@@ -194,13 +194,13 @@ still work (AC6).
 Also: suggester with a fake `IChatClient` (delimited prompt; one repair then
 `InvalidModelResponse`; exception → `LlmUnavailable`; verifier drops and counts); suggest
 handler keeps pending groups and does not resend their skills, drops Rejected matches (the
-handler has no input cap; the library option `ReqMapperAgents:MaxSuggestionInputSkills` (200) is
+handler has no input cap; the library option `PlanForgeAgents:MaxSuggestionInputSkills` (200) is
 the only one); `Reject` on Confirmed → `NotSuggested`; PostgreSQL repository; `ResultHttpMapping`; MAF
 `DependencyRuleTests`; `StructuredOutputChatClient`; Vitest (Rejected hidden, group totals;
 Reject calls the API without a dialog; Edit saves with `PUT` only and Confirm is a separate
 `POST`; h2 "Team members" and h3 member names), store (reloads `GET /skills` after member add,
 edit and delete as well as after each alias group change; shows the 409 `detail` text), API
-service. New project `tests/ReqMapper.Agents.Tests`.
+service. New project `tests/PlanForge.Agents.Tests`.
 
 ## 6. Work breakdown
 
@@ -267,7 +267,7 @@ Open questions: none.
    aliases are owned rows (`Key`, `DisplayName`, `Position`) with a unique index on (group,
    `Key`). Updated in §2 and §6 step 5.
 2. Input cap: the Suggest handler has no cap of its own. The library option
-   `ReqMapperAgents:MaxSuggestionInputSkills` (200) is the only cap. Updated in §5.
+   `PlanForgeAgents:MaxSuggestionInputSkills` (200) is the only cap. Updated in §5.
 3. Contract: `SkillAliasGroupRequest(string CanonicalName, IReadOnlyList<string>? Aliases)`. A
    missing list gives 400 `SkillAliases.AliasesRequired`; more than 20 aliases gives 400
    `SkillAliases.TooManyAliases`. Added to §3.

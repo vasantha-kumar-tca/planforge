@@ -157,7 +157,7 @@ describe('PlanTabPageComponent, deck export', () => {
       .flush(new Blob(['x']), {
         headers: {
           'Content-Disposition': 'attachment; filename="atlas-v3-technical.pptx"',
-          'ReqMapper-Deck-Narrative': 'Fallback',
+          'PlanForge-Deck-Narrative': 'Fallback',
         },
       });
     await settle();

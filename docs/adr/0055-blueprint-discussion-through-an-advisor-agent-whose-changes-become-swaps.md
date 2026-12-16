@@ -25,7 +25,7 @@ evidence quotes, pool skill names) may carry injected instructions.
 ## Decision
 
 1. **A new library agent `BlueprintAdvisor` behind a new on-demand facade `IBlueprintAdvisor`**
-   (`ReqMapper.Agents.Abstractions/BlueprintDiscussion/`). `AgentDescriptor(BlueprintAdvisor,
+   (`PlanForge.Agents.Abstractions/BlueprintDiscussion/`). `AgentDescriptor(BlueprintAdvisor,
    RequiresToolCalling: false, AcceptsExternalTools: false)`. One structured-output call per
    message, no tools. The reply is a short plain-text answer plus at most
    `BlueprintAdviceLimits.MaxChanges` (3) proposed changes (layer, technology, skill name, reason).

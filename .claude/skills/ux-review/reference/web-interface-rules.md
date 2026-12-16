@@ -1,4 +1,4 @@
-Adapted from https://github.com/vercel-labs/web-interface-guidelines@434b7f91364665f2f733b310ec54809bf8f37937 (command.md), MIT. Changed by ReqMapper: trimmed and restated for an enterprise Angular tool.
+Adapted from https://github.com/vercel-labs/web-interface-guidelines@434b7f91364665f2f733b310ec54809bf8f37937 (command.md), MIT. Changed by PlanForge: trimmed and restated for an enterprise Angular tool.
 
 # Web interface rules
 

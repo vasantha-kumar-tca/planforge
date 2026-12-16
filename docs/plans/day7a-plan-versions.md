@@ -14,7 +14,7 @@ the same writer this plan prepares; nothing of 7b is built here.
 
 ## 2. Design
 
-- **ReqMapper.Domain**
+- **PlanForge.Domain**
   - `PlanVersionOrigin` enum: `PlanningRun`, `EstimateEdit`, `PinChange`, `AppliedSuggestion`,
     `Restore`.
   - `RestoredFrom(PlanVersionId VersionId, int Number)` record: which version a restore copied.
@@ -24,10 +24,10 @@ the same writer this plan prepares; nothing of 7b is built here.
   - `PlanVersion.CreateRestoredFrom(PlanVersion source, DateTimeOffset now)` on the current
     version: next number, `BasedOnVersionId` = this, guards same project and owner and
     `source.Id != Id`.
-- **ReqMapper.Application.Contracts**
+- **PlanForge.Application.Contracts**
   - `IPlanVersionRepository.ListAsync(ProjectId, CancellationToken)`: versions newest first,
     without the content columns. Compare calls the existing `FindAsync` twice.
-- **ReqMapper.Application**
+- **PlanForge.Application**
   - `Helpers/Plans/NextPlanVersionWriter`: split `SaveContentAsync(basedOn, content,
     createVersion, filter)` out of `SaveAsync`. `SaveAsync` allocates, then calls it. Restore calls
     it directly with the source content: no allocation (ADR 0043). This is the 7b plug-in point.
@@ -40,12 +40,12 @@ the same writer this plan prepares; nothing of 7b is built here.
   - `PlanVersionPresenter`: adds `IsCurrent`, `Origin`, `RestoredFromVersionNumber` to
     `PlanVersionResponse`; `IsCurrent` comes from the latest number.
   - `PlanVersionErrors`: `RestoreCurrentVersion`, `CompareSameVersion`.
-- **ReqMapper.Infrastructure**
+- **PlanForge.Infrastructure**
   - `PlanVersionConfiguration`: `RestoredFrom` as a nullable `jsonb` column, like `PinChanges`.
     Migration `AddPlanVersionRestoredFrom`.
   - `ListAsync` projects the entity columns only (the content jsonb is large).
-- **ReqMapper.Api**: three routes in `PlanVersionEndpoints` (§3).
-- **ReqMapper.Agents.\***: no change.
+- **PlanForge.Api**: three routes in `PlanVersionEndpoints` (§3).
+- **PlanForge.Agents.\***: no change.
 - **src/web** (`features/projects`)
   - `PlanVersionsStore` (list, compare, restore), API methods, models.
   - Components `plan-versions-dialog`, `plan-version-comparison`, `read-only-version-banner`.

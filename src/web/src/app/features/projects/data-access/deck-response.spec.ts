@@ -35,7 +35,7 @@ describe('deckFrom', () => {
     const deck = deckFrom(
       response({
         'Content-Disposition': 'attachment; filename="a-v1-executive.pptx"',
-        'ReqMapper-Deck-Narrative': 'Agent',
+        'PlanForge-Deck-Narrative': 'Agent',
       }),
     );
 
@@ -45,7 +45,7 @@ describe('deckFrom', () => {
   });
 
   it('reports the fallback narrative', () => {
-    expect(deckFrom(response({ 'ReqMapper-Deck-Narrative': 'Fallback' })).narrative).toBe(
+    expect(deckFrom(response({ 'PlanForge-Deck-Narrative': 'Fallback' })).narrative).toBe(
       'Fallback',
     );
   });

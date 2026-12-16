@@ -9,13 +9,13 @@
 
 [ADR 0013](0013-confirmed-skill-aliases-for-matching.md) makes confirmed alias groups simple
 equivalence classes: a normalised skill belongs to at most one confirmed group. The library
-depends on this. [`SkillHolderCounter`](../../src/Agents/ReqMapper.Agents/Matching/SkillHolderCounter.cs)
-builds a [`SkillMatcher`](../../src/Agents/ReqMapper.Agents/Matching/SkillMatcher.cs), which throws
+depends on this. [`SkillHolderCounter`](../../src/Agents/PlanForge.Agents/Matching/SkillHolderCounter.cs)
+builds a [`SkillMatcher`](../../src/Agents/PlanForge.Agents/Matching/SkillMatcher.cs), which throws
 if a skill key is in two confirmed groups, so an overlap would break the Resource Pool counts and
 planning.
 
 The Domain checks the rule in
-[`ConfirmedAliasGroups.EnsureNoOverlap`](../../src/App/ReqMapper.Domain/SkillAliases/ConfirmedAliasGroups.cs)
+[`ConfirmedAliasGroups.EnsureNoOverlap`](../../src/App/PlanForge.Domain/SkillAliases/ConfirmedAliasGroups.cs)
 before a group is confirmed, created as confirmed, or edited. That check reads the owner's groups
 and then the use case saves. Two requests running at the same time could each pass the check and
 together save two overlapping groups. A database constraint cannot stop this: the rule spans rows
@@ -28,11 +28,11 @@ advisory lock.
 
 - The three use cases that can change confirmed groups (Confirm, CreateConfirmed and Update) call
   the port `ISkillAliasGroupRepository.BeginConfirmedGroupsChangeAsync`, which returns an
-  [`IConfirmedGroupsChange`](../../src/App/ReqMapper.Application.Contracts/Repositories/SkillAliases/IConfirmedGroupsChange.cs).
+  [`IConfirmedGroupsChange`](../../src/App/PlanForge.Application.Contracts/Repositories/SkillAliases/IConfirmedGroupsChange.cs).
   While it is held, they load the groups, run the overlap check and make the change.
   `CommitAsync` saves and commits; disposing it without a commit rolls back.
 - The adapter
-  [`ConfirmedGroupsChange`](../../src/App/ReqMapper.Infrastructure/Persistence/Repositories/ConfirmedGroupsChange.cs)
+  [`ConfirmedGroupsChange`](../../src/App/PlanForge.Infrastructure/Persistence/Repositories/ConfirmedGroupsChange.cs)
   starts a transaction and runs
   `pg_advisory_xact_lock(hashtextextended('skill-alias-groups:<owner>', 0))`. A second change for
   the same owner waits until the first commits or rolls back. PostgreSQL releases the lock when

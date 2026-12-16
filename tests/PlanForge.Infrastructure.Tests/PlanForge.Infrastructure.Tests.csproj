@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\App\PlanForge.Infrastructure\PlanForge.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\App\PlanForge.Application\PlanForge.Application.csproj" />
+    <ProjectReference Include="..\..\src\App\PlanForge.Domain\PlanForge.Domain.csproj" />
+    <ProjectReference Include="..\PlanForge.Testing.Database\PlanForge.Testing.Database.csproj" />
+    <ProjectReference Include="..\PlanForge.Testing.Documents\PlanForge.Testing.Documents.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The files that ship, so CheckedInLlmSettingsTests checks them and not a copy (ADR 0030). -->
+    <None Include="..\..\src\App\PlanForge.Api\appsettings.json" Link="CheckedIn\appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\App\PlanForge.Api\appsettings.Development.json" Link="CheckedIn\appsettings.Development.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\App\PlanForge.Api\appsettings.Production.json" Link="CheckedIn\appsettings.Production.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\docs\setup\llm.env.example" Link="CheckedIn\llm.env.example" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\compose.yaml" Link="CheckedIn\compose.yaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <!-- JSON configuration: the binding tests read the ADR example and the user-secrets example file as JSON. -->
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+    <!-- FakeTimeProvider: the startup probe measures time through TimeProvider, so its tests control the clock. -->
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- At most 6 test classes run at once (see the file), so the two database test projects together stay below PostgreSQL max_connections. -->
+    <Content Include="..\xunit.database.runner.json" Link="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

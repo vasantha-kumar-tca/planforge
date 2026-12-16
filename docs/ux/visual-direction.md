@@ -358,7 +358,7 @@ Resource pool:
 
 ```
 +------------------------------------------------------------------------------------------+
-| ReqMapper (serif)     Resource pool   Projects                                   56 px   |
+| PlanForge (serif)     Resource pool   Projects                                   56 px   |
 |                       ‾‾‾‾‾‾‾‾‾‾‾‾‾ (fill + 2 px underline + semibold)                     |
 +------------------------------------------------------------------------------------------+
 |                                                              (32 px page padding)        |
@@ -385,7 +385,7 @@ Project detail:
 
 ```
 +------------------------------------------------------------------------------------------+
-| ReqMapper             Resource pool   Projects                                           |
+| PlanForge             Resource pool   Projects                                           |
 +------------------------------------------------------------------------------------------+
 |   Projects / Billing portal                                                              |
 |   h1 Billing portal (serif)   12 weeks                                          [Edit]   |

@@ -7,7 +7,7 @@
 ## Context
 
 `dotnet ef migrations add` writes three files into
-[`Persistence/Migrations/`](../../src/App/ReqMapper.Infrastructure/Persistence/Migrations/): the
+[`Persistence/Migrations/`](../../src/App/PlanForge.Infrastructure/Persistence/Migrations/): the
 migration, its `.Designer.cs` and the model snapshot. The build treats warnings as errors
 (ADR 0006), and the analyzers flag IDE0005, IDE0161 and CA1861 in
 `20261127114842_InitialResourcePool.cs`. The Designer and snapshot files already start with
@@ -44,8 +44,8 @@ Hand-written code keeps every rule. The glob covers only `Persistence/Migrations
 hand-written may live in that folder.
 
 This matches an exception that already exists:
-[`DesignConventionTests`](../../tests/ReqMapper.ArchitectureTests/DesignConventionTests.cs) leaves
-the `ReqMapper.Infrastructure.Persistence.Migrations` namespace out of its "classes are sealed"
+[`DesignConventionTests`](../../tests/PlanForge.ArchitectureTests/DesignConventionTests.cs) leaves
+the `PlanForge.Infrastructure.Persistence.Migrations` namespace out of its "classes are sealed"
 rule, for the same reason.
 
 ## Alternatives considered

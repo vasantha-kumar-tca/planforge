@@ -18,23 +18,23 @@ and the database tests do not change. Satisfies AC1 to AC7.
 No Domain, Application or Agents change. One small Api change; the rest is build and deployment
 files.
 
-- **ReqMapper.Api**: `EndpointRouteBuilderExtensions` maps `GET /health/live` with
+- **PlanForge.Api**: `EndpointRouteBuilderExtensions` maps `GET /health/live` with
   `HealthCheckOptions { Predicate = _ => false }`: it runs no checks and answers 200 while the
   process serves. Docker probes it, so a down LLM endpoint does not fail `--wait`. `/health` keeps
   the full report. Because `DatabaseInitializer` migrates in `StartAsync`, a listening API already
   has its schema; liveness is enough.
-- **`src/App/ReqMapper.Api/Dockerfile`** (context = repository root, multi-stage):
+- **`src/App/PlanForge.Api/Dockerfile`** (context = repository root, multi-stage):
   - `build`: `mcr.microsoft.com/dotnet/sdk:11.0`. Copy `global.json`, `Directory.Build.props`,
     `Directory.Packages.props`, `.editorconfig`, `src/Agents/Directory.Build.props` and the seven
-    `src/**/*.csproj` the Api needs; `dotnet restore src/App/ReqMapper.Api`; then copy `src/App`
+    `src/**/*.csproj` the Api needs; `dotnet restore src/App/PlanForge.Api`; then copy `src/App`
     and `src/Agents`; `dotnet publish -c Release --no-restore -o /app/publish`. Warnings stay
     errors, exactly like the local build.
   - `final`: `mcr.microsoft.com/dotnet/aspnet:10.0`. `apt-get install --no-install-recommends curl`
     (health check only) and clean the apt lists; `mkdir /app/data` owned by `$APP_UID` so the new
     named volume inherits that owner; `USER $APP_UID`; `EXPOSE 8080`; `ENTRYPOINT ["dotnet",
-    "ReqMapper.Api.dll"]`. No `ENV` with configuration values: compose sets them.
+    "PlanForge.Api.dll"]`. No `ENV` with configuration values: compose sets them.
 - **`/.dockerignore`** (for the API context): `**/bin`, `**/obj`, `.git`, `.vs`, `.idea`, `.claude`,
-  `src/web`, `tests`, `tools`, `docs`, `src/App/ReqMapper.Api/data`, `.env*`, `**/*.user`,
+  `src/web`, `tests`, `tools`, `docs`, `src/App/PlanForge.Api/data`, `.env*`, `**/*.user`,
   `**/appsettings.*.local.json`, `**/secrets.json`.
 - **`src/web/Dockerfile`** (context = `src/web`, multi-stage):
   - `build`: `node:24-alpine`; `NG_CLI_ANALYTICS=false`; copy `package.json` and
@@ -47,12 +47,12 @@ files.
   - `/`: static files, `try_files $uri $uri/ /index.html` for client routes; long cache for hashed
     assets, `no-cache` for `index.html`.
   - `^~ /api/` (the `^~` prefix stops the static-asset regexes from ever shadowing API routes),
-    `= /health` and `= /health/live`: `proxy_pass ${REQMAPPER_API_UPSTREAM}`; `proxy_http_version 1.1`;
+    `= /health` and `= /health/live`: `proxy_pass ${PLANFORGE_API_UPSTREAM}`; `proxy_http_version 1.1`;
     `proxy_set_header Connection ""`; `Host $http_host` (keeps `:8080`, so the API's `Location`
     headers are right); `X-Forwarded-For`, `X-Forwarded-Proto` for logs only.
   - SSE and uploads, on `/api/`: `proxy_buffering off`, `proxy_cache off`,
     `proxy_request_buffering off` (the 100 MB body streams to the API), `proxy_read_timeout 1h`,
-    `client_max_body_size ${REQMAPPER_MAX_UPLOAD_SIZE}`. gzip stays off for `text/event-stream`
+    `client_max_body_size ${PLANFORGE_MAX_UPLOAD_SIZE}`. gzip stays off for `text/event-stream`
     (the default `gzip_types` does not include it; a comment says why).
   - Security headers on responses (the template lists them).
   - The nginx image's entrypoint substitutes only defined environment variables, so `$uri` and
@@ -61,14 +61,14 @@ files.
 - **`compose.yaml`**: `postgres` unchanged (no profile). New, both `profiles: [app]`:
   - `api`: `build` (context `.`, dockerfile above); `depends_on: postgres: service_healthy`;
     environment in §3.2; `env_file: [{ path: .env.llm, required: false }]`; volume
-    `reqmapper-api-data:/app/data`; no published port; health check
+    `planforge-api-data:/app/data`; no published port; health check
     `curl -fsS http://127.0.0.1:8080/health/live` (interval 5s, timeout 3s, retries 10,
     start_period 30s for the first migration).
   - `web`: `build` (context `src/web`); `depends_on: api: service_healthy`; environment
-    `REQMAPPER_API_UPSTREAM`, `REQMAPPER_MAX_UPLOAD_SIZE`; port
-    `127.0.0.1:${REQMAPPER_WEB_PORT:-8080}:8080` (loopback only, NFR-6); health check
+    `PLANFORGE_API_UPSTREAM`, `PLANFORGE_MAX_UPLOAD_SIZE`; port
+    `127.0.0.1:${PLANFORGE_WEB_PORT:-8080}:8080` (loopback only, NFR-6); health check
     `wget -q -O /dev/null http://127.0.0.1:8080/` (busybox wget ships in alpine).
-  - `volumes`: add `reqmapper-api-data`. The header comment explains both commands.
+  - `volumes`: add `planforge-api-data`. The header comment explains both commands.
 - **`docs/setup/llm.env.example`**: the `Llm__...` variables from
   `llm-user-secrets.example.json` as `KEY=value` lines with empty keys and a comment: copy to
   `.env.llm` in the repository root (already git-ignored by `.env.*`). Named so the secrets hook
@@ -80,10 +80,10 @@ Decisions and why (the user chose the first two at Gate 1; details in ADR 0027):
   connection string points at `127.0.0.1`, wrong in a container. Production with explicit compose
   settings shows how the app is really configured, and `Persistence__SeedSampleTeam=true` still
   gives the demo its sample team.
-- **Separate database `reqmapper_demo`, separate file volume.** The dev API stores uploads in
-  `src/App/ReqMapper.Api/data`, the container in a volume. Sharing one database would leave
+- **Separate database `planforge_demo`, separate file volume.** The dev API stores uploads in
+  `src/App/PlanForge.Api/data`, the container in a volume. Sharing one database would leave
   documents whose files live in the other place, and startup recovery (ADR 0026) would fail them.
-  `MigrateAsync` creates the database (the `reqmapper` user is the server owner), and the
+  `MigrateAsync` creates the database (the `planforge` user is the server owner), and the
   first-start check seeds it.
 - **No forwarded-headers middleware**: one origin, plain HTTP, no client-IP logic.
 - No new NuGet or npm package. Two new base images (`aspnet`/`sdk` from Microsoft, nginx
@@ -103,16 +103,16 @@ process serves. Proxied by nginx like `/health`.
 |---|---|---|
 | `ASPNETCORE_ENVIRONMENT` | api | `Production` |
 | `ASPNETCORE_HTTP_PORTS` | api | `8080` |
-| `Persistence__ConnectionString` | api | `Host=postgres;Port=5432;Database=reqmapper_demo;Username=reqmapper;Password=${REQMAPPER_POSTGRES_PASSWORD:-reqmapper-dev-only}` |
+| `Persistence__ConnectionString` | api | `Host=postgres;Port=5432;Database=planforge_demo;Username=planforge;Password=${PLANFORGE_POSTGRES_PASSWORD:-planforge-dev-only}` |
 | `Persistence__SeedSampleTeam` | api | `true` |
 | `Ingestion__DataFolder` | api | `/app/data` |
 | `Llm__...` | api, from `.env.llm` | optional; absent = `NotConfigured` |
-| `REQMAPPER_API_UPSTREAM` | web | `http://api:8080` |
-| `REQMAPPER_MAX_UPLOAD_SIZE` | web | `101m` (one step above `Ingestion:MaxFileBytes`, so the API answers 413 with ProblemDetails) |
-| `REQMAPPER_WEB_PORT` | host | `8080` |
+| `PLANFORGE_API_UPSTREAM` | web | `http://api:8080` |
+| `PLANFORGE_MAX_UPLOAD_SIZE` | web | `101m` (one step above `Ingestion:MaxFileBytes`, so the API answers 413 with ProblemDetails) |
+| `PLANFORGE_WEB_PORT` | host | `8080` |
 
 The container talks to PostgreSQL on the compose network (`postgres:5432`), so
-`REQMAPPER_POSTGRES_PORT` affects only the host port, as today.
+`PLANFORGE_POSTGRES_PORT` affects only the host port, as today.
 
 ### 3.3 Angular
 
@@ -124,7 +124,7 @@ Main scenario:
 
 1. `docker compose --profile app up -d --build --wait` builds both images.
 2. `postgres` starts; `pg_isready` turns healthy.
-3. `api` starts; `DatabaseInitializer` connects to `postgres`, finds no `reqmapper_demo`, creates
+3. `api` starts; `DatabaseInitializer` connects to `postgres`, finds no `planforge_demo`, creates
    and migrates it, seeds the sample team; ingestion recovery and worker start; Kestrel listens on
    8080; `/health/live` turns healthy.
 4. `web` starts; the entrypoint renders the template; wget on `/` turns healthy; `--wait` returns.
@@ -143,11 +143,11 @@ the container exits, `--wait` fails, and `docker compose logs api` shows the rea
 
 ## 5. Tests
 
-- **ReqMapper.Api.IntegrationTests**: `/health/live` returns 200 when a test-registered check is
+- **PlanForge.Api.IntegrationTests**: `/health/live` returns 200 when a test-registered check is
   Unhealthy, while `/health` returns 503 in the same factory; `/health/live` returns 200 in the
   normal factory.
 - **Docker smoke script** `tests/Docker/Invoke-DockerSmokeTest.ps1` (PowerShell 7, `curl.exe`).
-  It runs under its own compose project name (`-p reqmapper-smoke`) on PostgreSQL port 5434 and
+  It runs under its own compose project name (`-p planforge-smoke`) on PostgreSQL port 5434 and
   web port `-WebPort` (default 8081), so it never touches the developer's data, and runs `down -v`
   at the end, also on failure. It calls `http://127.0.0.1:<WebPort>`, not `localhost`, because
   compose binds the web port to IPv4 loopback only:
@@ -178,13 +178,13 @@ None of these steps has a dedicated skill for container files; each owner follow
 coding rules.
 
 1. [backend-dev · add-api-endpoint] `GET /health/live` in `EndpointRouteBuilderExtensions`.
-2. [backend-dev · no dedicated skill] `src/App/ReqMapper.Api/Dockerfile` and `/.dockerignore`;
-   check with `docker build -f src/App/ReqMapper.Api/Dockerfile .`.
+2. [backend-dev · no dedicated skill] `src/App/PlanForge.Api/Dockerfile` and `/.dockerignore`;
+   check with `docker build -f src/App/PlanForge.Api/Dockerfile .`.
 3. [frontend-dev · no dedicated skill] `src/web/Dockerfile`, `src/web/nginx/default.conf.template`,
    `src/web/.dockerignore`; check with `docker build src/web`. (Parallel with 2.)
 4. [backend-dev · no dedicated skill] `compose.yaml` (`api`, `web`, profile, volume),
    `docs/setup/llm.env.example`, README section "Run the whole app in Docker" (command, URL,
-   `.env.llm`, `REQMAPPER_WEB_PORT`, separate demo database, `down -v` wipes dev and demo data,
+   `.env.llm`, `PLANFORGE_WEB_PORT`, separate demo database, `down -v` wipes dev and demo data,
    smoke script). Depends on 2 and 3.
 5. [test-engineer · write-backend-tests] the `/health/live` integration tests and
    `tests/Docker/Invoke-DockerSmokeTest.ps1`; run both and report.
@@ -201,7 +201,7 @@ coding rules.
   are harmless here (no auth cookies); note it in the README, do not mount keys.
 - **Slow first build**: the restore and `npm ci` layers cache; later builds are fast.
 - **Open questions**: none. Resolved at Gate 1: Production with `Persistence__SeedSampleTeam=true`
-  set in compose; a separate `reqmapper_demo` database on the same PostgreSQL server;
+  set in compose; a separate `planforge_demo` database on the same PostgreSQL server;
   `src/web/package-lock.json` is tracked in git, so `npm ci` works.
 
 ## 8. ADRs written

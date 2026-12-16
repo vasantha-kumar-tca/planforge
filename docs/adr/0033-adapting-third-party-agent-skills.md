@@ -35,7 +35,7 @@ We adapt third-party skills under these rules, for this change and every later o
    path inside the repo. We never track a branch. Updating means reading the upstream diff
    between the old and new SHA, re-applying our trims, and changing the SHA in the same commit.
 3. **Attribution.** Each adapted file starts (after the frontmatter) with one line:
-   `Adapted from <repo>@<sha> (<path>), <licence>. Changed by ReqMapper: trimmed and restated
+   `Adapted from <repo>@<sha> (<path>), <licence>. Changed by PlanForge: trimmed and restated
    for an enterprise Angular tool.` Apache-2.0 §4(b) asks for this "prominent notice" on
    modified files. One file, `.claude/skills/THIRD_PARTY_NOTICES.md`, lists every source with
    its SHA and holds the full licence texts (Apache-2.0 once, each MIT copyright notice). It is

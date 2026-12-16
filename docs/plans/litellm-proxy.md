@@ -10,7 +10,7 @@ Angular or UI change, so no UX step.
 A developer copies one example file, generates two keys, runs
 `docker compose --profile app up -d --wait` and opens LiteLLM's admin UI at
 http://localhost:4000/ui. There they add provider keys and models once, and create a virtual key
-for ReqMapper. Everything survives restarts. The app reaches the proxy as a normal
+for PlanForge. Everything survives restarts. The app reaches the proxy as a normal
 `Llm:Endpoints` entry (ADR 0010). Satisfies AC1 to AC7 and closes the blueprint follow-up
 "LiteLLM proxy: confirm the `/v1` base path works with the OpenAI .NET SDK".
 
@@ -31,7 +31,7 @@ No change in Domain, Application, Infrastructure, Api or the agents library.
      is rejected. Key values are never printed. Message for a missing key: `LiteLLM setup:
      LITELLM_MASTER_KEY is missing. Copy docs/setup/litellm.env.example to .env.litellm and fill
      it in (README, "LiteLLM proxy").`
-  2. `psql -v ON_ERROR_STOP=1` as `reqmapper`: create role `litellm` with `LOGIN` if missing,
+  2. `psql -v ON_ERROR_STOP=1` as `planforge`: create role `litellm` with `LOGIN` if missing,
      else `ALTER ROLE ... PASSWORD` (so a changed password applies); create database `litellm`
      `OWNER litellm` if missing (`SELECT ... WHERE NOT EXISTS ... \gexec`); `REVOKE ALL ON
      DATABASE litellm FROM PUBLIC`. Pass the password as a psql variable (`:'password'`), never
@@ -62,13 +62,13 @@ Compose shape (the builder fills in the digest; values are the design, not final
     profiles: [app]
     image: postgres:18                      # same image as postgres: nothing new to pull
     depends_on: { postgres: { condition: service_healthy } }
-    env_file: [{ path: "${REQMAPPER_LITELLM_ENV_FILE:-.env.litellm}", required: false }]
+    env_file: [{ path: "${PLANFORGE_LITELLM_ENV_FILE:-.env.litellm}", required: false }]
     environment:
       PGHOST: postgres
-      PGUSER: reqmapper
-      PGPASSWORD: ${REQMAPPER_POSTGRES_PASSWORD:-reqmapper-dev-only}
-      PGDATABASE: reqmapper
-      LITELLM_POSTGRES_PASSWORD: ${REQMAPPER_LITELLM_POSTGRES_PASSWORD:-litellm-dev-only}
+      PGUSER: planforge
+      PGPASSWORD: ${PLANFORGE_POSTGRES_PASSWORD:-planforge-dev-only}
+      PGDATABASE: planforge
+      LITELLM_POSTGRES_PASSWORD: ${PLANFORGE_LITELLM_POSTGRES_PASSWORD:-litellm-dev-only}
     volumes: ["./docker/litellm/setup.sh:/setup.sh:ro"]
     entrypoint: ["sh", "/setup.sh"]
   litellm:
@@ -76,12 +76,12 @@ Compose shape (the builder fills in the digest; values are the design, not final
     image: ghcr.io/berriai/litellm:v1.108.15@sha256:<digest>   # comment: version, digest, cosign check date
     user: "65534:65534"                     # the image defaults to root
     depends_on: { litellm-setup: { condition: service_completed_successfully } }
-    env_file: [{ path: "${REQMAPPER_LITELLM_ENV_FILE:-.env.litellm}", required: false }]
+    env_file: [{ path: "${PLANFORGE_LITELLM_ENV_FILE:-.env.litellm}", required: false }]
     environment:
-      DATABASE_URL: postgresql://litellm:${REQMAPPER_LITELLM_POSTGRES_PASSWORD:-litellm-dev-only}@postgres:5432/litellm
+      DATABASE_URL: postgresql://litellm:${PLANFORGE_LITELLM_POSTGRES_PASSWORD:-litellm-dev-only}@postgres:5432/litellm
       STORE_MODEL_IN_DB: "True"
       LITELLM_MIGRATION_DIR: /tmp/litellm-migrations   # root file system is read-only
-    ports: ["127.0.0.1:${REQMAPPER_LITELLM_PORT:-4000}:4000"]
+    ports: ["127.0.0.1:${PLANFORGE_LITELLM_PORT:-4000}:4000"]
     read_only: true
     tmpfs: [/tmp (size-limited, noexec), /app/.cache (64m)]   # as LiteLLM's own compose example
     cap_drop: [ALL]
@@ -103,9 +103,9 @@ No C# port, DTO, endpoint or Angular model changes. The contracts are configurat
 - `.env.litellm`: `LITELLM_MASTER_KEY` (required, `sk-` plus at least 32 characters, not the
   example `sk-1234`), `LITELLM_SALT_KEY` (required, at least 32 characters, never changed after
   first use).
-- Optional shell or root `.env` variables: `REQMAPPER_LITELLM_PORT` (default 4000),
-  `REQMAPPER_LITELLM_POSTGRES_PASSWORD` (default `litellm-dev-only`),
-  `REQMAPPER_LITELLM_ENV_FILE` (default `.env.litellm`; the smoke test sets it).
+- Optional shell or root `.env` variables: `PLANFORGE_LITELLM_PORT` (default 4000),
+  `PLANFORGE_LITELLM_POSTGRES_PASSWORD` (default `litellm-dev-only`),
+  `PLANFORGE_LITELLM_ENV_FILE` (default `.env.litellm`; the smoke test sets it).
 - App endpoint: base URL `http://litellm:4000/v1` in containers, `http://127.0.0.1:4000/v1` on
   the host; `ApiKey` is a LiteLLM virtual key.
 - PostgreSQL: role `litellm` (login, no superuser, no `CREATEDB`), database `litellm` owned by it.
@@ -130,20 +130,20 @@ builder records the exact compose wording in the README.
 No `dotnet test` or Angular test applies: nothing compiled changes. Two layers:
 
 **Repo check: extend `tests/Docker/Invoke-DockerSmokeTest.ps1`** (its own project
-`reqmapper-smoke`, new parameter `-LiteLlmPort` default 4001, `down -v` at the end). It writes a
+`planforge-smoke`, new parameter `-LiteLlmPort` default 4001, `down -v` at the end). It writes a
 throwaway env file with generated keys into its work folder and sets
-`REQMAPPER_LITELLM_ENV_FILE`, so it never reads the developer's `.env.litellm`.
+`PLANFORGE_LITELLM_ENV_FILE`, so it never reads the developer's `.env.litellm`.
 
 - Check 2 changes: plain services still `postgres` (AC3); app services
   `api,litellm,litellm-setup,postgres,web`.
 - New, before the full start, AC5: plain `up -d --wait`; create a marker table with one row in
-  `reqmapper` (`compose exec postgres psql`).
-- New AC4: with `REQMAPPER_LITELLM_ENV_FILE` pointing at a missing file, and again at a file with
+  `planforge` (`compose exec postgres psql`).
+- New AC4: with `PLANFORGE_LITELLM_ENV_FILE` pointing at a missing file, and again at a file with
   an empty master key, `--profile app up -d --wait litellm` fails, and `logs litellm-setup`
   contains `LITELLM_MASTER_KEY is missing`.
 - Check 3 (`up --build --wait`) now also proves AC1 health. New AC1: `GET /ui` (follow
   redirects) returns 200 HTML.
-- New AC5 (after start): the marker row is still there; `reqmapper_demo` exists; `litellm`
+- New AC5 (after start): the marker row is still there; `planforge_demo` exists; `litellm`
   exists with owner `litellm`; `litellm` cannot select from the marker table.
 - New AC7: `POST /v1/chat/completions` with no key, and with a wrong key, returns 401.
 - New AC2: with the master key, `POST /model/new` (a clearly named smoke-test model and a
@@ -155,8 +155,8 @@ throwaway env file with generated keys into its work folder and sets
 **Manual script (AC6 end to end, AC1 UI, AC5 on a real existing volume)**, run once by the user
 because it needs a real provider key:
 
-1. Note `docker compose exec postgres psql -U reqmapper -l` and the row count of one table in
-   `reqmapper` and in `reqmapper_demo`.
+1. Note `docker compose exec postgres psql -U planforge -l` and the row count of one table in
+   `planforge` and in `planforge_demo`.
 2. Copy `docs/setup/litellm.env.example` to `.env.litellm`, fill both keys.
 3. `docker compose --profile app up -d --build --wait` succeeds.
 4. Open http://localhost:4000/ui, log in as `admin` with the master key. Add one provider key

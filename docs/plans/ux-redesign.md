@@ -86,7 +86,7 @@ signal. The root `/` redirects to `projects` (changed from `resource-pool`).
 
 `defaultTabFor(status)` is a pure function: `AwaitingBlueprintReview` → blueprint, `PlanReady` →
 plan, else (none, 404, error) → documents. The frame sets the title "{tab} · {project} ·
-ReqMapper" in an effect.
+PlanForge" in an effect.
 
 ### 2.5 Stores
 

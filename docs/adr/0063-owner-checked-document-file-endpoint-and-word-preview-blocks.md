@@ -8,7 +8,7 @@
 
 ## Context
 
-Delivery managers want to read an uploaded requirements document inside ReqMapper while they
+Delivery managers want to read an uploaded requirements document inside PlanForge while they
 review the blueprint ([plan](../plans/document-preview.md)). Today no endpoint returns the
 original bytes. Uploaded files are untrusted (NFR-4): a file named `.txt` may hold HTML or
 script, and a browser that renders it as a page would run that script on our origin. The file

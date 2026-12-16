@@ -225,7 +225,7 @@ describe('SkillsPageComponent', () => {
 
       expect(text(alert)).toContain('Could not load skills and aliases');
       expect(text(alert)).toContain(
-        'The ReqMapper API did not respond. Check that it is running, then try again.',
+        'The PlanForge API did not respond. Check that it is running, then try again.',
       );
       expect(root().querySelector('[rmViewSummary] .actions')).toBeNull();
 
@@ -450,7 +450,7 @@ describe('SkillsPageComponent', () => {
       const alert = requireElement(root(), 'rm-alias-suggestions [role="alert"]', HTMLElement);
 
       expect(text(alert)).toContain(
-        'The ReqMapper API did not respond. Check that it is running, then try again.',
+        'The PlanForge API did not respond. Check that it is running, then try again.',
       );
 
       api.suggestAliases.mockReturnValue(of(response));

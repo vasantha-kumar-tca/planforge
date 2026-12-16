@@ -24,7 +24,7 @@ paused or failed under the previous topology could no longer resume or retry.
 ## Decision
 
 1. We expose the Resource Matcher as an on-demand facade, `IAllocationReviewer`, in
-   `ReqMapper.Agents.Abstractions/Allocation/`, following ADR 0023: Application calls it inside the
+   `PlanForge.Agents.Abstractions/Allocation/`, following ADR 0023: Application calls it inside the
    request and maps its outcome enum to a `Result` (503 with a `code` when unavailable).
 2. The facade runs the agent with the `check_allocation_adjustment` tool, then the C#
    `AllocationCommentaryVerifier` and `AllocationSuggestionChecker`. It returns only verified

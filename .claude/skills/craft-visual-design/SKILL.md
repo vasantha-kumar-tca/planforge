@@ -3,7 +3,7 @@ name: craft-visual-design
 description: Use when making or checking an HTML preview or visual direction (tokens, hierarchy, restraint, quality bar, screenshots).
 ---
 
-Adapted from https://github.com/anthropics/skills@e4bb5d960d87126ff3b3a8af1a104b7db67560ba (skills/frontend-design/SKILL.md), Apache-2.0. Changed by ReqMapper: trimmed and restated for an enterprise Angular tool.
+Adapted from https://github.com/anthropics/skills@e4bb5d960d87126ff3b3a8af1a104b7db67560ba (skills/frontend-design/SKILL.md), Apache-2.0. Changed by PlanForge: trimmed and restated for an enterprise Angular tool.
 
 # Craft visual design
 

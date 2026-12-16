@@ -29,7 +29,7 @@ internal sealed class TeamMemberBuilder
   duplicate small builders rather than adding a shared test-utilities project, unless the
   architect decides otherwise.
 
-## Sample documents: `tests/ReqMapper.Agents.Tests/TestData/Documents/`
+## Sample documents: `tests/PlanForge.Agents.Tests/TestData/Documents/`
 
 Short markdown requirement documents for the showcase scenarios (mandated Go backend;
 unspecified stack; a requirement no one in the pool can do). Keep each under one page.

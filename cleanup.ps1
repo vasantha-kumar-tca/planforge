@@ -11,14 +11,14 @@
     Persistence/Migrations) and bin/obj. --include-generated is never passed.
 
 .PARAMETER Solution
-    Solution to clean up. Defaults to ReqMapper.slnx next to this script.
+    Solution to clean up. Defaults to PlanForge.slnx next to this script.
 
 .PARAMETER VerifyOnly
     Skip the fix steps and only run verification and the build.
 #>
 [CmdletBinding()]
 param(
-    [string] $Solution = (Join-Path $PSScriptRoot 'ReqMapper.slnx'),
+    [string] $Solution = (Join-Path $PSScriptRoot 'PlanForge.slnx'),
     [switch] $VerifyOnly
 )
 

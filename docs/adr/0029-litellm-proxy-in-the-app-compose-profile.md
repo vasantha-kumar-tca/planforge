@@ -22,7 +22,7 @@ virtual key. Forces:
 - The proxy must never run without authentication. LiteLLM itself accepts every request when no
   master key is set, so compose must stop with a clear message instead.
 - PostgreSQL's init scripts run only on an empty volume. Developers already have a volume with
-  `reqmapper` and `reqmapper_demo`, so an init script would never create `litellm` for them.
+  `planforge` and `planforge_demo`, so an init script would never create `litellm` for them.
 - `docker compose up -d --wait` without a profile must keep starting only PostgreSQL (ADR 0019).
 - LiteLLM had two supply-chain compromises and several critical CVEs in 2026, one of them a
   pre-auth SQL injection that read stored keys
@@ -37,7 +37,7 @@ virtual key. Forces:
     by format and minimum length: the master key must start with `sk-` and have at least 32
     characters after it, and the salt key must have at least 32 characters. It rejects missing
     keys, the documentation example key (`sk-1234`) and keys that are too short, with a message
-    that names the setting and the file to copy. It never stores, uses or prints the keys. Otherwise it connects as `reqmapper` and, idempotently,
+    that names the setting and the file to copy. It never stores, uses or prints the keys. Otherwise it connects as `planforge` and, idempotently,
     creates the role `litellm` (or resets its password), creates the database `litellm` owned by
     that role, and revokes `PUBLIC` access to it. It never touches any other database.
   - `litellm`: `ghcr.io/berriai/litellm`, pinned by version tag and digest. It starts only after
@@ -46,13 +46,13 @@ virtual key. Forces:
     migrations. The container runs as the unprivileged user `65534:65534` (the image defaults to
     root), with a read-only root file system, size-capped `tmpfs` for `/tmp` and the cache
     (`/app/.cache`, 64 MB), no capabilities and `no-new-privileges`. Docker probes `GET /health/liveliness` with the
-    image's own `python3`. The port is published on `127.0.0.1:${REQMAPPER_LITELLM_PORT:-4000}`
+    image's own `python3`. The port is published on `127.0.0.1:${PLANFORGE_LITELLM_PORT:-4000}`
     only.
-- **Secrets**: both services read `${REQMAPPER_LITELLM_ENV_FILE:-.env.litellm}` with
+- **Secrets**: both services read `${PLANFORGE_LITELLM_ENV_FILE:-.env.litellm}` with
   `required: false`, so the setup script reports a missing file as a missing key. The variable
   lets the smoke test use a throwaway file. The committed example is
   `docs/setup/litellm.env.example`. The `litellm` role's password follows ADR 0019: a dev-only
-  default (`REQMAPPER_LITELLM_POSTGRES_PASSWORD`, default `litellm-dev-only`), because the server
+  default (`PLANFORGE_LITELLM_POSTGRES_PASSWORD`, default `litellm-dev-only`), because the server
   is loopback-only and provider keys are encrypted with the salt key anyway.
 - **The containerised API** waits for `litellm` to be healthy, so its one-time endpoint probe
   (ADR 0010) sees a running proxy. Its LiteLLM endpoint is `http://litellm:4000/v1`. `dotnet run`
@@ -65,7 +65,7 @@ virtual key. Forces:
 - **A script in `/docker-entrypoint-initdb.d`**: the usual pattern, but it never runs on an
   existing volume, which every developer already has.
 - **Let LiteLLM create its own database** (Prisma can create a missing database): LiteLLM would
-  need the `reqmapper` superuser, so a LiteLLM bug could read or drop ReqMapper's data. It also
+  need the `planforge` superuser, so a LiteLLM bug could read or drop PlanForge's data. It also
   cannot check the keys before the proxy starts.
 - **`${LITELLM_MASTER_KEY:?message}` interpolation in compose**: the clearest error, but compose
   interpolates only from the shell or the root `.env`, not from `.env.litellm`, so the user's
@@ -81,7 +81,7 @@ virtual key. Forces:
 ## Consequences
 
 - Positive: provider keys live in one place, encrypted; the app gets a least-privilege virtual
-  key; LiteLLM cannot read ReqMapper's tables; the setup works on new and existing volumes alike.
+  key; LiteLLM cannot read PlanForge's tables; the setup works on new and existing volumes alike.
 - Negative: `docker compose --profile app up` now requires a filled-in `.env.litellm`, so the
   "one command with only Docker Desktop" demo of ADR 0027 needs one more file. The image is large,
   and upgrades are manual (verify signature, pin new digest). `docker compose down -v` deletes

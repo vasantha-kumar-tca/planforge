@@ -27,7 +27,7 @@ UX spec: [docs/ux/blueprint-discussion.md](../ux/blueprint-discussion.md).
     index, one `AgentStepRunner` call, policy).
   - `BlueprintAdviceProposal`, `BlueprintAdviceProposalItem`: internal LLM output (`AgentsJsonContext`).
   - `BlueprintAdvicePolicy`: deterministic gate (§3.3).
-  - `BlueprintAdvisorOptions` under `ReqMapperAgentsOptions.BlueprintAdvisor`.
+  - `BlueprintAdvisorOptions` under `PlanForgeAgentsOptions.BlueprintAdvisor`.
   - `Prompts/BlueprintAdvisor.md` with the ADR 0053 guard.
   - Extract the private `Block(...)` and `PoolSkillNames(...)` of `SwapSuggester` into one internal
     `Agents/PromptBlocks` (JSON block) and a `PoolSkillIndex.MostHeldSkillNames(int max)` method, used
@@ -47,7 +47,7 @@ Patterns: facade + outcome enum (0023), `...Policy` gate (0014), client-held cha
 
 ## 3. Contracts
 
-### 3.1 Library (`ReqMapper.Agents.Abstractions.BlueprintDiscussion`)
+### 3.1 Library (`PlanForge.Agents.Abstractions.BlueprintDiscussion`)
 
 ```csharp
 public interface IBlueprintAdvisor
@@ -81,7 +81,7 @@ public static class BlueprintAdviceLimits
 }
 ```
 
-Options: `ReqMapperAgents:BlueprintAdvisor: { MaxPoolSkillNames: 200, MaxEvidenceQuotesPerChoice: 3 }`
+Options: `PlanForgeAgents:BlueprintAdvisor: { MaxPoolSkillNames: 200, MaxEvidenceQuotesPerChoice: 3 }`
 (validated 1-1000 and 0-10).
 
 ### 3.2 Prompt (`Prompts/BlueprintAdvisor.md`)

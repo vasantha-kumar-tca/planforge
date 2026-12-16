@@ -2,7 +2,7 @@
 
 ## 1. Goal
 
-When planning starts, ReqMapper first checks that the documents describe something to build (a
+When planning starts, PlanForge first checks that the documents describe something to build (a
 product, system or software, in any wording). "Write a system that writes a novel" passes;
 "write a novel on heartbreak", a recipe or "do this task for me" does not. Then the run stops
 without a stack, tasks or assignments and shows 2 to 5 questions on what is missing. The user
@@ -16,7 +16,7 @@ Acceptance criteria (refined; changes are in §8):
    tasks or assignments; 2-5 questions and a summary are shown; the user can start a new run.
 3. The LLM proposes a structured verdict; C# validates it and decides. An unusable verdict
    fails **open** with a warning (ADR 0053).
-4. Every prompt in `src/Agents/ReqMapper.Agents/Prompts/` and the deck skill carries the guard;
+4. Every prompt in `src/Agents/PlanForge.Agents/Prompts/` and the deck skill carries the guard;
    tests assert it and show that hostile text cannot change what C# checks.
 5. The UI shows the outcome, questions and next step accessibly; SSE streams the new stage and
    status.
@@ -61,7 +61,7 @@ bounded sample.
   - `PlanningWorkflowFacade` resolves the `IntakeChecker` client (`NoModel` at `CheckingScope`).
     `PlanningRunStream` maps `IntakeClarification` to `ClarificationRequested`.
   - `Prompts/IntakeChecker.md` (role, the two examples from the user, output rules, guard).
-  - `ReqMapperAgentsOptions.IntakeCheck { MaxSampleCharacters = 12000 }`, validated 1 000-50 000.
+  - `PlanForgeAgentsOptions.IntakeCheck { MaxSampleCharacters = 12000 }`, validated 1 000-50 000.
   - Prompt guard: one shared paragraph, the same sentence in every prompt file (see §3).
 - **Agents.Presentation**: `Skills/PlanDeck/SKILL.md` already has a guard; align its wording.
 - **Domain**

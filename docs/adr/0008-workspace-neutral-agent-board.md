@@ -7,7 +7,7 @@
 
 The [agent board](../../tools/agent-board/README.md) lets the user watch the Claude Code agent
 team (office floor, sprint board, group chat, standups, terminals, insights) and talk to the main
-agent from a browser. It started with ReqMapper's team hard-coded: agent names, personas, desk
+agent from a browser. It started with PlanForge's team hard-coded: agent names, personas, desk
 positions and labels. The user wants every repository to get its own board without setting it
 up each time, while this repository keeps its board exactly as it is.
 
@@ -22,7 +22,7 @@ up each time, while this repository keeps its board exactly as it is.
 - Personas are **generated** from each agent's name (stable nickname, look, colour, role emoji),
   and seats are assigned by simple rules (architect at the whiteboard, reviewer in the review
   corner, others at desks).
-- A project can override anything in an optional `.claude/agent-board.json`. ReqMapper's cast
+- A project can override anything in an optional `.claude/agent-board.json`. PlanForge's cast
   (Sam, Ari, Bruno, Ada, Fifi, Tess, Rex, Dot) and seats moved there unchanged.
 
 ## Alternatives considered
@@ -39,5 +39,5 @@ up each time, while this repository keeps its board exactly as it is.
   comparing rooms, desks, character drawings, seat positions and the talk panel before and after).
 - Negative: generated names can feel arbitrary until a repository adds its own config;
   copies of the board in several repositories evolve separately.
-- Enforcement: the board contains no references to ReqMapper agent names (checked during review);
+- Enforcement: the board contains no references to PlanForge agent names (checked during review);
   the config contract is documented in the board README.

@@ -10,7 +10,7 @@
 ## Context
 
 Today a demo needs the .NET 11 SDK, Node 24, two terminals and a running PostgreSQL container.
-People who only want to see ReqMapper should start it with one command and Docker Desktop.
+People who only want to see PlanForge should start it with one command and Docker Desktop.
 Forces:
 
 - `docker compose up -d --wait` must keep starting only PostgreSQL, on the same ports: the dev
@@ -32,7 +32,7 @@ Forces:
 - We add two services, `api` and `web`, to the existing `compose.yaml` under the compose profile
   `app`. `docker compose --profile app up -d --build --wait` starts PostgreSQL, API and web;
   without the profile only PostgreSQL starts.
-- **API image** (`src/App/ReqMapper.Api/Dockerfile`, build context = repository root): build on
+- **API image** (`src/App/PlanForge.Api/Dockerfile`, build context = repository root): build on
   `mcr.microsoft.com/dotnet/sdk:11.0` (matches `global.json`), run on
   `mcr.microsoft.com/dotnet/aspnet:10.0` as the image's non-root `app` user, listening on 8080.
   `curl` is installed in the runtime stage only for the health check.
@@ -49,14 +49,14 @@ Forces:
   `ASPNETCORE_ENVIRONMENT=Production`; compose sets `Persistence__ConnectionString`,
   `Persistence__SeedSampleTeam=true`, `Ingestion__DataFolder` and the port. The demo shows the
   sample team, and nothing development-only (OpenAPI, user secrets) leaks into the image.
-- **Own database, own files**: the containerised API uses the database `reqmapper_demo` on the
+- **Own database, own files**: the containerised API uses the database `planforge_demo` on the
   shared PostgreSQL server (EF Core creates it on first start, then the sample team is seeded),
-  and stores uploads in the named volume `reqmapper-api-data`. Dev data and container data never
+  and stores uploads in the named volume `planforge-api-data`. Dev data and container data never
   point at each other's files.
 - **Container health = the process serves**: the API gets `GET /health/live`, which runs no
   checks. Docker probes it. `/health` keeps the full report, LLM included.
 - **Secrets**: only the web port is published, on `127.0.0.1`. The PostgreSQL password reuses
-  `REQMAPPER_POSTGRES_PASSWORD` with the dev-only default from ADR 0019. LLM settings come from an
+  `PLANFORGE_POSTGRES_PASSWORD` with the dev-only default from ADR 0019. LLM settings come from an
   optional, git-ignored `.env.llm` (`env_file`, `required: false`); the committed example is
   `docs/setup/llm.env.example`.
 

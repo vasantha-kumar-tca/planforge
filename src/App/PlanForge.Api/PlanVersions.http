@@ -1,0 +1,55 @@
+### Plan versions: filters, estimate edits, pins and matcher suggestions.
+### Start the API (dotnet run --project src/App/PlanForge.Api), then set the ids below from your own project.
+@host = http://localhost:5080
+@projectId = 00000000-0000-0000-0000-000000000000
+@versionId = 00000000-0000-0000-0000-000000000000
+@memberId = 00000000-0000-0000-0000-000000000000
+
+### The newest plan version, whole plan.
+GET {{host}}/api/projects/{{projectId}}/plan-versions/latest
+
+### Only the tasks that are skill gaps in the Backend layer whose title, story or epic mentions "invoice".
+### q is at most 100 characters; status is Assigned, Unassigned or SkillGap (any case).
+GET {{host}}/api/projects/{{projectId}}/plan-versions/latest?q=invoice&layer=Backend&status=skillGap
+
+### One person's tasks (matches task assignees, not story owners), on a given version.
+GET {{host}}/api/projects/{{projectId}}/plan-versions/{{versionId}}?assignee={{memberId}}
+
+### An unknown status is a 400 ValidationProblem with an error on "status".
+GET {{host}}/api/projects/{{projectId}}/plan-versions/latest?status=Done
+
+### A filtered estimate edit: 201 with the NEW version, shown through the same filter.
+POST {{host}}/api/projects/{{projectId}}/plan-versions/{{versionId}}/estimate-changes?status=skillGap&layer=Backend
+Content-Type: application/json
+
+{
+  "taskId": "T1",
+  "estimatedHours": 30
+}
+
+### Pin a task to a person: 201 with the NEW version, shown through the filter. Pins carry forward to later versions.
+### Pin the same task to someone else to repin it; send "memberId": null to unpin. Story owners cannot be pinned.
+POST {{host}}/api/projects/{{projectId}}/plan-versions/{{versionId}}/pin-changes?layer=Backend
+Content-Type: application/json
+
+{
+  "taskId": "T2",
+  "memberId": "{{memberId}}"
+}
+
+### Unpin a task.
+POST {{host}}/api/projects/{{projectId}}/plan-versions/{{versionId}}/pin-changes
+Content-Type: application/json
+
+{
+  "taskId": "T2",
+  "memberId": null
+}
+
+### The matcher's commentary on a version: explanations, checked suggestions (SG1, SG2, ...) and rejected ones.
+### Never filtered. The first call writes it (503 Plans.CommentaryLlmNotConfigured / CommentaryLlmUnavailable / CommentaryInvalid
+### when the model cannot); later calls return the stored one.
+POST {{host}}/api/projects/{{projectId}}/plan-versions/{{versionId}}/commentary
+
+### Apply a suggestion of that commentary: 201 with the NEW version (no body). 404 when the ID is not an accepted suggestion.
+POST {{host}}/api/projects/{{projectId}}/plan-versions/{{versionId}}/suggestions/SG1/apply?status=unassigned

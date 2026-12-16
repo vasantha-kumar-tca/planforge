@@ -11,7 +11,7 @@ the agents library from the app. It needs two things from it.
 
 1. **Pool skill holder counts.** ADR 0013 and the architecture rules put pool counts in the
    library's `SkillMatcher`, so that the planning workflow and the Resource Pool screen count the
-   same way. Application may reference only `Agents.Abstractions`, not `ReqMapper.Agents`.
+   same way. Application may reference only `Agents.Abstractions`, not `PlanForge.Agents`.
 2. **Skill alias suggestions.** The Skill Alias Suggester is an on-demand agent outside the
    planning workflow ([agentic plan, line 429](../plans/agentic-architecture.md)). The rules say
    "the Api never calls agents: it queues a job". That sentence was written for the long
@@ -58,7 +58,7 @@ no case for "a dependency is not available", so `ResultHttpMapping` would turn i
 - **Compute counts in the Domain.** Rejected: it duplicates `SkillMatcher`. Two counting
   implementations would drift, and the plan and the pool screen would disagree, which is the
   false-gap problem this feature fixes.
-- **Let Application reference `ReqMapper.Agents`.** Rejected: it changes the dependency table
+- **Let Application reference `PlanForge.Agents`.** Rejected: it changes the dependency table
   for a convenience and exposes library internals to the app.
 - **Throw `LlmNotConfiguredException` from the facade.** Rejected: an unconfigured LLM is a
   supported state (ADR 0017), and the coding rules forbid exceptions for expected flow.
@@ -75,7 +75,7 @@ no case for "a dependency is not available", so `ResultHttpMapping` would turn i
   and the request's cancellation token is forwarded.
 - `ErrorType` gains a case. Every `switch` on it must handle `Unavailable`.
 - **Enforcement:** `DependencyRuleTests` already stops Application from referencing
-  `ReqMapper.Agents` and stops the Api from using library types. Unit tests cover the resolver's
+  `PlanForge.Agents` and stops the Api from using library types. Unit tests cover the resolver's
   three cases (keyed, unkeyed, none). A `ResultHttpMapping` test covers 503 and the `code`
   extension. The rules text in `.claude/rules/architecture.md` and `agent-framework.md` is
   updated by the `devex-engineer` when this ADR is accepted.

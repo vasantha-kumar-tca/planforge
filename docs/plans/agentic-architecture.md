@@ -59,7 +59,7 @@ steps. Patterns named in the code:
 
 Items marked *(next release)* are not built in v1.
 
-**ReqMapper.Agents.Abstractions** (contracts only, see §3)
+**PlanForge.Agents.Abstractions** (contracts only, see §3)
 - `AgentNames`, `AgentDescriptor(Name, RequiresToolCalling, AcceptsExternalTools)`, `AgentCatalog.All`.
 - Facades: `IPlanningWorkflow`, `IReplanningService`, `ISkillAliasSuggester`, `IWhatIfParser`.
 - Ports: `IResourcePoolSource`, `ISkillAliasSource`, `ISkillNameNormaliser` (unchanged),
@@ -69,11 +69,11 @@ Items marked *(next release)* are not built in v1.
   *(next release)* `IPrecedentSource`.
 - Public contract records, only those a facade, a port, `PlanningUpdate` or `PlanProposal`
   exposes, directly or nested (§3.2), and the `PlanningUpdate` events. Messages that only
-  travel between executors are internal to ReqMapper.Agents.
+  travel between executors are internal to PlanForge.Agents.
 - New package reference: `Microsoft.Extensions.AI.Abstractions` (for `AIFunction` in
   `ExternalTool`); allowed by the agent-framework rules.
 
-**ReqMapper.Agents**
+**PlanForge.Agents**
 - `Workflow/PlanningWorkflowFactory`: builds a fresh workflow per run (MAF state isolation); K
   map workers from the run's recorded parallelism.
 - `Workflow/ReplanWorkflowFactory`: allocator → matcher → risk → reviewer, same executor classes.
@@ -110,12 +110,12 @@ Items marked *(next release)* are not built in v1.
   step's ledger; it emits no events.
 - `ExternalTools/ExternalToolCallLedger`: the calls of one agent step as internal
   `ExternalToolCallRecord(SourceName, ToolName, Outcome, ResultUrls)` items.
-- `ReqMapperAgentsOptions`: `MapParallelism`, `MapBatchSizePerWorker`, `MaxRepairAttempts`,
+- `PlanForgeAgentsOptions`: `MapParallelism`, `MapBatchSizePerWorker`, `MaxRepairAttempts`,
   `ExternalTools` (call timeout, max calls per step, max argument and result characters).
 - *(next release)* `Knowledge/PrecedentQueryBuilder`, `Knowledge/PrecedentHoursSummary`,
   `PrecedentRetriever` executors, and `Precedents` options (max results, minimum similarity).
 
-**ReqMapper.Domain**
+**PlanForge.Domain**
 - `PlanningRun` (owner, project, status `Running | AwaitingBlueprintReview | Completed |
   Failed | Cancelled`, map parallelism, workflow topology version, latest checkpoint ID,
   checkpoint-1 checkpoint ID, failure reason). Only a `Failed` run may go back to `Running`
@@ -124,19 +124,19 @@ Items marked *(next release)* are not built in v1.
 - `PlanVersion` gains accepted suggestions and rejected suggestions (display only).
 - *(next release)* `ReferenceProject`, `KnowledgeItem`.
 
-**ReqMapper.Application** (layout of ADR 0038: handlers in `Services/<Feature>/`)
+**PlanForge.Application** (layout of ADR 0038: handlers in `Services/<Feature>/`)
 - `Services/Planning/`: `StartPlanningRun`, `DecideBlueprint`, `ResumeInterruptedRuns`;
   `Services/Plans/ApplyAllocationSuggestion` (a pin change set → new version, reuses FR-14/15).
 - `Services/Planning/RetryPlanningRun`: checks that the run is `Failed`, has a latest checkpoint and
   was started by the current workflow topology (`IPlanningWorkflow.TopologyVersion`), and that
   no other run of the project is active; sets it `Running` and queues a retry job.
-- Ports live in `ReqMapper.Application.Contracts`, not here: `Repositories/Planning/IPlanningRunRepository`
+- Ports live in `PlanForge.Application.Contracts`, not here: `Repositories/Planning/IPlanningRunRepository`
   (runs, and deleting a run's checkpoints), `Services/Planning/IPlanningJobScheduler` (start,
   resume-with-decision, resume-after-interruption and retry jobs).
 - *(next release)* `Services/KnowledgeBase/MarkPlanVersionAsReference`, `UnmarkReferenceProject`,
   `IndexReferenceProject`; port Contracts `Services/KnowledgeBase/IKnowledgeIndex`.
 
-**ReqMapper.Infrastructure**
+**PlanForge.Infrastructure**
 - `Agents/EfPlanningCheckpointStore` (`IPlanningCheckpointStore`; `SaveAsync` also prunes the
   run's older checkpoints, keeping the latest and the checkpoint-1 one), paged
   `Agents/EfRequirementsDocumentSource`. Adapters for the library's ports live in
@@ -152,7 +152,7 @@ Items marked *(next release)* are not built in v1.
 - *(next release)* `EfPrecedentSource`, `EfKnowledgeIndex`, `Ai/EmbeddingGeneratorRegistration`
   from `Llm:Embeddings` (a LiteLLM endpoint with `Embeddings: true`).
 
-**ReqMapper.Api**
+**PlanForge.Api**
 - `Endpoints/Planning/`: start run, run status, SSE events, blueprint decision, retry a failed
   run, apply suggestion.
 - `Endpoints/Integrations/`: external tool server status (read-only).
@@ -244,7 +244,7 @@ failed step on its own.
 
 A record is **public in Abstractions only if a facade, a port, `PlanningUpdate` or
 `PlanProposal` exposes it, directly or nested**. Everything else is `internal` to
-ReqMapper.Agents. All records are immutable.
+PlanForge.Agents. All records are immutable.
 
 **Public contracts (Abstractions)**
 
@@ -270,7 +270,7 @@ Types nested in these (`Explanation`, `MemberAvailability`, `SourceLocation`, ID
 such as `EvidenceKind`, `OriginTag`, `UnassignedReason`, `RejectionReason`) are public by the
 same rule.
 
-**Internal messages (ReqMapper.Agents)**
+**Internal messages (PlanForge.Agents)**
 
 LLM-shaped outputs live in `Agents/<AgentName>/`; executor messages live in `Workflow/`.
 
@@ -291,7 +291,7 @@ LLM-shaped outputs live in `Agents/<AgentName>/`; executor messages live in `Wor
 
 Internal records serialise into checkpoints through the internal source-generated
 `Workflow/PlanningJsonContext`; tests reach them through `InternalsVisibleTo` for
-`ReqMapper.Agents.Tests`.
+`PlanForge.Agents.Tests`.
 
 Next release adds `PrecedentIds` to `BlueprintProposal`, `PrecedentCitations` to
 `TechBlueprint` and `PlanTask`, and `PrecedentHoursRange?` to `PlanTask`. These are additive.
@@ -355,13 +355,13 @@ fields (fed back into this section).
     }
   }
 },
-"ReqMapperAgents": {
+"PlanForgeAgents": {
   "MapParallelism": 4, "MapBatchSizePerWorker": 2, "MaxRepairAttempts": 1,
   "ExternalTools": { "CallTimeout": "00:00:20", "MaxCallsPerStep": 5, "MaxArgumentCharacters": 500, "MaxResultCharacters": 8000 }
 }
 ```
 
-`ReqMapperAgents` is the library's own section (bound to `ReqMapperAgentsOptions`). It is named
+`PlanForgeAgents` is the library's own section (bound to `PlanForgeAgentsOptions`). It is named
 after the library so it is not confused with `Llm:Agents` (model per agent, ADR 0010) or
 `ExternalTools:Servers:<Name>:Agents` (tool allow-list per agent).
 
@@ -372,7 +372,7 @@ non-HTTP(S) URL, fails validation (no stdio in v1). `AllowedUrlHosts` holds bare
 scheme or path); when it is empty, every URL argument to that server's tools is rejected.
 
 Next release adds `Llm:Endpoints:<LiteLLM entry>.Embeddings: true`, `Llm:Embeddings`
-(`Endpoint`, `Model`) and `ReqMapperAgents:Precedents` (`MaxResults` 5, `MinimumSimilarity`
+(`Endpoint`, `Model`) and `PlanForgeAgents:Precedents` (`MaxResults` 5, `MinimumSimilarity`
 0.75).
 
 ## 4. Flow
@@ -416,8 +416,8 @@ flowchart TD
 
 - **Built as of Day 5a**: topology version 3 (`PlanningTopology.Version`; version 1 was the
   analysis stage, version 2 added the architect, both ports and the decision step). The graph is
-  the one in [`PlanningWorkflowFactory`](../../src/Agents/ReqMapper.Agents/Workflow/PlanningWorkflowFactory.cs),
-  with executor IDs from [`PlanningTopology`](../../src/Agents/ReqMapper.Agents/Workflow/PlanningTopology.cs):
+  the one in [`PlanningWorkflowFactory`](../../src/Agents/PlanForge.Agents/Workflow/PlanningWorkflowFactory.cs),
+  with executor IDs from [`PlanningTopology`](../../src/Agents/PlanForge.Agents/Workflow/PlanningTopology.cs):
   `PlanningStart`, `ChunkBatcher`, the K workers `RequirementsAnalystWorker0` to `…Worker{K-1}`,
   `EvidenceCollector`, `EvidenceReducer`, `SolutionArchitect`, the `BlueprintReview` port,
   `BlueprintDecisionApplier`, `TaskDecomposer`, `CapacityAllocator`, `RunFailure` and the
@@ -719,13 +719,13 @@ FR-20 are not v1 requirement numbers; they stay free for the next release.
 - **Api.IntegrationTests**: status codes and ProblemDetails for every v1 route in §3.3,
   including each `409` of `POST .../retry`.
 - **ArchitectureTests** (`DependencyRuleTests`): no `ModelContextProtocol*` in `src/Agents/**`
-  (only `ReqMapper.Infrastructure` references it). `Microsoft.Agents.AI*` is referenced only by
+  (only `PlanForge.Infrastructure` references it). `Microsoft.Agents.AI*` is referenced only by
   Agents and Agents.Presentation (and their tests); other projects receive it transitively and
   use none of its types. The test checks direct `PackageReference`s and types used. No
   `PrivateAssets`: the packed library carries MAF as a NuGet dependency. Application uses no
   `Microsoft.Extensions.AI` types (it gets them transitively through Abstractions, so the test
-  checks types used, not references). ReqMapper.Agents' only public types are the
-  `AddReqMapperAgents` extension class, `ReqMapperAgentsOptions` and the facade
+  checks types used, not references). PlanForge.Agents' only public types are the
+  `AddPlanForgeAgents` extension class, `PlanForgeAgentsOptions` and the facade
   implementations, so the internal messages of §3.2 cannot leak.
 - **web**: progress view, external reference chips, suggestions apply / rejected list, numbers
   shown before streamed explanations, tool server status, Retry shown only when `canRetry` and
@@ -738,7 +738,7 @@ reference (not configured); no `System.Numerics.Tensors` in `src/Agents/**`.
 
 ## 10. Work breakdown (v1, ordered; one owner each)
 
-Steps not yet built (Day 5b on) follow [ADR 0038](../adr/0038-application-contracts-project-and-category-feature-layout.md): ports and boundary records in `ReqMapper.Application.Contracts` `Repositories|Services|Handlers|Models/<Feature>/`; Application `Services|Models|Helpers/<Feature>/`; Infrastructure never references Application, hosted workers call `Handlers/` ports. A new feature (e.g. `KnowledgeBase`) is added to `_knownFeatures` in [ApplicationLayoutTests](../../tests/ReqMapper.ArchitectureTests/ApplicationLayoutTests.cs).
+Steps not yet built (Day 5b on) follow [ADR 0038](../adr/0038-application-contracts-project-and-category-feature-layout.md): ports and boundary records in `PlanForge.Application.Contracts` `Repositories|Services|Handlers|Models/<Feature>/`; Application `Services|Models|Helpers/<Feature>/`; Infrastructure never references Application, hosted workers call `Handlers/` ports. A new feature (e.g. `KnowledgeBase`) is added to `_knownFeatures` in [ApplicationLayoutTests](../../tests/PlanForge.ArchitectureTests/ApplicationLayoutTests.cs).
 
 0. [ux-designer · design-user-flow / create-wireframe] `docs/ux/planning-run-and-allocation.md`:
    live run, a Retry action on a failed run (and the "start a new run" case), checkpoint 1,

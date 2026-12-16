@@ -18,7 +18,7 @@
 ## 1. Users and jobs
 
 - **User role**: delivery manager / architect (from the backlog item).
-- "When my requirements documents are ready, I want to start planning, so ReqMapper proposes a technology per layer."
+- "When my requirements documents are ready, I want to start planning, so PlanForge proposes a technology per layer."
 - "While the run works, I want to see which stage it is in, so I know it is not frozen."
 - "When the proposal is ready, I want to see each choice with its origin, pool coverage and evidence, so I can trust it or swap it before approving." (checkpoint 1)
 - "When a run fails, I want to know why and retry from where it stopped, or start again."
@@ -66,7 +66,7 @@ flowchart TD
     Plan --> Exit["Exit: Day 5b suggestions and Day 6 dashboard (not available yet)"]
 ```
 
-Checkpoint 1: the user reviews the proposed blueprint and may swap choices; approving continues the same run (Day 5a): ReqMapper breaks the work into tasks and assigns people within capacity. No rejection action exists in v1 (the contract is approval only; see §7). Checkpoint 2 (Day 5a): the run ends as *Plan ready* with plan version 1; the user reviews tasks, assignments and utilisation and may edit an estimate inline; each saved edit creates a new plan version, recalculated by the API with no model call. The run is a background job: the user may leave the page and return; `GET /latest` restores the state and, if Running, the stream reopens. A paused run (awaiting review) waits indefinitely and survives an API restart. A run approved before Day 5a is not continued: the user starts a new run.
+Checkpoint 1: the user reviews the proposed blueprint and may swap choices; approving continues the same run (Day 5a): PlanForge breaks the work into tasks and assigns people within capacity. No rejection action exists in v1 (the contract is approval only; see §7). Checkpoint 2 (Day 5a): the run ends as *Plan ready* with plan version 1; the user reviews tasks, assignments and utilisation and may edit an estimate inline; each saved edit creates a new plan version, recalculated by the API with no model call. The run is a background job: the user may leave the page and return; `GET /latest` restores the state and, if Running, the stream reopens. A paused run (awaiting review) waits indefinitely and survives an API restart. A run approved before Day 5a is not continued: the user starts a new run.
 
 ## 3. Screen map
 
@@ -82,7 +82,7 @@ API messages are shown verbatim from ProblemDetails `detail` (ProblemDetails `er
 
 | Situation | What the user sees | What they can do |
 |---|---|---|
-| `GET /latest` network or 5xx | Error state "Could not load planning" + "The ReqMapper API did not respond. Check that it is running, then try again." | **Try again** |
+| `GET /latest` network or 5xx | Error state "Could not load planning" + "The PlanForge API did not respond. Check that it is running, then try again." | **Try again** |
 | `GET /latest` 404 `Planning.NoRunYet` | Not an error: the empty state | **Start planning** |
 | Start `404` `Projects.ProjectNotFound` (project gone) | Inline alert "This project no longer exists." | Back to projects |
 | Start `409` (run active or lost race) | Inline alert with the API message; the panel reloads `GET /latest` and shows the active run | Watch the run |
@@ -109,7 +109,7 @@ API messages are shown verbatim from ProblemDetails `detail` (ProblemDetails `er
 | Run status `Completed` (4b runs) | Panel with heading "Older run": "This run was created before blueprint review existed." + "Start a new run." (no blueprint) | **Start new run** |
 | Day 5a: run status `BlueprintApproved` (approved before task planning) | Read-only approved blueprint (§5.6) with the note "This run was approved before task planning was available. Start a new run to get tasks." and the hint "A new run analyses your documents again." | **Start new run** |
 | Day 5a: Run `Failed` at `DecomposingTasks` (`TasksInvalid`) | Failure panel as §5.7 with `failure.message`; Retry re-runs only the task step | **Retry** (or Start new run when not resumable) |
-| Day 5a: `GET plan-versions/latest` network or 5xx | Error state "Could not load the plan" + "The ReqMapper API did not respond. Check that it is running, then try again." | **Try again** |
+| Day 5a: `GET plan-versions/latest` network or 5xx | Error state "Could not load the plan" + "The PlanForge API did not respond. Check that it is running, then try again." | **Try again** |
 | Day 5a: `GET plan-versions/latest` 404 `Plans.NoPlanYet` while status is `PlanReady` | Error state "The plan could not be found." + "Refresh status to check the run." | **Refresh status** |
 | Day 5a: Estimate `400` `Plans.EstimateOutOfRange` (or any other 400 on the estimate) | Message under the hours field: `errors.estimatedHours[0]`, else API `detail`, else the fallback "Enter a valid number of hours."; editor stays open with the typed value | Fix the value, **Save**; or **Cancel** |
 | Day 5a: Estimate `400` `Plans.UnknownTask` | Inline alert above the table "This task is no longer in the plan. The latest plan is shown." (API message below); the plan reloads and the editor closes | Edit another task |
@@ -122,7 +122,7 @@ API messages are shown verbatim from ProblemDetails `detail` (ProblemDetails `er
 | Day 5b: `POST commentary` `503 Plans.CommentaryLlmUnavailable` | Commentary panel: "Explanations unavailable." + "The language model did not answer. The plan is complete without them." The plan stays usable | **Try again** |
 | Day 5b: `503 Plans.CommentaryLlmNotConfigured` | "Explanations unavailable." + "No language model is set up for the Resource Matcher. The plan is complete without them." | none needed; pins and estimates still work |
 | Day 5b: `503 Plans.CommentaryInvalid` (verifier rejected the answer) | "Explanations unavailable." + "The explanations did not match the plan, so none are shown." | **Try again** |
-| Day 5b: `POST commentary` network or other 5xx | "Explanations unavailable." + "Could not reach the ReqMapper API." | **Try again** |
+| Day 5b: `POST commentary` network or other 5xx | "Explanations unavailable." + "Could not reach the PlanForge API." | **Try again** |
 | Day 5b: `POST commentary` `404 Plans.VersionNotFound` | Nothing extra: the plan reloads `GET latest` silently and requests commentary for it | none |
 | Day 5b: Apply or pin `409 Plans.VersionStale`, or `404 Plans.VersionNotFound` / `Plans.SuggestionNotFound` | Alert (`role="alert"`) in the alert area "The plan changed before your change was saved. Nothing was applied. The latest version is shown."; the plan reloads (5a Reloading state); a pin dialog closes | Apply or pin again on the latest version |
 | Day 5b: Pin `400` (unknown task, person not in the pool, task not pinned) | Pin dialog: API `detail` under the Person field (fallback "This pin could not be saved."), dialog stays open. Unpin: same text as an alert in the alert area | Choose another person, or Cancel |
@@ -174,7 +174,7 @@ The page holds the draft of swaps and sends it in one `POST blueprint-decision`;
 | (loading) spinner  Loading planning...                     |
 |--- or, after 404 ------------------------------------------|
 | h3 No planning run yet                                     |
-| ReqMapper reads your ready documents and proposes a        |
+| PlanForge reads your ready documents and proposes a        |
 | technology per layer. You review it before anything else.  |
 | [Start planning]    (disabled-looking text: see below)     |
 +------------------------------------------------------------+
@@ -272,7 +272,7 @@ Stage list uses *Processing status*: Analysing (kind `running`, with chunk text 
 
 **Responsive**: wide: two-line rows (technology and chips on line one; skill, holders, rationale on line two); narrow: stacked, buttons equal width, Approve full width. Chips wrap, never truncate.
 
-**Copy**: heading "Review the technology blueprint"; intro "Check each choice. You can swap a technology before approving. Approving continues the run: ReqMapper then breaks the work into tasks and assigns people."; buttons **Approve blueprint**, **Swap {layer}**, **Edit swap**, **Undo swap**, **Save swap**; pending note "Holder count and gap are known after you approve."
+**Copy**: heading "Review the technology blueprint"; intro "Check each choice. You can swap a technology before approving. Approving continues the run: PlanForge then breaks the work into tasks and assigns people."; buttons **Approve blueprint**, **Swap {layer}**, **Edit swap**, **Undo swap**, **Save swap**; pending note "Holder count and gap are known after you approve."
 
 ### 5.5 Origin tag chip and Potential gap badge (shared patterns)
 

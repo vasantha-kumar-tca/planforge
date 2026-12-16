@@ -47,7 +47,7 @@ describe('DeckExportFlow', () => {
     expect(flow.busy()).toBe(true);
     expect(TestBed.inject(DocumentAnnouncer).message()).toBe('Exporting the executive deck.');
 
-    answer(200, { 'Content-Disposition': NAME, 'ReqMapper-Deck-Narrative': 'Agent' });
+    answer(200, { 'Content-Disposition': NAME, 'PlanForge-Deck-Narrative': 'Agent' });
     await done;
 
     expect(flow.busy()).toBe(false);
@@ -55,7 +55,7 @@ describe('DeckExportFlow', () => {
 
   it('saves the file and shows the downloaded toast for an agent narrative', async () => {
     const done = flow.export('p1', 'v1', 'executive');
-    answer(200, { 'Content-Disposition': NAME, 'ReqMapper-Deck-Narrative': 'Agent' });
+    answer(200, { 'Content-Disposition': NAME, 'PlanForge-Deck-Narrative': 'Agent' });
     await done;
 
     expect(save).toHaveBeenCalledWith(expect.any(Blob), 'atlas-v1-executive.pptx');
@@ -68,7 +68,7 @@ describe('DeckExportFlow', () => {
 
   it('saves the file and shows the notice, not a toast, for the fallback narrative', async () => {
     const done = flow.export('p1', 'v1', 'technical');
-    answer(200, { 'Content-Disposition': NAME, 'ReqMapper-Deck-Narrative': 'Fallback' });
+    answer(200, { 'Content-Disposition': NAME, 'PlanForge-Deck-Narrative': 'Fallback' });
     await done;
 
     expect(save).toHaveBeenCalledOnce();

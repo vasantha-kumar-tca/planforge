@@ -15,8 +15,8 @@ All versions are pinned in `Directory.Packages.props`.
 
 ## 2. DbContext
 
-- `ReqMapperDbContext : DbContext` with `DbSet<>` per aggregate root and
-  `modelBuilder.ApplyConfigurationsFromAssembly(typeof(ReqMapperDbContext).Assembly)`.
+- `PlanForgeDbContext : DbContext` with `DbSet<>` per aggregate root and
+  `modelBuilder.ApplyConfigurationsFromAssembly(typeof(PlanForgeDbContext).Assembly)`.
 - Registered with `UseNpgsql(connectionString)`. No `EnableRetryOnFailure`: an unreachable
   database must fail fast and clearly (below).
 - Options in `Persistence/PersistenceOptions.cs` (`Persistence:ConnectionString`,
@@ -33,7 +33,7 @@ All versions are pinned in `Directory.Packages.props`.
 
 ```
 dotnet tool restore
-dotnet ef migrations add <PascalCaseName> --project src/App/ReqMapper.Infrastructure --startup-project src/App/ReqMapper.Api --output-dir Persistence/Migrations
+dotnet ef migrations add <PascalCaseName> --project src/App/PlanForge.Infrastructure --startup-project src/App/PlanForge.Api --output-dir Persistence/Migrations
 ```
 
 `dotnet ef migrations add` does not connect to the server.

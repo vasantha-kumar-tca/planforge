@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\PlanForge.Domain\PlanForge.Domain.csproj" />
+    <ProjectReference Include="..\..\Agents\PlanForge.Agents.Abstractions\PlanForge.Agents.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

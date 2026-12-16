@@ -69,7 +69,7 @@ entry.
 | Situation (API status / case) | What the user sees | What they can do |
 |---|---|---|
 | Run states before `PlanReady` (running, failed, legacy, no run) | As redesign.md §6.5 | As §6.5 |
-| `GET plan-versions/latest` network or 5xx | Error state h3 "Could not load the plan", "The ReqMapper API did not respond. Check that it is running, then try again." | **Try again** |
+| `GET plan-versions/latest` network or 5xx | Error state h3 "Could not load the plan", "The PlanForge API did not respond. Check that it is running, then try again." | **Try again** |
 | `404 Plans.NoPlanYet` while the run is `PlanReady` | Error state h3 "The plan could not be found.", "Refresh status to check the run." | **Refresh status** |
 | Filter request fails (network, 5xx) | The previous result stays. The filter controls go back to the last applied values. Inline alert: "Could not apply the filters." | **Try again** (re-applies the requested filters) |
 | Filter request `400` (for example a person deleted since the link was shared) | Filters are cleared and the whole plan loads. Inline alert: "These filters are no longer valid, so they were cleared." | Choose filters again |
@@ -299,7 +299,7 @@ and the two-line row breakpoint change)
 ```
 390 px
 +------------------------------------+
-| ☰  ReqMapper                       |
+| ☰  PlanForge                       |
 | ←  TalentFlow AI                ✎  |
 | (Docs 1)(Blueprint)[Plan]          |
 |------------------------------------|

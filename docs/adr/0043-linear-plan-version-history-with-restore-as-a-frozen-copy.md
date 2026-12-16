@@ -14,9 +14,9 @@
 FR-15 asks for plan versions the user can list, compare and undo. Versions already exist: the
 planning run saves version 1, and every estimate edit, pin change and applied suggestion saves
 the next version through
-[NextPlanVersionWriter](../../src/App/ReqMapper.Application/Helpers/Plans/NextPlanVersionWriter.cs),
+[NextPlanVersionWriter](../../src/App/PlanForge.Application/Helpers/Plans/NextPlanVersionWriter.cs),
 which re-runs the pure `IPlanAllocator` against the pool and policy frozen in
-[PlanContent](../../src/App/ReqMapper.Application.Contracts/Models/Plans/PlanContent.cs). A version
+[PlanContent](../../src/App/PlanForge.Application.Contracts/Models/Plans/PlanContent.cs). A version
 never changes once saved.
 
 Two questions are open. First, what "undo" means: the user decided it creates a new version whose

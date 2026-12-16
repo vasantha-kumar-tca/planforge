@@ -1,9 +1,9 @@
 // Regenerates the sample requirements PDFs from the sources in sources/ (ADR 0049).
 // Run from anywhere:  dotnet run samples/requirements/generate-samples.cs
 // The rendering lives in SampleDocumentRenderer; this file only loops over the sources.
-#:project ../../tests/ReqMapper.Testing.Documents/ReqMapper.Testing.Documents.csproj
+#:project ../../tests/PlanForge.Testing.Documents/PlanForge.Testing.Documents.csproj
 
-using ReqMapper.Testing.Documents.Samples;
+using PlanForge.Testing.Documents.Samples;
 
 string samplesFolder = AppContext.GetData("EntryPointFileDirectoryPath") as string
     ?? throw new InvalidOperationException("Run this file with 'dotnet run generate-samples.cs'.");

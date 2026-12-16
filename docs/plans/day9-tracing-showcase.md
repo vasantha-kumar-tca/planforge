@@ -12,57 +12,57 @@ B1-B5. Design: [ADR 0048](../adr/0048-traces-export-over-otlp-to-a-standalone-as
 [evaluation](../dependencies/opentelemetry-and-aspire-dashboard.md). Out of scope (user): demo
 video, Aspire AppHost, team import. **No UI change**: no DTO, endpoint or screen changes.
 
-**What exists**: `AgentTelemetry` (`ReqMapper.Agents`): one span per agent step
+**What exists**: `AgentTelemetry` (`PlanForge.Agents`): one span per agent step
 (`AgentStepRunner`) and per external call (`ExternalToolGuard`, tags source, tool, outcome).
 `LlmChatClientFactory` calls `UseOpenTelemetry` (default experimental source). **Missing**: any
 listener or exporter, workflow stage spans, ingestion spans, job root spans, a run-wide trace.
 
 ## 2. Design
 
-- **ReqMapper.Agents**: public `ReqMapperAgentsTelemetry.ActivitySourceName = "ReqMapper.Agents"`
+- **PlanForge.Agents**: public `PlanForgeAgentsTelemetry.ActivitySourceName = "PlanForge.Agents"`
   (XML docs; `AgentTelemetry.Source` uses it). `AgentTelemetry.StartStage(PlanningStage, string?
-  agentName)` starts `reqmapper.workflow.stage`; each executor's handler wraps its work in it
+  agentName)` starts `planforge.workflow.stage`; each executor's handler wraps its work in it
   (`PlanningStart`, `ChunkBatcher`, `AnalystWorker`, `EvidenceCollector`,
   `EvidenceReducerExecutor`, `SolutionArchitectExecutor`, `BlueprintDecisionExecutor`,
   `TaskDecomposerExecutor`, `CapacityAllocatorExecutor`, `RunFailure`). Step and external call
   spans gain the tags in §3. No OpenTelemetry package in the library.
-- **ReqMapper.Application**: `IngestionTelemetry` (`Helpers/Documents/`, source
-  `ReqMapper.Ingestion`, BCL `ActivitySource` only). `ProcessRequirementsDocumentHandler` opens a
-  span per stage (`reqmapper.ingestion.checking|extracting|chunking`) with the tags in §3 and adds
+- **PlanForge.Application**: `IngestionTelemetry` (`Helpers/Documents/`, source
+  `PlanForge.Ingestion`, BCL `ActivitySource` only). `ProcessRequirementsDocumentHandler` opens a
+  span per stage (`planforge.ingestion.checking|extracting|chunking`) with the tags in §3 and adds
   a `progress` event each time it publishes a new percent (`percent`, `page`).
-- **ReqMapper.Infrastructure**: `LlmChatClientFactory` passes `sourceName: "ReqMapper.Llm"` and
+- **PlanForge.Infrastructure**: `LlmChatClientFactory` passes `sourceName: "PlanForge.Llm"` and
   `configure: client => client.EnableSensitiveData = false` to `UseOpenTelemetry`, and tags the
-  chain name. `Telemetry/AppTelemetry` holds the `ReqMapper.Jobs` source (Infrastructure never
+  chain name. `Telemetry/AppTelemetry` holds the `PlanForge.Jobs` source (Infrastructure never
   references Application, so the job roots have their own). `PlanningJobWorker` starts
-  `reqmapper.planning.job` under `PlanningTraceContext.For(runId)`; `IngestionWorker` starts
-  `reqmapper.ingestion.document`, a new trace per upload. `PlanningTraceContext` (static, pure):
+  `planforge.planning.job` under `PlanningTraceContext.For(runId)`; `IngestionWorker` starts
+  `planforge.ingestion.document`, a new trace per upload. `PlanningTraceContext` (static, pure):
   trace ID = run GUID bytes (big-endian), span ID = bytes 8-15, `isRemote: true`, `Recorded`.
   Seed team: no change expected (§4 check).
-- **ReqMapper.Api**: `Telemetry/TelemetryOptions` (`OtlpEndpoint`, `Uri?`) + validator;
-  `Telemetry/TelemetryRegistration.AddReqMapperTelemetry(configuration)`: when the endpoint is
-  set, `AddOpenTelemetry().ConfigureResource(service.name = "reqmapper-api")
-  .WithTracing(t => t.AddSource("ReqMapper.*").AddOtlpExporter(endpoint))`; otherwise registers
+- **PlanForge.Api**: `Telemetry/TelemetryOptions` (`OtlpEndpoint`, `Uri?`) + validator;
+  `Telemetry/TelemetryRegistration.AddPlanForgeTelemetry(configuration)`: when the endpoint is
+  set, `AddOpenTelemetry().ConfigureResource(service.name = "planforge-api")
+  .WithTracing(t => t.AddSource("PlanForge.*").AddOtlpExporter(endpoint))`; otherwise registers
   nothing. Called from `Program.cs`. Traces only.
 - **compose.yaml**: service `aspire-dashboard` (no profile), pinned image, ports
   `127.0.0.1:18888:18888` and `127.0.0.1:4317:18889`, `ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS`
   and `ASPIRE_DASHBOARD_TELEMETRY_OPTOUT` true. `api` gets
   `Telemetry__OtlpEndpoint: http://aspire-dashboard:18889` and no `depends_on` on it (A4).
 - **Samples** (ADR 0049): `samples/requirements/sources/*.md` (+ one CSV), renderer in
-  `tests/ReqMapper.Testing.Documents/Samples/`, file-based app
+  `tests/PlanForge.Testing.Documents/Samples/`, file-based app
   `samples/requirements/generate-samples.cs`, committed PDFs.
 - **src/web**: none.
 
 ## 3. Contracts
 
 ```csharp
-// ReqMapper.Agents (public)
-public static class ReqMapperAgentsTelemetry { public const string ActivitySourceName = "ReqMapper.Agents"; }
-// ReqMapper.Application (internal; the Api listens by the "ReqMapper.*" wildcard)
-internal static class IngestionTelemetry { public const string SourceName = "ReqMapper.Ingestion"; }
-// ReqMapper.Infrastructure (internal)
+// PlanForge.Agents (public)
+public static class PlanForgeAgentsTelemetry { public const string ActivitySourceName = "PlanForge.Agents"; }
+// PlanForge.Application (internal; the Api listens by the "PlanForge.*" wildcard)
+internal static class IngestionTelemetry { public const string SourceName = "PlanForge.Ingestion"; }
+// PlanForge.Infrastructure (internal)
 internal static class PlanningTraceContext { public static ActivityContext For(PlanningRunId runId); }
-internal static class AppTelemetry { public const string JobsSourceName = "ReqMapper.Jobs"; public const string LlmSourceName = "ReqMapper.Llm"; }
-// ReqMapper.Api
+internal static class AppTelemetry { public const string JobsSourceName = "PlanForge.Jobs"; public const string LlmSourceName = "PlanForge.Llm"; }
+// PlanForge.Api
 public sealed class TelemetryOptions { public Uri? OtlpEndpoint { get; init; } }  // section "Telemetry"
 // validator: null allowed; else absolute http or https, no user info, no query.
 ```
@@ -75,16 +75,16 @@ public sealed class TelemetryOptions { public Uri? OtlpEndpoint { get; init; } }
 
 | Span | Source | Tags |
 |---|---|---|
-| `reqmapper.ingestion.document` | Jobs | `reqmapper.document.id`, `reqmapper.document.status` (final) |
-| `reqmapper.ingestion.checking` | Ingestion | `reqmapper.document.format` |
-| `reqmapper.ingestion.extracting` | Ingestion | `reqmapper.document.pages_read`, `reqmapper.document.slides_read`, `reqmapper.document.chunk_count`; events `progress` (`percent`, `page`) |
-| `reqmapper.ingestion.chunking` | Ingestion | `reqmapper.document.chunk_count` |
-| `reqmapper.planning.job` | Jobs | `reqmapper.run.id`, `reqmapper.job.kind`, `reqmapper.job.outcome` (at end: Handled, NotRun, Stopped, Failed) |
-| `reqmapper.workflow.stage` | Agents | `reqmapper.stage`, `gen_ai.agent.name` (if any), `reqmapper.executor` |
-| `<AgentName>` (agent step) | Agents | `gen_ai.agent.name`, `reqmapper.attempts`, `reqmapper.step.outcome` |
-| `chat` | Llm | M.E.AI GenAI conventions: `gen_ai.response.model` (the fallback client picks the model, so no request model), `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, plus `reqmapper.llm.chain` |
+| `planforge.ingestion.document` | Jobs | `planforge.document.id`, `planforge.document.status` (final) |
+| `planforge.ingestion.checking` | Ingestion | `planforge.document.format` |
+| `planforge.ingestion.extracting` | Ingestion | `planforge.document.pages_read`, `planforge.document.slides_read`, `planforge.document.chunk_count`; events `progress` (`percent`, `page`) |
+| `planforge.ingestion.chunking` | Ingestion | `planforge.document.chunk_count` |
+| `planforge.planning.job` | Jobs | `planforge.run.id`, `planforge.job.kind`, `planforge.job.outcome` (at end: Handled, NotRun, Stopped, Failed) |
+| `planforge.workflow.stage` | Agents | `planforge.stage`, `gen_ai.agent.name` (if any), `planforge.executor` |
+| `<AgentName>` (agent step) | Agents | `gen_ai.agent.name`, `planforge.attempts`, `planforge.step.outcome` |
+| `chat` | Llm | M.E.AI GenAI conventions: `gen_ai.response.model` (the fallback client picks the model, so no request model), `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, plus `planforge.llm.chain` |
 | `execute_tool <name>` | Llm | from `FunctionInvokingChatClient`; no arguments (sensitive data off) |
-| `reqmapper.external_tool.call` | Agents | `external_tool.source`, `external_tool.name`, `external_tool.outcome`, `external_tool.argument_length` |
+| `planforge.external_tool.call` | Agents | `external_tool.source`, `external_tool.name`, `external_tool.outcome`, `external_tool.argument_length` |
 
 The agent name sits on the LLM span's parent (the agent step), which the dashboard shows in the
 same trace row path (Q2). Error statuses carry a fixed description (`Unusable answer`), never
@@ -93,8 +93,8 @@ model text or a provider's exception message.
 ## 4. Flow
 
 Main (A2): `POST planning-runs` → job queued → `PlanningJobWorker` starts
-`reqmapper.planning.job` under `PlanningTraceContext.For(runId)` → workflow → stage spans →
-agent step spans → `chat` spans (+ `execute_tool`, `reqmapper.external_tool.call`) → checkpoint
+`planforge.planning.job` under `PlanningTraceContext.For(runId)` → workflow → stage spans →
+agent step spans → `chat` spans (+ `execute_tool`, `planforge.external_tool.call`) → checkpoint
 1, job span ends. Approval → resume job → new job span, **same trace ID** → decomposer, allocator,
 risk review → plan. Dashboard: one trace, two job spans at the top.
 
@@ -123,12 +123,12 @@ holders each. A test pins these facts; if one fails, the developer adds one memb
 
 No screen, DTO or copy change (A4: tracing never reaches the user). Existing ingestion progress
 shows percent, computed from pages for PDFs: the "page progress" of B2 (Q3). The samples README
-tells the presenter where to look in the dashboard (Traces, filter by `reqmapper.run.id`).
+tells the presenter where to look in the dashboard (Traces, filter by `planforge.run.id`).
 
 ## 6. Tests
 
-- **Agents.Tests** (ActivityListener on `ReqMapper.Agents`, scripted fake LLM): a full workflow
-  run emits one `reqmapper.workflow.stage` per executor with the right `reqmapper.stage`, all under
+- **Agents.Tests** (ActivityListener on `PlanForge.Agents`, scripted fake LLM): a full workflow
+  run emits one `planforge.workflow.stage` per executor with the right `planforge.stage`, all under
   the test's parent span (proves `Activity.Current` flows through MAF); step span outcome
   Valid/Repaired/Unusable and attempts; external call span has argument length and outcome for
   Succeeded/Rejected/Failed; no listener → nothing thrown.
@@ -149,7 +149,7 @@ tells the presenter where to look in the dashboard (Traces, filter by `reqmapper
   (B2), the analyst quotes the mandate sentence and the evidence has its page, stance Mandated
   (B3, real quote verifier); fintech: a Go task is unassigned with an upskill/hire
   recommendation and a bus-factor finding for Kafka (B4, real allocator and `PlanRiskAnalyzer`).
-  **A5 guard**: an ActivityListener on `ReqMapper.*` during the Harbourview run; no tag or event
+  **A5 guard**: an ActivityListener on `PlanForge.*` during the Harbourview run; no tag or event
   value contains any document sentence, prompt marker (`<requirements_digest>`), or the fake key.
 - **ArchitectureTests**: `OpenTelemetry*` packages only in the Api; no `OpenTelemetry` type in
   `src/Agents/**`.
@@ -171,7 +171,7 @@ A2 as seen in the dashboard, and whether a real model makes the scenario choices
 3. [developer · configure-llm-provider] `LlmChatClientFactory` source name, sensitive data off,
    chain tag; `AppTelemetry`, `PlanningTraceContext`, job root spans in both workers;
    Infrastructure tests.
-4. [developer · add-api-endpoint] `TelemetryOptions` + validator, `AddReqMapperTelemetry`,
+4. [developer · add-api-endpoint] `TelemetryOptions` + validator, `AddPlanForgeTelemetry`,
    packages pinned in `Directory.Packages.props` (Api only), settings files, Api tests,
    architecture test rule.
 5. [developer · add-persistence] (infra part) `compose.yaml` dashboard service and `api` variable,
@@ -183,7 +183,7 @@ A2 as seen in the dashboard, and whether a real model makes the scenario choices
    shows, the cited page, what to look for in the plan and the dashboard, how to regenerate);
    `docs/codebase-tour.md` (tracing setup, `PlanningTraceContext`, samples generator);
    `docs/architecture.md` short "Observability" section with the span tree; root `README.md`
-   (dashboard URL, `docker compose up`); `src/Agents/ReqMapper.Agents/README.md`.
+   (dashboard URL, `docker compose up`); `src/Agents/PlanForge.Agents/README.md`.
 
 ## 8. Risks and open questions
 

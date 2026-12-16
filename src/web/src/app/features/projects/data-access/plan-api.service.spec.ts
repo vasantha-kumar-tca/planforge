@@ -163,7 +163,7 @@ describe('PlanApiService', () => {
     request.flush(new Blob(['pptx']), {
       headers: {
         'Content-Disposition': 'attachment; filename="atlas-v1-technical.pptx"',
-        'ReqMapper-Deck-Narrative': 'Fallback',
+        'PlanForge-Deck-Narrative': 'Fallback',
       },
     });
 

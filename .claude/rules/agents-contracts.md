@@ -1,12 +1,12 @@
 ---
 paths:
-  - "src/Agents/ReqMapper.Agents.Abstractions/**"
-  - "src/Agents/ReqMapper.Agents/Agents/**"
-  - "src/Agents/ReqMapper.Agents/Workflow/**"
-  - "src/Agents/ReqMapper.Agents/ServiceCollectionExtensions.cs"
-  - "src/App/ReqMapper.Infrastructure/Agents/**"
-  - "src/App/ReqMapper.Infrastructure/Ai/**"
-  - "tests/ReqMapper.Agents*/**"
+  - "src/Agents/PlanForge.Agents.Abstractions/**"
+  - "src/Agents/PlanForge.Agents/Agents/**"
+  - "src/Agents/PlanForge.Agents/Workflow/**"
+  - "src/Agents/PlanForge.Agents/ServiceCollectionExtensions.cs"
+  - "src/App/PlanForge.Infrastructure/Agents/**"
+  - "src/App/PlanForge.Infrastructure/Ai/**"
+  - "tests/PlanForge.Agents*/**"
 ---
 
 # Agents library: agent names, descriptors, facades and ports
@@ -53,7 +53,7 @@ paths:
   and the run ends `NeedsClarification`.
   `IPlanAllocator` is the exception: pure and model-free, `Allocate(AllocationRequest)` returns an
   `AllocationResult` and throws `ArgumentException` on an invalid request (no outcome enum).
-- **Ports** (implemented by the host as adapters in `ReqMapper.Infrastructure/Agents/`):
+- **Ports** (implemented by the host as adapters in `PlanForge.Infrastructure/Agents/`):
   - `IResourcePoolSource`, `ISkillAliasSource`, `ISkillNameNormaliser`.
   - `IRequirementsDocumentSource`, paged: `CountChunksAsync` and
     `ReadChunksAsync(project, after, maxCount, ct)`, so a checkpoint can hold a position.

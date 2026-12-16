@@ -3,14 +3,14 @@
 Shared by `write-backend-tests` and `add-persistence`. Decision record: ADR 0019.
 
 Start the server first: `docker compose up -d --wait`. Only two places need it:
-`ReqMapper.Infrastructure.Tests` (its database classes, under `Persistence/`) and
-`ReqMapper.Api.IntegrationTests` (every class, because host start runs `DatabaseInitializer`).
+`PlanForge.Infrastructure.Tests` (its database classes, under `Persistence/`) and
+`PlanForge.Api.IntegrationTests` (every class, because host start runs `DatabaseInitializer`).
 Domain, Application, Agents.Abstractions, Agents and Architecture tests, and every other
 Infrastructure test, are unit tests and never connect.
 
-Use `tests/ReqMapper.Testing.Database` (`TestPostgresServer`, `TestDatabase`):
+Use `tests/PlanForge.Testing.Database` (`TestPostgresServer`, `TestDatabase`):
 
-- One throwaway, empty database per test class (`reqmapper_test_<random>`), created at the start
+- One throwaway, empty database per test class (`planforge_test_<random>`), created at the start
   and dropped (`WITH (FORCE)`) at the end. Infrastructure class fixtures call `MigrateAsync` once
   per class; in Api tests the app's own `DatabaseInitializer` migrates, with
   `Persistence:ConnectionString` pointed at the test database.
@@ -21,7 +21,7 @@ Use `tests/ReqMapper.Testing.Database` (`TestPostgresServer`, `TestDatabase`):
   weaken a database test. When the server is down, every database test fails at once with
   "Database tests failed: PostgreSQL is not reachable at ... Start PostgreSQL: docker compose up
   -d --wait".
-- The server is `REQMAPPER_TEST_POSTGRES` when set, otherwise the dev compose server.
+- The server is `PLANFORGE_TEST_POSTGRES` when set, otherwise the dev compose server.
 - Tests that only read the model (`OwnershipModelTests`, `MigrationTests`) build a context with
   `UseNpgsql(...)` and need no server. Other unit tests never connect.
 

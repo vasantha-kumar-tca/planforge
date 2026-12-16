@@ -13,7 +13,7 @@ version.
 
 ## 1. Application: the use case
 
-`src/App/ReqMapper.Application/` (ADR 0038): handler and validator in `Services/ResourcePool/`, query,
+`src/App/PlanForge.Application/` (ADR 0038): handler and validator in `Services/ResourcePool/`, query,
 response and mappings in `Models/ResourcePool/`.
 
 - `GetResourceQuery.cs`: `public sealed record GetResourceQuery(Guid ResourceId);`
@@ -23,21 +23,21 @@ response and mappings in `Models/ResourcePool/`.
   Expected failures (`not found`, `validation`) return `Result` errors, not exceptions.
 - Validation for commands: a validator class next to the command, called first in the handler.
 - Port: if new data access is needed, add/extend an interface in
-  `ReqMapper.Application.Contracts/Repositories/ResourcePool/` (e.g. `IResourceRepository`), with only the members this use case needs.
+  `PlanForge.Application.Contracts/Repositories/ResourcePool/` (e.g. `IResourceRepository`), with only the members this use case needs.
 - Register the handler in `Application/DependencyInjection.cs`.
 
 ## 2. Infrastructure (only if a port changed)
 
-- Implement the port in `src/App/ReqMapper.Infrastructure/Persistence/Repositories/`.
+- Implement the port in `src/App/PlanForge.Infrastructure/Persistence/Repositories/`.
 - Use `AsNoTracking()` for reads; project to what you need; pass the `CancellationToken`.
 - New entity or column: Fluent API configuration in `Persistence/Configurations/`, then
   `dotnet tool restore`, then
-  `dotnet ef migrations add <PascalCaseName> --project src/App/ReqMapper.Infrastructure --startup-project src/App/ReqMapper.Api --output-dir Persistence/Migrations`.
+  `dotnet ef migrations add <PascalCaseName> --project src/App/PlanForge.Infrastructure --startup-project src/App/PlanForge.Api --output-dir Persistence/Migrations`.
 - Register in `Infrastructure/DependencyInjection.cs`.
 
 ## 3. Api: the endpoint
 
-`src/App/ReqMapper.Api/Endpoints/ResourcePool/ResourcePoolEndpoints.cs`
+`src/App/PlanForge.Api/Endpoints/ResourcePool/ResourcePoolEndpoints.cs`
 
 One `internal static class <Feature>Endpoints` with `Map<Feature>Endpoints(this IEndpointRouteBuilder)`:
 a `MapGroup("/api/...")` with tags, one named route per handler method, each returning
@@ -51,13 +51,13 @@ a `MapGroup("/api/...")` with tags, one named route per handler method, each ret
 
 ## 4. Tests
 
-- `tests/ReqMapper.Application.Tests/Services/ResourcePool/GetResourceHandlerTests.cs`: success, not
+- `tests/PlanForge.Application.Tests/Services/ResourcePool/GetResourceHandlerTests.cs`: success, not
   found, and each validation rule; repository substituted with NSubstitute.
-- `tests/ReqMapper.Api.IntegrationTests/ResourcePool/...EndpointTests.cs`: status codes and
+- `tests/PlanForge.Api.IntegrationTests/ResourcePool/...EndpointTests.cs`: status codes and
   JSON shape via `WebApplicationFactory<Program>`, including the ProblemDetails body on failure.
 - Create a test project if it does not exist yet (same csproj shape as the existing test
-  projects; add it to `ReqMapper.slnx`).
+  projects; add it to `PlanForge.slnx`).
 
 ## 5. Verify
 
-`dotnet build ReqMapper.slnx` and `dotnet test --solution ReqMapper.slnx` green, zero warnings.
+`dotnet build PlanForge.slnx` and `dotnet test --solution PlanForge.slnx` green, zero warnings.

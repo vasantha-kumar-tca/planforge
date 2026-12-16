@@ -40,7 +40,7 @@ const allowed = [
   'taskkill //PID 123',
   'ls ~/python-notes',
   'cat python/readme.md',
-  'dotnet test --solution ReqMapper.slnx',
+  'dotnet test --solution PlanForge.slnx',
   'node -e "console.log(1)"',
   'echo python',
   'cat <<EOF\npython x.py\nEOF',

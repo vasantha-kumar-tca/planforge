@@ -15,14 +15,14 @@ import { projectStepGuard } from './project-step.guard';
  * The stores both screens share are provided on the parent route. The stores of one open project
  * (rows, uploads, live progress, planning) are provided by the frame page itself, so they end
  * with it and survive a switch between its tabs (ADR 0035). The tabs set no `title`: the frame
- * owns it ("{tab} · {project} · ReqMapper").
+ * owns it ("{tab} · {project} · PlanForge").
  */
 export const PROJECTS_ROUTES: Routes = [
   {
     path: '',
     providers: [ProjectFormStore, ProjectsStore, DocumentAnnouncer],
     children: [
-      { path: '', title: 'Projects · ReqMapper', component: ProjectsPageComponent },
+      { path: '', title: 'Projects · PlanForge', component: ProjectsPageComponent },
       {
         path: ':projectId',
         component: ProjectFramePageComponent,

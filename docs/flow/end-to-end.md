@@ -1,6 +1,6 @@
 # End-to-end flow: from an empty project to a deck
 
-This guide follows one user through ReqMapper in the order they meet each step. For each step it
+This guide follows one user through PlanForge in the order they meet each step. For each step it
 names the UI trigger, the endpoint, the use case handler, the ports it uses, what is saved, and who
 decides: an agent proposes, C# decides ([ADR 0014](../adr/0014-deterministic-planning-workflow-with-csharp-allocation.md),
 golden rule 3). The layers and the workflow graph are in [architecture.md](../architecture.md); this
@@ -16,7 +16,7 @@ guide links there instead of repeating them. Part 2 lists every endpoint.
   hosted worker runs it: `IngestionWorker` for documents, `PlanningJobWorker` for planning.
 - **SSE**: `GET .../events` streams server-sent events. A stream sends nothing the database does
   not already hold, except live agent text and external tool calls.
-- **Errors**: a use case returns a `Result`; [ResultHttpMapping](../../src/App/ReqMapper.Api/Http/ResultHttpMapping.cs)
+- **Errors**: a use case returns a `Result`; [ResultHttpMapping](../../src/App/PlanForge.Api/Http/ResultHttpMapping.cs)
   turns it into RFC 7807 ProblemDetails, and the first error decides the status. Validation becomes
   `400` with field errors and no `code`. Every other problem carries a `code` extension, such as
   `SwapSuggestions.LlmUnavailable`: `BadRequest` is also `400`, a missing or other owner's row is
@@ -24,7 +24,7 @@ guide links there instead of repeating them. Part 2 lists every endpoint.
   file over the size limit is `413`, input that is well formed but cannot be used is `422`, and an
   agent that cannot answer is `503`.
 - **Model profiles**: `Fast` (`planner-fast`) and `Reasoning` (`planner-reasoning`) in
-  [appsettings.json](../../src/App/ReqMapper.Api/appsettings.json). SolutionArchitect,
+  [appsettings.json](../../src/App/PlanForge.Api/appsettings.json). SolutionArchitect,
   TaskDecomposer, ResourceMatcher and GapRiskReviewer use `Reasoning`, then `Fast`. Every other
   agent uses the default chain, `Fast`, then `Reasoning`. See [LLM endpoints](../architecture.md#llm-endpoints).
 
@@ -130,14 +130,14 @@ decision step re-reads it, and the allocator reads availability.
   and [document-live-progress.store.ts](../../src/web/src/app/features/projects/data-access/document-live-progress.store.ts).
 - **Upload** (queued): `POST /api/projects/{projectId}/documents?fileName=` with the raw body. The
   endpoint sets the body limit to `Ingestion:MaxFileBytes` + 1 (100 MB).
-  [UploadRequirementsDocumentHandler](../../src/App/ReqMapper.Application/Services/Documents/UploadRequirementsDocumentHandler.cs)
+  [UploadRequirementsDocumentHandler](../../src/App/PlanForge.Application/Services/Documents/UploadRequirementsDocumentHandler.cs)
   streams the file to `IDocumentFileStore` (`LocalDocumentFileStore`), saves a `RequirementsDocument`
   row as `Queued`, and schedules an `IngestionJob`. Out: `202 DocumentResponse(Id, ProjectId, FileName,
   Source, Format, SizeBytes, Status, ProcessingAttempts, ChunkCount, Failure, CreatedAt,
   UpdatedAt)`. No file name means pasted text. A file that is too large or empty leaves no row and
   no file: `413 Documents.TooLarge`, and `400 Documents.Empty` (a validation problem on the content).
 - **Extraction** (worker, deterministic): `IngestionWorker` calls
-  [ProcessRequirementsDocumentHandler](../../src/App/ReqMapper.Application/Services/Documents/ProcessRequirementsDocumentHandler.cs):
+  [ProcessRequirementsDocumentHandler](../../src/App/PlanForge.Application/Services/Documents/ProcessRequirementsDocumentHandler.cs):
   `Checking` (content signature picks the extractor: PDF, Word, PowerPoint, Markdown, plain text),
   `Extracting` (text cut into structure-aware chunks, saved in batches), `Chunking`, then `Ready`
   with `ChunkCount`. Each status is saved before it is published.
@@ -157,13 +157,13 @@ decision step re-reads it, and the allocator reads availability.
   with [planning-run.store.ts](../../src/web/src/app/features/projects/data-access/planning-run.store.ts)
   and [planning-events.service.ts](../../src/web/src/app/features/projects/data-access/planning-events.service.ts).
 - **Endpoint** (queued): `POST /api/projects/{projectId}/planning-runs` →
-  [StartPlanningRunHandler](../../src/App/ReqMapper.Application/Services/Planning/StartPlanningRunHandler.cs).
+  [StartPlanningRunHandler](../../src/App/PlanForge.Application/Services/Planning/StartPlanningRunHandler.cs).
   It captures the project's `Ready` documents, calls `PlanningRun.Start` with the workflow's
   `TopologyVersion`, saves the run as `Running`, and schedules `PlanningJob(runId, ownerId, Start)`
   on `ChannelPlanningJobScheduler`. Out: `202 StartPlanningRunResponse(RunId)`. Failures:
   `409 Planning.RunAlreadyActive`; `422 Planning.NoReadyDocuments` when no document is `Ready`.
 - **Worker**: `PlanningJobWorker` calls
-  [RunPlanningJobHandler](../../src/App/ReqMapper.Application/Services/Planning/RunPlanningJobHandler.cs),
+  [RunPlanningJobHandler](../../src/App/PlanForge.Application/Services/Planning/RunPlanningJobHandler.cs),
   which opens `IPlanningWorkflow.StartAsync` and applies each `PlanningUpdate` to the run: stage
   progress, warnings, the requirements digest, failure.
 - **Live progress** (SSE): `GET .../planning-runs/{runId}/events` →
@@ -177,7 +177,7 @@ decision step re-reads it, and the allocator reads availability.
 #### 3a. Intake check
 
 - **Agent**: **IntakeChecker** (Fast, no tools) in
-  [IntakeCheckExecutor](../../src/Agents/ReqMapper.Agents/Workflow/Executors/IntakeCheckExecutor.cs),
+  [IntakeCheckExecutor](../../src/Agents/PlanForge.Agents/Workflow/Executors/IntakeCheckExecutor.cs),
   the first workflow step ([ADR 0053](../adr/0053-intake-scope-check-as-first-workflow-stage.md)).
   C# (`IntakeVerdictPolicy`) decides whether the verdict stands.
 - **Outcome**: not a build request → the run ends `NeedsClarification` with a summary and questions,
@@ -196,12 +196,12 @@ decision step re-reads it, and the allocator reads availability.
 #### 3c. Solution Architect blueprint
 
 - **Agent**: **SolutionArchitect** (Reasoning, tool calling) in
-  [SolutionArchitectExecutor](../../src/Agents/ReqMapper.Agents/Workflow/Executors/SolutionArchitectExecutor.cs).
-  Tools: [ListPoolSkillsTool](../../src/Agents/ReqMapper.Agents/Tools/ListPoolSkillsTool.cs),
-  [CountSkillHoldersTool](../../src/Agents/ReqMapper.Agents/Tools/CountSkillHoldersTool.cs), plus
+  [SolutionArchitectExecutor](../../src/Agents/PlanForge.Agents/Workflow/Executors/SolutionArchitectExecutor.cs).
+  Tools: [ListPoolSkillsTool](../../src/Agents/PlanForge.Agents/Tools/ListPoolSkillsTool.cs),
+  [CountSkillHoldersTool](../../src/Agents/PlanForge.Agents/Tools/CountSkillHoldersTool.cs), plus
   configured MCP tools through `IExternalToolSource`.
-- **C# decides**: [BlueprintVerifier](../../src/Agents/ReqMapper.Agents/Blueprint/BlueprintVerifier.cs)
-  checks the answer and [OriginTagPolicy](../../src/Agents/ReqMapper.Agents/Blueprint/OriginTagPolicy.cs)
+- **C# decides**: [BlueprintVerifier](../../src/Agents/PlanForge.Agents/Blueprint/BlueprintVerifier.cs)
+  checks the answer and [OriginTagPolicy](../../src/Agents/PlanForge.Agents/Blueprint/OriginTagPolicy.cs)
   sets each layer's origin (mandated or team skill), holder count and potential gap. A failed check
   gets one repair round; a second failure fails the run with `BlueprintInvalid`.
 - **Checkpoint 1**: the workflow stops at the review port. `RunPlanningJobHandler` sets the run to
@@ -213,7 +213,7 @@ decision step re-reads it, and the allocator reads availability.
 - **UI**: [BlueprintTabPage](../../src/web/src/app/features/projects/pages/blueprint-tab-page/blueprint-tab-page.component.ts)
   with [blueprint-review.store.ts](../../src/web/src/app/features/projects/data-access/blueprint-review.store.ts).
 - **Read**: `GET .../planning-runs/{runId}/blueprint` →
-  [GetPlanningRunBlueprintHandler](../../src/App/ReqMapper.Application/Services/Planning/GetPlanningRunBlueprintHandler.cs).
+  [GetPlanningRunBlueprintHandler](../../src/App/PlanForge.Application/Services/Planning/GetPlanningRunBlueprintHandler.cs).
   Out: `BlueprintResponse(RunId, Status, ApprovedAt, Choices[Layer, Technology, SkillName, Origin,
   PoolHolderCount, ...], ExternalTools, CitedPages, DiscussionLimits)`. `DiscussionLimits(MaxTurns,
   MaxMessageCharacters)` is present only while the run is `AwaitingBlueprintReview`, so the client
@@ -225,7 +225,7 @@ decision step re-reads it, and the allocator reads availability.
   [SwapSuggestionChat](../../src/web/src/app/features/projects/components/swap-suggestion-chat/swap-suggestion-chat.component.ts),
   [swap-suggestions.store.ts](../../src/web/src/app/features/projects/data-access/swap-suggestions.store.ts).
 - **Endpoint** (sync, saves nothing): `POST .../blueprint/swap-suggestions` →
-  [SuggestSwapsHandler](../../src/App/ReqMapper.Application/Services/SwapSuggestions/SuggestSwapsHandler.cs).
+  [SuggestSwapsHandler](../../src/App/PlanForge.Application/Services/SwapSuggestions/SuggestSwapsHandler.cs).
   In: `SwapSuggestionsRequest(Layer, Message, EarlierTurns[])`; the client holds the chat
   ([ADR 0054](../adr/0054-swap-suggestions-from-an-on-demand-agent-with-a-client-held-conversation.md)).
   Out: `SwapSuggestionsResponse(Suggestions[Technology, SkillName, Reason, PoolHolderCount],
@@ -242,7 +242,7 @@ decision step re-reads it, and the allocator reads availability.
 - **UI**: [BlueprintDiscussionDialog](../../src/web/src/app/features/projects/components/blueprint-discussion-dialog/blueprint-discussion-dialog.component.ts)
   with [blueprint-discussion.store.ts](../../src/web/src/app/features/projects/data-access/blueprint-discussion.store.ts).
 - **Endpoint** (sync, saves nothing): `POST .../blueprint/discussion` →
-  [DiscussBlueprintHandler](../../src/App/ReqMapper.Application/Services/BlueprintDiscussion/DiscussBlueprintHandler.cs).
+  [DiscussBlueprintHandler](../../src/App/PlanForge.Application/Services/BlueprintDiscussion/DiscussBlueprintHandler.cs).
   In: `BlueprintDiscussionRequest(Message, PendingSwaps[Layer, Technology, SkillName],
   EarlierTurns[Message, Answer, ProposedChanges])`. Out: `BlueprintDiscussionResponse(Answer,
   ProposedChanges[Layer, CurrentTechnology, Technology, SkillName, Reason, PoolHolderCount,
@@ -258,7 +258,7 @@ decision step re-reads it, and the allocator reads availability.
 #### 4c. Approve
 
 - **Endpoint** (queued): `POST .../planning-runs/{runId}/blueprint-decision` →
-  [DecideBlueprintHandler](../../src/App/ReqMapper.Application/Services/Planning/DecideBlueprintHandler.cs).
+  [DecideBlueprintHandler](../../src/App/PlanForge.Application/Services/Planning/DecideBlueprintHandler.cs).
   In: `BlueprintDecisionRequest(Swaps[Layer, Technology, SkillName, MandatedSwapConfirmed])`. Out:
   `202 PlanningRunAccepted(RunId)`.
 - **C# decides**: the run must be `AwaitingBlueprintReview` and have a blueprint. An unknown layer is
@@ -270,16 +270,16 @@ decision step re-reads it, and the allocator reads availability.
   the review again and the user approves again (not covered by a test; see
   [Failure, retry and resume](#failure-retry-and-resume)).
 - **Worker**: `ResumeWithBlueprintDecisionAsync` restores checkpoint 1.
-  [BlueprintDecisionApplier](../../src/Agents/ReqMapper.Agents/Blueprint/BlueprintDecisionApplier.cs)
+  [BlueprintDecisionApplier](../../src/Agents/PlanForge.Agents/Blueprint/BlueprintDecisionApplier.cs)
   re-reads the pool, applies the swaps and re-tags them. The approved blueprint is stored on the run
   (the `BlueprintApproved` `PlanningUpdate`; a legacy run status has the same name).
 
 ### 5. Task decomposition
 
 - **Agent**: **TaskDecomposer** (Reasoning, tool calling) in
-  [TaskDecomposerExecutor](../../src/Agents/ReqMapper.Agents/Workflow/Executors/TaskDecomposerExecutor.cs).
-  Tools: [ListSkillVocabularyTool](../../src/Agents/ReqMapper.Agents/Tools/ListSkillVocabularyTool.cs),
-  [ValidatePlanHierarchyTool](../../src/Agents/ReqMapper.Agents/Tools/ValidatePlanHierarchyTool.cs).
+  [TaskDecomposerExecutor](../../src/Agents/PlanForge.Agents/Workflow/Executors/TaskDecomposerExecutor.cs).
+  Tools: [ListSkillVocabularyTool](../../src/Agents/PlanForge.Agents/Tools/ListSkillVocabularyTool.cs),
+  [ValidatePlanHierarchyTool](../../src/Agents/PlanForge.Agents/Tools/ValidatePlanHierarchyTool.cs).
 - **C# decides**: `PlanHierarchyVerifier` checks the epic, story and task tree, the skill names and
   the hours (at most `Planning:Allocation:MaxTaskHours`, 400). One repair round, then the run fails
   with `TasksInvalid`. Owners and roll-ups are derived in C#:
@@ -288,23 +288,23 @@ decision step re-reads it, and the allocator reads availability.
 
 ### 6. Resource allocation within capacity
 
-- **No model**: [CapacityAllocatorExecutor](../../src/Agents/ReqMapper.Agents/Workflow/Executors/CapacityAllocatorExecutor.cs)
+- **No model**: [CapacityAllocatorExecutor](../../src/Agents/PlanForge.Agents/Workflow/Executors/CapacityAllocatorExecutor.cs)
   reads availability through `IResourcePoolSource` (`EfResourcePoolSource`) and calls `IPlanAllocator`
-  ([PlanAllocator](../../src/Agents/ReqMapper.Agents/Allocation/PlanAllocator.cs),
-  [CapacityAllocator](../../src/Agents/ReqMapper.Agents/Allocation/CapacityAllocator.cs),
-  [StoryOwnerSelector](../../src/Agents/ReqMapper.Agents/Allocation/StoryOwnerSelector.cs)) with the
+  ([PlanAllocator](../../src/Agents/PlanForge.Agents/Allocation/PlanAllocator.cs),
+  [CapacityAllocator](../../src/Agents/PlanForge.Agents/Allocation/CapacityAllocator.cs),
+  [StoryOwnerSelector](../../src/Agents/PlanForge.Agents/Allocation/StoryOwnerSelector.cs)) with the
   policy from `Planning:Allocation`: `CapacityCeiling` 0.8, `MinimumSplitHours` 4. Skill matching
   uses confirmed aliases only. The result is a `PlanProposal`.
 
 ### 7. Gaps and risks
 
 - **C# finds**: `RunPlanningJobHandler` runs `PlanRiskFinder` (`IPlanRiskAnalyzer`,
-  [PlanRiskAnalyzer](../../src/Agents/ReqMapper.Agents/Risk/PlanRiskAnalyzer.cs)) on the proposal:
+  [PlanRiskAnalyzer](../../src/Agents/PlanForge.Agents/Risk/PlanRiskAnalyzer.cs)) on the proposal:
   unassignable tasks, overloaded members, bus factor, bottlenecks.
 - **Agent explains**: if there are findings, the run enters the `ReviewingRisks` stage (its status stays `Running`) and
   **GapRiskReviewer** (Reasoning, may use MCP tools) explains them through `IRiskReviewer`
-  ([RiskReviewer](../../src/Agents/ReqMapper.Agents/Risk/RiskReviewer.cs),
-  [RiskReviewVerifier](../../src/Agents/ReqMapper.Agents/Risk/RiskReviewVerifier.cs)). The reviewer
+  ([RiskReviewer](../../src/Agents/PlanForge.Agents/Risk/RiskReviewer.cs),
+  [RiskReviewVerifier](../../src/Agents/PlanForge.Agents/Risk/RiskReviewVerifier.cs)). The reviewer
   never changes a finding.
 - **Saved in one transaction**: the run set to `PlanReady`, plan version 1 (content plus risk review), and the
   deletion of the run's checkpoints. Details:
@@ -337,9 +337,9 @@ decision step re-reads it, and the allocator reads availability.
   ([plan-commentary.store.ts](../../src/web/src/app/features/projects/data-access/plan-commentary.store.ts)):
   `POST .../{versionId}/commentary` → `ReviewPlanVersionHandler` → `IAllocationReviewer`.
   **ResourceMatcher** (Reasoning) explains assignments and proposes pins, using
-  [CheckAllocationAdjustmentTool](../../src/Agents/ReqMapper.Agents/Tools/CheckAllocationAdjustmentTool.cs).
-  [AllocationSuggestionChecker](../../src/Agents/ReqMapper.Agents/Allocation/AllocationSuggestionChecker.cs)
-  and [AllocationCommentaryVerifier](../../src/Agents/ReqMapper.Agents/Allocation/AllocationCommentaryVerifier.cs)
+  [CheckAllocationAdjustmentTool](../../src/Agents/PlanForge.Agents/Tools/CheckAllocationAdjustmentTool.cs).
+  [AllocationSuggestionChecker](../../src/Agents/PlanForge.Agents/Allocation/AllocationSuggestionChecker.cs)
+  and [AllocationCommentaryVerifier](../../src/Agents/PlanForge.Agents/Allocation/AllocationCommentaryVerifier.cs)
   keep only checked suggestions. The text streams on `GET .../commentary/events` (SSE `agent-text`).
   Out: `PlanCommentaryResponse(VersionId, Status, Explanations, Suggestions, Rejected)`. No model:
   `503 Plans.CommentaryLlmNotConfigured` or `CommentaryLlmUnavailable`
@@ -354,13 +354,13 @@ decision step re-reads it, and the allocator reads availability.
 
 - **UI**: [deck-export-flow.ts](../../src/web/src/app/features/projects/pages/plan-tab-page/deck-export-flow.ts).
 - **Endpoint** (sync, file download): `GET .../plan-versions/{versionId}/deck?tone=executive|technical`
-  → [ExportPlanDeckHandler](../../src/App/ReqMapper.Application/Services/Plans/ExportPlanDeckHandler.cs)
+  → [ExportPlanDeckHandler](../../src/App/PlanForge.Application/Services/Plans/ExportPlanDeckHandler.cs)
   → `IDeckGenerator` (Presentation add-on). The figures come from the same `PlanVersionPresenter`
   as the plan view. C# plans the slides (`DeckPlanner.Plan`); the **Presentation** agent (Fast)
   writes prose only. `DeckNarrativeVerifier` rejects prose with wrong figures, and then the whole
   narrative falls back to fixed text, as it does when the model is missing, fails or answers badly.
   A section the agent omits also gets fixed text, even when the header says `Agent`. The response
-  header `ReqMapper-Deck-Narrative` says `Agent` or `Fallback`. Rendering is OpenXML in C# ([ADR 0051](../adr/0051-deck-rendering-with-openxml-in-the-presentation-add-on.md)).
+  header `PlanForge-Deck-Narrative` says `Agent` or `Fallback`. Rendering is OpenXML in C# ([ADR 0051](../adr/0051-deck-rendering-with-openxml-in-the-presentation-add-on.md)).
 - **Failures**: `400 Plans.DeckToneInvalid`; `503 Plans.DeckExportNotAvailable` when the add-on is
   not installed.
 
@@ -381,7 +381,7 @@ stateDiagram-v2
 
 - **A step fails**: the workflow's `RunFailure` step offers a retry; the run is saved `Failed` with
   `CanRetry`. `POST .../planning-runs/{runId}/retry` →
-  [RetryPlanningRunHandler](../../src/App/ReqMapper.Application/Services/Planning/RetryPlanningRunHandler.cs)
+  [RetryPlanningRunHandler](../../src/App/PlanForge.Application/Services/Planning/RetryPlanningRunHandler.cs)
   queues a `Retry` job; `RetryFailedRunAsync` resumes from the latest checkpoint at the failed step
   (intake, batcher, architect or decomposer). Otherwise `409 Planning.RunNotFailed` or
   `Planning.RunNotResumable`.
@@ -398,16 +398,16 @@ stateDiagram-v2
 
 ## Part 2: endpoint catalogue
 
-**51 endpoints** are mapped under [src/App/ReqMapper.Api/Endpoints/](../../src/App/ReqMapper.Api/Endpoints)
+**51 endpoints** are mapped under [src/App/PlanForge.Api/Endpoints/](../../src/App/PlanForge.Api/Endpoints)
 (51 `MapGet`/`MapPost`/`MapPut`/`MapDelete` calls in 8 files). They are registered in
-[EndpointRouteBuilderExtensions](../../src/App/ReqMapper.Api/EndpointRouteBuilderExtensions.cs), which
-also maps `/health` and `/health/live`; [Program.cs](../../src/App/ReqMapper.Api/Program.cs) maps
+[EndpointRouteBuilderExtensions](../../src/App/PlanForge.Api/EndpointRouteBuilderExtensions.cs), which
+also maps `/health` and `/health/live`; [Program.cs](../../src/App/PlanForge.Api/Program.cs) maps
 OpenAPI in Development. Those three are not counted. Route IDs are `guid`-constrained, except `{suggestionId}`, which is a string. Handlers live
-in `src/App/ReqMapper.Application/Services/<Feature>/`. Rows that read or write projects, plans,
+in `src/App/PlanForge.Application/Services/<Feature>/`. Rows that read or write projects, plans,
 members or alias groups are owner-scoped; `/api/projects/rules`, `/api/resource-pool/member-rules` and
 `/api/integrations/*` return configuration or probe results and are not.
 
-### Projects: `/api/projects` ([ProjectEndpoints](../../src/App/ReqMapper.Api/Endpoints/Projects/ProjectEndpoints.cs))
+### Projects: `/api/projects` ([ProjectEndpoints](../../src/App/PlanForge.Api/Endpoints/Projects/ProjectEndpoints.cs))
 
 | Method | Route | Use case handler | Request → Response | Persisted/reads | LLM? | Notes |
 |---|---|---|---|---|---|---|
@@ -418,7 +418,7 @@ members or alias groups are owner-scoped; `/api/projects/rules`, `/api/resource-
 | PUT | `/{projectId}` | UpdateProjectHandler | `ProjectRequest` → `ProjectDetailResponse` | writes project | No — deterministic | sync |
 | DELETE | `/{projectId}` | DeleteProjectHandler | – → 204 | deletes project | No — deterministic | sync |
 
-### Documents: `/api/projects/{projectId}/documents` ([DocumentEndpoints](../../src/App/ReqMapper.Api/Endpoints/Documents/DocumentEndpoints.cs))
+### Documents: `/api/projects/{projectId}/documents` ([DocumentEndpoints](../../src/App/PlanForge.Api/Endpoints/Documents/DocumentEndpoints.cs))
 
 | Method | Route | Use case handler | Request → Response | Persisted/reads | LLM? | Notes |
 |---|---|---|---|---|---|---|
@@ -427,7 +427,7 @@ members or alias groups are owner-scoped; `/api/projects/rules`, `/api/resource-
 | DELETE | `/{documentId}` | DeleteRequirementsDocumentHandler | – → 204 | deletes document row (chunks by DB cascade), then the stored file | No — deterministic | sync; 409 `Planning.DocumentInActiveRun` while a run is active; stops unfinished processing, closes the progress stream |
 | GET | `/{documentId}/events` | WatchDocumentProgressHandler | – → `progress` `DocumentProgressEvent` | reads document, progress hub | No — deterministic | SSE |
 
-### Planning runs: `/api/projects/{projectId}/planning-runs` ([PlanningRunEndpoints](../../src/App/ReqMapper.Api/Endpoints/Planning/PlanningRunEndpoints.cs))
+### Planning runs: `/api/projects/{projectId}/planning-runs` ([PlanningRunEndpoints](../../src/App/PlanForge.Api/Endpoints/Planning/PlanningRunEndpoints.cs))
 
 | Method | Route | Use case handler | Request → Response | Persisted/reads | LLM? | Notes |
 |---|---|---|---|---|---|---|
@@ -442,7 +442,7 @@ members or alias groups are owner-scoped; `/api/projects/rules`, `/api/resource-
 | POST | `/{runId}/blueprint-decision` | DecideBlueprintHandler | `BlueprintDecisionRequest` → 202 `PlanningRunAccepted` | writes run | TaskDecomposer, GapRiskReviewer (in worker) | queued |
 | POST | `/{runId}/retry` | RetryPlanningRunHandler | – → 202 `PlanningRunAccepted` | writes run | Failed step's agent (in worker) | queued |
 
-### Plan versions: `/api/projects/{projectId}/plan-versions` ([PlanVersionEndpoints](../../src/App/ReqMapper.Api/Endpoints/Plans/PlanVersionEndpoints.cs))
+### Plan versions: `/api/projects/{projectId}/plan-versions` ([PlanVersionEndpoints](../../src/App/PlanForge.Api/Endpoints/Plans/PlanVersionEndpoints.cs))
 
 | Method | Route | Use case handler | Request → Response | Persisted/reads | LLM? | Notes |
 |---|---|---|---|---|---|---|
@@ -459,7 +459,7 @@ members or alias groups are owner-scoped; `/api/projects/rules`, `/api/resource-
 | GET | `/{versionId}/deck?tone=` | ExportPlanDeckHandler | – → `.pptx` file | reads version, blueprint | Presentation (falls back to fixed text) | sync download |
 | GET | `/{versionId}/commentary/events` | WatchPlanCommentaryTextHandler | – → `agent-text` `AgentTextResponse` | commentary text hub | No (relays agent text) | SSE |
 
-### What-if: `/api/projects/{projectId}/plan-versions/{versionId}/what-if` ([WhatIfEndpoints](../../src/App/ReqMapper.Api/Endpoints/Plans/WhatIfEndpoints.cs))
+### What-if: `/api/projects/{projectId}/plan-versions/{versionId}/what-if` ([WhatIfEndpoints](../../src/App/PlanForge.Api/Endpoints/Plans/WhatIfEndpoints.cs))
 
 | Method | Route | Use case handler | Request → Response | Persisted/reads | LLM? | Notes |
 |---|---|---|---|---|---|---|
@@ -467,7 +467,7 @@ members or alias groups are owner-scoped; `/api/projects/rules`, `/api/resource-
 | POST | `/check` | CheckWhatIfHandler | `WhatIfChangesRequest` → `WhatIfPreviewResponse` | reads version + pool, saves nothing | No — deterministic | sync |
 | POST | `/apply` | ApplyWhatIfHandler | `WhatIfChangesRequest` + filter → 201 `PlanVersionResponse` | writes next version | No — deterministic | sync; 400 with rejected changes |
 
-### Resource pool: `/api/resource-pool` ([ResourcePoolEndpoints](../../src/App/ReqMapper.Api/Endpoints/ResourcePool/ResourcePoolEndpoints.cs))
+### Resource pool: `/api/resource-pool` ([ResourcePoolEndpoints](../../src/App/PlanForge.Api/Endpoints/ResourcePool/ResourcePoolEndpoints.cs))
 
 | Method | Route | Use case handler | Request → Response | Persisted/reads | LLM? | Notes |
 |---|---|---|---|---|---|---|
@@ -478,7 +478,7 @@ members or alias groups are owner-scoped; `/api/projects/rules`, `/api/resource-
 | DELETE | `/members/{memberId}` | DeleteTeamMemberHandler | – → 204 | deletes member | No — deterministic | sync |
 | GET | `/member-rules` | GetTeamMemberRulesHandler | – → `TeamMemberRulesResponse` | config only | No — deterministic | sync, form limits |
 
-### Skill aliases: `/api/resource-pool` ([SkillAliasEndpoints](../../src/App/ReqMapper.Api/Endpoints/SkillAliases/SkillAliasEndpoints.cs))
+### Skill aliases: `/api/resource-pool` ([SkillAliasEndpoints](../../src/App/PlanForge.Api/Endpoints/SkillAliases/SkillAliasEndpoints.cs))
 
 | Method | Route | Use case handler | Request → Response | Persisted/reads | LLM? | Notes |
 |---|---|---|---|---|---|---|
@@ -491,7 +491,7 @@ members or alias groups are owner-scoped; `/api/projects/rules`, `/api/resource-
 | POST | `/skill-alias-groups/{groupId}/reject` | RejectSkillAliasGroupHandler | – → `SkillAliasGroupResponse(Id, CanonicalName, Aliases, Status)` | writes group | No — deterministic | sync |
 | POST | `/skill-alias-groups/suggestions` | SuggestSkillAliasesHandler | – → `SkillAliasSuggestionsResponse(CreatedGroups, ConsideredSkillCount, DiscardedGroupCount)` | writes suggested groups | SkillAliasSuggester | sync |
 
-### Integrations: `/api/integrations` ([IntegrationsEndpoints](../../src/App/ReqMapper.Api/Endpoints/Integrations/IntegrationsEndpoints.cs))
+### Integrations: `/api/integrations` ([IntegrationsEndpoints](../../src/App/PlanForge.Api/Endpoints/Integrations/IntegrationsEndpoints.cs))
 
 | Method | Route | Use case handler | Request → Response | Persisted/reads | LLM? | Notes |
 |---|---|---|---|---|---|---|

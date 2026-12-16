@@ -38,7 +38,7 @@ to LiteLLM by the user's choice (§8 A):
 | A6 | OpenAI .NET SDK against LiteLLM `/v1` with a virtual key | A1 passes through LiteLLM; no key and a wrong key both give 401 |
 
 A1 to A3 run twice: on raw clients built as ADR 0010 builds them, and through the app chain
-(`AddReqMapperLlm` and the keyed per-agent `IChatClient`), so `StructuredOutputChatClient` and
+(`AddPlanForgeLlm` and the keyed per-agent `IChatClient`), so `StructuredOutputChatClient` and
 `FallbackChatClient` are exercised as they will be on Day 4. Through LiteLLM each candidate is a
 model profile (today `Fast` → `planner-fast`, `Reasoning` → `planner-reasoning`); the measured
 `StructuredOutput` and `ToolCalling` values replace the provisional ones in `Llm:Models` of
@@ -58,7 +58,7 @@ model profile (today `Fast` → `planner-fast`, `Reasoning` → `planner-reasoni
 ## 3. Contracts
 
 None changed. §8 A changes the `StructuredOutput` and `ToolCalling` values in `Llm:Models` and the agent
-routes in `Llm:Agents` of [appsettings.json](../../src/App/ReqMapper.Api/appsettings.json)
+routes in `Llm:Agents` of [appsettings.json](../../src/App/PlanForge.Api/appsettings.json)
 ([ADR 0030](../adr/0030-named-model-profiles-and-checked-in-llm-settings.md)).
 
 ## 4. Who executes, and the spike code
@@ -71,7 +71,7 @@ spike files.
 Recommendation: **delete it; do not keep an opt-in test category.** A live test without keys can
 only skip or fail, and a parked folder is an unreferenced file (`no-shortcuts.md`); no test calls a
 real LLM (`agent-framework.md`), and a live-run project needs an ADR (Day 9). Day 4 turns B4 to B6
-into normal tests in `ReqMapper.Agents.Tests`; A is re-run from §8 A.
+into normal tests in `PlanForge.Agents.Tests`; A is re-run from §8 A.
 
 ## 5. Where findings go
 
@@ -109,7 +109,7 @@ into normal tests in `ReqMapper.Agents.Tests`; A is re-run from §8 A.
    below; write an ADR only if §6 applies.
 4. [ai-agent-engineer · configure-llm-provider] Record the chosen models and capabilities in
    `Llm:Models` (and routes in `Llm:Default` / `Llm:Agents`) of
-   [appsettings.json](../../src/App/ReqMapper.Api/appsettings.json); the user-secrets example
+   [appsettings.json](../../src/App/PlanForge.Api/appsettings.json); the user-secrets example
    file no longer exists (ADR 0030).
 5. [docs-sync · update-adr-index] Mark the three blueprint rows done with links to §8; index any
    new ADR.
@@ -161,7 +161,7 @@ confirmed the fallback.
 **Re-run** (when a model or profile changes): start LiteLLM (§7 step 1); create a throwaway
 console app in the agent's scratchpad, outside the repository (§4), pinning the versions above;
 read the key only from the Api's user secrets, following the §2 rules; run A1 to A3 raw and
-through `AddReqMapperLlm`, then A4 to A6; update this subsection and `Llm:Models`; delete the app
+through `AddPlanForgeLlm`, then A4 to A6; update this subsection and `Llm:Models`; delete the app
 and confirm `git status` is clean.
 
 ### B. MAF API spike: all six pass
@@ -187,7 +187,7 @@ ADR 0014 stands and no new ADR is needed.
    `WatchStreamAsync(false)` ended the stream early, before the request arrived.
 3. Answer with `request.CreateResponse(...)` passed to `run.SendResponseAsync(...)`.
 
-**Gotchas Day 4 must design for** (each becomes a test in `ReqMapper.Agents.Tests`):
+**Gotchas Day 4 must design for** (each becomes a test in `PlanForge.Agents.Tests`):
 
 - A barrier handler typed `List<T>` or `T[]` is **silently never called** (B1). The barrier
   handles one `T` at a time and collects results in its own state until all sources reported.

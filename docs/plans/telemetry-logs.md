@@ -13,13 +13,13 @@ test before anything is fixed):
 1. **Spans dropped.** On-demand calls (allocation review, What-If, skill aliases, deck
    narrative, risk review on read) run inside HTTP requests. ASP.NET Core creates the request
    `Activity` but nothing listens to `Microsoft.AspNetCore`, so the activity is unsampled. The
-   SDK's default `ParentBased(AlwaysOn)` sampler then drops every `ReqMapper.*` child, including
+   SDK's default `ParentBased(AlwaysOn)` sampler then drops every `PlanForge.*` child, including
    the `chat` span. Planning-run spans hang under the remote, Recorded `PlanningTraceContext`,
    so they are exported.
 2. **Spans anonymous.** The run's chat spans are named `chat` and carry no agent name. Four
    agents (RequirementsAnalyst, SkillAliasSuggester, WhatIfParser, Presentation) share chain
    `Default`. There is no request model, because
-   [`FallbackChatClient`](../../src/App/ReqMapper.Infrastructure/Ai/Middleware/FallbackChatClient.cs)
+   [`FallbackChatClient`](../../src/App/PlanForge.Infrastructure/Ai/Middleware/FallbackChatClient.cs)
    exposes no `ChatClientMetadata` and only knows the chain name.
 
 The existing tests missed both causes. They sample everything with an `ActivityListener`, and
@@ -46,18 +46,18 @@ the Api tests replace `IChatClient`.
 
 ## 2. Design
 
-- **ReqMapper.Domain**, **Application.Contracts**: no change.
-- **ReqMapper.Application**: `PlanningLog.RunFailed` (Warning) logs `{FailureCode}` only. A new
+- **PlanForge.Domain**, **Application.Contracts**: no change.
+- **PlanForge.Application**: `PlanningLog.RunFailed` (Warning) logs `{FailureCode}` only. A new
   Debug `RunFailedDetail` logs the message, which can quote verifier problem text.
-- **ReqMapper.Agents**:
+- **PlanForge.Agents**:
   - `AgentStepRunner.LogUnusableAnswer` (Warning) keeps agent and attempt. The `{Problem}`
     moves to a new Debug `LogUnusableAnswerDetail`, because a `JsonException` message quotes the
     model's answer.
   - `ExternalToolGuard.LogRejected` (Warning) logs `{Category}`, the `ExternalCallRefusal`
     value, instead of `problem.Message`, which can hold a model-written host. The message moves
     to Debug.
-- **ReqMapper.Agents.Presentation**: no change. Its calls go through the keyed client below.
-- **ReqMapper.Infrastructure**:
+- **PlanForge.Agents.Presentation**: no change. Its calls go through the keyed client below.
+- **PlanForge.Infrastructure**:
   - `LlmServiceCollectionExtensions` registers a keyed `IChatClient` for **every**
     `AgentCatalog.All` name: the agent's own route if configured, otherwise the `Default`
     route. The unkeyed client stays for callers without an agent.
@@ -65,17 +65,17 @@ the Api tests replace `IChatClient`.
   - `FallbackChatClient` takes `routeName` and `agentName`. At call start it sets
     `gen_ai.agent.name` on `Activity.Current`, so failed calls are tagged too. When an endpoint
     answers, it sets `gen_ai.request.model` and `DisplayName = "chat {model}"` and keeps the
-    `reqmapper.llm.*` tags (chain = route name).
+    `planforge.llm.*` tags (chain = route name).
   - `LlmLog` gets the real agent name.
   - `UseOpenTelemetry(... EnableSensitiveData = false)` stays. The `configure` callback runs
     after the client reads the environment variable, so it wins; tests prove it.
-- **ReqMapper.Api** (`Telemetry/`):
-  - `AddReqMapperTelemetry` sets `AlwaysOnSampler` on tracing.
+- **PlanForge.Api** (`Telemetry/`):
+  - `AddPlanForgeTelemetry` sets `AlwaysOnSampler` on tracing.
   - With an endpoint, it also adds `WithLogging`: the `ExportedLogRecordRedactor` processor,
     then an OTLP exporter (gRPC, same endpoint), with `IncludeFormattedMessage = true` and
     `IncludeScopes = false`.
   - New `ExportedLogLevels` (static, named constants) applies
-    `AddFilter<OpenTelemetryLoggerProvider>` rules: default Warning, `ReqMapper` Information,
+    `AddFilter<OpenTelemetryLoggerProvider>` rules: default Warning, `PlanForge` Information,
     `Microsoft.Hosting.Lifetime` Information.
   - A `PostConfigure<LoggerFilterOptions>` drops any configured OpenTelemetry-provider rule
     (`Logging:OpenTelemetry:LogLevel:*`) at startup and on every reload, so the floor cannot be
@@ -137,15 +137,15 @@ internal static class ExportedLogLevels
 The unkeyed `IChatClient` uses `agentName = LlmChatClientFactory.DefaultChainName`.
 
 Chat span tags: `gen_ai.agent.name`, `gen_ai.request.model`, `gen_ai.response.model`,
-`gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `reqmapper.llm.profile`, `.endpoint`,
+`gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `planforge.llm.profile`, `.endpoint`,
 `.model`, `.chain`. The duration is the span's own duration.
 
 ## 4. Flow
 
 **Main (planning run, endpoint set):**
 
-1. `PlanningJobWorker` starts `reqmapper.planning.job` under `PlanningTraceContext.For(runId)`.
-2. The stage executor starts `reqmapper.workflow.stage`, and `AgentStepRunner` starts the step
+1. `PlanningJobWorker` starts `planforge.planning.job` under `PlanningTraceContext.For(runId)`.
+2. The stage executor starts `planforge.workflow.stage`, and `AgentStepRunner` starts the step
    span.
 3. `ChatClientAgent` calls the keyed `IChatClient`.
 4. `OpenTelemetryChatClient` starts `chat`, and `FallbackChatClient` tags `gen_ai.agent.name`.
@@ -168,7 +168,7 @@ n/a (backend only).
 
 ## 6. Tests
 
-**ReqMapper.Api.IntegrationTests** (`Telemetry/`):
+**PlanForge.Api.IntegrationTests** (`Telemetry/`):
 
 - `LogExportStartupTests`:
   - no `LoggerProvider` from OpenTelemetry without an endpoint;
@@ -177,8 +177,8 @@ n/a (backend only).
   - the existing unreachable-endpoint upload test still passes with logs on.
 - `ExportedLogTests`, with a collecting `BaseProcessor<LogRecord>` added through
   `ConfigureOpenTelemetryLoggerProvider` after the redactor:
-  - `ReqMapper.*` Information is exported with the active TraceId;
-  - `ReqMapper.*` Debug is not;
+  - `PlanForge.*` Information is exported with the active TraceId;
+  - `PlanForge.*` Debug is not;
   - `Microsoft.*` Information is not, Warning is;
   - an exception record has no `Exception`, does have `exception.type`, and its message string
     appears nowhere.
@@ -195,7 +195,7 @@ n/a (backend only).
     `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true`. The variable is set in a
     non-parallel collection and restored in `DisposeAsync`.
 
-**ReqMapper.Infrastructure.Tests:**
+**PlanForge.Infrastructure.Tests:**
 
 - `LlmChatSpanTests`, extended:
   - non-streaming and streaming spans carry `gen_ai.agent.name`, `gen_ai.request.model`, name
@@ -206,14 +206,14 @@ n/a (backend only).
   - a keyed client exists for every `AgentCatalog.All` name;
   - an unrouted agent uses chain `Default`.
 
-**ReqMapper.Agents.Tests:**
+**PlanForge.Agents.Tests:**
 
 - `LogUnusableAnswer` and `LogRejected` at Warning hold no problem text or host (fake logger
   assertions); the Debug detail does.
 
-**ReqMapper.Application.Tests:** `RunFailed` at Warning holds the code only.
+**PlanForge.Application.Tests:** `RunFailed` at Warning holds the code only.
 
-**ReqMapper.ArchitectureTests:** no new rule. The existing OpenTelemetry rules must stay green
+**PlanForge.ArchitectureTests:** no new rule. The existing OpenTelemetry rules must stay green
 with the new Api types.
 
 ## 7. Work breakdown
@@ -250,7 +250,7 @@ One brief. Each step ships its tests.
   streaming span has no tokens. Report it; do not estimate.
 - `Activity.Current` inside the streaming iterator: tag before the first `yield`, as the
   existing code does.
-- `AlwaysOnSampler` exports every `ReqMapper.*` span, including ingestion. This is acceptable
+- `AlwaysOnSampler` exports every `PlanForge.*` span, including ingestion. This is acceptable
   for a local dashboard.
 - Exporter self-logging: the OTLP exporter's own errors go to `EventSource`, not `ILogger`, so
   there is no loop.
@@ -261,7 +261,7 @@ One brief. Each step ships its tests.
 - **Q2.** `ChunkAnalysisVerifier.LogDropped` logs the document ID, not the uploaded file name.
 - **Q3.** Exported logs drop exception messages and keep the type and stack trace. The console
   keeps them.
-- **Q4.** `Microsoft.*` and `System.*` export at Warning+; `ReqMapper` and
+- **Q4.** `Microsoft.*` and `System.*` export at Warning+; `PlanForge` and
   `Microsoft.Hosting.Lifetime` export at Information.
 - The Harbourview sample yields no risk findings, so its run makes no risk-review call; the run
   test uses Ledgerline.

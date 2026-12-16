@@ -22,7 +22,7 @@ Maintenance: official MCP C# SDK, maintained in collaboration with Microsoft; 2.
 Compatibility: net10.0 build.
 Footprint on net10.0: Microsoft.Extensions.AI.Abstractions and
   Microsoft.Extensions.Logging.Abstractions only.
-Allowed in: ReqMapper.Infrastructure only. Never in src/Agents/** (the library receives
+Allowed in: PlanForge.Infrastructure only. Never in src/Agents/** (the library receives
   AIFunctions through IExternalToolSource).
 Conditions: Core, not the ModelContextProtocol hosting package (we need no server or DI
   extensions). Streamable HTTP transport only in v1. Pin the Microsoft.Extensions.AI.Abstractions

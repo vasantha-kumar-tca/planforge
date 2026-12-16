@@ -10,7 +10,7 @@
 
 NFR-9 asks for an OpenTelemetry activity per ingestion stage and agent step, and NFR-10 for a
 traced external call. Day 9 shows them live in a dashboard. Today the agents library has one
-`ActivitySource` (`ReqMapper.Agents`, one span per agent step and per external tool call), and the
+`ActivitySource` (`PlanForge.Agents`, one span per agent step and per external tool call), and the
 LLM pipeline calls `UseOpenTelemetry`, but no host listens and nothing exports: no span leaves the
 process. Ingestion and the workflow stages have no spans.
 
@@ -26,12 +26,12 @@ restart, but the user wants one trace per run (A2).
   profile, so plain `docker compose up` starts it. Anonymous access, loopback-only ports (UI
   18888, OTLP/gRPC 4317), product telemetry opted out. No Aspire AppHost.
 - **Export**: the Api (composition root) registers OpenTelemetry tracing with the OTLP exporter
-  only when `Telemetry:OtlpEndpoint` is set. It listens to `ReqMapper.*` sources only. Traces only:
+  only when `Telemetry:OtlpEndpoint` is set. It listens to `PlanForge.*` sources only. Traces only:
   logs and metrics are not exported, because Debug logs may hold external tool arguments.
-- **Sources**: `ReqMapper.Agents` (library: agent steps, workflow stages, external calls),
-  `ReqMapper.Llm` (Infrastructure: the M.E.AI `OpenTelemetryChatClient`, renamed from its
-  experimental default, `EnableSensitiveData = false` set explicitly), `ReqMapper.Jobs`
-  (Infrastructure: planning and ingestion job root spans) and `ReqMapper.Ingestion` (Application:
+- **Sources**: `PlanForge.Agents` (library: agent steps, workflow stages, external calls),
+  `PlanForge.Llm` (Infrastructure: the M.E.AI `OpenTelemetryChatClient`, renamed from its
+  experimental default, `EnableSensitiveData = false` set explicitly), `PlanForge.Jobs`
+  (Infrastructure: planning and ingestion job root spans) and `PlanForge.Ingestion` (Application:
   ingestion stages, BCL `ActivitySource` only). The library publishes its source
   name as a public constant; it never references an OpenTelemetry package.
 - **One trace per run**: each planning job's root span takes a remote parent context derived

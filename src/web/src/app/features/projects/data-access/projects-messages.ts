@@ -1,13 +1,13 @@
 // The words the stores show the user after an action. They follow docs/ux/projects.md.
 
 export const PROJECT_SAVE_UNREACHABLE_MESSAGE =
-  'Could not save the project. Your changes are still here; try Save again. If it keeps failing, check that the ReqMapper API is running.';
+  'Could not save the project. Your changes are still here; try Save again. If it keeps failing, check that the PlanForge API is running.';
 
 export const PROJECT_SAVE_UNREADABLE_MESSAGE =
   'The request could not be read. Try Save again; if it keeps failing, reload the page.';
 
 export const UPLOAD_NETWORK_MESSAGE =
-  'The upload stopped because the connection was lost. Check that the ReqMapper API is running, then try again.';
+  'The upload stopped because the connection was lost. Check that the PlanForge API is running, then try again.';
 
 export const UPLOAD_PROJECT_GONE_MESSAGE =
   'This project no longer exists, so the document was not added.';

@@ -16,7 +16,7 @@ Compatibility: net10.0 asset; needs Microsoft.Extensions.Hosting.Abstractions >=
   OpenTelemetry >= 1.21.0. MAF already needs OpenTelemetry.Api >= 1.18.0
   (agent-framework-workflows.md), so 1.21.0 satisfies it.
 Footprint: OpenTelemetry, OpenTelemetry.Api, OpenTelemetry.Api.ProviderBuilderExtensions.
-Allowed in: ReqMapper.Api only.
+Allowed in: PlanForge.Api only.
 Conditions: no prerelease (1.22.0-rc.1 exists; not used).
 
 Package: OpenTelemetry.Exporter.OpenTelemetryProtocol 1.21.0   Verdict: ADOPT
@@ -26,7 +26,7 @@ Licence: Apache-2.0.
 Maintenance: same project and cadence; about 476 M downloads.
 Compatibility: net10.0 asset; depends on OpenTelemetry >= 1.21.0 only.
 Footprint: no further packages on net10.0 (gRPC is built in, no Grpc.Net.Client).
-Allowed in: ReqMapper.Api only.
+Allowed in: PlanForge.Api only.
 Conditions: version pinned with the Hosting package in Directory.Packages.props.
 
 Image: mcr.microsoft.com/aspire/dashboard:17.0.0, pinned by tag and digest

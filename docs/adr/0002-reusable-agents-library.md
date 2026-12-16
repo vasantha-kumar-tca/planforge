@@ -7,22 +7,22 @@
 
 The planning agents (architect, decomposer, matcher, gap reviewer, presentation) may later be
 used by other .NET projects. They should be usable by registering them in any host's service
-container, without bringing ReqMapper's database, web layer or domain model along.
+container, without bringing PlanForge's database, web layer or domain model along.
 
 ## Decision
 
 We put the agents in a separate library family under `src/Agents/`, packable as NuGet:
 
-- `ReqMapper.Agents.Abstractions`: contract records and **ports** (interfaces such as
+- `PlanForge.Agents.Abstractions`: contract records and **ports** (interfaces such as
   `IResourcePoolSource`, `ICheckpointStore`) that the host implements.
-- `ReqMapper.Agents`: the Microsoft Agent Framework agents, deterministic tools, prompts and
-  workflow; registered with `services.AddReqMapperAgents()`.
-- `ReqMapper.Agents.Presentation`: the optional deck add-on, separate so hosts that do not need
+- `PlanForge.Agents`: the Microsoft Agent Framework agents, deterministic tools, prompts and
+  workflow; registered with `services.AddPlanForgeAgents()`.
+- `PlanForge.Agents.Presentation`: the optional deck add-on, separate so hosts that do not need
   PowerPoint do not take its dependency.
 
 The library depends only on Microsoft Agent Framework and `Microsoft.Extensions.*`
-abstractions. The host supplies the `IChatClient` and adapters for the ports (in ReqMapper:
-`ReqMapper.Infrastructure/Agents/`). The application maps its domain types to the library's
+abstractions. The host supplies the `IChatClient` and adapters for the ports (in PlanForge:
+`PlanForge.Infrastructure/Agents/`). The application maps its domain types to the library's
 contract types. The library stays in this repository until it is extracted.
 
 ## Alternatives considered
@@ -30,7 +30,7 @@ contract types. The library stays in this repository until it is extracted.
 - **Agents inside Infrastructure**: simpler, but couples agents to EF Core and the app's
   domain; reuse would require a rewrite.
 - **Library shares the app's Domain project**: avoids mapping, but every host would have to
-  adopt ReqMapper's domain model.
+  adopt PlanForge's domain model.
 
 ## Consequences
 

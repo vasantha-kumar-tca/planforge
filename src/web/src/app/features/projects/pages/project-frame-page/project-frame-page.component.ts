@@ -207,8 +207,8 @@ export class ProjectFramePageComponent {
       const tab = this.activeTab();
       this.title.setTitle(
         tab === null
-          ? `${project} · ReqMapper`
-          : `${PROJECT_TAB_LABELS[tab]} · ${project} · ReqMapper`,
+          ? `${project} · PlanForge`
+          : `${PROJECT_TAB_LABELS[tab]} · ${project} · PlanForge`,
       );
     });
     effect(() => {

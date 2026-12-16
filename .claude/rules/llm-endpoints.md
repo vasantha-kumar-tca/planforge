@@ -1,8 +1,8 @@
 ---
 paths:
-  - "src/App/ReqMapper.Infrastructure/Ai/**"
-  - "src/App/ReqMapper.Api/appsettings*.json"
-  - "tests/ReqMapper.Infrastructure.Tests/Ai/**"
+  - "src/App/PlanForge.Infrastructure/Ai/**"
+  - "src/App/PlanForge.Api/appsettings*.json"
+  - "tests/PlanForge.Infrastructure.Tests/Ai/**"
   - "docker/litellm/**"
   - "docs/setup/**"
 ---

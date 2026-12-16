@@ -8,7 +8,7 @@
 ## Context
 
 Today a plan is a flat list of up to 60 tasks
-([PlanTask](../../src/Agents/ReqMapper.Agents.Abstractions/Planning/PlanTask.cs)). Product wants
+([PlanTask](../../src/Agents/PlanForge.Agents.Abstractions/Planning/PlanTask.cs)). Product wants
 it grouped like Jira: epic → story → task. Each story gets an owner and each task keeps its
 assignees, and these may be different people. Each story and epic shows roll-ups (hours, task
 count, unassigned count, skill-gap count, people). The Plan tab gets a filterable tree and

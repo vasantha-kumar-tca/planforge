@@ -1,6 +1,6 @@
 # Sample requirements
 
-Synthetic requirements documents for trying the planning workflow with the seeded team (ten people; see `SampleTeam`). Upload one to a project, start a planning run and watch it in the app and, with `docker compose up`, in the trace dashboard at <http://127.0.0.1:18888> (Traces, filter by `reqmapper.run.id`). The app does not load these files itself.
+Synthetic requirements documents for trying the planning workflow with the seeded team (ten people; see `SampleTeam`). Upload one to a project, start a planning run and watch it in the app and, with `docker compose up`, in the trace dashboard at <http://127.0.0.1:18888> (Traces, filter by `planforge.run.id`). The app does not load these files itself.
 
 The PDFs are generated from `sources/` (ADR 0049). Edit a source, then run `dotnet run samples/requirements/generate-samples.cs` and commit both; a test fails if they differ.
 

@@ -1,7 +1,7 @@
 // The words the store shows the user after an action. They follow docs/ux/resource-pool.md.
 
 export const SAVE_UNREACHABLE_MESSAGE =
-  'Could not save the team member. Your changes are still here; try Save again. If it keeps failing, check that the ReqMapper API is running.';
+  'Could not save the team member. Your changes are still here; try Save again. If it keeps failing, check that the PlanForge API is running.';
 
 export const SAVE_UNREADABLE_MESSAGE =
   'The request could not be read. Try Save again; if it keeps failing, reload the page.';
@@ -29,7 +29,7 @@ export function deleteFailedMessage(name: string): string {
 export const TEAM_GONE_MESSAGE = 'This team no longer exists.';
 
 export const TEAM_SAVE_UNREACHABLE_MESSAGE =
-  'Could not save the team. Try again. If it keeps failing, check that the ReqMapper API is running.';
+  'Could not save the team. Try again. If it keeps failing, check that the PlanForge API is running.';
 
 function memberCountLabel(count: number): string {
   return `${String(count)} ${count === 1 ? 'member' : 'members'}`;

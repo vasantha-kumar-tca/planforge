@@ -58,7 +58,7 @@ public sealed record StepWarning(PlanningStage Stage, string AgentName, WarningC
 TechChoice    { IReadOnlyList<ExternalReference> ExternalReferences { get; init; } = []; }
 RiskNarrative { IReadOnlyList<ExternalReference> ExternalReferences { get; init; } = []; }
 RiskReviewResult { bool ExternalToolsUnavailable { get; init; } }
-// ReqMapperAgentsOptions
+// PlanForgeAgentsOptions
 public ExternalToolLimitsOptions ExternalTools { get; init; } = new();
 // CallTimeout 00:00:20, MaxCallsPerStep 5, MaxArgumentCharacters 500, MaxResultCharacters 8000;
 // validator: all > 0, CallTimeout <= 00:02:00.
@@ -82,7 +82,7 @@ Outcome, IReadOnlyList<Uri> ResultUrls)`, `ExternalCallOutcome { Succeeded, Reje
    cancellation propagates.
 6. Result cut to `MaxResultCharacters`, URLs extracted from the cut text, then wrapped in
    `<external_data source="MicrosoftLearn" tool="microsoft_docs_search">…</external_data>`.
-7. Activity `reqmapper.external_tool.call`; full arguments only in a Debug log; key never logged.
+7. Activity `planforge.external_tool.call`; full arguments only in a Debug log; key never logged.
 
 **Citation check** (`ExternalReferenceVerifier`): keep a reference only if its URL is https and
 equals (host case-insensitive, path and query exact, fragment ignored) a `ResultUrls` entry of a
@@ -98,7 +98,7 @@ citation never drops the choice or narrative (AC2).
   "AllowedUrlHosts": [ "learn.microsoft.com" ],
   "Agents": { "SolutionArchitect": [ "microsoft_docs_search", "microsoft_docs_fetch" ],
               "GapRiskReviewer": [ "microsoft_docs_search", "microsoft_docs_fetch" ] } } } },
-"ReqMapperAgents": { "ExternalTools": { "CallTimeout": "00:00:20", "MaxCallsPerStep": 5,
+"PlanForgeAgents": { "ExternalTools": { "CallTimeout": "00:00:20", "MaxCallsPerStep": 5,
   "MaxArgumentCharacters": 500, "MaxResultCharacters": 8000 } }
 ```
 

@@ -388,7 +388,7 @@ How the acceptance criteria map to steps:
 1. **Owner rule.** The person with the most hours in the story, then more of its tasks, then the
    lowest member id. Owning costs no hours. "No owner" when no task in the story is assigned.
 2. **Old flat plans.** No migration. Each developer resets their local database once (drop the
-   `reqmapper` database, then start the API).
+   `planforge` database, then start the API).
 3. **Filtered views.** Roll-ups and charts count matching tasks only. The summary keeps the
    whole-plan totals plus "Showing n of m tasks". The Assignee filter matches task assignees only.
 4. **Status.** Each task is exactly one of Assigned, Unassigned or Skill gap; unassigned hours
@@ -410,7 +410,7 @@ How the acceptance criteria map to steps:
 - A larger answer means more tokens and more repair rounds. Mitigation: the tool is called
   before answering, and the limits are in the prompt.
 - The model may group by layer instead of by capability. Mitigation: a prompt rule, and an
-  evaluation scenario in `tests/ReqMapper.Agents.Evaluation`.
+  evaluation scenario in `tests/PlanForge.Agents.Evaluation`.
 - A database that was not reset fails when it reads an old plan (a deserialisation error).
 - Runs paused at checkpoint 1 under topology 3 must be started again.
 

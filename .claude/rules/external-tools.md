@@ -1,11 +1,11 @@
 ---
 paths:
-  - "src/Agents/ReqMapper.Agents/ExternalTools/**"
-  - "src/Agents/ReqMapper.Agents/Agents/**"
-  - "src/App/ReqMapper.Infrastructure/Agents/**"
-  - "src/App/ReqMapper.Api/appsettings*.json"
-  - "tests/ReqMapper.Agents.Tests/ExternalTools/**"
-  - "tests/ReqMapper.Infrastructure.Tests/Agents/**"
+  - "src/Agents/PlanForge.Agents/ExternalTools/**"
+  - "src/Agents/PlanForge.Agents/Agents/**"
+  - "src/App/PlanForge.Infrastructure/Agents/**"
+  - "src/App/PlanForge.Api/appsettings*.json"
+  - "tests/PlanForge.Agents.Tests/ExternalTools/**"
+  - "tests/PlanForge.Infrastructure.Tests/Agents/**"
 ---
 
 # External tools (MCP, ADR 0015)

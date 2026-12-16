@@ -1,5 +1,5 @@
-# Rendered at container start. Defined variables: REQMAPPER_API_UPSTREAM (for example
-# http://api:8080) and REQMAPPER_MAX_UPLOAD_SIZE (for example 101m). nginx variables such as
+# Rendered at container start. Defined variables: PLANFORGE_API_UPSTREAM (for example
+# http://api:8080) and PLANFORGE_MAX_UPLOAD_SIZE (for example 101m). nginx variables such as
 # $uri and $http_host are left alone because they are not defined environment variables.
 
 server {
@@ -47,7 +47,7 @@ server {
     # The API. Also carries uploads and the document progress stream (Server-Sent Events).
     # ^~ stops the static-asset regex above from catching /api/... paths that end in .png etc.
     location ^~ /api/ {
-        proxy_pass ${REQMAPPER_API_UPSTREAM};
+        proxy_pass ${PLANFORGE_API_UPSTREAM};
         proxy_http_version 1.1;
         proxy_set_header Connection "";
         proxy_set_header Host $http_host;
@@ -60,7 +60,7 @@ server {
         proxy_cache off;
         # Uploads (up to the API's own limit) stream straight through to the API.
         proxy_request_buffering off;
-        client_max_body_size ${REQMAPPER_MAX_UPLOAD_SIZE};
+        client_max_body_size ${PLANFORGE_MAX_UPLOAD_SIZE};
         # A progress stream can stay quiet for a long time while an agent works.
         proxy_read_timeout 1h;
         proxy_send_timeout 1h;
@@ -69,7 +69,7 @@ server {
     # Health report (/health) and liveness probe (/health/live) of the API. Only these two
     # exact paths match; they have no file extension, so the static-asset regex never sees them.
     location ~ ^/health(?:/live)?$ {
-        proxy_pass ${REQMAPPER_API_UPSTREAM};
+        proxy_pass ${PLANFORGE_API_UPSTREAM};
         proxy_http_version 1.1;
         proxy_set_header Connection "";
         proxy_set_header Host $http_host;

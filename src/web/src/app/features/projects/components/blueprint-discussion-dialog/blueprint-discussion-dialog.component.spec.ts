@@ -123,7 +123,7 @@ describe('BlueprintDiscussionDialogComponent', () => {
     const fixture = await render(replyView([AZURE, PULSAR]));
 
     expect(text(fixture)).toContain('You: Why Kubernetes?');
-    expect(text(fixture)).toContain('ReqMapper:');
+    expect(text(fixture)).toContain('PlanForge:');
     expect(text(fixture)).toContain('A <b>managed</b> service also scales.');
     expect(root(fixture).querySelector('.answer b')).toBeNull();
     expect(text(fixture)).toContain('2 proposed changes');
@@ -135,7 +135,7 @@ describe('BlueprintDiscussionDialogComponent', () => {
   it('shows the answer without a changes heading when nothing was proposed', async () => {
     const fixture = await render(replyView([]));
 
-    expect(text(fixture)).toContain('ReqMapper:');
+    expect(text(fixture)).toContain('PlanForge:');
     expect(root(fixture).querySelector('rm-blueprint-change-card')).toBeNull();
   });
 
@@ -239,7 +239,7 @@ describe('BlueprintDiscussionDialogComponent', () => {
     fixture.componentInstance.sent.subscribe(sent);
 
     expect(text(fixture)).toContain('Sending…');
-    expect(text(fixture)).toContain('ReqMapper is thinking…');
+    expect(text(fixture)).toContain('PlanForge is thinking…');
     expect(field(fixture).readOnly).toBe(true);
     requireElement(root(fixture), 'form', HTMLFormElement).dispatchEvent(
       new Event('submit', { cancelable: true }),

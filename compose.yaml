@@ -1,22 +1,22 @@
 # Local PostgreSQL for development and for the database tests (ADR 0019), and the whole app for demos (ADR 0027).
 # Dev and tests, PostgreSQL and the trace dashboard: docker compose up -d --wait   (traces: http://127.0.0.1:18888, ADR 0048)
 # Whole app at http://localhost:8080: docker compose --profile app up -d --build --wait
-name: reqmapper
+name: planforge
 services:
   postgres:
     image: postgres:18
     environment:
-      POSTGRES_USER: reqmapper
-      POSTGRES_PASSWORD: ${REQMAPPER_POSTGRES_PASSWORD:-reqmapper-dev-only}
-      POSTGRES_DB: reqmapper
+      POSTGRES_USER: planforge
+      POSTGRES_PASSWORD: ${PLANFORGE_POSTGRES_PASSWORD:-planforge-dev-only}
+      POSTGRES_DB: planforge
     ports:
       # Loopback only: the server is never reachable from the network.
-      - "127.0.0.1:${REQMAPPER_POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${PLANFORGE_POSTGRES_PORT:-5432}:5432"
     volumes:
       # From image 18 the volume is mounted at /var/lib/postgresql, not .../data.
-      - reqmapper-postgres-data:/var/lib/postgresql
+      - planforge-postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U reqmapper -d reqmapper"]
+      test: ["CMD-SHELL", "pg_isready -U planforge -d planforge"]
       interval: 2s
       timeout: 3s
       retries: 15
@@ -34,11 +34,11 @@ services:
       ASPIRE_DASHBOARD_TELEMETRY_OPTOUT: "true"
     ports:
       # Loopback only: the traces are never reachable from the network.
-      - "127.0.0.1:${REQMAPPER_DASHBOARD_PORT:-18888}:18888"
-      - "127.0.0.1:${REQMAPPER_OTLP_PORT:-4317}:18889"
+      - "127.0.0.1:${PLANFORGE_DASHBOARD_PORT:-18888}:18888"
+      - "127.0.0.1:${PLANFORGE_OTLP_PORT:-4317}:18889"
   # Everything below runs only with --profile app, so plain `docker compose up` still starts PostgreSQL and the dashboard alone.
   # LiteLLM proxy (ADR 0029): provider keys and models are entered once in its admin UI at http://localhost:4000/ui.
-  # Keys come from .env.litellm (copy docs/setup/litellm.env.example); REQMAPPER_LITELLM_ENV_FILE points elsewhere.
+  # Keys come from .env.litellm (copy docs/setup/litellm.env.example); PLANFORGE_LITELLM_ENV_FILE points elsewhere.
   # required: false, so a missing file is reported by litellm-setup as a missing key, and plain `up` never needs it.
   litellm-setup:
     profiles: [app]
@@ -48,14 +48,14 @@ services:
       postgres:
         condition: service_healthy
     env_file:
-      - path: ${REQMAPPER_LITELLM_ENV_FILE:-.env.litellm}
+      - path: ${PLANFORGE_LITELLM_ENV_FILE:-.env.litellm}
         required: false
     environment:
       PGHOST: postgres
-      PGUSER: reqmapper
-      PGPASSWORD: ${REQMAPPER_POSTGRES_PASSWORD:-reqmapper-dev-only}
-      PGDATABASE: reqmapper
-      LITELLM_POSTGRES_PASSWORD: ${REQMAPPER_LITELLM_POSTGRES_PASSWORD:-litellm-dev-only}
+      PGUSER: planforge
+      PGPASSWORD: ${PLANFORGE_POSTGRES_PASSWORD:-planforge-dev-only}
+      PGDATABASE: planforge
+      LITELLM_POSTGRES_PASSWORD: ${PLANFORGE_LITELLM_POSTGRES_PASSWORD:-litellm-dev-only}
     volumes:
       - ./docker/litellm/setup.sh:/setup.sh:ro
     entrypoint: ["sh", "/setup.sh"]
@@ -68,17 +68,17 @@ services:
       litellm-setup:
         condition: service_completed_successfully
     env_file:
-      - path: ${REQMAPPER_LITELLM_ENV_FILE:-.env.litellm}
+      - path: ${PLANFORGE_LITELLM_ENV_FILE:-.env.litellm}
         required: false
     environment:
-      DATABASE_URL: postgresql://litellm:${REQMAPPER_LITELLM_POSTGRES_PASSWORD:-litellm-dev-only}@postgres:5432/litellm
+      DATABASE_URL: postgresql://litellm:${PLANFORGE_LITELLM_POSTGRES_PASSWORD:-litellm-dev-only}@postgres:5432/litellm
       STORE_MODEL_IN_DB: "True"
       LITELLM_MIGRATION_DIR: /tmp/litellm-migrations
       # Full prompts in the LiteLLM Logs UI for debugging; document text is stored there, local dev only.
-      MAX_STRING_LENGTH_PROMPT_IN_DB: ${REQMAPPER_LITELLM_MAX_PROMPT_LOG_CHARS:-100000}
+      MAX_STRING_LENGTH_PROMPT_IN_DB: ${PLANFORGE_LITELLM_MAX_PROMPT_LOG_CHARS:-100000}
     ports:
       # Loopback only: the admin UI and the API are never reachable from the network.
-      - "127.0.0.1:${REQMAPPER_LITELLM_PORT:-4000}:4000"
+      - "127.0.0.1:${PLANFORGE_LITELLM_PORT:-4000}:4000"
     # Hardening as in LiteLLM's own compose example. The image runs as root; `nobody` works with the read-only root.
     user: "65534:65534"
     read_only: true
@@ -99,7 +99,7 @@ services:
     profiles: [app]
     build:
       context: .
-      dockerfile: src/App/ReqMapper.Api/Dockerfile
+      dockerfile: src/App/PlanForge.Api/Dockerfile
     depends_on:
       postgres:
         condition: service_healthy
@@ -115,8 +115,8 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: "8080"
       # Own database on the shared server, so demo data never mixes with the dev API's uploaded files.
-      # The host is the compose service name and the port is the container port: REQMAPPER_POSTGRES_PORT is host-only.
-      Persistence__ConnectionString: Host=postgres;Port=5432;Database=reqmapper_demo;Username=reqmapper;Password=${REQMAPPER_POSTGRES_PASSWORD:-reqmapper-dev-only}
+      # The host is the compose service name and the port is the container port: PLANFORGE_POSTGRES_PORT is host-only.
+      Persistence__ConnectionString: Host=postgres;Port=5432;Database=planforge_demo;Username=planforge;Password=${PLANFORGE_POSTGRES_PASSWORD:-planforge-dev-only}
       Persistence__SeedSampleTeam: "true"
       Ingestion__DataFolder: /app/data
       # Inside the compose network the proxy is reached by service name (ADR 0030).
@@ -128,7 +128,7 @@ services:
       - path: .env.llm
         required: false
     volumes:
-      - reqmapper-api-data:/app/data
+      - planforge-api-data:/app/data
     healthcheck:
       # Liveness only: a down language model must not fail `--wait`.
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health/live"]
@@ -144,12 +144,12 @@ services:
       api:
         condition: service_healthy
     environment:
-      REQMAPPER_API_UPSTREAM: http://api:8080
+      PLANFORGE_API_UPSTREAM: http://api:8080
       # One step above Ingestion:MaxFileBytes (100 MB), so the API answers "too large" with ProblemDetails.
-      REQMAPPER_MAX_UPLOAD_SIZE: 101m
+      PLANFORGE_MAX_UPLOAD_SIZE: 101m
     ports:
       # Loopback only: the app is never reachable from the network.
-      - "127.0.0.1:${REQMAPPER_WEB_PORT:-8080}:8080"
+      - "127.0.0.1:${PLANFORGE_WEB_PORT:-8080}:8080"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
       interval: 5s
@@ -157,5 +157,5 @@ services:
       retries: 10
       start_period: 5s
 volumes:
-  reqmapper-postgres-data:
-  reqmapper-api-data:
+  planforge-postgres-data:
+  planforge-api-data:

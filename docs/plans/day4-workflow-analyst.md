@@ -38,11 +38,11 @@ a digest of capabilities and technologies. The run survives a restart and never 
 
 ## 2. Design
 
-**ReqMapper.Agents.Abstractions** (`Planning/`, contracts only)
+**PlanForge.Agents.Abstractions** (`Planning/`, contracts only)
 - `IPlanningWorkflow` (start, resume after interruption, `TopologyVersion`); ports
   `IRequirementsDocumentSource` and `IPlanningCheckpointStore` as plan §3.1; the records of §3.
 
-**ReqMapper.Agents**
+**PlanForge.Agents**
 - `Agents/RequirementsAnalyst/`: `ChunkAnalysis` (LLM record) and `RequirementsAnalystStep`
   (prompt plus `<chunk>` block, run by `AgentStepRunner`). `Prompts/RequirementsAnalyst.md`.
 - `Analysis/QuoteVerifier`: whitespace-normalised ordinal containment plus length bounds.
@@ -53,12 +53,12 @@ a digest of capabilities and technologies. The run survives a restart and never 
   order keeps its location), assign `EvidenceId`s, stable order.
 - `Workflow/`: `PlanningWorkflowFactory` (graph per run with its K), `Executors/`,
   `PortCheckpointStore`, `PlanningWorkflowFacade`, `PlanningJsonContext`.
-- `ReqMapperAgentsOptions`: `MapParallelism` (4, 1–16), `MapBatchSizePerWorker` (2, 1–10),
+- `PlanForgeAgentsOptions`: `MapParallelism` (4, 1–16), `MapBatchSizePerWorker` (2, 1–10),
   `MinQuoteCharacters` (12), `MaxQuoteCharacters` (600).
 - Package `Microsoft.Agents.AI.Workflows` 1.28.0
   ([evaluated](../dependencies/agent-framework-workflows.md)).
 
-**ReqMapper.Domain**
+**PlanForge.Domain**
 - `Planning/PlanningRun`: owner, project, document snapshot, status `Running | Completed |
   Failed`, K, topology version, progress, resume attempts, failure. Illegal moves → Conflict.
 - `Planning/WorkflowCheckpoint`, `PlanningRunId`, `PlanningRunErrors` (including
@@ -66,7 +66,7 @@ a digest of capabilities and technologies. The run survives a restart and never 
 - `Documents/ChunkSection(CharacterOffset, SourceLocation)` on `DocumentChunk.Sections`: where
   each merged section starts (ADR 0032).
 
-**ReqMapper.Application** (`Planning/`)
+**PlanForge.Application** (`Planning/`)
 - `StartPlanningRun`: project, ready documents, no Running run; saves through
   `TrySaveNewRunAsync`, so a start that loses a race to a concurrent one gets `409
   RunAlreadyActive`; then schedules a Start job.
@@ -80,7 +80,7 @@ a digest of capabilities and technologies. The run survives a restart and never 
   Infrastructure, like `ChunkingSettings`.
 - Delete project / document refuse with `409` while the project has a Running run.
 
-**ReqMapper.Infrastructure**
+**PlanForge.Infrastructure**
 - `Agents/EfRequirementsDocumentSource` (maps `Sections`), `Agents/EfPlanningCheckpointStore`
   (prunes to the latest in `SaveAsync`).
 - `Planning/ChannelPlanningJobScheduler`, `PlanningJobWorker` (one job at a time, owner scope via
@@ -91,7 +91,7 @@ a digest of capabilities and technologies. The run survives a restart and never 
   polymorphic JSON needs `$type` as the first key, so a `jsonb` round trip breaks resume.
 - `DocumentChunks.Sections` (`jsonb`, default `[]`), migration `AddChunkSections`.
 
-**ReqMapper.Api**: `Endpoints/Planning/PlanningRunEndpoints`.
+**PlanForge.Api**: `Endpoints/Planning/PlanningRunEndpoints`.
 
 **Patterns**: Map-reduce for the Analyst; Facade (`IPlanningWorkflow`) so Application sees no
 MAF type; Adapter (`PortCheckpointStore`, `Ef*`).

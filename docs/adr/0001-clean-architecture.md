@@ -5,14 +5,14 @@
 
 ## Context
 
-ReqMapper is both a working tool and a showcase: people will read the code to learn how it
+PlanForge is both a working tool and a showcase: people will read the code to learn how it
 works and to demo it. The code must be easy to navigate, and business rules (capacity, skill
 matching) must be testable without a database, web server or LLM.
 
 ## Decision
 
 We split the application into four projects with dependencies pointing inwards:
-`ReqMapper.Domain` ← `ReqMapper.Application` ← `ReqMapper.Infrastructure` / `ReqMapper.Api`.
+`PlanForge.Domain` ← `PlanForge.Application` ← `PlanForge.Infrastructure` / `PlanForge.Api`.
 Inside Application, Infrastructure and Api, code is grouped by feature folder.
 The allowed references are listed in `.claude/rules/architecture.md`.
 
@@ -27,5 +27,5 @@ The allowed references are listed in `.claude/rules/architecture.md`.
 
 - Positive: visible boundaries, framework-free domain tests, easy to explain with one diagram.
 - Negative: more projects and mapping code (entities ↔ DTOs ↔ agent contracts).
-- Enforcement: `tests/ReqMapper.ArchitectureTests/DependencyRuleTests.cs` (allow-list per
+- Enforcement: `tests/PlanForge.ArchitectureTests/DependencyRuleTests.cs` (allow-list per
   assembly), plus code review.

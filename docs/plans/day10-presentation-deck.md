@@ -12,7 +12,7 @@ fixed wording. Satisfies AC 1-10. Package choice:
 - **Agents.Abstractions** `Presentation/`: facade `IDeckGenerator` and its records (§3). Library
   types only; no plan DTOs from the app.
 - **Agents.Presentation** (references Abstractions, MAF, `DocumentFormat.OpenXml`; all internal
-  except `AddReqMapperPresentation`):
+  except `AddPlanForgePresentation`):
   - `Skills/PlanDeck/SKILL.md` (embedded resource): the agent's instructions per tone and the
     `DeckNarrative` schema; requirement text is never passed in.
   - `DeckPlanner`: deterministic outline. Picks sections per tone, splits tables into pages,
@@ -23,10 +23,10 @@ fixed wording. Satisfies AC 1-10. Package choice:
     its length, or a section not in the outline (ADR 0014).
   - `FallbackNarrative`: fixed sentences per section that read figures from the outline.
   - `DeckTheme`: builds master, theme and three layouts in code (16:9, colours from the design
-    system, Source Sans 3, footer "ReqMapper" wordmark and slide number).
+    system, Source Sans 3, footer "PlanForge" wordmark and slide number).
   - `PptxDeckRenderer`: outline + narrative → bytes, one method per slide kind.
   - `DeckGenerator : IDeckGenerator`: plan → agent → verify (or fallback) → render.
-  - `AddReqMapperPresentation()`: registers `IDeckGenerator` (`AddSingleton`, last wins), the
+  - `AddPlanForgePresentation()`: registers `IDeckGenerator` (`AddSingleton`, last wins), the
     planner, renderer and the agent under `AgentNames.Presentation`.
 - **Application** `Services/Plans/ExportPlanDeckHandler`: validates tone, loads the version,
   reuses `PlanVersionPresenter.ViewAsync` (same figures as the plan view, unfiltered), blueprint
@@ -35,7 +35,7 @@ fixed wording. Satisfies AC 1-10. Package choice:
   (`Helpers/Plans/DeckFileName`), calls the facade. Errors in `PlanVersionErrors`.
 - **Infrastructure**: `Agents/Presentation/DeckExportNotInstalled` (null object returning
   `NotInstalled`, registered with `TryAddSingleton` so the add-on wins in any order);
-  `AddInfrastructure` calls `AddReqMapperPresentation()` and binds the Presentation agent's
+  `AddInfrastructure` calls `AddPlanForgePresentation()` and binds the Presentation agent's
   `IChatClient` like the other agents.
 - **Api**: `GET .../deck` in `PlanVersionEndpoints` (§3.3); translation only.
 - **src/web**: labelled `rm-overflow-menu` in the version row; `downloadDeck` in
@@ -46,7 +46,7 @@ Patterns: Facade + outcome enum (ADR 0023, as `IRiskReviewer`); Null Object for 
 
 ## 3. Contracts
 
-### 3.1 Library (Agents.Abstractions, namespace `ReqMapper.Agents.Abstractions.Presentation`)
+### 3.1 Library (Agents.Abstractions, namespace `PlanForge.Agents.Abstractions.Presentation`)
 
 ```csharp
 public interface IDeckGenerator {
@@ -105,7 +105,7 @@ characters; empty slug → `plan`. "Harbourview Library", v3, Executive →
 
 - 200: body = deck; `Content-Type: application/vnd.openxmlformats-officedocument.presentationml.presentation`;
   `Content-Disposition: attachment; filename=...; filename*=UTF-8''...`;
-  header `ReqMapper-Deck-Narrative: Agent|Fallback` (the fallback signal; also in
+  header `PlanForge-Deck-Narrative: Agent|Fallback` (the fallback signal; also in
   `Access-Control-Expose-Headers` for non-proxied hosts).
 - 400 ProblemDetails: tone missing or unknown (`errors.tone`).
 - 404 ProblemDetails: unknown project or version.
@@ -152,7 +152,7 @@ Slide design (not a web screen): white `--color-surface` slides, title 28 pt sem
 `--color-text` (#1A1530), body 16-18 pt, muted `--color-text-muted` (#57536B, 7.3:1), primary
 accent rule `--color-primary` (#7C3AED, 5.7:1). Origin tags and gaps are text ("Mandated",
 "Potential gap") with the gap colour `--color-status-gap` on its surface (#9A3412 on #FFEDD5),
-never colour alone. Footer: "ReqMapper" 10 pt muted, left; slide number right. Table header
+never colour alone. Footer: "PlanForge" 10 pt muted, left; slide number right. Table header
 row semibold on `--color-background`, 1 px `--color-border` lines.
 
 ## 6. Tests
@@ -172,8 +172,8 @@ row semibold on `--color-background`, 1 px `--color-border` lines.
   exports both tones → names, content type, valid decks, different counts, section titles in
   order (AC1, AC2); Northmere Technical > Harbourview Technical, all within limits (AC3);
   Ledgerline decks contain "Go" on the gap slides (AC6); host with no LLM → `Fallback` header
-  (AC7); 404 and 400 ProblemDetails (AC8); a host built without `AddReqMapperPresentation` →
-  503 (AC10). A test helper `DeckReader` (in `tests/ReqMapper.Testing.Documents`) reads slide
+  (AC7); 404 and 400 ProblemDetails (AC8); a host built without `AddPlanForgePresentation` →
+  503 (AC10). A test helper `DeckReader` (in `tests/PlanForge.Testing.Documents`) reads slide
   titles and text.
 - **ArchitectureTests**: OpenXml rule per ADR 0051; Presentation references no App, EF Core or
   ASP.NET Core (AC10).
@@ -184,12 +184,12 @@ row semibold on `--color-background`, 1 px `--color-border` lines.
 ## 7. Work breakdown (one developer brief, in order; each step ships its tests)
 
 1. [developer · write-backend-tests] ArchitectureTests: OpenXml rule (ADR 0051) and package
-   reference in `ReqMapper.Agents.Presentation.csproj`.
+   reference in `PlanForge.Agents.Presentation.csproj`.
 2. [developer · author-maf-skill] Abstractions contract (§3.1); `DeckPlanner`, `DeckLimits`,
    `FallbackNarrative`, `DeckTheme`, `PptxDeckRenderer`; new test project. ADR 0051 overrides
    the skill's fixed-template details.
 3. [developer · write-agent-prompt, test-agents-with-fake-llm] `SKILL.md`, `PresentationAgent`,
-   `DeckNarrativeVerifier`, `DeckGenerator`, `AddReqMapperPresentation`.
+   `DeckNarrativeVerifier`, `DeckGenerator`, `AddPlanForgePresentation`.
 4. [developer · add-use-case] `ExportPlanDeckHandler`, `DeckRequestMapper`, `DeckFileName`, errors.
 5. [developer · configure-llm-provider] Infrastructure null object and registrations.
 6. [developer · add-api-endpoint] endpoint, header, integration tests (`DeckReader`).

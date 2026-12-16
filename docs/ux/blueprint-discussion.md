@@ -89,7 +89,7 @@ never truncate). At 320 px: no horizontal scroll. On dialog close, focus returns
 | AI model. Accepted changes become pending swaps until you approve.   |
 | (conversation list, newest last)                                     |
 |  You: Why Kubernetes? We have no one who runs it.                    |
-|  ReqMapper: Kubernetes was chosen because the requirements ask for   |
+|  PlanForge: Kubernetes was chosen because the requirements ask for   |
 |  auto-scaling. A managed container service also scales...            |
 |  1 proposed change                                                   |
 |  +----------------------------------------------------------------+  |
@@ -113,7 +113,7 @@ never truncate). At 320 px: no horizontal scroll. On dialog close, focus returns
 **Regions** (reading order): intro (`aria-describedby`); conversation `<ol aria-label="Discussion">`;
 composer `<form>` (label "Your message", text area, 3 rows, grows to 6); turns note; footer.
 
-**Answer entry**: "ReqMapper:" + `answer` as plain text (`white-space: pre-line`; never HTML or
+**Answer entry**: "PlanForge:" + `answer` as plain text (`white-space: pre-line`; never HTML or
 Markdown). Then "{n} proposed changes" / "1 proposed change" when `proposedChanges` is not empty.
 
 **Change card** (`blueprint-change-card`, one per `proposedChanges[]` item, API order): `layer` as
@@ -146,7 +146,7 @@ other cards for that layer then show **Accept** again. Cards of earlier replies 
 |---|---|---|
 | Unavailable | blueprint `discussionLimits` is null or missing | dialog not rendered; Give feedback unavailable with its note (§5.1); no guessed limits |
 | Empty | no message yet | "No messages yet. For example: Why was Kubernetes chosen? or We cannot use Java; what else fits?"; hint and `maxlength` from `discussionLimits.maxMessageCharacters`; turns note "Up to {maxTurns} messages in this conversation." |
-| Asking | request in flight | Send busy "Sending…"; row "ReqMapper is thinking…"; text area read-only; cards still usable |
+| Asking | request in flight | Send busy "Sending…"; row "PlanForge is thinking…"; text area read-only; cards still usable |
 | Populated | 200 | answer + cards + left-out notes |
 | Answer only | 200, `proposedChanges: []` | answer, no cards |
 | Error | §4 | entry with copy and its button (Try again only on the newest error) |

@@ -12,7 +12,7 @@ Day 1 needs, and the version line that makes them fit together.
 | Package | Version | Verdict | Allowed in |
 |---|---|---|---|
 | Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.4 | **ADOPT** | Infrastructure (and its tests, Api integration tests through the Infrastructure reference) |
-| Npgsql | 10.0.4 | **ADOPT WITH CONDITIONS** | pinned centrally (transitive of the provider); referenced directly only by `tests/ReqMapper.Testing.Database` |
+| Npgsql | 10.0.4 | **ADOPT WITH CONDITIONS** | pinned centrally (transitive of the provider); referenced directly only by `tests/PlanForge.Testing.Database` |
 | `postgres` Docker image | `18` | **ADOPT** | `compose.yaml` (dev and test server only) |
 | Microsoft.EntityFrameworkCore.Design | 10.0.15 | **ADOPT WITH CONDITIONS** | Api only, `PrivateAssets="all"` (design-time only) |
 | dotnet-ef (local tool) | 10.0.15 | **ADOPT** | `.config/dotnet-tools.json` |
@@ -61,7 +61,7 @@ Compatibility: net10.0 only; depends on Microsoft.EntityFrameworkCore and .Relat
   (net11 line) and is rejected under ADR 0006.
 Footprint: EF Core and EF Core Relational 10.0.15 (already in the graph through the Design
   package), Npgsql 10.0.4. No native binaries.
-Allowed in: ReqMapper.Infrastructure; test projects get it through Infrastructure.
+Allowed in: PlanForge.Infrastructure; test projects get it through Infrastructure.
 Conditions: never in src/Agents/** (DependencyRuleTests forbids `Npgsql` there, in place of
   `Microsoft.Data.Sqlite`); no retrying execution strategy (EnableRetryOnFailure), so a stopped
   server fails at once.
@@ -77,7 +77,7 @@ Maintenance: Npgsql project; 10.0.4 on 2026-11-20; ~1.2 B downloads.
 Compatibility: net10.0; depends on Microsoft.Extensions.Logging.Abstractions >= 10.0.0,
   satisfied by the pinned 10.0.15.
 Allowed in: listed in Directory.Packages.props so transitive pinning holds it at the
-  provider's version; a direct PackageReference only in tests/ReqMapper.Testing.Database.
+  provider's version; a direct PackageReference only in tests/PlanForge.Testing.Database.
   Infrastructure uses its types (NpgsqlConnectionStringBuilder, NpgsqlException) through the
   provider's dependency.
 ```
@@ -106,7 +106,7 @@ Licence: MIT. Maintenance: as EF Core.
 Compatibility: net10.0.
 Footprint: Roslyn workspaces and Humanizer, design-time only; nothing reaches the build output
   with PrivateAssets="all".
-Allowed in: ReqMapper.Api (the startup project for `dotnet ef`), PrivateAssets="all".
+Allowed in: PlanForge.Api (the startup project for `dotnet ef`), PrivateAssets="all".
 Conditions: Api uses no Microsoft.EntityFrameworkCore type (a DependencyRuleTests rule lands
   with it). The tool is pinned in a local manifest, `.config/dotnet-tools.json`, so
   `dotnet tool restore` gives everyone the same version.
@@ -128,7 +128,7 @@ Maintenance: Microsoft (dotnet/extensions); 10.11.1 on 2026-11-20, monthly; ~48 
 Compatibility: net8.0 / netstandard2.0 builds, net10.0 compatible; runtime deps >= 10.0.13.
 Footprint: Microsoft.Extensions.AI.Abstractions, Caching/DI/Logging abstractions,
   System.Numerics.Tensors (>= 10.0.13).
-Allowed in: ReqMapper.Infrastructure. The agents library gets it transitively through MAF
+Allowed in: PlanForge.Infrastructure. The agents library gets it transitively through MAF
   (Day 4).
 Conditions: one version for the whole Microsoft.Extensions.AI* family (above).
 ```
@@ -146,7 +146,7 @@ Need / alternatives: BindConfiguration + ValidateOnStart for options, Background
 Licence: MIT (dotnet/runtime). Maintenance: Microsoft runtime servicing, 10.0.15 on 2026-11-10.
 Compatibility: net10.0; all part of the shared framework the Api already runs on, so no new
   binaries ship.
-Allowed in: ReqMapper.Infrastructure.
+Allowed in: PlanForge.Infrastructure.
 Conditions: stay on the 10.0.x line with the other runtime packages (ADR 0006).
 ```
 

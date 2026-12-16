@@ -9,7 +9,7 @@ src/web
 tests
 tools
 docs
-src/App/ReqMapper.Api/data
+src/App/PlanForge.Api/data
 .env*
 **/*.user
 **/appsettings.*.local.json

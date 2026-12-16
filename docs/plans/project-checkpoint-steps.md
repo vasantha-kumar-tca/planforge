@@ -39,8 +39,8 @@ Acceptance criteria (agreed with the user):
 
 Cross-layer: a small backend rule plus web.
 
-- `ReqMapper.Domain/Planning/PlanVersionErrors.cs`: new `RunInProgress` (§4).
-- `ReqMapper.Application/Helpers/Plans/NextPlanVersionWriter.cs`: takes `IPlanningRunRepository`
+- `PlanForge.Domain/Planning/PlanVersionErrors.cs`: new `RunInProgress` (§4).
+- `PlanForge.Application/Helpers/Plans/NextPlanVersionWriter.cs`: takes `IPlanningRunRepository`
   (a Contracts port, already registered). `SaveAsync` and `SaveContentAsync`, before the stale
   check, return `RunInProgress` when `HasRunningRunAsync(basedOn.Version.ProjectId)`. One choke
   point covers `ChangeTaskEstimateHandler`, `ChangeTaskPinHandler`,
@@ -235,7 +235,7 @@ New icon `lock` (Lucide). New token `--size-step-marker` (1.5 rem).
 
 ## 7. Tests
 
-Backend (`ReqMapper.Application.Tests`, `ReqMapper.Api.Tests`, `ReqMapper.Domain.Tests`):
+Backend (`PlanForge.Application.Tests`, `PlanForge.Api.Tests`, `PlanForge.Domain.Tests`):
 - `NextPlanVersionWriter`: running run → `RunInProgress` from `SaveAsync` and `SaveContentAsync`,
   no version added, allocator not called; no running run → unchanged; running run of another
   project does not block; the check runs before `VersionStale`.

@@ -1,6 +1,6 @@
 # Product blueprint
 
-The source of truth for what ReqMapper should do. Technical decisions live in `docs/adr/`.
+The source of truth for what PlanForge should do. Technical decisions live in `docs/adr/`.
 
 ## Vision
 
@@ -47,7 +47,7 @@ flowchart TD
 ```
 
 The agents, each with a constant in `AgentNames` and an `AgentDescriptor` in
-`ReqMapper.Agents.Abstractions`, so it can have its own `Llm:Agents:<AgentName>` entry
+`PlanForge.Agents.Abstractions`, so it can have its own `Llm:Agents:<AgentName>` entry
 ([ADR 0010](../adr/0010-openai-compatible-endpoints-with-per-agent-models.md)): Skill Alias
 Suggester, Requirements Analyst, Solution Architect, Task Decomposer, Resource Matcher, Gap &
 Risk Reviewer, What-If Parser and (optional) Presentation. The Skill Alias Suggester and the
@@ -307,7 +307,7 @@ contain them as rules to follow.
   see [Next release](#next-release).
 - MCP servers other than Microsoft Learn, including Context7.
 - Local (stdio) MCP servers, such as servers started with `npx`.
-- MCP tools that write or act, MCP sampling and elicitation, and exposing ReqMapper's agents as
+- MCP tools that write or act, MCP sampling and elicitation, and exposing PlanForge's agents as
   an MCP server.
 - End-of-life (support lifecycle) checks for chosen technologies: later, as a deterministic C#
   port, not through MCP.

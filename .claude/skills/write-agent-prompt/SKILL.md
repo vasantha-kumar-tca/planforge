@@ -5,7 +5,7 @@ description: Use when writing or changing an embedded agent prompt (role, inputs
 
 # Write an agent prompt
 
-Location: `src/Agents/ReqMapper.Agents/Prompts/<AgentName>.md` (embedded resource).
+Location: `src/Agents/PlanForge.Agents/Prompts/<AgentName>.md` (embedded resource).
 
 ## Structure
 
@@ -30,12 +30,12 @@ include:
 - Placeholders use `{{name}}` and are filled by the prompt library; a missing placeholder fails
   fast with a clear exception.
 - Short and concrete. Include one compact example only if it measurably helps structured output.
-- Any prompt can be overridden through `ReqMapperAgentsOptions` (for experiments) without code
+- Any prompt can be overridden through `PlanForgeAgentsOptions` (for experiments) without code
   changes.
 
 ## Tests
 
-In `tests/ReqMapper.Agents.Tests/Prompts/`: the prompt loads, every placeholder is filled, the
+In `tests/PlanForge.Agents.Tests/Prompts/`: the prompt loads, every placeholder is filled, the
 document is inside its delimiters, and the agent sends the expected system/user messages
 (captured by a fake `IChatClient`). Do not snapshot the whole prompt text; assert the parts
 that matter.

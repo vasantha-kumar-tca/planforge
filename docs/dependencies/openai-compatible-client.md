@@ -4,7 +4,7 @@ Supports [ADR 0010](../adr/0010-openai-compatible-endpoints-with-per-agent-model
 2026-11-27 with the `evaluate-dependency` checklist. **Nothing has been added to any project
 yet.**
 
-Both packages are allowed only in `ReqMapper.Infrastructure`. The agents library sees nothing
+Both packages are allowed only in `PlanForge.Infrastructure`. The agents library sees nothing
 but `IChatClient` from `Microsoft.Extensions.AI.Abstractions`.
 
 ## Recommendation
@@ -34,7 +34,7 @@ Maintenance: owned by OpenAI; 2.15.0 on 2026-11-05, 2.14.0 in September, 2.13.0 
 Compatibility: targets net8.0 and netstandard2.0; net10.0 is computed compatible.
 Footprint: System.ClientModel (>= 1.16.0) on net10.0; on net8.0 also
   System.Diagnostics.DiagnosticSource and System.Net.ServerSentEvents.
-Allowed in: ReqMapper.Infrastructure.
+Allowed in: PlanForge.Infrastructure.
 Conditions: base URL through OpenAIClientOptions.Endpoint, key through ApiKeyCredential,
   never logged. The SDK retries 408, 429, 500, 502, 503 and 504 with exponential backoff
   (three extra attempts by default); set the retry policy from
@@ -55,7 +55,7 @@ Maintenance: owned by Microsoft; 11.0.1 on 2026-11-21, 11.0.0 on 2026-11-10, 10.
 Compatibility: net10.0 build. Its own 11.x line, separate from the 10.0.x runtime packages
   (ADR 0010 clarifies ADR 0006 on this).
 Footprint: Microsoft.Extensions.AI.Abstractions (>= 11.0.1) and OpenAI (>= 2.15.0).
-Allowed in: ReqMapper.Infrastructure.
+Allowed in: PlanForge.Infrastructure.
 Conditions: pin the Microsoft.Extensions.AI* version that the chosen Microsoft Agent
   Framework release needs, so Abstractions is one version across the solution (central
   transitive pinning is on in Directory.Packages.props). Confirm in the provider spike which

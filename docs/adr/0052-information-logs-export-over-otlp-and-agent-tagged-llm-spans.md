@@ -4,7 +4,7 @@
 - **Date**: 2026-12-09
 - **Amends**: [0048](0048-traces-export-over-otlp-to-a-standalone-aspire-dashboard.md) in part
   (adds log export and sets the trace sampler). The rest of 0048 still applies: the standalone
-  dashboard, OTLP over gRPC, `ReqMapper.*` sources, OpenTelemetry only in the Api, and no content
+  dashboard, OTLP over gRPC, `PlanForge.*` sources, OpenTelemetry only in the Api, and no content
   in span data.
 
 ## Context
@@ -16,7 +16,7 @@ narrative). Reading the code shows two causes:
 1. **Dropped spans.** ASP.NET Core always creates a request `Activity`. The Api does not listen
    to `Microsoft.AspNetCore`, so that activity is not sampled. The OpenTelemetry SDK's default
    sampler is `ParentBased(AlwaysOn)`, which drops every child of an unsampled local parent. So
-   every `ReqMapper.*` span started inside an HTTP request is dropped, including every
+   every `PlanForge.*` span started inside an HTTP request is dropped, including every
    on-demand `chat` span. Planning runs are not affected because their spans hang under
    `PlanningTraceContext`, a remote parent marked Recorded.
 2. **Anonymous spans.** The run's chat spans are named `chat` and carry no agent name. Four
@@ -35,7 +35,7 @@ host, a run failure message). Exception messages can also quote server or model 
 
 1. **Logs.** When `Telemetry:OtlpEndpoint` is set, the Api adds the OpenTelemetry logger
    provider with an OTLP exporter (gRPC, same endpoint). Code sets the floor for that provider
-   only: `ReqMapper*` and `Microsoft.Hosting.Lifetime` at Information, all other categories at
+   only: `PlanForge*` and `Microsoft.Hosting.Lifetime` at Information, all other categories at
    Warning. Debug and Trace are never exported. The rules are applied in a post-configure
    step that runs again on every configuration reload and drops any `Logging:OpenTelemetry:LogLevel:*`
    rule, so configuration cannot lower the floor, at startup or later. Console logging does not
@@ -44,7 +44,7 @@ host, a run failure message). Exception messages can also quote server or model 
    counts and fixed strings. The three statements found in the audit move their content to a
    Debug statement. An `ExportedLogRecordRedactor` processor removes the exception from each
    exported record and keeps only `exception.type` and the stack frames, never the message.
-3. **Sampler.** Tracing uses `AlwaysOnSampler`. Every `ReqMapper.*` span is exported, including
+3. **Sampler.** Tracing uses `AlwaysOnSampler`. Every `PlanForge.*` span is exported, including
    spans under an unsampled request activity. They show as root spans or under a missing parent.
    0048 already accepts that.
 4. **Every LLM call names its agent.** Infrastructure registers a keyed `IChatClient` for every

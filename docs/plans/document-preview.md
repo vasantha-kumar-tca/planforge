@@ -4,7 +4,7 @@ Status: approved at gate 1 on 2026-12-15, revised once (this version).
 
 ## 1. Goal
 
-A delivery manager opens an uploaded or pasted requirements document inside ReqMapper (PDF,
+A delivery manager opens an uploaded or pasted requirements document inside PlanForge (PDF,
 Word, plain text or Markdown), from the Requirements step or the Blueprint step, reads it,
 downloads the original if they want it, closes it and is back where they were. The file is
 served only to its own project and never runs as a web page. Roadmap: FR-10 Blueprint review.
@@ -211,7 +211,7 @@ preview dialog" under Dialog usage examples in the design-system change log.
   reader failure → PreviewUnreadable, `Queued` and `Failed` documents still preview, stream
   disposed on every path. `TextPreviewReader`: empty, exact cap, cap + 1.
 - **Infrastructure.Tests**: `TryOpenRead` null when missing, readable with `FileShare.Delete`;
-  `OpenXmlWordPreviewReader` on generated fixtures (`tests/ReqMapper.Testing.Documents`):
+  `OpenXmlWordPreviewReader` on generated fixtures (`tests/PlanForge.Testing.Documents`):
   heading levels (style and outline), nested and ordered lists, table with header row, empty
   paragraphs skipped, truncation at the cap, package-limit breach → failure;
   `DocumentPreviewOptions` validation.

@@ -1,5 +1,5 @@
 # Web image: build the Angular app, then serve it with non-root nginx on port 8080.
-# Build context: src/web.  Run: docker build -t reqmapper-web src/web
+# Build context: src/web.  Run: docker build -t planforge-web src/web
 
 # ---- build: production Angular build (output: dist/web/browser) ----
 FROM node:24-alpine AS build

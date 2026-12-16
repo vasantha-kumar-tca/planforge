@@ -70,7 +70,7 @@ nobody may exceed their available hours (FR-12). An LLM cannot guarantee either.
   which creates a new plan version (FR-14, FR-15). So a plan version is always a pure function
   of its inputs.
 - **Repair is bounded.** A schema-invalid response is retried once with the validation errors
-  (`ReqMapperAgents:MaxRepairAttempts`, default 1). A task graph with a cycle goes back to the Task
+  (`PlanForgeAgents:MaxRepairAttempts`, default 1). A task graph with a cycle goes back to the Task
   Decomposer once with the cycle named, then the run fails with a clear message.
 - **A failed run can be retried.** Every expected failure (chunks still failing after the
   retry pass, an invalid answer after repair, a task cycle after repair) goes to one

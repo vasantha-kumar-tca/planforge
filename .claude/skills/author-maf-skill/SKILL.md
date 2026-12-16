@@ -5,12 +5,12 @@ description: Use when changing the Presentation add-on (MAF Agent Skill, in-code
 
 # Author the MAF Presentation skill
 
-Location: `src/Agents/ReqMapper.Agents.Presentation/`. Decisions:
+Location: `src/Agents/PlanForge.Agents.Presentation/`. Decisions:
 [ADR 0051](../../../docs/adr/0051-deck-rendering-with-openxml-in-the-presentation-add-on.md);
 design and slide plan: [plan](../../../docs/plans/day10-presentation-deck.md) §2, §3.4. Check the
 MAF docs for how Agent Skills are packaged in the pinned version.
 
-## Layout (all internal except `AddReqMapperPresentation`)
+## Layout (all internal except `AddPlanForgePresentation`)
 
 - `Skills/PlanDeck/SKILL.md`: embedded resource; agent instructions per tone and the
   `DeckNarrative` schema. Requirement text is never passed in.
@@ -34,6 +34,6 @@ MAF docs for how Agent Skills are packaged in the pinned version.
 
 ## Tests
 
-`tests/ReqMapper.Agents.Presentation.Tests/`: planner sections, order, omission and caps per tone;
+`tests/PlanForge.Agents.Presentation.Tests/`: planner sections, order, omission and caps per tone;
 renderer output opens as a valid .pptx with the planned slide count; agent and verifier with a
 fake `IChatClient` (altered figure rejected, fallback still yields a deck).

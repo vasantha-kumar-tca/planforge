@@ -6,7 +6,7 @@ import { SettingsPageComponent } from './pages/settings-page/settings-page.compo
 export const SETTINGS_ROUTES: Routes = [
   {
     path: '',
-    title: 'Settings · ReqMapper',
+    title: 'Settings · PlanForge',
     providers: [SettingsStore],
     component: SettingsPageComponent,
   },

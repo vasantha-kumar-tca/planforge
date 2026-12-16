@@ -89,7 +89,7 @@ which `.claude/rules/angular.md` forbids. The URL is still the top-level `/skill
 chose: `app.routes.ts` lazy-loads `SKILLS_ROUTES` under the path `skills`, next to
 `RESOURCE_POOL_ROUTES` under `resource-pool`.
 
-- `SKILLS_ROUTES`: one route, `path: ''`, `title: 'Skills · ReqMapper'`,
+- `SKILLS_ROUTES`: one route, `path: ''`, `title: 'Skills · PlanForge'`,
   `providers: [ResourcePoolStatusStore, SkillAliasStore]`, component `SkillsPageComponent`.
 - `RESOURCE_POOL_ROUTES` drops `SkillAliasStore` from its providers; `ResourcePoolStore` no
   longer injects `SkillAliasStore` (it called `reloadSkills()` after each member change).
@@ -119,7 +119,7 @@ unchanged, with the same copy. Two changes that come from the move:
 
 | Situation (API status / case) | What the user sees | What they can do |
 |---|---|---|
-| `GET skills` or `GET skill-alias-groups` fails (network, 5xx) | Page-level error state (a panel under the page header): "Could not load skills and aliases" + "The ReqMapper API did not respond. Check that it is running, then try again." The member list is no longer on this page, so the Day 2 note "the member list still works" is dropped | **Try again** reloads both; focus moves to the `h1` "Skills" when it settles |
+| `GET skills` or `GET skill-alias-groups` fails (network, 5xx) | Page-level error state (a panel under the page header): "Could not load skills and aliases" + "The PlanForge API did not respond. Check that it is running, then try again." The member list is no longer on this page, so the Day 2 note "the member list still works" is dropped | **Try again** reloads both; focus moves to the `h1` "Skills" when it settles |
 | Reload after a change fails | The change was saved (its toast runs its normal time); the page shows the same error state in place of both panels | **Try again**; focus moves to the `h1` |
 
 ## 5. Screens
@@ -132,7 +132,7 @@ list (30 rows)
 ```
 +------------------------------------------------------------------------------------------+
 | [Skip to main content]                                                                    |
-| ReqMapper (serif)     Resource pool  [Skills]  Projects                       56 px bar   |
+| PlanForge (serif)     Resource pool  [Skills]  Projects                       56 px bar   |
 +------------------------------------------------------------------------------------------+
 | h1 Skills (serif)                                  [Suggest aliases] [Create alias group] |
 | Skills that mean the same thing count as one once you confirm them as an alias group.     |
@@ -169,7 +169,7 @@ scrolls as before. Wide keeps the two columns; medium stacks them, suggestions f
 
 ```
 +------------------------------+
-| ReqMapper                    |
+| PlanForge                    |
 | Resource pool [Skills] Proj..|
 +------------------------------+
 | h1 Skills                    |
@@ -317,7 +317,7 @@ added, edited or deleted" (no longer on this page). Additions for the panels:
 
 | Element | Text |
 |---|---|
-| Document title | Skills · ReqMapper |
+| Document title | Skills · PlanForge |
 | Nav link | Skills |
 | Page heading (`h1`) | Skills |
 | Page intro | Skills that mean the same thing count as one once you confirm them as an alias group. Planning uses confirmed groups only. (the Day 2 section intro) |
@@ -325,7 +325,7 @@ added, edited or deleted" (no longer on this page). Additions for the panels:
 | Panel headings (`h2`) | Alias suggestions to review · Skills in the pool |
 | Scroll region names (from the headings) | Alias suggestions to review · Skills in the pool |
 | Loading | Loading skills and aliases… |
-| Load error | Could not load skills and aliases · The ReqMapper API did not respond. Check that it is running, then try again. · Try again |
+| Load error | Could not load skills and aliases · The PlanForge API did not respond. Check that it is running, then try again. · Try again |
 
 ## 6. Acceptance checklist
 
@@ -335,7 +335,7 @@ Checked by reading templates, SCSS and TypeScript (`ux-review`) or by a DOM-leve
 **Route, nav and old links (AC 1, AC 6)**
 
 - [ ] `app.routes.ts` has a lazy `skills` entry that loads `SKILLS_ROUTES` from
-      `features/resource-pool/resource-pool.routes.ts`; the route title is "Skills · ReqMapper"
+      `features/resource-pool/resource-pool.routes.ts`; the route title is "Skills · PlanForge"
       and it provides `ResourcePoolStatusStore` and `SkillAliasStore`.
 - [ ] The app shell nav renders three links in the order Resource pool, Skills, Projects; on
       `/skills` only Skills has `aria-current="page"`.

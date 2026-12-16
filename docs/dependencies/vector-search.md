@@ -41,7 +41,7 @@ Need / alternatives: TensorPrimitives.CosineSimilarity ranks stored vectors with
 Licence: MIT (Microsoft, dotnet/runtime; https://www.nuget.org/packages/System.Numerics.Tensors).
 Maintenance: Microsoft runtime package; 11.0.0 on 2026-11-10; ~79.9 M downloads.
 Compatibility: net10.0 build, no dependencies on net10.0.
-Allowed in: ReqMapper.Infrastructure only.
+Allowed in: PlanForge.Infrastructure only.
 Conditions: stay on the 10.0.x runtime line (ADR 0006) unless central transitive pinning
   forces 11.x through Microsoft.Extensions.AI; record which in the change.
 ```

@@ -1,8 +1,8 @@
 {
-  "name": "reqmapper-agent-board",
+  "name": "planforge-agent-board",
   "version": "1.0.0",
   "private": true,
-  "description": "Local, read-only board to watch the ReqMapper Claude Code agent team, plus a browser terminal for talking to the scrum-master. Not part of the application.",
+  "description": "Local, read-only board to watch the PlanForge Claude Code agent team, plus a browser terminal for talking to the scrum-master. Not part of the application.",
   "type": "module",
   "main": "server.mjs",
   "scripts": {

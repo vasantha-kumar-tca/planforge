@@ -21,8 +21,8 @@ Maintenance: .NET Foundation project, Microsoft owners; 3.5.1 on 2026-03-18; ~51
   (https://www.nuget.org/packages/DocumentFormat.OpenXml).
 Compatibility: net10.0, net8.0 and netstandard2.0 targets; same version Infrastructure uses.
 Footprint: DocumentFormat.OpenXml.Framework only; no native assets.
-Allowed in: ReqMapper.Infrastructure (text extraction, ADR 0011) and
-  ReqMapper.Agents.Presentation (rendering, ADR 0051). Never Agents or Agents.Abstractions.
+Allowed in: PlanForge.Infrastructure (text extraction, ADR 0011) and
+  PlanForge.Agents.Presentation (rendering, ADR 0051). Never Agents or Agents.Abstractions.
 Conditions: types stay internal to the add-on (no Open XML type in its public API); every
   rendered deck in tests passes OpenXmlValidator.
 ```

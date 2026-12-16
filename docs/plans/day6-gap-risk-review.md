@@ -27,7 +27,7 @@ This covers AC1–AC7; the map is in §6. Decisions are in
     Day 8).
   - `Agents/ReviewTextRule` is extracted from `AllocationCommentaryVerifier.IsAcceptableText` and
     shared by both verifiers.
-  - Registered in `AddReqMapperAgents`.
+  - Registered in `AddPlanForgeAgents`.
 - **Domain**: `PlanningRunStage.ReviewingRisks`, after `AllocatingCapacity`.
 - **Contracts**: `PlanContent.RiskPolicy` (new `init`; null for old JSON, which falls back to the
   configured policy), `StoredPlanVersion.RiskReview?`,

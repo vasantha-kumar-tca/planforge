@@ -17,7 +17,7 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <Deterministic>true</Deterministic>
     <IsPackable>false</IsPackable>
-    <Authors>ReqMapper</Authors>
-    <Product>ReqMapper</Product>
+    <Authors>PlanForge</Authors>
+    <Product>PlanForge</Product>
   </PropertyGroup>
 </Project>

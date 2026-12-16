@@ -10,9 +10,9 @@ The HTTP layer should be thin and easy to follow from route to business logic in
 ## Decision
 
 - Endpoints are ASP.NET Core **minimal APIs**, one static `Map<Feature>Endpoints` extension per
-  feature in `ReqMapper.Api/Endpoints/<Feature>/`, registered explicitly in
+  feature in `PlanForge.Api/Endpoints/<Feature>/`, registered explicitly in
   `EndpointRouteBuilderExtensions`. They use typed results so OpenAPI shows every response.
-- Each use case is a class in `ReqMapper.Application/<Feature>/<UseCase>/` with one public
+- Each use case is a class in `PlanForge.Application/<Feature>/<UseCase>/` with one public
   `HandleAsync` method, injected directly into the endpoint. **No mediator library.**
 - Expected failures are returned as `Result`/`Result<T>` and mapped to RFC 7807
   ProblemDetails; exceptions are for unexpected failures and are handled globally.

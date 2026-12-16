@@ -13,7 +13,7 @@ a novel on heartbreak", a recipe, or a request to do the work itself still runs 
 workflow today: the analyst finds nothing useful, the architect invents a stack and the
 decomposer invents tasks. The user asked for a guardrail: the input must describe something to
 build (software, a system or a product, in any wording; "write a system that writes a novel" is
-fine), and otherwise ReqMapper replies with clarification questions instead of a plan.
+fine), and otherwise PlanForge replies with clarification questions instead of a plan.
 
 Telling "a system that writes a novel" from "a novel" is a judgement on meaning. No
 deterministic rule does it well, so an LLM must classify. Golden rule 3 still applies: the LLM
@@ -27,7 +27,7 @@ together, at the moment planning starts.
 
 1. **A new agent, `IntakeChecker`, runs as the first workflow stage** (`PlanningStage.CheckingScope`),
    between `PlanningStart` and the chunk batcher. It reads a bounded sample of the run's chunks
-   (`ReqMapperAgentsOptions.IntakeCheck.MaxSampleCharacters`, default 12 000) through the
+   (`PlanForgeAgentsOptions.IntakeCheck.MaxSampleCharacters`, default 12 000) through the
    existing `IRequirementsDocumentSource`, and makes one structured-output call. Its model is
    routed like every other agent (`Llm:Agents:IntakeChecker`, falling back to the default
    client), so a host can point it at a cheap model. It has no tools and accepts no external

@@ -30,7 +30,7 @@ Conditions: exact pin; committed lock file; channel msedge then chrome; never `p
    `anthropics/knowledge-work-plugins` (`design/skills/design-critique/SKILL.md`). Read each file
    at that SHA, line by line: no scripts, URLs to fetch or commands survive (ADR 0033 rule 4).
 3. **`.claude/skills/THIRD_PARTY_NOTICES.md`.** One section per source: repo, SHA, path,
-   licence, which ReqMapper file uses it; then the Apache-2.0 text once and each MIT copyright
+   licence, which PlanForge file uses it; then the Apache-2.0 text once and each MIT copyright
    and permission notice.
 4. **Adapted content** (each with the ADR 0033 attribution line):
    - `.claude/skills/craft-visual-design/SKILL.md`: frontmatter `name`, `description` ≤ 200

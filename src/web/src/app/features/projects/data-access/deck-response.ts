@@ -3,7 +3,7 @@ import { type DeckDownload, type DeckNarrative } from '../models/deck.model';
 
 /** The API names the file; this is only used when a proxy removed the header. */
 export const DEFAULT_DECK_FILE_NAME = 'plan-deck.pptx';
-export const DECK_NARRATIVE_HEADER = 'ReqMapper-Deck-Narrative';
+export const DECK_NARRATIVE_HEADER = 'PlanForge-Deck-Narrative';
 
 const ENCODED_NAME = /filename\*\s*=\s*UTF-8''([^;]+)/i;
 const PLAIN_NAME = /filename\s*=\s*"?([^";]+)"?/i;

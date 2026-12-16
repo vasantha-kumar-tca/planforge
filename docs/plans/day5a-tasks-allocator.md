@@ -144,7 +144,7 @@ Rules and client behaviour:
   shows the current version. No contract change.
 - **Known deviation (code review):** validation `400`s are `HttpValidationProblemDetails` with
   per-field `errors` and no top-level `code`
-  ([ResultHttpMapping](../../src/App/ReqMapper.Api/Http/ResultHttpMapping.cs)), so
+  ([ResultHttpMapping](../../src/App/PlanForge.Api/Http/ResultHttpMapping.cs)), so
   `Plans.EstimateOutOfRange` and other validation codes never reach the client. The client shows
   the server's 400 message for the field. `404` and `409` keep their `code`. Adding codes to
   validation problems would change the shared mapping for every endpoint and is out of scope.
