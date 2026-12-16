@@ -23,7 +23,10 @@ describe('ProjectHeaderComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(requireElement(root, 'h1', HTMLHeadingElement).textContent).toBe('Payments revamp');
     expect(root.textContent).toContain('12 weeks · 2 documents');
-    expect(requireElement(root, 'a', HTMLAnchorElement).textContent).toContain('Back to projects');
+    // The arrow alone is visible; its only text is the screen-reader label.
+    expect(requireElement(root, 'a', HTMLAnchorElement).textContent.trim()).toBe(
+      'Back to projects',
+    );
   });
 
   it('uses the singular for one week', async () => {

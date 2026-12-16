@@ -1,11 +1,9 @@
-@use 'breakpoints' as bp;
-
 :host {
   display: block;
 }
 
-// The header row is centred on the fixed header height, so the pencil sits on the title line. Back
-// text, title and meta share one baseline inside `.lead`, which is what the row centres.
+// The header row is centred on the fixed header height, so the pencil sits on the title line. The
+// title and meta share one baseline inside `.lead`, which the row centres; the back arrow centres itself.
 .header {
   display: flex;
   align-items: center;
@@ -24,10 +22,12 @@
 .back {
   display: inline-flex;
   flex: none;
-  align-items: baseline;
-  gap: var(--space-icon-gap);
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  min-width: var(--size-target-min);
+  min-height: var(--size-target-min);
   color: var(--color-text-muted);
-  font-weight: var(--font-weight-regular);
   cursor: pointer;
 
   transition: color var(--motion-duration-fast);
@@ -35,11 +35,6 @@
   &:hover {
     color: var(--color-text);
   }
-}
-
-// On a phone the back link is only its arrow.
-.back-text {
-  display: none;
 }
 
 .titles {
@@ -68,14 +63,4 @@
 
 .edit {
   flex: none;
-}
-
-@media (min-width: bp.$breakpoint-medium) {
-  .back-text {
-    display: inline;
-  }
-
-  .back rm-icon {
-    align-self: center;
-  }
 }
