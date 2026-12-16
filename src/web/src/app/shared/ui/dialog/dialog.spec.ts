@@ -12,6 +12,7 @@ import { Dialog, type DialogSize } from './dialog';
       [size]="size()"
       [closeLabel]="closeLabel()"
       [focusTitleOnOpen]="focusTitle()"
+      [fillBody]="fillBody()"
       heading="Add team member"
       descriptionId="intro"
       (cancelRequested)="cancelRequests.set(cancelRequests() + 1)"
@@ -30,6 +31,7 @@ class Host {
   readonly size = signal<DialogSize>('md');
   readonly closeLabel = signal<string | null>(null);
   readonly focusTitle = signal(false);
+  readonly fillBody = signal(false);
   readonly cancelRequests = signal(0);
 }
 
@@ -187,6 +189,19 @@ describe('Dialog', () => {
     await fixture.whenStable();
 
     expect(nativeDialog().classList.contains('small')).toBe(true);
+  });
+
+  it('lets the body scroll by default', async () => {
+    await fixture.whenStable();
+
+    expect(nativeDialog().querySelector('.body')?.classList.contains('fill')).toBe(false);
+  });
+
+  it('hands the body height to the content when fillBody is set', async () => {
+    fixture.componentInstance.fillBody.set(true);
+    await fixture.whenStable();
+
+    expect(nativeDialog().querySelector('.body')?.classList.contains('fill')).toBe(true);
   });
 
   it('uses the large layout for a details dialog', async () => {

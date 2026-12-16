@@ -27,7 +27,7 @@
     }
     <h2 #title class="title" tabindex="-1" [id]="titleId">{{ heading() }}</h2>
   </header>
-  <div class="body">
+  <div class="body" [class.fill]="fillBody()">
     <ng-content />
   </div>
   <footer class="footer">

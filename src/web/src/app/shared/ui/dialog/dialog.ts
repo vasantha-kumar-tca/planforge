@@ -48,6 +48,8 @@ export class Dialog {
   readonly closeLabel = input<string | null>(null);
   /** Moves focus to the title on open, for a dialog that is read first (details). */
   readonly focusTitleOnOpen = input(false);
+  /** Hands the body height to the content, which then scrolls itself (a viewer); the body does not scroll. */
+  readonly fillBody = input(false);
   /** Id of projected intro text that describes the dialog, for `aria-describedby`. */
   readonly descriptionId = input<string | null>(null);
   readonly cancelRequested = output();

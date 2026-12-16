@@ -92,6 +92,14 @@
   @media (min-width: bp.$breakpoint-medium) {
     padding-inline: var(--space-6);
   }
+
+  // Opt-in (`fillBody`): the content gets the height and scrolls itself, so there is one scrollbar.
+  &.fill {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
 }
 
 .footer {

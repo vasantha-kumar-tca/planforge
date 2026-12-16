@@ -1,0 +1,7 @@
+// A calm scrollbar for a scroll region: thin, with a muted thumb on a transparent track. Colours
+// come from the design tokens, so both themes follow.
+// Use: @use 'scrollbar'; then @include scrollbar.thin;
+@mixin thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}

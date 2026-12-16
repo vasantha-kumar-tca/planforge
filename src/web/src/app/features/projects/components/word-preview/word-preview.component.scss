@@ -1,16 +1,24 @@
+@use 'scrollbar';
+
 :host {
-  display: block;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .note {
+  flex: none;
   margin: 0 0 var(--space-3);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
 
 .content {
-  max-height: 60vh;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
+  @include scrollbar.thin;
   padding: var(--space-4);
   border: var(--size-border) solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -43,6 +51,7 @@
 .table-scroll {
   margin: 0 0 var(--space-3);
   overflow-x: auto;
+  @include scrollbar.thin;
 }
 
 .table {

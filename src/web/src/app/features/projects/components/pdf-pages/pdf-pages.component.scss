@@ -1,7 +1,13 @@
+@use 'scrollbar';
+
 rm-pdf-pages {
-  display: block;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
 
   .indicator {
+    flex: none;
     margin: 0 0 var(--space-2);
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
@@ -12,12 +18,15 @@ rm-pdf-pages {
     flex-direction: column;
     align-items: center;
     gap: var(--space-3);
-    max-height: 60vh;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow: auto;
     padding: var(--space-4);
     border: var(--size-border) solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-surface-muted);
+
+    @include scrollbar.thin;
 
     &:focus-visible {
       outline: var(--size-focus-ring) solid var(--color-focus-ring);

@@ -298,6 +298,9 @@ information is conveyed by motion alone.
   ring survives Windows forced-colours mode and follows `border-radius`. Inside a table or
   heatmap cell where the outer ring would be clipped or overlap a neighbour, use
   `outline-offset: var(--size-focus-offset-inset)`.
+- **Scrollbars** (2026-12-16): a scroll region inside a panel or dialog uses the thin, token-coloured
+  scrollbar (`styles/_scrollbar.scss`, `scrollbar.thin`: `--color-border-strong` thumb, transparent
+  track); never hard-coded colours. First users: the document preview viewers.
 - **Links and navigation text** (user decision, 2026-12-15, final): no text underline, ever: not
   at rest, not on hover, not on focus. This covers every `<a>` and every link-style button:
   table row links, nav links, the breadcrumb and back link, standalone links, error-summary
@@ -869,6 +872,9 @@ and documents ([projects.md §5.2](projects.md#52-project-detail-projectsproject
   padding `--space-6`, `--space-5` between title, body and footer. Width: `--size-dialog-md`
   (form) or `--size-dialog-sm` (confirm), at most `100vw - 2 × --space-4`; height at most
   `90dvh`. Narrow: full screen (`100vw × 100dvh`, no radius, padding `--space-5`).
+- **Viewer dialogs** (`fillBody`, opt-in; first user: the document preview): the body stops scrolling and
+  passes its height to the content (`flex: 1 1 auto; min-height: 0` down to the viewer), so the
+  viewer's own region is the only scrollbar; a short content keeps a natural, smaller dialog.
 - **Focus not obscured**: header and footer are outside the scroll container, so they never
   cover a focused field (WCAG 2.4.11).
 - **Keyboard**: focus is trapped by `showModal()`. On open, focus goes to the element the
