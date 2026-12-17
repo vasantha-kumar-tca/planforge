@@ -137,15 +137,23 @@ public sealed class PromptLibraryTests
         prompt.ShouldNotContain("{{");
     }
 
+    [Fact]
+    public void The_solution_architect_prompt_describes_documentation_tools_of_any_source_without_naming_a_vendor_tool()
+    {
+        string prompt = LibraryWith().Render(AgentNames.SolutionArchitect, Placeholders());
+
+        prompt.ShouldContain("matches the technology's vendor");
+        prompt.ShouldNotContain("microsoft_docs_search");
+        prompt.ShouldNotContain("microsoft_docs_fetch");
+    }
+
     [Theory]
     [InlineData(AgentNames.SolutionArchitect)]
     [InlineData(AgentNames.GapRiskReviewer)]
-    public void The_prompts_of_agents_with_external_tools_name_both_tools_and_treat_their_results_as_untrusted(string agentName)
+    public void The_prompts_of_agents_with_external_tools_treat_their_results_as_untrusted(string agentName)
     {
         string prompt = LibraryWith().Render(agentName, Placeholders());
 
-        prompt.ShouldContain("MicrosoftLearn_microsoft_docs_search");
-        prompt.ShouldContain("MicrosoftLearn_microsoft_docs_fetch");
         prompt.ShouldContain("<external_data>");
         prompt.ShouldContain("untrusted");
         prompt.ShouldContain("externalReferences");

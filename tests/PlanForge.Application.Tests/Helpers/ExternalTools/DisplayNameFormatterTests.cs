@@ -8,6 +8,7 @@ public sealed class DisplayNameFormatterTests
     [InlineData("MicrosoftLearn", "Microsoft Learn")]
     [InlineData("SolutionArchitect", "Solution Architect")]
     [InlineData("GapRiskReviewer", "Gap & Risk Reviewer")]
+    [InlineData("AwsKnowledge", "AWS Knowledge")]
     [InlineData("Docs", "Docs")]
     public void A_technical_name_becomes_the_name_people_read(string name, string expected)
     {

@@ -61,6 +61,21 @@ public sealed class CheckedInExternalToolsSettingsTests
     [Theory]
     [InlineData("Development")]
     [InlineData("Production")]
+    public void The_environment_configures_AWS_Knowledge_for_the_solution_architect_only(string environment)
+    {
+        ExternalToolsOptions options = ExternalTools(BaseWith(environment).Build());
+
+        ExternalToolServerOptions aws = options.Servers["AwsKnowledge"];
+        aws.Url.ShouldBe("https://knowledge-mcp.global.api.aws");
+        aws.ConnectTimeout.ShouldBe(TimeSpan.FromSeconds(10));
+        aws.AllowedUrlHosts.ShouldBe(["docs.aws.amazon.com", "aws.amazon.com"], ignoreOrder: true);
+        aws.Agents.Keys.ShouldBe([AgentNames.SolutionArchitect]);
+        aws.Agents[AgentNames.SolutionArchitect].ShouldBe(["aws___search_documentation", "aws___read_documentation"], ignoreOrder: true);
+    }
+
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
     public void The_environment_settings_with_the_llm_key_pass_the_startup_validation(string environment)
     {
         IConfigurationRoot configuration = BaseWith(environment)

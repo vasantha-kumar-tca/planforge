@@ -369,7 +369,7 @@ sequenceDiagram
   Application through the pure `IPlanAllocator`, with no model call, and saves a new plan version.
   An accepted Resource Matcher suggestion changes the plan only when the user applies it
   (see [Resource Matcher review](#resource-matcher-review-on-demand-per-plan-version)).
-- **External tools through a port.** The host connects to MCP servers (v1: Microsoft Learn,
+- **External tools through a port.** The host connects to MCP servers (Microsoft Learn and AWS Knowledge,
   HTTP only) and passes `AIFunction`s through `IExternalToolSource`. Only the Solution Architect
   and the Gap & Risk Reviewer get them; results are untrusted and never set a number. A failing
   server does not stop the run: the step emits one `PlanningWarningEvent`, streamed as
@@ -557,7 +557,7 @@ document ingestion (job span PlanForge.Jobs; stage spans PlanForge.Ingestion): c
 | Blueprint discussion | On-demand Blueprint Advisor behind `IBlueprintAdvisor`; the browser holds the conversation, accepted changes become ordinary pending swaps | [0055](adr/0055-blueprint-discussion-through-an-advisor-agent-whose-changes-become-swaps.md) |
 | Architecture diagram | The architect proposes people, external systems and arrows; C# keeps only what it can verify; the browser draws a hand-built SVG diagram with right-angled routed arrows and joins origin and gap live | [0067](adr/0067-hand-built-c4-container-diagram-with-banded-layout.md) |
 | External call budget | The Solution Architect's call budget grows with the expected choices up to a ceiling; citation limits come from configuration | [0068](adr/0068-scaled-external-call-budget-and-configured-citation-limits.md) |
-| External tools | MCP owned by the host, supplied through `IExternalToolSource`; Microsoft Learn, HTTP only, two agents; calls stream live and a usage summary is stored with results | [0015](adr/0015-external-mcp-tools-through-a-host-port.md), [0047](adr/0047-external-tool-calls-stream-live-and-usage-is-stored-with-results.md) |
+| External tools | MCP owned by the host, supplied through `IExternalToolSource`; Microsoft Learn and AWS Knowledge (AWS for the Solution Architect only), HTTP only; calls stream live and a usage summary is stored with results | [0015](adr/0015-external-mcp-tools-through-a-host-port.md), [0047](adr/0047-external-tool-calls-stream-live-and-usage-is-stored-with-results.md) |
 | Application boundary | Ports and boundary records in `PlanForge.Application.Contracts`; Infrastructure never references Application; hosted services call six inbound `Handlers/` ports; both projects laid out by category, then feature | [0038](adr/0038-application-contracts-project-and-category-feature-layout.md) |
 | HTTP API | Minimal APIs, one explicit endpoint group per feature; no mediator library | [0005](adr/0005-minimal-apis-and-explicit-use-cases.md) |
 | On-demand library calls | Use cases call Abstractions facades inside the request; facades return an outcome enum, mapped to a `Result` | [0023](adr/0023-application-calls-on-demand-library-facades.md) |

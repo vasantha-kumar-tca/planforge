@@ -6,10 +6,11 @@ namespace PlanForge.Application.Helpers.ExternalTools;
 /// <summary>Turns a technical agent or source name into the name people read: "MicrosoftLearn" becomes "Microsoft Learn".</summary>
 public static partial class DisplayNameFormatter
 {
-    // An ampersand does not survive splitting PascalCase, so this label is the one named exception.
+    // Splitting PascalCase cannot produce an ampersand or keep an acronym ("AWS") whole, so these labels are the named exceptions.
     private static readonly Dictionary<string, string> _labels = new(StringComparer.Ordinal)
     {
         [AgentNames.GapRiskReviewer] = "Gap & Risk Reviewer",
+        ["AwsKnowledge"] = "AWS Knowledge",
     };
 
     public static string Format(string name)
