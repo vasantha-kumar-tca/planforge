@@ -11,6 +11,8 @@ team's resource pool, and it:
 
 Humans approve the tech blueprint and the final allocation at two checkpoints.
 
+This repository is built using **AI-assisted development** with strict automated guardrails — see [AI-assisted development workflow](docs/ai-assisted-dev.md).
+
 ## Start here
 
 - **Product vision and roadmap**: [docs/product/blueprint.md](docs/product/blueprint.md)
@@ -18,6 +20,7 @@ Humans approve the tech blueprint and the final allocation at two checkpoints.
 - **Codebase tour** (reading order for newcomers): [docs/codebase-tour.md](docs/codebase-tour.md)
 - **Decisions and their reasons**: [docs/adr/](docs/adr/README.md)
 - **Coding standards**: [.claude/rules/](.claude/rules/) (used by both people and Claude)
+- **AI-assisted development workflow** (agents, skills, rules, hooks): [docs/ai-assisted-dev.md](docs/ai-assisted-dev.md)
 
 ## Run it
 
@@ -147,7 +150,8 @@ Double-click `agent-board.cmd` to open the [Agent Board](tools/agent-board/READM
 agent team (office, sprint board, group chat, standups, terminals, insights) and talk to the
 lead from your browser.
 
-This repository is set up for AI-assisted development with strict standards. See
-[CLAUDE.md](CLAUDE.md) for how Claude works here, and [ADR 0007](docs/adr/0007-claude-code-workspace.md)
-and [ADR 0041](docs/adr/0041-lean-agent-team-and-on-demand-skills.md)
-for why it is set up this way.
+This repository is set up for **AI-assisted development** with strict standards. See
+[docs/ai-assisted-dev.md](docs/ai-assisted-dev.md) for the delivery flow diagram and breakdown of
+subagents, skills, rules, and hooks, [CLAUDE.md](CLAUDE.md) for how Claude works here, and
+[ADR 0007](docs/adr/0007-claude-code-workspace.md) and
+[ADR 0041](docs/adr/0041-lean-agent-team-and-on-demand-skills.md) for why it is set up this way.
