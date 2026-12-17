@@ -65,20 +65,41 @@ describe('ArchitectureToolingComponent', () => {
   it('titles the list with the count and groups the items in the fixed order, hiding empty groups', () => {
     const fixture = render();
 
-    expect(text(requireElement(root(fixture), 'h3', HTMLElement))).toBe('Delivery tooling (4)');
+    expect(text(requireElement(root(fixture), 'h3 .title', HTMLElement))).toBe(
+      'Delivery tooling (4)',
+    );
     const groups = Array.from(root(fixture).querySelectorAll('h4')).map(text);
     expect(groups).toEqual(['Source and CI/CD', 'Testing', 'Hosting and operations', 'Security']);
   });
 
-  it('is collapsed by default, with the heading in its summary and the groups as a hint', () => {
+  function toggle(fixture: ComponentFixture<unknown>): HTMLButtonElement {
+    return requireElement(root(fixture), 'h3 button', HTMLButtonElement);
+  }
+
+  it('is collapsed by default, with the groups as a hint in the heading button', () => {
     const fixture = render();
 
-    const details = requireElement(root(fixture), 'details', HTMLDetailsElement);
-    expect(details.open).toBe(false);
-    const summary = requireElement(details, 'summary', HTMLElement);
-    expect(text(requireElement(summary, 'h3', HTMLElement))).toBe('Delivery tooling (4)');
-    expect(text(summary)).toContain('Source and CI/CD, Testing, Hosting and operations, Security');
-    expect(text(requireElement(root(fixture), 'section', HTMLElement))).toBeTruthy();
+    const button = toggle(fixture);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    const body = requireElement(root(fixture), '.body', HTMLElement);
+    expect(button.getAttribute('aria-controls')).toBe(body.id);
+    expect(body.hidden).toBe(true);
+    expect(text(button)).toContain('Source and CI/CD, Testing, Hosting and operations, Security');
+  });
+
+  it('opens and closes when the heading button is pressed', () => {
+    const fixture = render();
+    const body = requireElement(root(fixture), '.body', HTMLElement);
+
+    toggle(fixture).click();
+    fixture.detectChanges();
+    expect(toggle(fixture).getAttribute('aria-expanded')).toBe('true');
+    expect(body.hidden).toBe(false);
+
+    toggle(fixture).click();
+    fixture.detectChanges();
+    expect(toggle(fixture).getAttribute('aria-expanded')).toBe('false');
+    expect(body.hidden).toBe(true);
   });
 
   it('shows technology, layer or gap, and names each button with its origin', () => {

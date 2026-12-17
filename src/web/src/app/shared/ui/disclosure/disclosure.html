@@ -1,0 +1,30 @@
+<ng-template #toggleButton>
+  <button
+    type="button"
+    class="toggle"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="bodyId"
+    (click)="toggle()"
+  >
+    <rm-icon class="marker" [class.is-open]="open()" name="chevron-right" />
+    <span class="title">{{ heading() }}</span>&ngsp;
+    @if (hint(); as text) {
+      <span class="hint">· {{ text }}</span>
+    }
+  </button>
+</ng-template>
+
+@switch (level()) {
+  @case (2) {
+    <h2 class="heading"><ng-container [ngTemplateOutlet]="toggleButton" /></h2>
+  }
+  @case (4) {
+    <h4 class="heading"><ng-container [ngTemplateOutlet]="toggleButton" /></h4>
+  }
+  @default {
+    <h3 class="heading"><ng-container [ngTemplateOutlet]="toggleButton" /></h3>
+  }
+}
+<div class="body" [id]="bodyId" [hidden]="!open()">
+  <ng-content />
+</div>

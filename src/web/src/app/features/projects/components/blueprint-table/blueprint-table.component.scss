@@ -221,6 +221,9 @@ tbody th {
     align-self: center;
   }
 
+  // `tbody td` above would otherwise show the columns that are hidden below the wide breakpoints.
+  .source,
+  .why,
   .holders,
   .actions-cell {
     display: none;

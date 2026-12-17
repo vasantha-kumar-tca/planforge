@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { Icon } from '../../../../shared/ui/icon/icon';
+import { Disclosure } from '../../../../shared/ui/disclosure/disclosure';
 import { originText } from '../../../../shared/ui/origin-tag/origin-tag';
 import { nextUniqueId } from '../../../../shared/ui/unique-id';
 import { DiagramIconComponent } from '../tech-logo/diagram-icon.component';
@@ -32,7 +32,7 @@ interface ToolingGroupView {
  */
 @Component({
   selector: 'rm-architecture-tooling',
-  imports: [DiagramIconComponent, Icon, TechLogoComponent],
+  imports: [Disclosure, DiagramIconComponent, TechLogoComponent],
   templateUrl: './architecture-tooling.component.html',
   styleUrl: './architecture-tooling.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,7 +43,6 @@ export class ArchitectureToolingComponent {
   readonly highlightedId = input<string | null>(null);
   readonly selected = output<string>();
 
-  protected readonly headingId = nextUniqueId('rm-tooling-heading');
   private readonly groupHeadingPrefix = nextUniqueId('rm-tooling-group');
 
   protected readonly groups = computed<ToolingGroupView[]>(() =>

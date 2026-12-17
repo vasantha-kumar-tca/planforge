@@ -24,7 +24,7 @@ describe('ExternalToolsSummaryComponent', () => {
   it('counts calls, refusals and failures per source under a References heading', async () => {
     const element = await render(externalToolUsage());
 
-    expect(element.querySelector('h3')?.textContent).toBe('References');
+    expect(element.querySelector('h3 .title')?.textContent).toBe('References');
     expect(element.querySelector('.source')?.textContent.replaceAll(/\s+/g, ' ').trim()).toBe(
       'Solution Architect · Microsoft Learn: 3 calls, 1 refused, 0 failed',
     );
@@ -90,15 +90,23 @@ describe('ExternalToolsSummaryComponent', () => {
   });
 
   it('is collapsed by default and opens to show the source lines and links', async () => {
-    const element = await render(externalToolUsage(), [externalReference()]);
-    const details = element.querySelector('details');
+    const fixture = TestBed.createComponent(ExternalToolsSummaryComponent);
+    fixture.componentRef.setInput('usage', externalToolUsage());
+    fixture.componentRef.setInput('citedPages', [externalReference()]);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const button = element.querySelector<HTMLButtonElement>('h3 button');
+    const body = element.querySelector<HTMLElement>('.body');
 
-    expect(details?.open).toBe(false);
+    expect(button?.getAttribute('aria-expanded')).toBe('false');
+    expect(body?.hidden).toBe(true);
+    expect(button?.getAttribute('aria-controls')).toBe(body?.id);
 
-    element.querySelector('summary')?.click();
+    button?.click();
+    await fixture.whenStable();
 
-    expect(details?.open).toBe(true);
-    expect(element.querySelector('.source')).not.toBeNull();
+    expect(button?.getAttribute('aria-expanded')).toBe('true');
+    expect(body?.hidden).toBe(false);
     expect(element.querySelectorAll('rm-source-links a')).toHaveLength(1);
   });
 
@@ -108,7 +116,7 @@ describe('ExternalToolsSummaryComponent', () => {
       externalReference({ title: 'Other', url: 'https://learn.microsoft.com/other' }),
     ]);
 
-    expect(element.querySelector('summary h3')?.textContent).toBe('References');
+    expect(element.querySelector('h3 .title')?.textContent).toBe('References');
     expect(element.querySelector('.hint')?.textContent.trim()).toBe('· 2 pages cited');
   });
 

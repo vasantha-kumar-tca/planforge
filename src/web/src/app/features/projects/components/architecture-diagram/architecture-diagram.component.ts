@@ -7,7 +7,7 @@ import {
   output,
   resource,
 } from '@angular/core';
-import { Icon } from '../../../../shared/ui/icon/icon';
+import { Disclosure } from '../../../../shared/ui/disclosure/disclosure';
 import { originText } from '../../../../shared/ui/origin-tag/origin-tag';
 import {
   type ArchitectureView,
@@ -95,7 +95,7 @@ const KEY_ORIGINS: readonly { readonly icon: string; readonly word: string }[] =
  */
 @Component({
   selector: 'rm-architecture-diagram',
-  imports: [ArchitectureFlowListComponent, DiagramIconComponent, Icon, TechLogoComponent],
+  imports: [ArchitectureFlowListComponent, DiagramIconComponent, Disclosure, TechLogoComponent],
   templateUrl: './architecture-diagram.component.html',
   styleUrl: './architecture-diagram.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

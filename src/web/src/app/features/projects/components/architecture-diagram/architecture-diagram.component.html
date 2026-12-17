@@ -1,10 +1,5 @@
 <figure class="figure">
-  <details class="details" open>
-    <summary class="toggle">
-      <rm-icon class="marker" name="chevron-right" />
-      <h2 class="title">Solution view</h2>
-      <span class="hint">· {{ hint() }}</span>
-    </summary>
+  <rm-disclosure heading="Solution view" [level]="2" [hint]="hint()" [open]="true">
     <div class="body">
       <div class="heading">
         <p class="subtitle">
@@ -173,7 +168,7 @@
         [externalSystems]="externalSystems()"
       />
     </div>
-  </details>
+  </rm-disclosure>
 
   <p class="visually-hidden" role="status">{{ announcement() }}</p>
 </figure>

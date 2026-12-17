@@ -1,11 +1,6 @@
 @if (items().length > 0) {
-  <section class="tooling" [attr.aria-labelledby]="headingId">
-    <details class="details">
-      <summary class="toggle">
-        <rm-icon class="marker" name="chevron-right" />
-        <h3 class="title" [id]="headingId">{{ heading() }}</h3>
-        <span class="hint">· {{ hint() }}</span>
-      </summary>
+  <section class="tooling">
+    <rm-disclosure [heading]="heading()" [hint]="hint()">
       <div class="groups">
         @for (group of groups(); track group.title) {
           <section [attr.aria-labelledby]="group.headingId">
@@ -42,6 +37,6 @@
           </section>
         }
       </div>
-    </details>
+    </rm-disclosure>
   </section>
 }

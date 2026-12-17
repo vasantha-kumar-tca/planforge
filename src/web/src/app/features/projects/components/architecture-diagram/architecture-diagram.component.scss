@@ -4,53 +4,18 @@
 
 .figure {
   margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
 }
 
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
-  border-radius: var(--radius-sm);
-  list-style: none;
-  cursor: pointer;
-
-  &::-webkit-details-marker {
-    display: none;
-  }
-
-  &:focus-visible {
-    outline: var(--size-focus-ring) solid var(--color-focus-ring);
-    outline-offset: var(--size-focus-offset);
-  }
-}
-
-.marker {
-  transition: none;
-}
-
-.details[open] .marker {
-  transform: rotate(90deg);
-}
-
+.figure,
 .body {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  min-width: 0;
+}
+
+.body {
   padding-top: var(--space-2);
-}
-
-.title {
-  margin: 0;
-  font-size: var(--font-size-lg);
-}
-
-.hint {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
 }
 
 .subtitle,
@@ -63,17 +28,17 @@
 }
 
 .scroll {
-  max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   padding: var(--space-2);
+}
 
-  &:focus-visible {
-    outline: var(--size-focus-ring) solid var(--color-focus-ring);
-    outline-offset: var(--size-focus-offset);
-  }
+.scroll:focus-visible,
+button.node:focus-visible {
+  outline: var(--size-focus-ring) solid var(--color-focus-ring);
+  outline-offset: var(--size-focus-offset);
 }
 
 // The canvas has the size the layout computed; a diagram wider than its region scrolls inside it,
@@ -166,11 +131,6 @@ button.node {
     border-color: var(--color-primary);
   }
 
-  &:focus-visible {
-    outline: var(--size-focus-ring) solid var(--color-focus-ring);
-    outline-offset: var(--size-focus-offset);
-  }
-
   &[aria-pressed='true'] .tile {
     box-shadow:
       0 0 0 2px var(--color-surface),
@@ -182,13 +142,21 @@ button.node {
   }
 }
 
-.tile {
+.tile,
+.person {
   position: relative;
   display: grid;
   flex: none;
   place-items: center;
   width: 64px;
   height: 64px;
+}
+
+.person {
+  color: var(--color-diagram-tier-label);
+}
+
+.tile {
   border: 1px solid var(--color-diagram-tile-border);
   border-radius: var(--radius-md);
   background: var(--color-diagram-tile);
@@ -198,15 +166,6 @@ button.node {
     background: var(--color-diagram-external-tile);
     color: var(--color-diagram-generic);
   }
-}
-
-.person {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  color: var(--color-diagram-tier-label);
 }
 
 .badge {

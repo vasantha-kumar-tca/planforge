@@ -1,11 +1,6 @@
 @if (usage(); as found) {
-  <section class="summary" aria-labelledby="external-sources-heading">
-    <details class="details">
-      <summary class="toggle">
-        <rm-icon class="marker" name="chevron-right" />
-        <h3 id="external-sources-heading" class="heading">References</h3>
-        <span class="hint">· {{ summaryText() }}</span>
-      </summary>
+  <section class="summary">
+    <rm-disclosure heading="References" [hint]="summaryText()">
       <div class="body">
         <ul class="sources">
           @for (source of found.sources; track source.sourceName) {
@@ -38,6 +33,6 @@
           <p class="cited">No pages cited.</p>
         }
       </div>
-    </details>
+    </rm-disclosure>
   </section>
 }

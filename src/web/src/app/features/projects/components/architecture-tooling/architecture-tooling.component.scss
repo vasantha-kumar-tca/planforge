@@ -2,43 +2,6 @@
   display: block;
 }
 
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
-  border-radius: var(--radius-sm);
-  list-style: none;
-  cursor: pointer;
-
-  &::-webkit-details-marker {
-    display: none;
-  }
-
-  &:focus-visible {
-    outline: var(--size-focus-ring) solid var(--color-focus-ring);
-    outline-offset: var(--size-focus-offset);
-  }
-}
-
-.marker {
-  transition: none;
-}
-
-.details[open] .marker {
-  transform: rotate(90deg);
-}
-
-.title {
-  margin: 0;
-  font-size: var(--font-size-md);
-}
-
-.hint {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
 .groups {
   display: grid;
   padding-top: var(--space-2);

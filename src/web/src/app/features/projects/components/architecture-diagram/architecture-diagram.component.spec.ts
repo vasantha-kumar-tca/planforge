@@ -51,25 +51,36 @@ describe('ArchitectureDiagramComponent', () => {
     return element.textContent.replace(/\s+/g, ' ').trim();
   }
 
-  it('is a section that is open on load, whose summary holds the Solution view heading', async () => {
+  function toggle(fixture: ComponentFixture<unknown>): HTMLButtonElement {
+    return requireElement(root(fixture), 'h2 button', HTMLButtonElement);
+  }
+
+  it('is open on load, under a Solution view heading button with the counts as a hint', async () => {
     const fixture = await render();
 
-    const details = requireElement(root(fixture), 'details', HTMLDetailsElement);
-    expect(details.open).toBe(true);
-    const summary = requireElement(details, 'summary', HTMLElement);
-    expect(text(requireElement(summary, 'h2', HTMLElement))).toBe('Solution view');
-    expect(text(summary)).toContain('10 containers, 14 connections');
+    const button = toggle(fixture);
+    expect(text(requireElement(button, '.title', HTMLElement))).toBe('Solution view');
+    expect(text(button)).toContain('10 containers, 14 connections');
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    const body = requireElement(root(fixture), '.body', HTMLElement).closest('[hidden]');
+    expect(body).toBeNull();
   });
 
-  it('draws the diagram again unchanged after it is closed and reopened', async () => {
+  it('hides the diagram when closed and draws it again unchanged when reopened', async () => {
     const fixture = await render();
-    const details = requireElement(root(fixture), 'details', HTMLDetailsElement);
     const before = tiles(fixture).length;
 
-    details.open = false;
-    details.open = true;
+    toggle(fixture).click();
+    fixture.detectChanges();
+    expect(toggle(fixture).getAttribute('aria-expanded')).toBe('false');
+    expect(
+      requireElement(root(fixture), '.scroll', HTMLElement).closest('[hidden]'),
+    ).not.toBeNull();
+
+    toggle(fixture).click();
     fixture.detectChanges();
 
+    expect(toggle(fixture).getAttribute('aria-expanded')).toBe('true');
     expect(tiles(fixture)).toHaveLength(before);
   });
 

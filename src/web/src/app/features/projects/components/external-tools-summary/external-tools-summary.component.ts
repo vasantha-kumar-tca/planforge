@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Disclosure } from '../../../../shared/ui/disclosure/disclosure';
 import { Icon } from '../../../../shared/ui/icon/icon';
 import {
   type ExternalReference,
@@ -14,7 +15,7 @@ import { SourceLinksComponent } from '../source-links/source-links.component';
  */
 @Component({
   selector: 'rm-external-tools-summary',
-  imports: [Icon, SourceLinksComponent],
+  imports: [Disclosure, Icon, SourceLinksComponent],
   templateUrl: './external-tools-summary.component.html',
   styleUrl: './external-tools-summary.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
