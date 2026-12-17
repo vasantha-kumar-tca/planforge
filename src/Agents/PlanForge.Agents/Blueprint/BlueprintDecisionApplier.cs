@@ -43,8 +43,13 @@ internal static class BlueprintDecisionApplier
             choices[index] = Swap(choices[index], swap, pool);
         }
 
-        return new DecisionOutcome(new TechBlueprint(choices) { ExternalTools = proposed.ExternalTools }, Problem: null);
+        return new DecisionOutcome(
+            new TechBlueprint(choices) { ExternalTools = proposed.ExternalTools, Context = KeepFlowsConsistent(proposed.Context, choices) }, Problem: null);
     }
+
+    // A flow made before flows existed (null) stays null; otherwise steps touching a layer that is gone are dropped.
+    private static SystemContext? KeepFlowsConsistent(SystemContext? context, List<TechChoice> choices) =>
+        context?.Flows is null ? context : context with { Flows = SequenceFlowVerifier.KeepConsistent(context.Flows, context, choices) };
 
     private static string? Check(ChoiceSwap swap, TechChoice? current, HashSet<string> swapped, string layer)
     {
@@ -84,7 +89,11 @@ internal static class BlueprintDecisionApplier
             OriginTagPolicy.IsPotentialGap(holders),
             UserRationale,
             Evidence: [],
-            new ReplacedChoice(current.Technology, current.Origin, swap.MandatedSwapConfirmed));
+            new ReplacedChoice(current.Technology, current.Origin, swap.MandatedSwapConfirmed))
+        {
+            Kind = current.Kind,
+            Responsibility = current.Responsibility,
+        };
     }
 
     private static bool IsBadName(string value) =>

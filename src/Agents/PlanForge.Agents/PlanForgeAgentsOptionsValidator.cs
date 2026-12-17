@@ -109,6 +109,26 @@ internal sealed class PlanForgeAgentsOptionsValidator(IServiceProviderIsService 
             failures.Add($"{section}:{nameof(limits.MaxCallsPerStep)} must be at least 1.");
         }
 
+        if (limits.CallsPerExpectedChoice is < 0 or > ExternalToolLimitsOptions.MaxCallsPerExpectedChoice)
+        {
+            failures.Add($"{section}:{nameof(limits.CallsPerExpectedChoice)} must be between 0 and {ExternalToolLimitsOptions.MaxCallsPerExpectedChoice}.");
+        }
+
+        if (limits.MaxCallsPerStepCeiling < limits.MaxCallsPerStep || limits.MaxCallsPerStepCeiling > ExternalToolLimitsOptions.MaxAllowedCallsPerStepCeiling)
+        {
+            failures.Add($"{section}:{nameof(limits.MaxCallsPerStepCeiling)} must be between {nameof(limits.MaxCallsPerStep)} and {ExternalToolLimitsOptions.MaxAllowedCallsPerStepCeiling}.");
+        }
+
+        if (limits.MaxReferencesPerChoice is < 1 or > ExternalToolLimitsOptions.MaxAllowedReferences)
+        {
+            failures.Add($"{section}:{nameof(limits.MaxReferencesPerChoice)} must be between 1 and {ExternalToolLimitsOptions.MaxAllowedReferences}.");
+        }
+
+        if (limits.MaxReferencesPerNarrative is < 1 or > ExternalToolLimitsOptions.MaxAllowedReferences)
+        {
+            failures.Add($"{section}:{nameof(limits.MaxReferencesPerNarrative)} must be between 1 and {ExternalToolLimitsOptions.MaxAllowedReferences}.");
+        }
+
         if (limits.MaxArgumentCharacters < 1)
         {
             failures.Add($"{section}:{nameof(limits.MaxArgumentCharacters)} must be at least 1.");

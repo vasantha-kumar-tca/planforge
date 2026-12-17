@@ -512,6 +512,67 @@ public sealed class PlanningRunRepositoryTests(PostgresDatabaseFixture database)
     }
 
     [Fact]
+    public async Task A_blueprint_stored_before_diagrams_loads_without_a_context()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        PlanningRun run = await SaveRunWithProposedBlueprintAsync(ct);
+        const string LegacyJson = """
+            {"choices":[{"layer":"Backend","technology":"Go","skillName":"Go","skillKey":"GO","origin":"Recommended","poolHolderCount":0,"potentialGap":true,"rationale":"Chosen.","evidence":[],"replaces":null}]}
+            """;
+        await using (PlanForgeDbContext writing = database.CreateContext(_owner))
+        {
+            await writing.Database.ExecuteSqlRawAsync(
+                "UPDATE \"PlanningRunBlueprints\" SET \"ProposedJson\" = {0}::jsonb WHERE \"RunId\" = {1}", [LegacyJson, run.Id.Value], ct);
+        }
+        await using PlanForgeDbContext reading = database.CreateContext(_owner);
+
+        TechBlueprint proposed = (await Repository(reading).FindBlueprintAsync(run.Id, ct)).ShouldNotBeNull().Proposed;
+
+        proposed.Context.ShouldBeNull();
+        proposed.Choices.ShouldHaveSingleItem().Kind.ShouldBe(ContainerKind.Other);
+        proposed.Choices[0].Responsibility.ShouldBe("");
+    }
+
+    [Fact]
+    public async Task A_blueprint_with_a_diagram_context_round_trips()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Project project = await PlanningData.SaveProjectAsync(database, _owner, ct);
+        PlanningRun run = PlanningData.Run(_owner, project.Id);
+        await PlanningData.SaveAsync(database, _owner, run, ct);
+        Evidence quote = PlanningData.Blueprint.Choices[0].Evidence[0];
+        TechBlueprint blueprint = new(
+        [
+            PlanningData.Blueprint.Choices[0] with { Kind = ContainerKind.Database, Responsibility = "Stores invoices." },
+        ])
+        {
+            Context = new SystemContext(
+                [new ContextPerson("Clerk", "Enters invoices.", [quote])],
+                [new ExternalSystem("Bank", "Pays invoices.", [quote])],
+                [new Relationship(new DiagramElementRef(DiagramElementKind.Person, "Clerk"), new DiagramElementRef(DiagramElementKind.Container, "Database"), "Enters")]),
+        };
+        await using (PlanForgeDbContext writing = database.CreateContext(_owner))
+        {
+            var repository = Repository(writing);
+            await repository.StoreProposedBlueprintAsync(run.Id, blueprint, ct);
+            await repository.SaveChangesAsync(ct);
+        }
+        await using PlanForgeDbContext reading = database.CreateContext(_owner);
+
+        TechBlueprint proposed = (await Repository(reading).FindBlueprintAsync(run.Id, ct)).ShouldNotBeNull().Proposed;
+
+        proposed.Choices[0].Kind.ShouldBe(ContainerKind.Database);
+        proposed.Choices[0].Responsibility.ShouldBe("Stores invoices.");
+        SystemContext context = proposed.Context.ShouldNotBeNull();
+        context.People.ShouldHaveSingleItem().Name.ShouldBe("Clerk");
+        context.ExternalSystems.ShouldHaveSingleItem().Name.ShouldBe("Bank");
+        Relationship arrow = context.Relationships.ShouldHaveSingleItem();
+        arrow.From.Kind.ShouldBe(DiagramElementKind.Person);
+        arrow.To.Name.ShouldBe("Database");
+        arrow.Label.ShouldBe("Enters");
+    }
+
+    [Fact]
     public async Task Another_owner_cannot_read_a_blueprint_and_a_run_without_one_has_none()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

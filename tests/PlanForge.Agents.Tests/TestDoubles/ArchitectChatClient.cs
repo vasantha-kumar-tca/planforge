@@ -10,7 +10,7 @@ namespace PlanForge.Agents.Tests.TestDoubles;
 internal sealed class ArchitectChatClient : IChatClient
 {
     public const string ValidAnswer =
-        """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"The team knows it.","evidenceIds":[],"externalReferences":[]}]}""";
+        """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"The team knows it.","evidenceIds":[],"externalReferences":[],"containerKind":"Other","responsibility":""}],"people":[],"externalSystems":[],"relationships":[],"flows":[]}""";
 
     private const int ChunkSize = 7;
 

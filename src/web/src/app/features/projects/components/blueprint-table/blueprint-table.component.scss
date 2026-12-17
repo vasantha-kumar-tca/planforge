@@ -226,3 +226,9 @@ tbody th {
     display: none;
   }
 }
+
+.docs {
+  display: flex;
+  gap: var(--space-icon-gap);
+  margin-top: var(--space-1);
+}

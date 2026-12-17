@@ -9,12 +9,14 @@ namespace PlanForge.Agents.Tests.Risk;
 
 public sealed class RiskReviewVerifierTests
 {
+    private const int MaxReferences = 2;
+
     private static readonly string _candidate = Id(3).Value.ToString("D");
 
     private static ProposedNarrative Narrative(string findingId, string text = "It puts delivery at risk.", string? recommendation = null, string? member = null) =>
         new(findingId, text, recommendation, member, []);
 
-    private static IReadOnlyList<RiskNarrative> Verify(params ProposedNarrative[] proposed) => RiskReviewVerifier.Verify(proposed, DemoPlan.Request);
+    private static IReadOnlyList<RiskNarrative> Verify(params ProposedNarrative[] proposed) => RiskReviewVerifier.Verify(proposed, DemoPlan.Request, MaxReferences);
 
     [Fact]
     public void A_hire_for_a_task_nobody_holds_is_kept()
@@ -62,7 +64,7 @@ public sealed class RiskReviewVerifierTests
         RiskReviewRequest request = ReviewRequest(input, Analyse(input));
         ProposedNarrative upskill = Narrative("R1", recommendation: "Upskill", member: _candidate);
 
-        RiskReviewVerifier.Verify([upskill], request).ShouldBeEmpty();
+        RiskReviewVerifier.Verify([upskill], request, MaxReferences).ShouldBeEmpty();
     }
 
     [Fact]

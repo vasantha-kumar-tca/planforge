@@ -8,6 +8,7 @@ namespace PlanForge.Application.Models.Planning;
 /// <paramref name="ExternalTools"/> says what the Solution Architect did with external tools, or is null when the
 /// blueprint was stored before that was recorded or no tools were involved. <paramref name="CitedPages"/> lists each
 /// cited page once. <paramref name="DiscussionLimits"/> is null unless the run awaits the blueprint review.
+/// <paramref name="Architecture"/> is the diagram of the same blueprint the choices come from, and <paramref name="Flows"/> its sequence flows.
 /// </summary>
 public sealed record BlueprintResponse(
     Guid RunId,
@@ -16,4 +17,6 @@ public sealed record BlueprintResponse(
     IReadOnlyList<BlueprintChoiceResponse> Choices,
     ExternalToolUsageResponse? ExternalTools,
     IReadOnlyList<ExternalReferenceResponse> CitedPages,
-    BlueprintDiscussionLimitsResponse? DiscussionLimits);
+    BlueprintDiscussionLimitsResponse? DiscussionLimits,
+    ArchitectureViewResponse Architecture,
+    FlowsViewResponse Flows);

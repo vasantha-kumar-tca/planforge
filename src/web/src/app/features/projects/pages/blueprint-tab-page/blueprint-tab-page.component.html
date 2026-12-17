@@ -90,20 +90,42 @@
           <rm-external-tools-summary
             [usage]="loaded.externalTools"
             [citedPages]="loaded.citedPages"
-          />
-          <rm-blueprint-table
             [choices]="loaded.choices"
-            [reviewed]="blueprint.reviewedLayers()"
-            [swaps]="blueprint.swaps()"
-            [selectedLayer]="panel.selectedLayer()"
-            [panelId]="detailsDialogId"
-            [readOnly]="isApproved()"
-            [disabled]="applying()"
-            (detailsRequested)="selectLayer($event)"
-            (toggleReviewed)="blueprint.toggleReviewed($event)"
-            (swap)="startSwap($event)"
-            (undoSwap)="undoSwap($event)"
           />
+          <div class="solution">
+            <rm-architecture-diagram
+              [view]="loaded.architecture"
+              [choices]="loaded.choices"
+              [swaps]="blueprint.swaps()"
+              [highlightedLayer]="panel.highlightedLayer()"
+              (containerActivated)="panel.highlight($event); table.revealRow($event)"
+            />
+            <rm-architecture-tooling
+              [items]="toolingItems()"
+              [highlightedId]="panel.highlightedLayer()"
+              (selected)="panel.highlight($event); table.revealRow($event)"
+            />
+          </div>
+          <section class="choices" aria-labelledby="technology-choices-heading">
+            <h2 id="technology-choices-heading" class="choices-title">
+              Technology choices ({{ loaded.choices.length }})
+            </h2>
+            <rm-blueprint-table
+              #table
+              [highlightedLayer]="panel.highlightedLayer()"
+              [choices]="loaded.choices"
+              [reviewed]="blueprint.reviewedLayers()"
+              [swaps]="blueprint.swaps()"
+              [selectedLayer]="panel.selectedLayer()"
+              [panelId]="detailsDialogId"
+              [readOnly]="isApproved()"
+              [disabled]="applying()"
+              (detailsRequested)="selectLayer($event)"
+              (toggleReviewed)="blueprint.toggleReviewed($event)"
+              (swap)="startSwap($event)"
+              (undoSwap)="undoSwap($event)"
+            />
+          </section>
         }
       }
     }

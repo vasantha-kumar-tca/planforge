@@ -50,7 +50,7 @@ internal sealed partial class AgentStepRunner(
         activity?.SetTag("gen_ai.agent.name", step.AgentName);
 
         await using ExternalToolSet externalToolSet = await GetExternalToolsAsync(step.AgentName, cancellationToken);
-        ExternalToolCallLedger ledger = new(options.Value.ExternalTools.MaxCallsPerStep, step.FirstCallNumber);
+        ExternalToolCallLedger ledger = new(step.ExternalCallBudget ?? options.Value.ExternalTools.MaxCallsPerStep, step.FirstCallNumber);
         ChatClientAgent agent = CreateAgent(step, [.. step.Tools, .. Guard(externalToolSet, step, ledger)]);
         AgentRunOptions runOptions = new() { ResponseFormat = ResponseFormatFor(step) };
         List<ChatMessage> conversation = [new ChatMessage(ChatRole.User, step.UserMessage)];

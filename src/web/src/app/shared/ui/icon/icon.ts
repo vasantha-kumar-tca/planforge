@@ -39,7 +39,19 @@ export type IconName =
   | 'message-square'
   | 'minus'
   | 'plus'
-  | 'users';
+  | 'users'
+  | 'app-window'
+  | 'smartphone'
+  | 'server'
+  | 'cog'
+  | 'database'
+  | 'inbox'
+  | 'hard-drive'
+  | 'zap'
+  | 'key-round'
+  | 'box'
+  | 'globe'
+  | 'book-open';
 
 /**
  * Icons from Lucide (ISC), see THIRD-PARTY-NOTICES.md. Paths copied from Lucide commit

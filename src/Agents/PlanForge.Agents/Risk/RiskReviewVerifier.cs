@@ -22,9 +22,10 @@ internal static class RiskReviewVerifier
     /// <summary>The narratives that pass, in the order the model wrote them.</summary>
     /// <param name="proposed">What the model wrote.</param>
     /// <param name="request">The findings and the plan the narratives must fit.</param>
+    /// <param name="maxReferencesPerNarrative">The most cited pages one narrative keeps; from <c>ExternalToolLimitsOptions.MaxReferencesPerNarrative</c>.</param>
     /// <param name="externalCalls">The external tool calls of the step that wrote <paramref name="proposed"/>; a cited page is kept only if one of them returned it. <see langword="null"/> for none.</param>
     public static IReadOnlyList<RiskNarrative> Verify(
-        IReadOnlyList<ProposedNarrative> proposed, RiskReviewRequest request, IReadOnlyList<ExternalToolCallRecord>? externalCalls = null)
+        IReadOnlyList<ProposedNarrative> proposed, RiskReviewRequest request, int maxReferencesPerNarrative, IReadOnlyList<ExternalToolCallRecord>? externalCalls = null)
     {
         ArgumentNullException.ThrowIfNull(proposed);
         ArgumentNullException.ThrowIfNull(request);
@@ -46,7 +47,7 @@ internal static class RiskReviewVerifier
                 seen.Add(narrative.FindingId);
                 kept.Add(new RiskNarrative(narrative.FindingId, narrative.Text, kind, member)
                 {
-                    ExternalReferences = ExternalReferenceVerifier.Verify(narrative.ExternalReferences, externalCalls, ExternalReferenceVerifier.MaxPerNarrative),
+                    ExternalReferences = ExternalReferenceVerifier.Verify(narrative.ExternalReferences, externalCalls, maxReferencesPerNarrative),
                 });
             }
         }

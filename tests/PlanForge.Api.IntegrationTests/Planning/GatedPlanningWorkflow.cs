@@ -30,8 +30,8 @@ internal sealed class GatedPlanningWorkflow(PlanProposal? proposal = null) : IPl
 
     public static TechBlueprint Blueprint { get; } = new(
     [
-        new TechChoice("Database", "PostgreSQL", "PostgreSQL", "POSTGRESQL", OriginTag.Mandated, 2, false, "The documents require it.", Digest.Evidence, null),
-        new TechChoice("Backend", "ASP.NET Core", "C#", "C#", OriginTag.PoolAligned, 3, false, "The team knows C#.", [], null),
+        new TechChoice("Database", "PostgreSQL", "PostgreSQL", "POSTGRESQL", OriginTag.Mandated, 2, false, "The documents require it.", Digest.Evidence, null) { Kind = ContainerKind.Database },
+        new TechChoice("Backend", "ASP.NET Core", "C#", "C#", OriginTag.PoolAligned, 3, false, "The team knows C#.", [], null) { Kind = ContainerKind.Api },
     ]);
 
     public static PlanProposal Proposal { get; } = new(
@@ -61,6 +61,9 @@ internal sealed class GatedPlanningWorkflow(PlanProposal? proposal = null) : IPl
 
     /// <summary>The decisions the workflow was given, in order.</summary>
     public List<BlueprintDecision> Decisions { get; } = [];
+
+    /// <summary>When set, the blueprint offered for review instead of the default one, for example one with a system context.</summary>
+    public TechBlueprint? ReviewBlueprint { get; init; }
 
     /// <summary>When set, the architect writes one line of draft text while it designs the blueprint.</summary>
     public bool WritesDraftText { get; init; }
@@ -123,7 +126,7 @@ internal sealed class GatedPlanningWorkflow(PlanProposal? proposal = null) : IPl
             yield return new ExternalToolCalled(PlanningStage.DesigningBlueprint, new ExternalToolCallUpdate("SolutionArchitect", "Learn", "Learn_microsoft_docs_search", 1, ExternalCallStatus.Done, null, "azure queue storage"));
         }
 
-        yield return new BlueprintAwaitingReview(Blueprint);
+        yield return new BlueprintAwaitingReview(ReviewBlueprint ?? Blueprint);
     }
 
     private async IAsyncEnumerable<PlanningUpdate> ApproveAsync([EnumeratorCancellation] CancellationToken cancellationToken)

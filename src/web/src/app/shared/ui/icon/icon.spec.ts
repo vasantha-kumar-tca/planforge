@@ -35,6 +35,18 @@ const NAMES: readonly IconName[] = [
   'minus',
   'plus',
   'users',
+  'app-window',
+  'smartphone',
+  'server',
+  'cog',
+  'database',
+  'inbox',
+  'hard-drive',
+  'zap',
+  'key-round',
+  'box',
+  'globe',
+  'book-open',
 ];
 
 describe('Icon', () => {

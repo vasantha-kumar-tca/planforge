@@ -15,7 +15,7 @@ internal sealed class ImplicitMandateChatClient : IChatClient
     private const string Marker = "Azure tenant";
     private const string ArchitectInputMarker = "<requirements_digest>";
     private const string ArchitectAnswer =
-        """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":"T1","rationale":"The documents require it.","evidenceIds":[],"externalReferences":[]}]}""";
+        """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":"T1","rationale":"The documents require it.","evidenceIds":[],"externalReferences":[],"containerKind":"Other","responsibility":""}],"people":[],"externalSystems":[],"relationships":[],"flows":[]}""";
     private const string Nothing = """{"capabilities":[],"technologies":[]}""";
     private const string Mandate =
         """{"capabilities":[],"technologies":[{"technology":"Azure","stance":"Mandated","statement":"Services run in the customer's Azure tenant.","quotes":["All services are hosted in the customer's existing Azure tenant and integrate with their Entra ID."]}]}""";

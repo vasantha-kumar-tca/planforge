@@ -92,9 +92,18 @@ internal sealed class SampleScenarioChatClient(SampleScenario scenario) : IChatC
             ["rationale"] = "The documents require it.",
             ["evidenceIds"] = new JsonArray(),
             ["externalReferences"] = new JsonArray(),
+            ["containerKind"] = "Other",
+            ["responsibility"] = "",
         })];
 
-        return new JsonObject { ["choices"] = choices }.ToJsonString();
+        return new JsonObject
+        {
+            ["choices"] = choices,
+            ["people"] = new JsonArray(),
+            ["externalSystems"] = new JsonArray(),
+            ["relationships"] = new JsonArray(),
+            ["flows"] = new JsonArray(),
+        }.ToJsonString();
     }
 
     private static string RiskReviewAnswer(string asked)

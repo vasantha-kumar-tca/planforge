@@ -28,4 +28,10 @@ public sealed record TechChoice(
 {
     /// <summary>Pages of an external source the model cited and a tool of the same agent step returned. Empty when none. An init property, so stored JSON without it still reads.</summary>
     public IReadOnlyList<ExternalReference> ExternalReferences { get; init; } = [];
+
+    /// <summary>The C4 shape of the choice. <see cref="ContainerKind.Other"/> when unknown, and for choices stored before diagrams.</summary>
+    public ContainerKind Kind { get; init; } = ContainerKind.Other;
+
+    /// <summary>What the container does, in at most 120 characters. Empty when unknown, and for choices stored before diagrams.</summary>
+    public string Responsibility { get; init; } = "";
 }

@@ -1,7 +1,7 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { requireElement } from '../../../../shared/ui/testing/dom.testing';
 import { type ChoiceSwap } from '../../models/planning.model';
-import { databaseChoice, techChoice } from '../../testing/planning.testing';
+import { databaseChoice, externalReference, techChoice } from '../../testing/planning.testing';
 import { BlueprintTableComponent } from './blueprint-table.component';
 
 const hostingSwap: ChoiceSwap = {
@@ -218,5 +218,55 @@ describe('BlueprintTableComponent', () => {
     fixture.componentInstance.focusTechnology('Database');
 
     expect(document.activeElement).toBe(technologyButton(fixture, 'Database'));
+  });
+
+  it('says how many documentation pages a choice cites under Why, and nothing at none', async () => {
+    const fixture = await render({
+      choices: [
+        techChoice({ layer: 'Hosting', references: [externalReference()] }),
+        techChoice({ layer: 'Cache', references: [externalReference(), externalReference()] }),
+        databaseChoice({ references: [] }),
+      ],
+    });
+
+    const notes = rows(fixture).map(
+      (row) => row.querySelector('.docs')?.textContent.replaceAll(/\s+/g, ' ').trim() ?? '',
+    );
+    expect(notes).toEqual(['1 doc page cited', '2 doc pages cited', '']);
+  });
+});
+
+describe('BlueprintTableComponent diagram link', () => {
+  async function render(): Promise<ComponentFixture<BlueprintTableComponent>> {
+    const fixture = TestBed.createComponent(BlueprintTableComponent);
+    fixture.componentRef.setInput('choices', [techChoice(), databaseChoice()]);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    await fixture.whenStable();
+    return fixture;
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+  });
+
+  it('marks the highlighted row as selected', async () => {
+    const fixture = await render();
+    fixture.componentRef.setInput('highlightedLayer', 'Database');
+    await fixture.whenStable();
+
+    const rows = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr'));
+    expect(rows.map((row) => row.classList.contains('is-selected'))).toEqual([false, true]);
+  });
+
+  it('reveals a row by scrolling it into view and focusing its technology button', async () => {
+    const fixture = await render();
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+
+    fixture.componentInstance.revealRow('Database');
+
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+    expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' }));
+    expect(document.activeElement?.getAttribute('data-layer')).toBe('Database');
   });
 });

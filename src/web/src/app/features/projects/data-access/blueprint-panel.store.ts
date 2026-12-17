@@ -13,6 +13,7 @@ export class BlueprintPanelStore {
   private readonly blueprint = inject(BlueprintReviewStore);
 
   private readonly selection = signal<string | null>(null);
+  private readonly highlighted = signal<string | null>(null);
   private readonly swapping = signal<string | null>(null);
   private readonly confirming = signal(false);
 
@@ -23,6 +24,8 @@ export class BlueprintPanelStore {
     const layer = this.selectedLayer();
     return layer !== null && this.blueprint.reviewedLayers().includes(layer);
   });
+  /** The layer picked from the diagram: its row is marked, the details dialog stays closed. */
+  readonly highlightedLayer = this.highlighted.asReadonly();
   readonly swappingLayer = this.swapping.asReadonly();
   readonly swappingChoice = computed(() => this.choiceOf(this.swapping()));
   readonly swappingPending = computed(() => this.swapOf(this.swapping()));
@@ -33,6 +36,7 @@ export class BlueprintPanelStore {
     effect(() => {
       this.blueprint.blueprint();
       untracked(() => {
+        this.highlighted.set(null);
         this.selection.set(null);
         this.swapping.set(null);
         this.confirming.set(false);
@@ -41,7 +45,12 @@ export class BlueprintPanelStore {
   }
 
   select(layer: string): void {
+    this.highlighted.set(null);
     this.selection.set(layer);
+  }
+
+  highlight(layer: string): void {
+    this.highlighted.set(layer);
   }
 
   close(): void {

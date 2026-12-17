@@ -10,12 +10,6 @@ namespace PlanForge.Agents.ExternalTools;
 /// </summary>
 internal static class ExternalReferenceVerifier
 {
-    /// <summary>The most references one blueprint choice keeps.</summary>
-    public const int MaxPerChoice = 3;
-
-    /// <summary>The most references one risk narrative keeps.</summary>
-    public const int MaxPerNarrative = 2;
-
     /// <summary>The longest title kept; a longer one is cut.</summary>
     public const int MaxTitleCharacters = 120;
 

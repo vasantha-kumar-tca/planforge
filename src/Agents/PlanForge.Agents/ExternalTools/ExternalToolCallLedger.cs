@@ -11,6 +11,9 @@ internal sealed class ExternalToolCallLedger(int maxCalls, int firstCallNumber =
     private int _started;
     private int _numbered = firstCallNumber - 1;
 
+    /// <summary>How many calls the step may make.</summary>
+    public int Budget => maxCalls;
+
     /// <summary>Takes one call from the budget. Returns <see langword="false"/> when the budget is used up.</summary>
     public bool TryStartCall()
     {

@@ -26,7 +26,11 @@
   </thead>
   <tbody role="rowgroup">
     @for (row of rows(); track row.layer) {
-      <tr role="row" class="row" [class.is-selected]="row.layer === selectedLayer()">
+      <tr
+        role="row"
+        class="row"
+        [class.is-selected]="row.layer === selectedLayer() || row.layer === highlightedLayer()"
+      >
         <td role="cell" class="reviewed-cell">
           @if (!readOnly()) {
             <input
@@ -62,7 +66,12 @@
         <td role="cell" class="holders numeric" title="Pool holders">
           <span class="visually-hidden">Pool holders: </span>{{ row.holders }}
         </td>
-        <td role="cell" class="why">{{ row.why }}</td>
+        <td role="cell" class="why">
+          {{ row.why }}
+          @if (row.docsLabel) {
+            <span class="docs"><rm-icon name="book-open" /> {{ row.docsLabel }}</span>
+          }
+        </td>
         <td role="cell" class="actions-cell">
           @if (!readOnly()) {
             <span class="actions">

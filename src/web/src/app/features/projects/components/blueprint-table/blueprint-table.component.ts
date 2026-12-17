@@ -24,6 +24,8 @@ interface BlueprintRow {
   /** "–" for a swapped row: the API recalculates the holders after approval. */
   readonly holders: string;
   readonly why: string;
+  /** "1 doc page cited", "N doc pages cited", or "" when the choice cites none. */
+  readonly docsLabel: string;
   readonly reviewed: boolean;
   readonly chip: { readonly label: string; readonly tone: StatusTone } | null;
   readonly isSwapped: boolean;
@@ -32,6 +34,13 @@ interface BlueprintRow {
   readonly swapIcon: 'swap' | 'pencil';
   readonly moreLabel: string;
   readonly menu: readonly OverflowMenuItem[];
+}
+
+function docsLabelOf(count: number): string {
+  if (count === 0) {
+    return '';
+  }
+  return count === 1 ? '1 doc page cited' : `${String(count)} doc pages cited`;
 }
 
 function chipOf(choice: TechChoice, isSwapped: boolean): BlueprintRow['chip'] {
@@ -58,6 +67,7 @@ function toRow(choice: TechChoice, swap: ChoiceSwap | undefined, reviewed: boole
     source: isSwapped ? 'Your choice' : originText(choice.origin),
     holders: isSwapped ? '–' : String(choice.poolHolderCount),
     why: choice.rationale,
+    docsLabel: docsLabelOf(choice.references.length),
     reviewed,
     chip: chipOf(choice, isSwapped),
     isSwapped,
@@ -93,6 +103,8 @@ export class BlueprintTableComponent {
   readonly swaps = input<readonly ChoiceSwap[]>([]);
   /** The layer whose details are open: its row is highlighted. */
   readonly selectedLayer = input<string | null>(null);
+  /** The layer picked from the architecture diagram: its row is marked like the open one. */
+  readonly highlightedLayer = input<string | null>(null);
   /** An approved blueprint: no checkboxes or row actions. */
   readonly readOnly = input(false);
   /** A decision is being applied: the controls stay in place but cannot be used. */
@@ -116,10 +128,21 @@ export class BlueprintTableComponent {
 
   /** Moves focus to the technology button of a layer's row. */
   focusTechnology(layer: string): void {
+    this.technologyButton(layer)?.focus();
+  }
+
+  private technologyButton(layer: string): HTMLElement | undefined {
     const buttons = this.host.nativeElement.querySelectorAll<HTMLElement>('[data-technology]');
-    Array.from(buttons)
-      .find((button) => button.dataset['layer'] === layer)
-      ?.focus();
+    return Array.from(buttons).find((button) => button.dataset['layer'] === layer);
+  }
+
+  /** Scrolls a layer's row into view and moves focus to its technology button. */
+  revealRow(layer: string): void {
+    const button = this.technologyButton(layer);
+    const row = button?.closest('tr');
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    row?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+    button?.focus({ preventScroll: true });
   }
 
   protected onMenu(layer: string, id: string): void {

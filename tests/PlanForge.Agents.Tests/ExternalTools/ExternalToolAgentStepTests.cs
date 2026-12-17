@@ -8,6 +8,7 @@ using PlanForge.Agents.Abstractions.Risk;
 using PlanForge.Agents.Agents;
 using PlanForge.Agents.Agents.SkillAliasSuggester;
 using PlanForge.Agents.Agents.SolutionArchitect;
+using PlanForge.Agents.Blueprint;
 using PlanForge.Agents.Tests.TestData;
 using PlanForge.Agents.Tests.TestDoubles;
 
@@ -174,6 +175,53 @@ public sealed class ExternalToolAgentStepTests
         await ReviewAsync(client, source, options => options.ExternalTools.MaxCallsPerStep = 2);
 
         reached.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task The_risk_reviewer_keeps_the_base_budget_when_the_architect_scales()
+    {
+        int reached = 0;
+        FakeExternalToolSource source = new([SearchTool(query =>
+        {
+            reached++;
+
+            return query;
+        })]);
+        ScriptedChatClient client = new ScriptedChatClient()
+            .CallTool("MicrosoftLearn_docs_search", "a")
+            .CallTool("MicrosoftLearn_docs_search", "b")
+            .CallTool("MicrosoftLearn_docs_search", "c")
+            .Reply(Answer(string.Empty));
+
+        await ReviewAsync(client, source, options => { options.ExternalTools.MaxCallsPerStep = 2; options.ExternalTools.CallsPerExpectedChoice = 3; });
+
+        reached.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task The_solution_architect_gets_the_scaled_budget_and_stops_at_it()
+    {
+        int reached = 0;
+        FakeExternalToolSource source = new([SearchTool(query =>
+        {
+            reached++;
+
+            return query;
+        })]);
+        ScriptedChatClient client = new();
+        for (int call = 0; call < 12; call++)
+        {
+            client.CallTool("MicrosoftLearn_docs_search", $"q{call}");
+        }
+
+        client.Reply(ArchitectChatClient.ValidAnswer);
+        using ServiceProvider provider = AgentServices.Build(configure: options => options.ExternalTools.CallsPerExpectedChoice = 2, configureServices: services => services.AddSingleton<IExternalToolSource>(source));
+        PoolSkillIndex pool = new(PoolBuilder.DemoTeam.Snapshot, [PoolBuilder.DemoTeam.DotNetFamily], new UpperCaseSkillNameNormaliser());
+
+        await provider.GetRequiredService<SolutionArchitectStep>()
+            .ProposeAsync(client, DigestBuilder.Sample, pool, [], textSink: null, callSink: null, firstCallNumber: 1, Token);
+
+        reached.ShouldBe(5 + (2 * DigestBuilder.Sample.Capabilities.Count));
     }
 
     [Fact]

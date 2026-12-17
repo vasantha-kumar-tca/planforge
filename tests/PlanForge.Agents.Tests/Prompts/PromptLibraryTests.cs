@@ -117,6 +117,26 @@ public sealed class PromptLibraryTests
         }
     }
 
+    [Fact]
+    public void The_solution_architect_prompt_asks_for_the_diagram_fields_and_says_a_program_drops_what_it_cannot_verify()
+    {
+        string prompt = LibraryWith().Render(AgentNames.SolutionArchitect, Placeholders());
+
+        foreach (string field in new[] { "containerKind", "responsibility", "people", "externalSystems", "relationships", "fromKind", "toKind", "flows", "actorKind" })
+        {
+            prompt.ShouldContain(field);
+        }
+
+        prompt.ShouldContain("must appear in a cited passage");
+        prompt.ShouldContain("drops the rest");
+        prompt.ShouldContain("at most 8");
+        prompt.ShouldContain("at most 16 steps");
+        prompt.ShouldContain("at most 11 calls");
+        prompt.ShouldContain("Cite up to 3 returned pages per choice");
+        prompt.ShouldContain("`Cache`, `Identity`");
+        prompt.ShouldNotContain("{{");
+    }
+
     [Theory]
     [InlineData(AgentNames.SolutionArchitect)]
     [InlineData(AgentNames.GapRiskReviewer)]
@@ -148,6 +168,12 @@ public sealed class PromptLibraryTests
     {
         ["max_choices"] = "12",
         ["max_name_characters"] = "100",
+        ["max_label_characters"] = "60",
+        ["max_relationships"] = "24",
+        ["max_flows"] = "8",
+        ["max_steps_per_flow"] = "16",
+        ["external_call_budget"] = "11",
+        ["max_references_per_choice"] = "3",
         ["max_text_characters"] = "300",
         ["max_suggestions"] = "1",
         ["max_pins_per_suggestion"] = "1",

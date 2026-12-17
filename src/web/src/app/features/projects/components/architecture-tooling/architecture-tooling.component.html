@@ -1,0 +1,47 @@
+@if (items().length > 0) {
+  <section class="tooling" [attr.aria-labelledby]="headingId">
+    <details class="details">
+      <summary class="toggle">
+        <rm-icon class="marker" name="chevron-right" />
+        <h3 class="title" [id]="headingId">{{ heading() }}</h3>
+        <span class="hint">· {{ hint() }}</span>
+      </summary>
+      <div class="groups">
+        @for (group of groups(); track group.title) {
+          <section [attr.aria-labelledby]="group.headingId">
+            <h4 class="group-title" [id]="group.headingId">{{ group.title }}</h4>
+            <ul class="list">
+              @for (row of group.rows; track row.item.id) {
+                <li>
+                  <button
+                    type="button"
+                    class="tool"
+                    [attr.aria-label]="row.accessibleName"
+                    [attr.aria-pressed]="row.item.id === highlightedId()"
+                    (click)="selected.emit(row.item.id)"
+                  >
+                    <span class="tile"
+                      ><rm-tech-logo
+                        [technology]="row.item.technology"
+                        [fallback]="row.item.group"
+                        [size]="20"
+                    /></span>
+                    <span class="text">
+                      <span class="technology">{{ row.item.technology }}</span>&ngsp;
+                      <span class="detail" [class.has-gap]="row.item.potentialGap">{{
+                        row.detail
+                      }}</span>
+                    </span>
+                    <span class="origin" [class]="row.originIcon" [attr.title]="row.originWord"
+                      ><rm-diagram-icon [name]="row.originIcon" [size]="15"
+                    /></span>
+                  </button>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+    </details>
+  </section>
+}

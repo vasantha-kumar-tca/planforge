@@ -1,0 +1,17 @@
+:host {
+  display: inline-grid;
+  place-items: center;
+  line-height: 0;
+}
+
+svg {
+  display: block;
+}
+
+.is-generic {
+  fill: none;
+  stroke: var(--color-diagram-generic);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

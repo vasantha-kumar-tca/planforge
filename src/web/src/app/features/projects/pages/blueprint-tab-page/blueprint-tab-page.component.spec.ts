@@ -13,7 +13,11 @@ import { rowFromDocument } from '../../data-access/document-row';
 import { DocumentRowsStore } from '../../data-access/document-rows.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { PlanningScopeStore } from '../../data-access/planning-scope.store';
-import { type PlanningRun, type TechBlueprint } from '../../models/planning.model';
+import {
+  type ArchitectureView,
+  type PlanningRun,
+  type TechBlueprint,
+} from '../../models/planning.model';
 import { FakeEventSources } from '../../testing/fake-event-source.testing';
 import {
   RUN_ID,
@@ -23,6 +27,7 @@ import {
   planningWarning,
   techChoice,
 } from '../../testing/planning.testing';
+import { architectureOf } from '../../testing/architecture.testing';
 import { proposedChange } from '../../testing/blueprint-chat.testing';
 import { PROJECT_ID, document as storedDocument } from '../../testing/projects.testing';
 import { DocumentPreviewHostComponent } from '../document-preview-host/document-preview-host.component';
@@ -65,6 +70,7 @@ describe('BlueprintTabPageComponent', () => {
 
   afterEach(() => {
     http.verify();
+    vi.restoreAllMocks();
     document.body.replaceChildren();
   });
 
@@ -421,6 +427,99 @@ describe('BlueprintTabPageComponent', () => {
 
       expect(root(fixture).textContent).toContain('approved before task planning was available');
       expect(root(fixture).querySelector('rm-action-bar a')).toBeNull();
+    });
+  });
+
+  describe('the architecture view', () => {
+    it('shows one container per choice above the table', async () => {
+      const fixture = await openReview();
+
+      const containers = Array.from(
+        root(fixture).querySelectorAll('rm-architecture-diagram button.node'),
+      );
+      expect(containers).toHaveLength(2);
+    });
+
+    it('titles the table with a count and labels its section by that heading', async () => {
+      const fixture = await openReview();
+
+      const heading = requireElement(root(fixture), '#technology-choices-heading', HTMLElement);
+      expect(heading.textContent.trim()).toBe('Technology choices (2)');
+      const section = requireElement(root(fixture), 'section.choices', HTMLElement);
+      expect(section.getAttribute('aria-labelledby')).toBe('technology-choices-heading');
+      expect(section.querySelector('rm-blueprint-table')).not.toBeNull();
+    });
+
+    it('highlights and focuses the row of a container, without opening the details dialog', async () => {
+      vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+      const fixture = await openReview();
+      const panel = fixture.debugElement.injector.get(BlueprintPanelStore);
+
+      const database = Array.from(
+        root(fixture).querySelectorAll<HTMLButtonElement>('rm-architecture-diagram button.node'),
+      ).find((button) => button.getAttribute('aria-label')?.startsWith('Database') === true);
+      expect(database).toBeDefined();
+      database?.click();
+      await fixture.whenStable();
+
+      expect(panel.highlightedLayer()).toBe('Database');
+      expect(panel.selectedLayer()).toBeNull();
+      expect(requireElement(root(fixture), 'tr.is-selected', HTMLElement).textContent).toContain(
+        'Database',
+      );
+      expect(document.activeElement).toBe(technology(fixture, 'Database'));
+    });
+
+    it('redraws a container when a swap is made', async () => {
+      const fixture = await openReview();
+
+      store.swapChoice({
+        layer: 'Database',
+        technology: 'MongoDB',
+        skillName: 'MongoDB',
+        mandatedSwapConfirmed: false,
+      });
+      await fixture.whenStable();
+
+      const containers = Array.from(
+        root(fixture).querySelectorAll('rm-architecture-diagram button.node'),
+      );
+      const database = containers.find(
+        (button) => button.getAttribute('aria-label')?.startsWith('Database') === true,
+      );
+      expect(database?.textContent).toContain('MongoDB');
+      expect(database?.getAttribute('aria-label')).toBe(
+        'Database, MongoDB, Your choice, swap pending',
+      );
+    });
+
+    it('lists a tooling choice beside the diagram and reveals its row when picked', async () => {
+      vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+      const choices = [techChoice(), databaseChoice()];
+      const base = architectureOf(choices);
+      const architecture: ArchitectureView = {
+        ...base,
+        nodes: base.nodes.map((node) =>
+          node.layer === 'Database'
+            ? { ...node, band: 'Delivery', deliveryGroup: 'Testing' }
+            : node,
+        ),
+      };
+      const fixture = await openReview(blueprint(choices, { architecture }));
+      const panel = fixture.debugElement.injector.get(BlueprintPanelStore);
+
+      expect(root(fixture).querySelectorAll('rm-architecture-diagram button.node')).toHaveLength(1);
+      const tool = requireElement(
+        root(fixture),
+        'rm-architecture-tooling button.tool',
+        HTMLButtonElement,
+      );
+      tool.click();
+      await fixture.whenStable();
+
+      expect(panel.highlightedLayer()).toBe('Database');
+      expect(tool.getAttribute('aria-pressed')).toBe('true');
+      expect(document.activeElement).toBe(technology(fixture, 'Database'));
     });
   });
 

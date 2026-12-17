@@ -29,10 +29,11 @@ internal static class BlueprintVerifier
     /// <param name="proposal">What the Solution Architect proposed.</param>
     /// <param name="digest">The requirements digest the evidence is checked against.</param>
     /// <param name="pool">The pool skill index the skill names are checked against.</param>
+    /// <param name="maxReferencesPerChoice">The most cited pages one choice keeps; from <c>ExternalToolLimitsOptions.MaxReferencesPerChoice</c>.</param>
     /// <param name="externalCalls">The external tool calls of the step that wrote <paramref name="proposal"/>; a cited page is kept only if one of them returned it. <see langword="null"/> for none.</param>
     /// <param name="usage">What the external tools did while the proposal was made; set on the blueprint. <see langword="null"/> for none.</param>
     public static BlueprintVerification Verify(
-        BlueprintProposal proposal, RequirementsDigest digest, PoolSkillIndex pool, IReadOnlyList<ExternalToolCallRecord>? externalCalls = null,
+        BlueprintProposal proposal, RequirementsDigest digest, PoolSkillIndex pool, int maxReferencesPerChoice, IReadOnlyList<ExternalToolCallRecord>? externalCalls = null,
         ExternalToolUsage? usage = null)
     {
         ArgumentNullException.ThrowIfNull(proposal);
@@ -53,7 +54,7 @@ internal static class BlueprintVerifier
                 continue;
             }
 
-            TechChoice? choice = VerifyChoice(proposed, position, digest, pool, layers, externalCalls, errors);
+            TechChoice? choice = VerifyChoice(proposed, position, digest, pool, layers, externalCalls, maxReferencesPerChoice, errors);
             if (choice is not null)
             {
                 choices.Add(choice);
@@ -64,7 +65,14 @@ internal static class BlueprintVerifier
 
         return errors.Count > 0
             ? new BlueprintVerification(Blueprint: null, errors)
-            : new BlueprintVerification(new TechBlueprint(choices) { ExternalTools = usage }, []);
+            : new BlueprintVerification(new TechBlueprint(choices) { ExternalTools = usage, Context = VerifyContext(proposal, choices, digest) }, []);
+    }
+
+    private static SystemContext VerifyContext(BlueprintProposal proposal, List<TechChoice> choices, RequirementsDigest digest)
+    {
+        SystemContext context = SystemContextVerifier.Verify(proposal, choices, digest);
+
+        return context with { Flows = SequenceFlowVerifier.Verify(proposal.Flows, context, choices, digest) };
     }
 
     private static void CheckCount(BlueprintProposal proposal, List<string> errors)
@@ -82,6 +90,7 @@ internal static class BlueprintVerifier
         PoolSkillIndex pool,
         HashSet<string> layers,
         IReadOnlyList<ExternalToolCallRecord> externalCalls,
+        int maxReferencesPerChoice,
         List<string> errors)
     {
         int before = errors.Count;
@@ -124,8 +133,20 @@ internal static class BlueprintVerifier
             evidence,
             Replaces: null)
         {
-            ExternalReferences = ExternalReferenceVerifier.Verify(proposed.ExternalReferences, externalCalls, ExternalReferenceVerifier.MaxPerChoice),
+            ExternalReferences = ExternalReferenceVerifier.Verify(proposed.ExternalReferences, externalCalls, maxReferencesPerChoice),
+            Kind = KindOf(proposed.ContainerKind),
+            Responsibility = ResponsibilityOf(proposed.Responsibility),
         };
+    }
+
+    private static ContainerKind KindOf(string? text) =>
+        Enum.TryParse(text?.Trim(), ignoreCase: true, out ContainerKind kind) && Enum.IsDefined(kind) ? kind : ContainerKind.Other;
+
+    private static string ResponsibilityOf(string? text)
+    {
+        string trimmed = text?.Trim() ?? "";
+
+        return trimmed.Length > SystemContextVerifier.MaxDescriptionLength ? "" : trimmed;
     }
 
     private static void CheckLayer(string layer, int position, HashSet<string> layers, List<string> errors)

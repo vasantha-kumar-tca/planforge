@@ -117,6 +117,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<IRiskReviewer>(provider => new RiskReviewer(
             provider.GetRequiredService<AgentChatClientResolver>(),
             provider.GetRequiredService<GapRiskReviewerStep>(),
+            provider.GetRequiredService<IOptions<PlanForgeAgentsOptions>>(),
             provider.GetRequiredService<ILogger<RiskReviewer>>()));
 
         AddPlanningWorkflow(services);

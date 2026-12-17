@@ -21,6 +21,9 @@ import { SummaryLine } from '../../../../shared/ui/summary-line/summary-line';
 import { nextUniqueId } from '../../../../shared/ui/unique-id';
 import { ViewLayout } from '../../../../shared/ui/view-layout/view-layout';
 import { ApproveOpenItemsDialogComponent } from '../../components/approve-open-items-dialog/approve-open-items-dialog.component';
+import { ArchitectureDiagramComponent } from '../../components/architecture-diagram/architecture-diagram.component';
+import { ArchitectureToolingComponent } from '../../components/architecture-tooling/architecture-tooling.component';
+import { toolingItemsOf } from '../../components/architecture-tooling/architecture-tooling.model';
 import { BlueprintChoiceDialogComponent } from '../../components/blueprint-choice-dialog/blueprint-choice-dialog.component';
 import { BlueprintDiscussionDialogComponent } from '../../components/blueprint-discussion-dialog/blueprint-discussion-dialog.component';
 import { BlueprintSummaryComponent } from '../../components/blueprint-summary/blueprint-summary.component';
@@ -44,11 +47,10 @@ import { SwapSuggestionsStore } from '../../data-access/swap-suggestions.store';
 import { PlanningRunStore } from '../../data-access/planning-run.store';
 import { NewRunScopeComponent } from '../new-run-scope/new-run-scope.component';
 import { blueprintPhaseOf } from '../../blueprint-phase';
+import { blueprintViewOf, type BlueprintView } from '../../blueprint-view';
 import { type ChoiceSwap } from '../../models/planning.model';
 import { BEST_TECHNOLOGY_NOTE } from '../../planning-scope-line';
 import { type ProjectTabPage } from '../../project-tab-page';
-
-type BlueprintView = 'loading' | 'failed' | 'run' | 'blueprint';
 
 const SKELETON_ROWS = 6;
 
@@ -61,6 +63,8 @@ const SKELETON_ROWS = 6;
 @Component({
   selector: 'rm-blueprint-tab-page',
   imports: [
+    ArchitectureDiagramComponent,
+    ArchitectureToolingComponent,
     ExternalToolsSummaryComponent,
     ActionBar,
     ViewDocumentsMenuComponent,
@@ -110,6 +114,13 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
       this.blueprint.approving() || (run?.status === 'Running' && run.stage === 'ApplyingDecision')
     );
   });
+  /** The tooling choices listed beside the diagram, with any pending swap applied. */
+  protected readonly toolingItems = computed(() => {
+    const loaded = this.blueprint.blueprint();
+    return loaded === null
+      ? []
+      : toolingItemsOf(loaded.architecture, loaded.choices, this.blueprint.swaps());
+  });
   protected readonly bestTechnologyNote = computed(() =>
     this.planning.run()?.scope.mode === 'BestTechnology' ? BEST_TECHNOLOGY_NOTE : null,
   );
@@ -131,24 +142,14 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
     this.planning.run()?.stage === 'ApplyingDecision' ? 'Applying…' : 'Approving…',
   );
 
-  protected readonly view = computed<BlueprintView>(() => {
-    const run = this.planning.run();
-    if (run === null) {
-      return this.planning.loadStatus() === 'failed' ? 'failed' : 'loading';
-    }
-    const phase = blueprintPhaseOf(run);
-    if (phase === null) {
-      // The step guard keeps a run without a blueprint away; the frame hands over to Requirements.
-      return 'loading';
-    }
-    if (run.status === 'Running' && run.stage !== 'ApplyingDecision') {
-      return 'run';
-    }
-    if (this.blueprint.loadStatus() === 'failed') {
-      return 'failed';
-    }
-    return this.blueprint.blueprint() === null ? 'loading' : 'blueprint';
-  });
+  protected readonly view = computed<BlueprintView>(() =>
+    blueprintViewOf({
+      run: this.planning.run(),
+      runLoadFailed: this.planning.loadStatus() === 'failed',
+      blueprintLoadFailed: this.blueprint.loadStatus() === 'failed',
+      hasBlueprint: this.blueprint.blueprint() !== null,
+    }),
+  );
   protected readonly failedIsBlueprint = computed(
     () => this.planning.run() !== null && this.blueprint.loadStatus() === 'failed',
   );
@@ -246,9 +247,7 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
     const { gaps, unreviewed } = this.blueprint.openItems();
     const target = gaps.at(0) ?? unreviewed.at(0);
     if (target === undefined) {
-      this.afterRender(() => {
-        this.reviewBar()?.focusApprove();
-      });
+      this.focusApprove();
       return;
     }
     this.panel.select(target.layer);
@@ -256,9 +255,7 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
 
   protected cancelApproval(): void {
     this.panel.dismissApproval();
-    this.afterRender(() => {
-      this.reviewBar()?.focusApprove();
-    });
+    this.focusApprove();
   }
 
   /** Retry on the failed view: the blueprint when that is what failed, else the run. */
@@ -284,15 +281,19 @@ export class BlueprintTabPageComponent implements ProjectTabPage {
   private async submitApproval(): Promise<void> {
     await this.blueprint.approve();
     if (this.blueprint.approveError() !== null) {
-      this.afterRender(() => {
-        this.reviewBar()?.focusApprove();
-      });
+      this.focusApprove();
       return;
     }
     this.discussion.reset();
     // The Approve button is now busy and cannot keep focus, so the note takes it.
     this.afterRender(() => {
       this.applyingNote()?.nativeElement.focus();
+    });
+  }
+
+  private focusApprove(): void {
+    this.afterRender(() => {
+      this.reviewBar()?.focusApprove();
     });
   }
 

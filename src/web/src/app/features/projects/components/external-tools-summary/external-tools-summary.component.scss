@@ -4,15 +4,55 @@
 
 .summary {
   margin-bottom: var(--space-4);
-  padding: var(--space-3) var(--space-4);
   border: var(--size-border) solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
 }
 
+// Collapsed by default: one line says what the section is and whether a source had a problem.
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  list-style: none;
+  cursor: pointer;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:hover {
+    background: var(--color-row-hover);
+  }
+
+  &:focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-offset-inset);
+  }
+}
+
+.marker {
+  transition: none;
+}
+
+.details[open] .marker {
+  transform: rotate(90deg);
+}
+
 .heading {
-  margin: 0 0 var(--space-2);
+  margin: 0;
   font-size: var(--font-size-md);
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.body {
+  padding: 0 var(--space-4) var(--space-3);
 }
 
 .sources {

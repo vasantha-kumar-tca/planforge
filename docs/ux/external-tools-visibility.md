@@ -156,7 +156,7 @@ existing polite stage region gains one announcement per finished call status onl
 
 ```
 +------------------------------------------------------------------+
-| External sources                                                  |
+| External sources (now "References", collapsible; see note below) |
 | Solution Architect · Microsoft Learn: 3 calls, 1 refused, 0 failed|
 | Pages cited: 2                                                    |
 |  - Azure Service Bus overview  [External · Microsoft Learn]       |
@@ -172,6 +172,11 @@ when `unavailable` is true the line is "source unavailable" with the warning ico
 `--color-status-warning`. "Pages cited: {citedPages.length}" then `source-links` with the
 cited pages (0 → "No pages cited."). Placed above `rm-blueprint-table` (below run warnings)
 and above `rm-risk-findings-list`. Heading `<h3>` "External sources".
+
+**Update (2026-12-17)**: the heading is now **"References"** and the block is collapsible
+(native `<details>`, collapsed by default). The collapsed summary reads "References · 4 pages
+cited", "References · no pages cited" or "References · source unavailable". See
+[architecture-diagram.md §6c](architecture-diagram.md).
 
 **States**: populated or absent; the parent page's loading and error states cover it.
 

@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Preview: Solution view v4 (C4 container diagram, layered layout)</title>
+<!--
+  Revision 4 of the architecture diagram (docs/plans/architecture-diagram.md §12, ADR 0069).
+  Data: the audit fixture blueprint (.claude/tools/preview-shots/audit-fixtures.mjs).
+  Self-contained, no network. The screenshot tool blocks every non-file request and elkjs is not
+  installed in this repository, so the coordinates below are written by hand to mirror what the
+  ELK "layered" algorithm produces with the option table in ADR 0069 (direction DOWN, one layer
+  per rank, orthogonal edges, inline centred labels, boundary as a compound node, external
+  systems in their own column). Step 1 of the plan replaces them with real ELK output and checks
+  the same acceptance criteria.
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --color-background: #f5f3ff;
+    --color-surface: #ffffff;
+    --color-surface-muted: #f8f7fd;
+    --color-row-selected: #ede9fe;
+    --color-text: #1a1530;
+    --color-text-muted: #57536b;
+    --color-border: #e6e3f2;
+    --color-divider: #d4cfe8;
+    --color-primary: #7c3aed;
+    --color-focus-ring: #7c3aed;
+    --color-success: #15803d;
+    --color-status-gap: #9a3412;
+    --color-status-gap-surface: #ffedd5;
+
+    --color-c4-person: #0b3d73;
+    --color-c4-container: #1f5fa8;
+    --color-c4-external: #6b6b6b;
+    --color-on-c4: #ffffff;
+    --color-c4-outline: transparent;
+    --color-c4-boundary: #1f5fa8;
+    --color-c4-boundary-fill: #f1f6fc;
+    --color-c4-arrow: #475569;
+    --color-on-c4-arrow: #ffffff;
+    --shadow-c4-node: drop-shadow(0 1px 2px rgb(15 13 23 / 14%)) drop-shadow(0 4px 10px rgb(15 13 23 / 10%));
+
+    --font-family-base: 'Source Sans 3', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+    --font-size-sm: 0.8125rem;
+    --font-size-md: 0.9375rem;
+    --font-size-lg: 1.125rem;
+    --radius-sm: 10px;
+    --radius-md: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-background: #0f0d17;
+      --color-surface: #16131f;
+      --color-surface-muted: #1e1a2b;
+      --color-row-selected: #2a2245;
+      --color-text: #eeebf8;
+      --color-text-muted: #a9a3bf;
+      --color-border: #2a2539;
+      --color-divider: #3a3450;
+      --color-primary: #c4b5fd;
+      --color-focus-ring: #c4b5fd;
+      --color-success: #4ade80;
+      --color-status-gap: #fdba74;
+      --color-status-gap-surface: #431407;
+
+      --color-c4-person: #2b5c99;
+      --color-c4-container: #2e6db4;
+      --color-c4-external: #5e5e66;
+      --color-c4-outline: #8095b5;
+      --color-c4-boundary: #8fb3e0;
+      --color-c4-boundary-fill: #121a29;
+      --color-c4-arrow: #a9b4c4;
+      --color-on-c4-arrow: #16131f;
+      --shadow-c4-node: drop-shadow(0 4px 12px rgb(0 0 0 / 50%));
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: var(--font-family-base); font-size: var(--font-size-md); line-height: 1.5;
+    color: var(--color-text); background: var(--color-background);
+    display: grid; grid-template-columns: 240px minmax(0, 1fr);
+  }
+  /* Stand-in for the app shell so 1280 px shows the real content width (about 950 px). */
+  .app-nav { background: var(--color-surface); border-right: 1px solid var(--color-divider); padding: 20px 16px; }
+  .app-nav .brand { font-weight: 600; margin: 0 0 16px; }
+  .app-nav p { margin: 0; padding: 6px 10px; border-radius: var(--radius-sm); color: var(--color-text-muted); }
+  .app-nav p.current { background: var(--color-row-selected); color: var(--color-text); font-weight: 600; }
+  main { height: 100%; overflow-y: auto; padding: 24px; }
+  .sheet { background: var(--color-surface); border: 1px solid var(--color-divider);
+    border-radius: var(--radius-md); padding: 24px; container-type: inline-size; }
+  .crumb { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+  h1 { margin: 0 0 4px; font-size: var(--font-size-lg); font-weight: 600; }
+  h2 { margin: 0; font-size: var(--font-size-lg); font-weight: 600; }
+  h3 { margin: 0 0 8px; font-size: var(--font-size-md); font-weight: 600; }
+  .subtitle { margin: 2px 0 16px; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+
+  .solution { display: grid; gap: 24px 32px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @container (min-width: 1380px) {
+    .solution { grid-template-columns: 928px minmax(360px, 1fr); }
+  }
+
+  .scroll { overflow-x: auto; }
+  .scroll:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+  .canvas { position: relative; font-size: var(--font-size-sm); }
+  svg.lines { position: absolute; inset: 0; overflow: visible; }
+
+  .shape { filter: var(--shadow-c4-node); stroke: var(--color-c4-outline); stroke-width: 1; }
+  .shape.person { fill: var(--color-c4-person); }
+  .shape.container { fill: var(--color-c4-container); }
+  .shape.external { fill: var(--color-c4-external); }
+  .shape-detail { fill: rgb(255 255 255 / 18%); stroke: rgb(255 255 255 / 45%); stroke-width: 1; }
+  .shape-bar { fill: rgb(0 0 0 / 22%); }
+  .shape-dot { fill: rgb(255 255 255 / 60%); }
+  .boundary { fill: var(--color-c4-boundary-fill); stroke: var(--color-c4-boundary);
+    stroke-width: 1.5; stroke-dasharray: 8 6; }
+  .arrow { fill: none; stroke: var(--color-c4-arrow); stroke-width: 1.5; stroke-linejoin: round; }
+  .arrowhead { fill: var(--color-c4-arrow); }
+  .boundary-label { position: absolute; color: var(--color-c4-boundary); font-weight: 600; }
+
+  .node { position: absolute; display: flex; flex-direction: column; gap: 0;
+    color: var(--color-on-c4); text-align: left; overflow: hidden; line-height: 1.3; }
+  .node .name { font-size: var(--font-size-md); font-weight: 600; }
+  .node .kind { display: flex; align-items: center; gap: 6px; }
+  .node .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node.person { align-items: center; text-align: center; justify-content: center; }
+  .node.external { padding: 10px 12px; }
+
+  button.container {
+    position: absolute; padding: 10px 12px; border: 0; margin: 0; background: transparent;
+    color: var(--color-on-c4); font: inherit; font-size: var(--font-size-sm); line-height: 1.3;
+    text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 1px; border-radius: 12px;
+  }
+  button.container .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  button.container .name { font-size: var(--font-size-md); font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button.container .docs { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex: none; }
+  button.container .kind { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  button.container .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  button.container .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; min-width: 0; }
+  button.container .kind { align-items: flex-start; }
+  button.container .kind .ico { margin-top: 1px; }
+  button.container .resp { opacity: 0.92; margin-top: 2px; }
+  button.container .chips { display: flex; gap: 6px; margin-top: auto; }
+  button.container:hover { background: rgb(255 255 255 / 8%); }
+  button.container:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 6px; }
+  button.container.is-highlighted { box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 6px var(--color-primary); }
+  button.container.inset-top { padding-top: 22px; }
+  button.container.inset-queue { padding-left: 20px; padding-right: 24px; }
+
+  .ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round; }
+
+  .chip { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 1px 6px;
+    border-radius: 8px; font-size: var(--font-size-sm); line-height: 1.25; white-space: nowrap;
+    background: var(--color-surface-muted); color: var(--color-text); border: 1px solid var(--color-border); }
+  .chip .ico { width: 13px; height: 13px; }
+  .chip.mandated .ico, .chip.preferred .ico { color: var(--color-primary); }
+  .chip.pool .ico { color: var(--color-success); }
+  .chip.recommended .ico { color: var(--color-text-muted); }
+  .chip.gap { background: var(--color-status-gap-surface); color: var(--color-status-gap);
+    border-color: transparent; font-weight: 600; }
+
+  .pill { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center;
+    gap: 6px; padding: 2px 9px 2px 3px; white-space: nowrap; background: var(--color-surface);
+    border: 1px solid var(--color-divider); border-radius: 999px; color: var(--color-text);
+    font-size: var(--font-size-sm); line-height: 1.25; }
+  .pill.wrap { white-space: normal; width: 128px; border-radius: 12px; padding: 3px 8px 3px 3px; }
+  .step { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--color-c4-arrow); color: var(--color-on-c4-arrow); font-weight: 600;
+    font-size: 12px; font-variant-numeric: tabular-nums; }
+
+  figcaption { margin-top: 8px; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 8px 0 0; padding: 0; list-style: none;
+    font-size: var(--font-size-sm); color: var(--color-text-muted); }
+  .legend li { display: inline-flex; align-items: center; gap: 6px; }
+  .legend svg { width: 28px; height: 20px; }
+
+  .delivery .hint { margin: -4px 0 8px; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+  .delivery ul { list-style: none; margin: 0; padding: 0; display: grid; column-gap: 24px;
+    grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); }
+  .delivery li { border-bottom: 1px solid var(--color-border); }
+  .delivery button { width: 100%; min-height: 48px; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center; gap: 12px; padding: 6px 8px; border: 0; background: transparent; color: var(--color-text);
+    font: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
+  .delivery button:hover { background: var(--color-surface-muted); }
+  .delivery button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+  .delivery button.is-highlighted { background: var(--color-row-selected); }
+  .delivery .tech { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .delivery .layer { display: flex; align-items: center; gap: 4px; color: var(--color-text-muted);
+    font-size: var(--font-size-sm); line-height: 1.25; }
+  .delivery .layer .ico { width: 13px; height: 13px; }
+  .delivery .chips { display: flex; gap: 6px; }
+
+  .toggle { margin-top: 16px; min-height: 32px; padding: 4px 12px; border-radius: 999px;
+    border: 1px solid var(--color-divider); background: var(--color-surface); color: var(--color-primary);
+    font: inherit; font-size: var(--font-size-sm); font-weight: 600; cursor: pointer; }
+  .toggle:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
+  @media (max-width: 900px) { body { grid-template-columns: 1fr; } .app-nav { display: none; }
+    main { padding: 8px; } .sheet { padding: 16px; } .delivery ul { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: no-preference) { button.container, .delivery button { transition: background 140ms; } }
+</style>
+</head>
+<body>
+<nav class="app-nav" aria-label="Main">
+  <p class="brand">PlanForge</p>
+  <p class="current">Projects</p>
+  <p>Resource pool</p>
+  <p>Settings</p>
+</nav>
+<main data-scroll-root>
+  <div class="sheet">
+    <p class="crumb">Projects / Online grocery ordering / Blueprint</p>
+    <h1>Solution view</h1>
+    <p class="subtitle">Proposed containers, people and connections. Numbers give the order of the flow. Select a part to see its row.</p>
+
+    <div class="solution">
+      <figure style="margin: 0">
+        <div class="scroll" role="region" tabindex="0" aria-label="Architecture diagram">
+          <div class="canvas" id="canvas"></div>
+        </div>
+        <figcaption>10 containers, 2 people, 2 external systems, 14 connections. The connections are listed in step order under the legend.</figcaption>
+        <ul class="legend" aria-label="Legend" id="legend"></ul>
+        <button type="button" class="toggle" aria-expanded="false" aria-controls="conn">Connections and people (14 connections, 2 people, 2 external systems)</button>
+        <div id="conn" hidden></div>
+      </figure>
+
+      <section class="delivery" aria-labelledby="delivery-h">
+        <h3 id="delivery-h">Delivery and operations · outside the solution (20)</h3>
+        <p class="hint">Tooling the team uses to build, test and run the solution. Select one to see its row.</p>
+        <ul id="delivery"></ul>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+  const ICON = {
+    WebApp: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 8h20M6 4v4M10 4v4"/>',
+    MobileApp: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
+    Api: '<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/>',
+    Service: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="7"/>',
+    Database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+    Queue: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+    Cache: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
+    Identity: '<path d="M2.6 17.4A2 2 0 0 0 2 18.8V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.2a2 2 0 0 0 1.4-.6l.8-.8a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
+    FileStorage: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+    External: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/>',
+    Docs: '<path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  };
+  const ORIGIN = {
+    Mandated: ['mandated', '<rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>', 'Mandated'],
+    Preferred: ['preferred', '<path d="M12 3l2.7 5.5 6 .9-4.4 4.2 1 6L12 16.8 6.7 19.6l1-6L3.3 9.4l6-.9z"/>', 'Preferred'],
+    PoolAligned: ['pool', '<path d="M4.5 12.5l4.8 4.8L19.5 7"/>', 'Pool-aligned'],
+    Recommended: ['recommended', '<path d="M9 18h6M10 21h4M12 3a6.5 6.5 0 0 0-3.7 11.8c.4.4.7 1 .7 1.7h6c0-.7.3-1.3.7-1.7A6.5 6.5 0 0 0 12 3z"/>', 'Recommended'],
+  };
+  const GAP = '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>';
+  const KIND_TEXT = { WebApp: 'Web app', MobileApp: 'Mobile app', Api: 'API', Service: 'Service', Database: 'Database',
+    Queue: 'Queue', Cache: 'Cache', Identity: 'Identity', FileStorage: 'File storage' };
+
+  // Sizes the developer puts in architecture-sizes.ts; ELK receives them as node sizes.
+  const W = 200, H = 140, PW = 160, XW = 168, XH = 88;
+  const COL = [24, 256, 488];            // columns inside the boundary (ELK node placement)
+  const RANK = [200, 436, 672, 908, 1144]; // one ELK layer per rank, 96 px between layers for labels
+  const XCOL = 760;                      // external systems sit outside the boundary, right
+  const boundary = { x: 0, y: 168, w: 712, h: 1140 };
+  const CANVAS = { w: 928, h: 1316 };
+
+  const people = [
+    { id: 'P2', name: 'Store manager', cx: 124 },
+    { id: 'P1', name: 'Customer', cx: 356 },
+  ];
+  const containers = [
+    { layer: 'Frontend', kind: 'WebApp', tech: 'Angular', origin: 'Mandated', gap: false, docs: 1, col: 0, rank: 0,
+      resp: 'Shop pages, basket and checkout for customers and stock screens for staff.' },
+    { layer: 'Mobile app', kind: 'MobileApp', tech: 'Ionic with Angular', origin: 'PoolAligned', gap: false, docs: 0, col: 1, rank: 0,
+      resp: 'Lets customers reorder favourites and follow a delivery.' },
+    { layer: 'Identity', kind: 'Identity', tech: 'Microsoft Entra ID', origin: 'Mandated', gap: false, docs: 0, col: 0, rank: 1,
+      resp: 'Signs in customers and staff and issues tokens.' },
+    { layer: 'Backend API', kind: 'Api', tech: 'ASP.NET Core', origin: 'Preferred', gap: false, docs: 0, col: 1, rank: 1, highlighted: true,
+      resp: 'Order rules, stock levels and payments.' },
+    { layer: 'Database', kind: 'Database', tech: 'PostgreSQL', origin: 'PoolAligned', gap: false, docs: 1, col: 0, rank: 2,
+      resp: 'Orders, products, stock and customers.' },
+    { layer: 'Cache', kind: 'Cache', tech: 'Redis', origin: 'Preferred', gap: false, docs: 0, col: 1, rank: 2,
+      resp: 'Keeps product pages and baskets close to the API.' },
+    { layer: 'Messaging', kind: 'Queue', tech: 'RabbitMQ', origin: 'Recommended', gap: false, docs: 0, col: 2, rank: 2,
+      resp: 'Carries order events to the worker and notifications.' },
+    { layer: 'Background worker', kind: 'Service', tech: '.NET Worker Service', origin: 'PoolAligned', gap: false, docs: 0, col: 1, rank: 3,
+      resp: 'Updates stock and builds invoices from order events.' },
+    { layer: 'Notifications', kind: 'Service', tech: 'Azure Functions', origin: 'Recommended', gap: true, docs: 0, col: 2, rank: 3,
+      resp: 'Turns order events into customer emails.' },
+    { layer: 'File storage', kind: 'FileStorage', tech: 'Azure Blob Storage', origin: 'Recommended', gap: true, docs: 0, col: 1, rank: 4,
+      resp: 'Product photos and invoice PDFs.' },
+  ].map((c) => ({ ...c, x: COL[c.col], y: RANK[c.rank] }));
+  const externals = [
+    { name: 'Payment gateway', desc: 'Takes card payments.', x: XCOL, y: 680 },
+    { name: 'Email provider', desc: 'Delivers order emails.', x: XCOL, y: 1152 },
+  ];
+  // Orthogonal routes and inline label centres, as ELK returns them (sections + label positions).
+  const arrows = [
+    { step: 1, from: 'Customer', to: 'Frontend', label: 'Places orders', pts: [[300, 90], [300, 184], [196, 184], [196, 200]], pill: [300, 124] },
+    { step: 2, from: 'Store manager', to: 'Frontend', label: 'Manages stock levels', pts: [[112, 90], [112, 200]], pill: [112, 124] },
+    { step: 3, from: 'Customer', to: 'Mobile app', label: 'Reorders on the go', pts: [[412, 90], [412, 200]], pill: [412, 150] },
+    { step: 4, from: 'Frontend', to: 'Identity', label: 'Signs users in', pts: [[80, 340], [80, 436]], pill: [80, 388] },
+    { step: 5, from: 'Frontend', to: 'Backend API', label: 'Sends orders (JSON/HTTPS)', pts: [[192, 340], [192, 372], [320, 372], [320, 436]], pill: [256, 372], wrap: true },
+    { step: 6, from: 'Mobile app', to: 'Backend API', label: 'Calls (JSON/HTTPS)', pts: [[420, 340], [420, 436]], pill: [420, 388] },
+    { step: 7, from: 'Backend API', to: 'Database', label: 'Reads and writes', pts: [[280, 576], [280, 596], [124, 596], [124, 672]], pill: [202, 596] },
+    { step: 8, from: 'Backend API', to: 'Cache', label: 'Caches product pages', pts: [[356, 576], [356, 672]], pill: [356, 640] },
+    { step: 9, from: 'Backend API', to: 'Messaging', label: 'Publishes events', pts: [[432, 576], [432, 600], [588, 600], [588, 672]], pill: [588, 640] },
+    { step: 10, from: 'Backend API', to: 'Payment gateway', label: 'Charges cards', pts: [[456, 506], [844, 506], [844, 680]], pill: [600, 506] },
+    { step: 11, from: 'Messaging', to: 'Notifications', label: 'Delivers events', pts: [[620, 812], [620, 908]], pill: [620, 860] },
+    { step: 12, from: 'Messaging', to: 'Background worker', label: 'Delivers events', pts: [[520, 812], [520, 836], [356, 836], [356, 908]], pill: [356, 872] },
+    { step: 13, from: 'Notifications', to: 'Email provider', label: 'Sends emails', pts: [[620, 1048], [620, 1080], [844, 1080], [844, 1152]], pill: [844, 1116] },
+    { step: 14, from: 'Background worker', to: 'File storage', label: 'Stores invoices', pts: [[356, 1048], [356, 1144]], pill: [356, 1096] },
+  ];
+  const tooling = [
+    ['Source control', 'GitHub', 'PoolAligned', 5, 0], ['CI/CD', 'GitHub Actions', 'Preferred', 3, 0],
+    ['Hosting', 'Azure App Service', 'Mandated', 3, 1], ['Container registry', 'Azure Container Registry', 'Recommended', 2, 0],
+    ['Infrastructure as code', 'Bicep', 'Recommended', 1, 0], ['Unit testing', 'xUnit', 'PoolAligned', 5, 0],
+    ['Frontend testing', 'Vitest', 'PoolAligned', 4, 0], ['End-to-end testing', 'Playwright', 'Recommended', 1, 0],
+    ['Load testing', 'k6', 'Recommended', 0, 1], ['Observability', 'OpenTelemetry', 'Preferred', 2, 0],
+    ['Logging', 'Serilog', 'PoolAligned', 4, 0], ['Monitoring and alerts', 'Azure Monitor', 'PoolAligned', 3, 0],
+    ['Code quality', 'SonarCloud', 'Recommended', 0, 0], ['Dependency updates', 'Dependabot', 'Recommended', 3, 1],
+    ['Security scanning', 'CodeQL', 'Recommended', 1, 0], ['Secrets management', 'Azure Key Vault', 'Preferred', 2, 0],
+    ['Feature flags', 'Azure App Configuration', 'Recommended', 1, 0], ['API documentation', 'OpenAPI with Swagger UI', 'PoolAligned', 4, 0],
+    ['Build tooling', 'Nx', 'Recommended', 0, 0], ['Release management', 'GitHub Releases', 'Recommended', 2, 0],
+  ];
+
+  const icon = (paths, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+  const originChip = (o) => { const [cls, path, text] = ORIGIN[o]; return `<span class="chip ${cls}">${icon(path)}${text}</span>`; };
+  const gapChip = `<span class="chip gap" title="Potential skill gap: nobody in the pool holds this skill">${icon(GAP)}Gap</span>`;
+
+  // "Kind · Technology"; the kind word is dropped when the layer name already says it
+  // (Database, Cache, Identity, Mobile app, File storage), so the technology fits.
+  const kindLine = (c) => c.layer.toLowerCase() === KIND_TEXT[c.kind].toLowerCase()
+    ? c.tech : `${KIND_TEXT[c.kind]} · ${c.tech}`;
+
+  function rounded(pts, r = 8) {
+    let d = `M${pts[0][0]} ${pts[0][1]}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [px, py] = pts[i - 1], [cx, cy] = pts[i], [nx, ny] = pts[i + 1];
+      const inLen = Math.hypot(cx - px, cy - py), outLen = Math.hypot(nx - cx, ny - cy);
+      const rr = Math.min(r, inLen / 2, outLen / 2);
+      const ax = cx - ((cx - px) / inLen) * rr, ay = cy - ((cy - py) / inLen) * rr;
+      const bx = cx + ((nx - cx) / outLen) * rr, by = cy + ((ny - cy) / outLen) * rr;
+      d += ` L${ax} ${ay} Q${cx} ${cy} ${bx} ${by}`;
+    }
+    const last = pts[pts.length - 1];
+    return d + ` L${last[0]} ${last[1]}`;
+  }
+
+  function shapeFor(c) {
+    const { x, y } = c, w = W, h = H;
+    switch (c.kind) {
+      case 'WebApp':
+        return `<rect class="shape container" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>
+          <path class="shape-bar" d="M${x} ${y + 14}V${y + 10}a10 10 0 0 1 10-10h${w - 20}a10 10 0 0 1 10 10v4z"/>
+          <circle class="shape-dot" cx="${x + 12}" cy="${y + 7}" r="2.5"/><circle class="shape-dot" cx="${x + 21}" cy="${y + 7}" r="2.5"/><circle class="shape-dot" cx="${x + 30}" cy="${y + 7}" r="2.5"/>`;
+      case 'Database':
+        return `<path class="shape container" d="M${x} ${y + 9}A${w / 2} 9 0 0 1 ${x + w} ${y + 9}V${y + h - 9}A${w / 2} 9 0 0 1 ${x} ${y + h - 9}Z"/>
+          <ellipse class="shape-detail" cx="${x + w / 2}" cy="${y + 9}" rx="${w / 2}" ry="9"/>`;
+      case 'Queue':
+        return `<path class="shape container" d="M${x + 12} ${y}H${x + w - 12}A12 ${h / 2} 0 0 1 ${x + w - 12} ${y + h}H${x + 12}A12 ${h / 2} 0 0 1 ${x + 12} ${y}Z"/>
+          <ellipse class="shape-detail" cx="${x + w - 12}" cy="${y + h / 2}" rx="12" ry="${h / 2}"/>`;
+      default:
+        return `<rect class="shape container" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>`;
+    }
+  }
+
+  const canvas = document.getElementById('canvas');
+  canvas.style.width = CANVAS.w + 'px';
+  canvas.style.height = CANVAS.h + 'px';
+
+  let svg = `<svg class="lines" aria-hidden="true" focusable="false" viewBox="0 0 ${CANVAS.w} ${CANVAS.h}" width="${CANVAS.w}" height="${CANVAS.h}">
+    <defs><marker id="head" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="arrowhead" d="M0 0L10 5L0 10z"/></marker></defs>
+    <rect class="boundary" x="${boundary.x + 1}" y="${boundary.y}" width="${boundary.w - 2}" height="${boundary.h}" rx="16"/>`;
+  for (const p of people) {
+    svg += `<circle class="shape person" cx="${p.cx}" cy="16" r="15"/>
+      <rect class="shape person" x="${p.cx - PW / 2}" y="34" width="${PW}" height="56" rx="22"/>`;
+  }
+  for (const e of externals) svg += `<rect class="shape external" x="${e.x}" y="${e.y}" width="${XW}" height="${XH}" rx="10"/>`;
+  for (const c of containers) svg += shapeFor(c);
+  for (const a of arrows) svg += `<path class="arrow" d="${rounded(a.pts)}" marker-end="url(#head)"/>`;
+  svg += '</svg>';
+
+  let html = svg;
+  html += `<span class="boundary-label" aria-hidden="true" style="left:${boundary.x + 20}px;top:${boundary.y + boundary.h - 34}px">Proposed solution</span>`;
+  for (const p of people) {
+    html += `<div class="node person" aria-hidden="true" style="left:${p.cx - PW / 2}px;top:34px;width:${PW}px;height:56px">
+      <span class="name">${p.name}</span><span>Person</span></div>`;
+  }
+  for (const e of externals) {
+    html += `<div class="node external" aria-hidden="true" style="left:${e.x}px;top:${e.y}px;width:${XW}px;height:${XH}px">
+      <span class="name">${e.name}</span><span class="kind">${icon(ICON.External)}External system</span><span class="line">${e.desc}</span></div>`;
+  }
+  for (const a of arrows) {
+    html += `<span class="pill${a.wrap ? ' wrap' : ''}" aria-hidden="true" style="left:${a.pill[0]}px;top:${a.pill[1]}px"><span class="step">${a.step}</span>${a.label}</span>`;
+  }
+  for (const c of containers) {
+    const inset = c.kind === 'WebApp' || c.kind === 'Database' ? ' inset-top' : c.kind === 'Queue' ? ' inset-queue' : '';
+    const docs = c.docs > 0 ? `<span class="docs">${icon(ICON.Docs)}${c.docs} ${c.docs === 1 ? 'doc' : 'docs'}</span>` : '';
+    html += `<button type="button" class="container${inset}${c.highlighted ? ' is-highlighted' : ''}" aria-pressed="${!!c.highlighted}"
+      style="left:${c.x}px;top:${c.y}px;width:${W}px;height:${H}px">
+      <span class="top"><span class="name">${c.layer}</span>${docs}</span>
+      <span class="kind">${icon(ICON[c.kind])}<span class="clamp">${kindLine(c)}</span></span>
+      <span class="clamp resp" title="${c.resp}">${c.resp}</span>
+      <span class="chips">${originChip(c.origin)}${c.gap ? gapChip : ''}</span>
+    </button>`;
+  }
+  canvas.innerHTML = html;
+
+  // Fit to width: shrink to at least 0.8 so a narrow window still reads; below that it scrolls.
+  const MIN_FIT_SCALE = 0.8;
+  const region = canvas.parentElement;
+  const fit = () => {
+    const scale = Math.min(1, Math.max(MIN_FIT_SCALE, region.clientWidth / CANVAS.w));
+    canvas.style.zoom = String(scale);
+  };
+  fit();
+  new ResizeObserver(fit).observe(region);
+
+  const legend = [
+    ['Person', '<circle cx="14" cy="5" r="4" fill="var(--color-c4-person)"/><rect x="6" y="10" width="16" height="9" rx="4" fill="var(--color-c4-person)"/>'],
+    ['Container', '<rect x="3" y="3" width="22" height="15" rx="3" fill="var(--color-c4-container)"/>'],
+    ['Web app', '<rect x="3" y="3" width="22" height="15" rx="3" fill="var(--color-c4-container)"/><rect x="3" y="3" width="22" height="4" fill="rgb(0 0 0 / 25%)"/>'],
+    ['Database', '<path d="M4 5a10 3 0 0 1 20 0v10a10 3 0 0 1-20 0z" fill="var(--color-c4-container)"/><ellipse cx="14" cy="5" rx="10" ry="3" fill="rgb(255 255 255 / 30%)"/>'],
+    ['Queue', '<path d="M7 4h14a3 6.5 0 0 1 0 13H7a3 6.5 0 0 1 0-13z" fill="var(--color-c4-container)"/><ellipse cx="21" cy="10.5" rx="3" ry="6.5" fill="rgb(255 255 255 / 30%)"/>'],
+    ['External system', '<rect x="3" y="3" width="22" height="15" rx="3" fill="var(--color-c4-external)"/>'],
+    ['Proposed solution', '<rect x="2" y="3" width="24" height="15" rx="4" fill="var(--color-c4-boundary-fill)" stroke="var(--color-c4-boundary)" stroke-dasharray="4 3"/>'],
+    ['Step in the flow', '<path d="M2 10h16" stroke="var(--color-c4-arrow)" stroke-width="1.5"/><path d="M18 6l6 4-6 4z" fill="var(--color-c4-arrow)"/>'],
+  ];
+  document.getElementById('legend').innerHTML = legend
+    .map(([t, s]) => `<li><svg viewBox="0 0 28 20" aria-hidden="true">${s}</svg>${t}</li>`).join('');
+
+  document.getElementById('delivery').innerHTML = tooling.map(([layer, tech, origin, holders, docs]) =>
+    `<li><button type="button" aria-pressed="false">
+      <span><span class="tech">${tech}</span><span class="layer">${layer}${docs ? ` · ${icon(ICON.Docs)}${docs} doc` : ''}</span></span>
+      <span class="chips">${originChip(origin)}${holders === 0 ? gapChip : ''}</span>
+    </button></li>`).join('');
+</script>
+</body>
+</html>

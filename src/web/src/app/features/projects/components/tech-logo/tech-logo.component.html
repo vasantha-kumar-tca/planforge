@@ -1,0 +1,10 @@
+<svg
+  aria-hidden="true"
+  focusable="false"
+  [class.is-generic]="logo().isGeneric"
+  [attr.viewBox]="logo().viewBox"
+  [attr.width]="drawnSize()"
+  [attr.height]="drawnSize()"
+>
+  <g [attr.fill]="logo().fill" [innerHTML]="markup()"></g>
+</svg>

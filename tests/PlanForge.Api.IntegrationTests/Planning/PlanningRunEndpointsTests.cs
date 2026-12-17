@@ -294,6 +294,86 @@ public sealed class PlanningRunEndpointsTests(PlanForgeApiFactory factory) : ICl
     }
 
     [Fact]
+    public async Task The_blueprint_serves_an_architecture_view_with_one_container_per_choice()
+    {
+        GatedPlanningWorkflow workflow = new();
+        using WebApplicationFactory<Program> host = HostWith(workflow);
+        using HttpClient client = host.CreateClient();
+        (string projectId, string runId) = await RunWaitingForReviewAsync(client, workflow, "Read the architecture");
+
+        JsonElement blueprint = await ReadAsync(await client.GetAsync(Route($"{RunRoute(projectId, runId)}/blueprint"), Cancellation));
+
+        JsonElement architecture = blueprint.GetProperty("architecture");
+        JsonElement[] containers = [.. architecture.GetProperty("nodes").EnumerateArray()
+            .Where(node => node.GetProperty("type").GetString() == "Container")];
+        containers.Select(node => node.GetProperty("layer").GetString()).Order().ShouldBe(["Backend", "Database"]);
+        architecture.GetProperty("relationships").GetArrayLength().ShouldBe(0);
+        architecture.GetProperty("legacy").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task The_blueprint_serves_the_flows_and_the_delivery_group_of_tooling()
+    {
+        DiagramElementRef customer = new(DiagramElementKind.Person, "Customer");
+        DiagramElementRef backend = new(DiagramElementKind.Container, "Backend");
+        TechChoice tooling = GatedPlanningWorkflow.Blueprint.Choices[0] with { Layer = "Hosting" };
+        TechBlueprint blueprint = GatedPlanningWorkflow.Blueprint with
+        {
+            Choices = [.. GatedPlanningWorkflow.Blueprint.Choices, tooling with { Kind = ContainerKind.Other }],
+            Context = new SystemContext([new ContextPerson("Customer", "Orders", [])], [], [])
+            {
+                Flows =
+                [
+                    new SequenceFlow(
+                        "Customer opens the app",
+                        customer,
+                        [new FlowStep(1, customer, backend, "Opens the app", FlowStepKind.Call), new FlowStep(2, backend, customer, "Shows orders", FlowStepKind.Reply)],
+                        []),
+                ],
+            },
+        };
+        GatedPlanningWorkflow workflow = new() { ReviewBlueprint = blueprint };
+        using WebApplicationFactory<Program> host = HostWith(workflow);
+        using HttpClient client = host.CreateClient();
+        (string projectId, string runId) = await RunWaitingForReviewAsync(client, workflow, "Read the flows");
+
+        JsonElement json = await ReadAsync(await client.GetAsync(Route($"{RunRoute(projectId, runId)}/blueprint"), Cancellation));
+
+        JsonElement flows = json.GetProperty("flows");
+        flows.GetProperty("madeBeforeFlows").GetBoolean().ShouldBeFalse();
+        JsonElement flow = flows.GetProperty("items").EnumerateArray().ShouldHaveSingleItem();
+        flow.GetProperty("participants").EnumerateArray().Select(participant => participant.GetProperty("name").GetString()).ShouldBe(["Customer", "Backend"]);
+        flow.GetProperty("steps").EnumerateArray().Select(step => step.GetProperty("kind").GetString()).ShouldBe(["Call", "Reply"]);
+        JsonElement[] nodes = [.. json.GetProperty("architecture").GetProperty("nodes").EnumerateArray()];
+        nodes.Single(node => node.GetProperty("name").GetString() == "Hosting")
+            .GetProperty("deliveryGroup").GetString().ShouldBe("HostingAndOps");
+        nodes.Where(node => node.GetProperty("name").GetString() != "Hosting")
+            .ShouldAllBe(node => node.GetProperty("deliveryGroup").ValueKind == JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task The_architecture_view_numbers_its_arrows_with_a_step()
+    {
+        TechBlueprint blueprint = GatedPlanningWorkflow.Blueprint with
+        {
+            Context = new SystemContext(
+                [],
+                [],
+                [new Relationship(new DiagramElementRef(DiagramElementKind.Container, "Backend"), new DiagramElementRef(DiagramElementKind.Container, "Database"), "Reads and writes")]),
+        };
+        GatedPlanningWorkflow workflow = new() { ReviewBlueprint = blueprint };
+        using WebApplicationFactory<Program> host = HostWith(workflow);
+        using HttpClient client = host.CreateClient();
+        (string projectId, string runId) = await RunWaitingForReviewAsync(client, workflow, "Read the architecture");
+
+        JsonElement blueprintJson = await ReadAsync(await client.GetAsync(Route($"{RunRoute(projectId, runId)}/blueprint"), Cancellation));
+
+        JsonElement arrow = blueprintJson.GetProperty("architecture").GetProperty("relationships").EnumerateArray().ShouldHaveSingleItem();
+        arrow.GetProperty("step").GetInt32().ShouldBe(1);
+        arrow.GetProperty("label").GetString().ShouldBe("Reads and writes");
+    }
+
+    [Fact]
     public async Task A_run_waiting_for_the_review_serves_the_configured_discussion_limits_and_none_once_approved()
     {
         GatedPlanningWorkflow workflow = new();

@@ -1,5 +1,6 @@
 using PlanForge.Agents.Abstractions.Planning;
 using PlanForge.Application.Contracts.Models.Planning;
+using PlanForge.Application.Helpers.Planning;
 using PlanForge.Application.Models.BlueprintDiscussion;
 using PlanForge.Domain.Planning;
 using PlanningRunId = PlanForge.Domain.Planning.PlanningRunId;
@@ -27,7 +28,9 @@ internal static class BlueprintMappings
             choices,
             shown.ExternalTools.ToResponse(),
             choices.Select(choice => choice.References).Distinct(),
-            discussionLimits);
+            discussionLimits,
+            ArchitectureViewBuilder.Build(shown),
+            FlowViewBuilder.Build(shown));
     }
 
     // Mandated first, then Preferred, then the rest; the layer breaks ties, so the order never depends on a database (FR-9).
@@ -59,7 +62,7 @@ internal static class BlueprintMappings
                 choice.Replaces.Technology, choice.Replaces.Origin.ToString(), choice.Replaces.MandatedSwapConfirmed),
         choice.ExternalReferences.ToResponses());
 
-    private static BlueprintEvidenceResponse ToResponse(Evidence evidence) => new(
+    public static BlueprintEvidenceResponse ToResponse(this Evidence evidence) => new(
         $"E{evidence.Id.Value}",
         evidence.Quote,
         evidence.Location.DocumentName,

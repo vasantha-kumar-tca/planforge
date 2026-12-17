@@ -69,7 +69,7 @@ internal sealed partial class ExternalToolGuard : DelegatingAIFunction
         ArgumentProblem? problem = ExternalToolArgumentCheck.FindProblem(arguments, _tool.AllowedUrlHosts, _limits.MaxArgumentCharacters)
             ?? (_ledger.TryStartCall()
                 ? null
-                : new ArgumentProblem(ExternalCallRefusal.BudgetUsedUp, $"The budget of {_limits.MaxCallsPerStep} external tool calls for this step is used up."));
+                : new ArgumentProblem(ExternalCallRefusal.BudgetUsedUp, $"The budget of {_ledger.Budget} external tool calls for this step is used up."));
         if (problem is not null)
         {
             return await RefuseAsync(arguments, callNumber, problem, activity, cancellationToken);

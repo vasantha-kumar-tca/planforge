@@ -25,5 +25,5 @@ internal sealed record ProposedNarrative(
     string? Recommendation,
     [property: JsonRequired, Description("For Upskill, the memberId of one of that finding's upskillCandidates, copied exactly. Null for Hire and for every other finding.")]
     string? MemberId,
-    [property: JsonRequired, Description("Documentation pages that back this narrative, copied from a documentation tool result of this step. An empty list when you used no documentation tool or no page applies. At most 2.")]
+    [property: JsonRequired, Description("Documentation pages that back this narrative, copied from a documentation tool result of this step. An empty list when you used no documentation tool or no page applies. A program keeps only the first ones, up to its configured limit.")]
     IReadOnlyList<ProposedExternalReference> ExternalReferences);

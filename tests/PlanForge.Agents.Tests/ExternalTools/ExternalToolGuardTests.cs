@@ -326,6 +326,20 @@ public sealed class ExternalToolGuardTests
     }
 
     [Fact]
+    public async Task A_call_over_a_scaled_ledger_budget_is_refused_with_that_number_in_the_message()
+    {
+        GuardedTool tool = GuardedTool.Replying("fine", new ExternalToolLimitsOptions { MaxCallsPerStep = 5 }, budget: 2);
+
+        await tool.CallAsync("one", Token);
+        await tool.CallAsync("two", Token);
+        string refused = await tool.CallAsync("three", Token);
+
+        refused.ShouldContain("budget of 2 external tool calls");
+        tool.InnerCalls.ShouldBe(2);
+        tool.Ledger.Budget.ShouldBe(2);
+    }
+
+    [Fact]
     public async Task A_call_that_takes_longer_than_the_timeout_becomes_a_failed_result()
     {
         TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);

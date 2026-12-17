@@ -20,7 +20,7 @@ internal sealed partial class ChunkEchoChatClient : IChatClient
     private const string IntakeAnswer = """{"isBuildable":true,"summary":"A reporting system.","questions":[],"products":[],"conflicts":[]}""";
 
     private const string ArchitectAnswer =
-        """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"The team knows it.","evidenceIds":[],"externalReferences":[]}]}""";
+        """{"choices":[{"layer":"Hosting","technology":"Azure","skillName":"Azure","technologyRef":null,"rationale":"The team knows it.","evidenceIds":[],"externalReferences":[],"containerKind":"Other","responsibility":""}],"people":[],"externalSystems":[],"relationships":[],"flows":[]}""";
 
     private readonly object _gate = new();
     private readonly TaskCompletionSource _stalled = new(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -156,6 +156,43 @@ public sealed class GetPlanningRunBlueprintHandlerTests
         result.Errors.ShouldHaveSingleItem().ShouldBe(PlanningRunErrors.RunNotFound);
     }
 
+    [Fact]
+    public async Task Every_choice_has_a_container_in_the_diagram_whose_layer_matches_it()
+    {
+        PlanningRun run = Given(PlanningRunBuilder.AwaitingReview(_projectId));
+        _runs.FindBlueprintAsync(run.Id, Arg.Any<CancellationToken>()).Returns(new StoredBlueprint(PlanningUpdates.Blueprint, null, null));
+
+        BlueprintResponse blueprint = (await HandleAsync(run.Id.Value)).Value;
+
+        blueprint.Architecture.Nodes.Where(node => node.Type == "Container").Select(node => node.Layer)
+            .ShouldBe(blueprint.Choices.Select(choice => choice.Layer), ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task The_diagram_comes_from_the_approved_blueprint_when_there_is_one()
+    {
+        PlanningRun run = Given(PlanningRunBuilder.AwaitingReview(_projectId));
+        TechBlueprint approved = new([PlanningUpdates.Choice("Messaging", "RabbitMQ", "RabbitMQ", OriginTag.Recommended)]);
+        _runs.FindBlueprintAsync(run.Id, Arg.Any<CancellationToken>()).Returns(new StoredBlueprint(PlanningUpdates.Blueprint, approved, DateTimeOffset.UnixEpoch));
+
+        BlueprintResponse blueprint = (await HandleAsync(run.Id.Value)).Value;
+
+        blueprint.Architecture.Nodes.ShouldHaveSingleItem().Layer.ShouldBe("Messaging");
+    }
+
+    [Fact]
+    public async Task A_blueprint_stored_before_diagrams_maps_to_a_legacy_view_with_containers_only()
+    {
+        PlanningRun run = Given(PlanningRunBuilder.AwaitingReview(_projectId));
+        _runs.FindBlueprintAsync(run.Id, Arg.Any<CancellationToken>()).Returns(new StoredBlueprint(PlanningUpdates.Blueprint, null, null));
+
+        ArchitectureViewResponse view = (await HandleAsync(run.Id.Value)).Value.Architecture;
+
+        view.Legacy.ShouldBeTrue();
+        view.Relationships.ShouldBeEmpty();
+        view.Nodes.ShouldAllBe(node => node.Type == "Container");
+    }
+
     private Task<Result<BlueprintResponse>> HandleAsync(Guid runId) =>
         new GetPlanningRunBlueprintHandler(_runs, _limits).HandleAsync(
             new GetPlanningRunBlueprintQuery(_projectId.Value, runId), TestContext.Current.CancellationToken);

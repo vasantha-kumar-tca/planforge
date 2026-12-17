@@ -23,6 +23,14 @@ internal static class DigestBuilder
     public static RequirementsDigest WithQuote(string quote) =>
         new([], [], [Evidence(1, quote, page: 1)], ChunksAnalysed: 1);
 
+    /// <summary>A digest that states the given number of capabilities and names no technology.</summary>
+    public static RequirementsDigest WithCapabilities(int count) =>
+        new(
+            [.. Enumerable.Range(1, count).Select(number => new Capability($"Capability {number}", "Does something.", [new EvidenceId(1)]))],
+            [],
+            [Evidence(1, "The system must do several things.", page: 1)],
+            ChunksAnalysed: 1);
+
     private static Evidence Evidence(int id, string quote, int page) =>
         new(new EvidenceId(id), quote, new SourceLocation(_documentId, "spec.pdf", null, 1, 1, page, null));
 }

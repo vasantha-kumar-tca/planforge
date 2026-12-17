@@ -134,6 +134,61 @@ lighter than the ones they were measured on, and in dark they are darker. The li
 `#F5F3FF` is a little darker than `#F7F5F0` (luminance 0.907 against 0.914); none of those
 colours is used as text on the canvas.
 
+#### C4 diagram colours (proposed, architecture diagram revision 2)
+
+**Status: proposed (Gate 1).** Used only inside the *C4 architecture diagram* pattern. They follow
+the C4 convention (dark blue people, blue containers, grey externals) so the picture reads like
+an engineering explainer, and they deliberately sit outside the violet brand: the brand colour
+stays for selection and focus, which then stand out on the diagram. Preview:
+[architecture-diagram-v2.html](visual-directions/architecture-diagram-v2.html). Ratios rounded
+down, light / dark.
+
+| Token | Light | Dark | Use | Contrast, light / dark (against) |
+|---|---|---|---|---|
+| `--color-c4-person` | `#0B3D73` | `#2B5C99` | person head and body | 10.9 / 6.8 (`--color-on-c4` on it) |
+| `--color-c4-container` | `#1F5FA8` | `#2E6DB4` | container shapes | 6.4 / 5.3 (`--color-on-c4` on it) |
+| `--color-c4-external` | `#6B6B6B` | `#5E5E66` | external system boxes | 5.3 / 6.4 (`--color-on-c4` on it) |
+| `--color-on-c4` | `#FFFFFF` | `#FFFFFF` | all text and icons on the three fills | see rows above |
+| `--color-c4-outline` | `transparent` | `#8095B5` | 1 px shape edge; dark only, because dark fills are under 3:1 against the canvas | — / 6.0 (`--color-surface`) |
+| `--color-c4-boundary` | `#1F5FA8` | `#8FB3E0` | dashed boundary stroke and its label | 5.8 / 8.0 (`--color-c4-boundary-fill`) |
+| `--color-c4-boundary-fill` | `#F1F6FC` | `#121A29` | tint inside the boundary | n/a |
+| `--color-c4-arrow` | `#475569` | `#A9B4C4` | arrow lines, arrowheads, step circles | 7.1 / 8.3 (`--color-c4-boundary-fill`); 7.5 / 8.8 (`--color-surface`) |
+| `--color-on-c4-arrow` | `#FFFFFF` | `#16131F` | step number in its circle | 7.5 / 8.8 |
+
+Revision 3 added six mark tokens (`--color-c4-detail-fill`, `-detail-stroke`, `-bar`, `-dot`,
+`-rim`, `-hover`) and `--shadow-c4-node`. Revision 5 removed them from `styles.scss` because
+nothing uses them; only the tokens in the table remain, and the sequence diagram uses those.
+
+Text rule: no meaning is carried by these colours alone. Every shape also has its kind text
+("Person", "Database · PostgreSQL", "External system") and the legend names each shape.
+
+#### Cloud diagram colours (proposed, architecture diagram revision 5)
+
+**Status: proposed (Gate 1).** Replace the C4 card colours inside the architecture diagram only
+(the sequence diagram keeps `--color-c4-*`; the six revision 3 mark tokens and
+`--shadow-c4-node` are removed). Colour comes from the product logos; everything
+else is neutral, as in Azure Architecture Center diagrams. Preview:
+[architecture-diagram-v5.html](visual-directions/architecture-diagram-v5.html). Ratios rounded.
+
+| Token | Light | Dark | Use | Contrast |
+|---|---|---|---|---|
+| `--color-diagram-tier-fill` | `#F6F6F8` | `#1C1928` | tier box fill | n/a |
+| `--color-diagram-tier-border` | `#C9C8D1` | `#3F3A55` | tier box 1 px border | decorative; the label names the tier |
+| `--color-diagram-tier-label` | `#3B3848` | `#D9D5E6` | tier label text and icon | 10.6 / 11.6 (tier fill) |
+| `--color-diagram-boundary` | `#1F5FA8` | `#8FB3E0` | dashed "Proposed solution" boundary and its label | 6.4 / 8.6 (`--color-surface`) |
+| `--color-diagram-line` | `#4B4A55` | `#B4B0C4` | arrow lines and chevrons | 8.8 / 8.5 (`--color-surface`), 8.2 / 7.0 (tier fill) |
+| `--color-diagram-step` | `#1A1A1F` | `#EEEBF8` | step circle fill | 17 / 16 (`--color-surface`) |
+| `--color-on-diagram-step` | `#FFFFFF` | `#16131F` | step number | 17 / 16 |
+| `--color-diagram-tile` | `#FFFFFF` | `#F4F3F8` | logo tile fill; light in dark theme so brand colours keep their meaning | n/a |
+| `--color-diagram-tile-border` | `#C9C8D1` | `#57516F` | tile 1 px border | decorative (1.6 light); the logo and the name identify the button, focus and selection use `--color-focus-ring` |
+| `--color-diagram-generic` | `#5D5A6B` | `#4A4658` | generic kind icon on a tile | 6.6 / 8.4 (tile) |
+| `--color-diagram-external-tile` | `#ECECF0` | `#D9D7E2` | external system tile, grey to mark it outside | icon `--color-diagram-generic` 5.8 / 6.5 |
+
+Logo rule: a brand colour under 2:1 on `--color-diagram-tile` is drawn in `--color-text`
+instead (a light-theme value, because the tile stays light). Text rule: tier, origin and gap
+are always words (tier label, badge accessible name and title, "Gap" pill); colour adds nothing
+that the text does not say.
+
 ### Spacing
 
 One scale in 4 px steps plus a half step. Use the token, never a raw value. "More air" comes from
@@ -1211,6 +1266,50 @@ New (Draft, Gate 1, 2026-12-11, [team planning scope](team-planning-scope.md)).
   and `rm-checkbox-list` (options with `value`, `label`, `hint`, `trailing`, `disabled`). The
   blueprint table's Reviewed checkbox keeps its own styles.
 
+### C4 architecture diagram
+
+- **Purpose**: draw a proposed solution as a static C4 container diagram that reads like an
+  engineering explainer; the table and a text list stay the full alternative.
+- **Anatomy**: people above a dashed, tinted boundary ("Proposed solution"); containers inside it
+  in bands; external systems in a column to the right; right-angled arrows with a numbered label
+  pill; a "Delivery and operations" panel below the boundary for tooling choices (compact
+  cards, no arrows); a legend and a "Connections and people" toggle underneath. Shapes, icons and sizes per
+  kind: [architecture-diagram.md, Visual rules](architecture-diagram.md#5-screens).
+- **Tokens**: the *C4 diagram colours* above, `--color-surface` and
+  `--color-border` for pills, `--color-primary` for the highlight ring, `--color-focus-ring`.
+- **Icons**: *Icon* gains Lucide (ISC) `app-window`, `smartphone`, `server`, `cog`, `database`,
+  `inbox`, `hard-drive`, `zap`, `key-round`, `box`, `globe`, `book-open`; one size (16 px, 14 px
+  in chips), `aria-hidden`, always next to text. No brand logos.
+- **States**: rest; hover (a light overlay on the shape, never needed for information);
+  highlighted (`aria-pressed`, ring outside the shape); focus (2 px ring at 8 px offset). Legacy:
+  containers only, with a note.
+- **Keyboard and ARIA**: only containers are focusable `<button>`s, named by their visible text;
+  the SVG is `aria-hidden`; the figcaption gives the counts.
+- **Implementation**: `features/projects/components/architecture-diagram/`, with the
+  presentational `architecture-legend` and `architecture-details` beside it (one use today; they
+  move to `shared/` when item B or C reuses them). Text 15 px (`--font-size-md`), 12 px at the
+  minimum fit scale of 0.8.
+- **Revision 5 (proposed)**: cloud reference style. Logo tiles (64 px, logo 40 px) with name
+  and technology under them, tier boxes Clients, Application, Data inside the boundary, people
+  left, externals right, numbered step circles and a "Flow" list, tooling in a grouped "Built
+  and run with" grid. Uses the *Cloud diagram colours*; logos come only from `tech-logos.ts`
+  (simple-icons CC0 and Azure architecture icons, ADR 0069), so "No brand logos" above no
+  longer holds for this diagram. Spec:
+  [architecture-diagram.md §6c](architecture-diagram.md).
+
+### Sequence diagram (Blueprint Flows view)
+
+- **Purpose**: one UML sequence diagram per verified user flow (ADR 0070). Full spec:
+  [flow-sequence-diagrams.md](flow-sequence-diagrams.md).
+- **Anatomy**: participant headers (C4 fills; containers inside a dashed "Proposed solution"
+  boundary; only containers are buttons), dashed lifelines (`--color-text-muted`), a folded
+  flow-title note (`--color-surface-muted`), numbered step circles (`--color-text` fill,
+  `--color-surface` number), solid call with filled head, dashed reply with open head, self-call
+  loop, labels with a surface halo, a legend in words, and a numbered `<ol>` as text alternative.
+- **Rules**: line style and head shape carry the meaning, never colour; layout is deterministic
+  (`sequence-layout.ts`); six participants fit 1280 px, more scroll inside the diagram region.
+  No new tokens.
+
 ### Later patterns (outline only, detailed when their feature is designed)
 
 - **Origin tag chip**: exactly one of *Mandated*, *Preferred*, *Pool-Aligned*,
@@ -1262,4 +1361,9 @@ New (Draft, Gate 1, 2026-12-11, [team planning scope](team-planning-scope.md)).
 | 2026-12-15 | Approved (Gate 1, user request): new pattern *Step nav* replaces *Route tabs* (`shared/ui/route-tabs/` is removed); new size token `--size-step-marker` (1.5 rem); *Icon* gains `lock` (Lucide). No new colour values. | [Project checkpoint steps](../plans/project-checkpoint-steps.md) |
 | 2026-12-15 | User decision (final): links and navigation text never show a text underline (rest, hover, focus), including table row links, breadcrumbs (the muted exception is gone), link-style buttons, error-summary items and risk-finding links. Hover is a colour shift to `--color-primary-hover` (breadcrumb: `--color-text-muted` to `--color-text`); focus is the ring; no link inside a sentence (1.4.1). *Global rules* gains the rule; *App shell*, *Error summary*, *Data table* and *Dialog* aligned. No new tokens. | [Design system](design-system.md) |
 | 2026-11-30 | Draft (Gate 1): new pattern *Fit-to-screen panel* (`shared/ui/fit-panel/`); fit-to-screen media query `(min-width: 1024px) and (min-height: 640px)` with `$breakpoint-fit-height`; new size tokens `--size-fit-content-min` and `--size-sticky-head-offset`; App shell gains the "Skills" link and a fit-mode grid; Data table gains a sticky header inside a fit panel. No new colours. | [Skills](skills.md), [Resource pool](resource-pool.md), [Projects](projects.md) |
+| 2026-12-16 | Draft (Gate 1, user request): new colour tokens `--color-c4-person`, `--color-c4-container`, `--color-c4-external`, `--color-on-c4`, `--color-c4-outline`, `--color-c4-boundary`, `--color-c4-boundary-fill`, `--color-c4-arrow`, `--color-on-c4-arrow` and elevation token `--shadow-c4-node` (light and dark); new pattern *C4 architecture diagram*; *Icon* gains 12 Lucide icons for container kinds, external systems and doc counts. | [Architecture diagram](architecture-diagram.md) |
+| 2026-12-16 | Revision 3 (built): six diagram mark tokens `--color-c4-detail-fill`, `--color-c4-detail-stroke`, `--color-c4-bar`, `--color-c4-dot`, `--color-c4-rim`, `--color-c4-hover`; pattern *C4 architecture diagram* gains the "Delivery and operations" panel, `architecture-legend` and `architecture-details`. | [Architecture diagram](architecture-diagram.md) |
+| 2026-12-16 | Draft (Gate 1, revision 5, user request): eleven *Cloud diagram colours* `--color-diagram-*` and `--color-on-diagram-step` (light and dark); *C4 architecture diagram* gains the cloud reference style with vendored brand logos. | [Architecture diagram](architecture-diagram.md) |
+| 2026-12-16 | Draft (Gate 1, user request): new pattern *Sequence diagram* for the Blueprint Flows view; reuses the C4 tokens, `--color-surface-muted`, `--color-text` and `--color-text-muted`. Replaces item B (activity diagram). No new tokens. | [Flow sequence diagrams](flow-sequence-diagrams.md) |
+| 2026-12-17 | Removed the six revision 3 C4 mark tokens (`--color-c4-detail-fill`, `-detail-stroke`, `-bar`, `-dot`, `-rim`, `-hover`) and `--shadow-c4-node`, deleted from `styles.scss`; `--color-c4-*` fills stay for the sequence diagram. | [Architecture diagram](architecture-diagram.md) |
 | 2026-12-15 | Document preview dialog: a use of the existing *Dialog* (size `lg`) with a footer of Download (secondary) and Close (initial focus); body shows PDF pages, Word content, plain text or an empty/error state. No new tokens or patterns. | [Document preview plan §5](../plans/document-preview.md) |

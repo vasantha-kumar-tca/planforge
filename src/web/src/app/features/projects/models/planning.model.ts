@@ -194,6 +194,82 @@ export interface TechChoice {
   readonly references: readonly ExternalReference[];
 }
 
+/** `Delivery` holds tooling choices (testing, CI/CD, hosting): listed beside the diagram, without arrows. */
+export type DiagramBand = 'People' | 'Front' | 'Services' | 'Data' | 'External' | 'Delivery';
+
+/** The group of a tooling choice, decided by the server from its layer name. */
+export type DeliveryGroup =
+  'SourceAndCiCd' | 'Testing' | 'HostingAndOps' | 'Security' | 'OtherTooling';
+
+/** `DiagramNodeResponse`: a person, a container (one per choice) or an external system. */
+export interface DiagramNode {
+  readonly id: string;
+  readonly type: 'Person' | 'Container' | 'ExternalSystem';
+  readonly name: string;
+  /** A container's responsibility, or what the person or external system does. */
+  readonly description: string;
+  readonly band: DiagramBand;
+  /** The position inside the band, left to right. */
+  readonly order: number;
+  /** The layer of the choice a container shows; null for a person or an external system. */
+  readonly layer: string | null;
+  readonly containerKind: string | null;
+  /** Set for tooling (Delivery band) only. */
+  readonly deliveryGroup?: DeliveryGroup | null;
+  readonly evidence: readonly ChoiceEvidence[];
+}
+
+/** `DiagramRelationshipResponse`: a labelled, numbered arrow between two node ids. */
+export interface DiagramRelationship {
+  readonly fromId: string;
+  readonly toId: string;
+  readonly label: string;
+  /** The position in the flow, from 1; the server numbers the arrows. */
+  readonly step: number;
+}
+
+/** `ArchitectureViewResponse`: the diagram as bands and orders; the browser computes the pixels. */
+export interface ArchitectureView {
+  readonly nodes: readonly DiagramNode[];
+  readonly relationships: readonly DiagramRelationship[];
+  /** True for a blueprint made before diagrams: containers only, no people or arrows. */
+  readonly legacy: boolean;
+}
+
+/** What a flow column stands for. */
+export type FlowParticipantType = 'Person' | 'Container' | 'ExternalSystem';
+
+/** `FlowParticipantResponse`: one column of a flow diagram; a container carries its layer and kind. */
+export interface FlowParticipant {
+  readonly type: FlowParticipantType;
+  readonly name: string;
+  readonly layer: string | null;
+  readonly containerKind: string | null;
+}
+
+/** `FlowStepResponse`: one message; `from` and `to` index into the flow's participants. */
+export interface FlowStep {
+  readonly number: number;
+  readonly from: number;
+  readonly to: number;
+  readonly label: string;
+  readonly kind: 'Call' | 'Reply' | 'Self';
+}
+
+/** `FlowViewResponse`: one verified user flow, drawn as a sequence diagram. */
+export interface FlowView {
+  readonly name: string;
+  readonly participants: readonly FlowParticipant[];
+  readonly steps: readonly FlowStep[];
+  readonly evidence: readonly ChoiceEvidence[];
+}
+
+/** `FlowsViewResponse`: `madeBeforeFlows` is a blueprint stored before flows existed; empty `items` means none were found. */
+export interface FlowsView {
+  readonly madeBeforeFlows: boolean;
+  readonly items: readonly FlowView[];
+}
+
 /** `BlueprintDiscussionLimitsResponse`: the configured limits of the blueprint discussion. */
 export interface BlueprintDiscussionLimits {
   readonly maxTurns: number;
@@ -209,6 +285,8 @@ export interface TechBlueprint {
   /** What the Solution Architect did with external tools; null when nothing was recorded. */
   readonly externalTools: ExternalToolUsage | null;
   readonly citedPages: readonly ExternalReference[];
+  readonly architecture: ArchitectureView;
+  readonly flows: FlowsView;
   /** Null or missing when the run is not waiting for the review: the discussion cannot be used. */
   readonly discussionLimits?: BlueprintDiscussionLimits | null;
 }

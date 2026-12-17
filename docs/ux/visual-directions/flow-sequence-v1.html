@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Preview: Blueprint Flows view v1 (UML sequence diagrams)</title>
+<!--
+  Flows view of the Blueprint tab (docs/plans/flow-sequence-diagrams.md, ADR 0070,
+  docs/ux/flow-sequence-diagrams.md). Data: the grocery audit fixture
+  (.claude/tools/preview-shots/audit-fixtures.mjs) plus five flows as FlowViewBuilder would return
+  them. Self-contained, no network. The inline script mirrors sequence-layout.ts: columns from
+  the widest label between neighbours, one row per step, a measure callback for text width.
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --color-background: #f5f3ff;
+    --color-surface: #ffffff;
+    --color-surface-muted: #f8f7fd;
+    --color-row-selected: #ede9fe;
+    --color-tab-selected: #ffffff;
+    --color-text: #1a1530;
+    --color-text-muted: #57536b;
+    --color-border: #e6e3f2;
+    --color-divider: #d4cfe8;
+    --color-primary: #7c3aed;
+    --color-focus-ring: #7c3aed;
+
+    --color-c4-person: #0b3d73;
+    --color-c4-container: #1f5fa8;
+    --color-c4-external: #6b6b6b;
+    --color-on-c4: #ffffff;
+    --color-c4-outline: transparent;
+    --color-c4-boundary: #1f5fa8;
+    --color-c4-boundary-fill: #f1f6fc;
+    --color-c4-arrow: #475569;
+    --shadow-c4-node: 0 1px 2px rgb(15 13 23 / 14%), 0 4px 10px rgb(15 13 23 / 10%);
+
+    --font-family-base: 'Source Sans 3', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+    --font-size-sm: 0.8125rem;
+    --font-size-md: 0.9375rem;
+    --font-size-lg: 1.125rem;
+    --radius-sm: 10px;
+    --radius-md: 14px;
+    --radius-pill: 999px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-background: #0f0d17;
+      --color-surface: #16131f;
+      --color-surface-muted: #1e1a2b;
+      --color-row-selected: #2a2245;
+      --color-tab-selected: #2a2245;
+      --color-text: #eeebf8;
+      --color-text-muted: #a9a3bf;
+      --color-border: #2a2539;
+      --color-divider: #3a3450;
+      --color-primary: #c4b5fd;
+      --color-focus-ring: #c4b5fd;
+
+      --color-c4-person: #2b5c99;
+      --color-c4-container: #2e6db4;
+      --color-c4-external: #5e5e66;
+      --color-c4-outline: #8095b5;
+      --color-c4-boundary: #8fb3e0;
+      --color-c4-boundary-fill: #121a29;
+      --color-c4-arrow: #a9b4c4;
+      --shadow-c4-node: 0 4px 12px rgb(0 0 0 / 50%);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: var(--font-family-base); font-size: var(--font-size-md); line-height: 1.5;
+    color: var(--color-text); background: var(--color-background);
+    display: grid; grid-template-columns: 240px minmax(0, 1fr);
+  }
+  /* Stand-in for the app shell so 1280 px shows the real content width (about 944 px). */
+  .app-nav { background: var(--color-surface); border-right: 1px solid var(--color-divider); padding: 20px 16px; }
+  .app-nav .brand { font-weight: 600; margin: 0 0 16px; }
+  .app-nav p { margin: 0; padding: 6px 10px; border-radius: var(--radius-sm); color: var(--color-text-muted); }
+  .app-nav p.current { background: var(--color-row-selected); color: var(--color-text); font-weight: 600; }
+  main { height: 100%; overflow-y: auto; padding: 24px; }
+  @media (max-width: 720px) {
+    body { grid-template-columns: minmax(0, 1fr); }
+    .app-nav { display: none; }
+    main { padding: 12px; }
+    .sheet { padding: 16px; }
+  }
+  .sheet { background: var(--color-surface); border: 1px solid var(--color-divider);
+    border-radius: var(--radius-md); padding: 24px; container-type: inline-size; }
+  .crumb { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+  h1 { margin: 0 0 4px; font-size: var(--font-size-lg); font-weight: 600; }
+  h2, h3 { margin: 0; font-size: var(--font-size-md); font-weight: 600; }
+  .subtitle { margin: 2px 0 16px; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+  :focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
+  /* rm-segmented-control (shared), unchanged. */
+  .track { display: flex; gap: 2px; width: max-content; padding: 2px; border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill); background: var(--color-surface-muted); margin-bottom: 20px; }
+  .segment { min-height: 32px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--radius-pill);
+    background: transparent; color: var(--color-text-muted); font: inherit; cursor: pointer; }
+  .segment.current { border-color: var(--color-divider); background: var(--color-tab-selected);
+    color: var(--color-text); font-weight: 600; }
+  .segment:focus-visible { outline-offset: -4px; }
+
+  /* Flows panel: picker on top and steps below at 1280; three columns from a 1520 px sheet. */
+  .flows { display: grid; gap: 20px 32px; grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "picker" "diagram" "steps"; align-items: start; }
+  @container (min-width: 1520px) {
+    .flows { grid-template-columns: 232px minmax(0, 1fr) 360px; grid-template-areas: "picker diagram steps"; }
+    .picker { flex-direction: column; }
+    .picker button { width: 100%; }
+  }
+  .picker-area { grid-area: picker; }
+  .diagram-area { grid-area: diagram; min-width: 0; }
+  .steps-area { grid-area: steps; }
+
+  .picker-label { margin: 0 0 8px; font-size: var(--font-size-sm); color: var(--color-text-muted); }
+  .picker { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .picker button {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 44px;
+    padding: 6px 14px 6px 12px; border: 1px solid var(--color-border); border-left-width: 3px;
+    border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text);
+    font: inherit; text-align: left; cursor: pointer; line-height: 1.3;
+  }
+  .picker button:hover { border-color: var(--color-divider); background: var(--color-surface-muted); }
+  .picker button[aria-pressed="true"] { border-color: var(--color-divider); border-left-color: var(--color-primary);
+    background: var(--color-row-selected); }
+  .picker .name { font-weight: 600; }
+  .picker .meta { font-size: var(--font-size-sm); color: var(--color-text-muted); }
+
+  .scroll { overflow-x: auto; padding: 2px; }
+  .canvas { position: relative; font-size: var(--font-size-sm); margin: 0 auto; }
+  svg.lines { position: absolute; inset: 0; overflow: visible; }
+
+  .boundary { fill: var(--color-c4-boundary-fill); stroke: var(--color-c4-boundary); stroke-width: 1.5; stroke-dasharray: 8 6; }
+  .boundary-label { position: absolute; color: var(--color-c4-boundary); font-weight: 600; font-size: var(--font-size-sm); }
+  .lifeline { stroke: var(--color-text-muted); stroke-width: 1; stroke-dasharray: 5 5; }
+  .msg { fill: none; stroke: var(--color-c4-arrow); stroke-width: 1.5; stroke-linejoin: round; }
+  .msg.reply { stroke-dasharray: 6 4; }
+  .head-filled { fill: var(--color-c4-arrow); }
+  .head-open { fill: none; stroke: var(--color-c4-arrow); stroke-width: 1.5; stroke-linejoin: round; }
+  .note { fill: var(--color-surface-muted); stroke: var(--color-divider); stroke-width: 1; }
+  .note-fold { fill: var(--color-border); stroke: var(--color-divider); stroke-width: 1; }
+  .badge { fill: var(--color-text); }
+  .badge-text { fill: var(--color-surface); font: 600 12px var(--font-family-base); }
+  .label-halo { fill: var(--color-surface); }
+  .label { fill: var(--color-text); font: 13px var(--font-family-base); }
+  .note-text { fill: var(--color-text); font: 600 15px var(--font-family-base); }
+
+  .participant {
+    position: absolute; display: flex; flex-direction: column; justify-content: center; gap: 0;
+    padding: 6px 8px; border: 1px solid var(--color-c4-outline); border-radius: var(--radius-sm);
+    color: var(--color-on-c4); box-shadow: var(--shadow-c4-node); line-height: 1.25; text-align: center;
+    font: inherit; font-size: var(--font-size-sm);
+  }
+  .participant .name { font-size: var(--font-size-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .participant .kind { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.92; }
+  .participant.person { background: var(--color-c4-person); }
+  .participant.person .name { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .participant.external { background: var(--color-c4-external); }
+  button.participant.container { background: var(--color-c4-container); cursor: pointer; }
+  button.participant.container:hover { filter: brightness(1.08); }
+  button.participant.container:focus-visible { outline: 3px solid var(--color-focus-ring); outline-offset: 3px; }
+  button.participant.container.selected { outline: 3px solid var(--color-focus-ring); outline-offset: 3px; }
+
+  .diagram-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+  .hint { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 12px 0 0; padding: 0; list-style: none;
+    color: var(--color-text-muted); font-size: var(--font-size-sm); }
+  .legend li { display: inline-flex; align-items: center; gap: 8px; }
+
+  .steps-area h3 { margin-bottom: 8px; }
+  .source { margin: 0 0 16px; padding: 10px 12px; border-left: 3px solid var(--color-divider);
+    background: var(--color-surface-muted); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: var(--font-size-sm); }
+  .source q { display: block; color: var(--color-text); }
+  .source .where { color: var(--color-text-muted); }
+  /* Stacked under the diagram, the list reads down three columns; beside it, one column. */
+  ol.steps { margin: 0; padding: 0; list-style: none; columns: 3 240px; column-gap: 32px; }
+  @container (min-width: 1520px) { ol.steps { columns: 1; } }
+  ol.steps li { break-inside: avoid; margin-bottom: 10px; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: start; }
+  ol.steps .num { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+    border-radius: 50%; background: var(--color-text); color: var(--color-surface); font-size: 12px; font-weight: 600; margin-top: 1px; }
+  ol.steps .what { font-weight: 600; display: block; line-height: 1.35; }
+  ol.steps .who { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+
+  .choices { margin-top: 32px; border-top: 1px solid var(--color-divider); padding-top: 20px; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); margin-top: 8px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--color-border); }
+  th { color: var(--color-text-muted); font-weight: 600; }
+  tr.selected td { background: var(--color-row-selected); }
+  tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--color-primary); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (prefers-reduced-motion: no-preference) { .picker button, .segment { transition: background-color 120ms; } }
+</style>
+</head>
+<body>
+<nav class="app-nav" aria-label="Main">
+  <p class="brand">PlanForge</p>
+  <p>Projects</p>
+  <p class="current">Grocery delivery</p>
+  <p>Team</p>
+</nav>
+<main data-scroll-root>
+  <div class="sheet">
+    <p class="crumb">Grocery delivery · Run 3</p>
+    <h1>Blueprint</h1>
+    <p class="subtitle">Review the proposed parts and how key user flows move through them, then approve.</p>
+
+    <div class="track" role="group" aria-label="Diagram view">
+      <button type="button" class="segment" aria-pressed="false">Architecture</button>
+      <button type="button" class="segment current" aria-pressed="true">Flows (5)</button>
+    </div>
+
+    <section class="flows" aria-label="Flows">
+      <div class="picker-area">
+        <p class="picker-label" id="picker-label">Key user flows found in the requirements</p>
+        <ul class="picker" id="picker" aria-labelledby="picker-label"></ul>
+      </div>
+
+      <div class="diagram-area">
+        <div class="diagram-head">
+          <h2 id="diagram-title"></h2>
+          <p class="hint">Select a part of the solution to find it in the choices.</p>
+        </div>
+        <div class="scroll" id="scroll" tabindex="0" role="region" aria-labelledby="diagram-title">
+          <div class="canvas" id="canvas"></div>
+        </div>
+        <ul class="legend" aria-label="Legend">
+          <li><svg width="40" height="12" aria-hidden="true"><line class="msg" x1="2" y1="6" x2="30" y2="6"/><path class="head-filled" d="M38 6 L28 1.5 L28 10.5 Z"/></svg>Call</li>
+          <li><svg width="40" height="12" aria-hidden="true"><line class="msg reply" x1="2" y1="6" x2="36" y2="6"/><path class="head-open" d="M29 1.5 L38 6 L29 10.5"/></svg>Reply</li>
+          <li><svg width="30" height="20" aria-hidden="true"><path class="msg" d="M2 3 H22 V16 H10"/><path class="head-filled" d="M3 16 L12 11.5 L12 20.5 Z"/></svg>Self-call: a step inside one part</li>
+          <li><svg width="22" height="22" aria-hidden="true"><circle class="badge" cx="11" cy="11" r="10"/><text class="badge-text" x="11" y="15" text-anchor="middle">1</text></svg>Step order</li>
+        </ul>
+      </div>
+
+      <div class="steps-area">
+        <h3 id="steps-title">Steps</h3>
+        <p class="source" id="source"></p>
+        <ol class="steps" id="steps" aria-labelledby="steps-title"></ol>
+      </div>
+    </section>
+
+    <section class="choices" aria-labelledby="choices-title">
+      <h2 id="choices-title">Choices</h2>
+      <table>
+        <thead><tr><th scope="col">Layer</th><th scope="col">Technology</th><th scope="col">Why</th></tr></thead>
+        <tbody id="choices"></tbody>
+      </table>
+    </section>
+  </div>
+</main>
+
+<script>
+  // --- Data, shaped like FlowsViewResponse (participants by index, steps numbered by C#). ---
+  const choices = [
+    ['Frontend', 'Angular', 'Mandated web framework.'],
+    ['Mobile app', 'Ionic', 'Team knows Angular; one code base for the app.'],
+    ['Backend API', 'ASP.NET Core', 'Mandated; five members hold C#.'],
+    ['Notifications', 'Azure Functions', 'Sends order emails on events.'],
+    ['Background worker', '.NET Worker Service', 'Runs nightly stock imports.'],
+    ['Identity', 'Microsoft Entra ID', 'Mandated single sign-on.'],
+    ['Database', 'PostgreSQL', 'Orders and stock; team experience.'],
+    ['Messaging', 'RabbitMQ', 'Order events between services.'],
+    ['Cache', 'Redis', 'Product catalogue reads.'],
+    ['File storage', 'Azure Blob Storage', 'Product images.'],
+  ];
+  const tech = Object.fromEntries(choices.map(([layer, technology]) => [layer, technology]));
+  const P = (name) => ({ type: 'Person', name });
+  const C = (layer) => ({ type: 'Container', name: layer, layer });
+  const X = (name) => ({ type: 'ExternalSystem', name });
+  const S = (number, from, to, label, kind) => ({ number, from, to, label, kind });
+
+  const flows = [
+    { name: 'Customer signs in',
+      participants: [P('Customer'), C('Frontend'), C('Identity')],
+      evidence: { quote: 'Customers sign in with their company account through single sign-on before they order.', where: 'Requirements.pdf, p. 2' },
+      steps: [S(1,0,1,'Select sign in','Call'), S(2,1,2,'Redirect to sign-in page','Call'), S(3,2,2,'Check credentials','Self'),
+              S(4,2,1,'Return ID token','Reply'), S(5,1,0,'Show account','Reply')] },
+    { name: 'Customer places an order',
+      participants: [P('Customer'), C('Frontend'), C('Backend API'), C('Database'), C('Messaging'), X('Payment gateway')],
+      evidence: { quote: 'A customer places an order for the items in the basket and pays by card; the order is confirmed on screen.', where: 'Requirements.pdf, p. 3' },
+      steps: [S(1,0,1,'Submit order','Call'), S(2,1,2,'Send order','Call'), S(3,2,2,'Check stock and prices','Self'),
+              S(4,2,3,'Save order','Call'), S(5,2,5,'Request card payment','Call'), S(6,5,2,'Payment authorised','Reply'),
+              S(7,2,4,'Publish order placed','Call'), S(8,2,1,'Order confirmed','Reply'), S(9,1,0,'Show confirmation','Reply')] },
+    { name: 'Store manager updates stock',
+      participants: [P('Store manager'), C('Frontend'), C('Backend API'), C('Database')],
+      evidence: { quote: 'The store manager updates stock levels for each product during the day.', where: 'Requirements.pdf, p. 4' },
+      steps: [S(1,0,1,'Edit stock level','Call'), S(2,1,2,'Send stock change','Call'), S(3,2,2,'Validate quantity','Self'),
+              S(4,2,3,'Update stock','Call'), S(5,2,1,'Stock saved','Reply'), S(6,1,0,'Show new level','Reply')] },
+    { name: 'Customer gets an order email',
+      participants: [P('Customer'), C('Backend API'), C('Messaging'), C('Notifications'), C('Database'), X('Email provider')],
+      evidence: { quote: 'The customer receives an email that confirms the order and its delivery slot.', where: 'Requirements.pdf, p. 3' },
+      steps: [S(1,1,2,'Publish order placed','Call'), S(2,2,3,'Deliver order event','Call'), S(3,3,4,'Read order details','Call'),
+              S(4,4,3,'Order details','Reply'), S(5,3,5,'Send confirmation email','Call'), S(6,5,3,'Accepted','Reply'),
+              S(7,5,0,'Deliver email','Call')] },
+    { name: 'Customer signs out',
+      participants: [P('Customer'), C('Frontend'), C('Identity')],
+      evidence: { quote: 'Customers can sign out; the site then returns to the public start page.', where: 'Requirements.pdf, p. 2' },
+      steps: [S(1,0,1,'Select sign out','Call'), S(2,1,1,'Clear client-side tokens','Self'), S(3,1,1,'Reset signed-in state','Self'),
+              S(4,1,2,'End Entra ID session','Call'), S(5,2,1,'Sign-out complete','Reply'), S(6,1,0,'Show public page','Reply')] },
+  ];
+
+  // --- Layout (pure; sequence-layout.ts). Text width comes from a measure callback. ---
+  const L = { headerW: 148, headerH: 56, minGap: 152, maxGap: 232, bandTop: 28, notePad: 16, noteH: 36,
+    lineH: 16, labelMax: 176, circleR: 10, circleOffset: 20, loopW: 44, loopH: 22, edge: 12 };
+  const ctx = document.createElement('canvas').getContext('2d');
+  ctx.font = '13px ' + getComputedStyle(document.documentElement).getPropertyValue('--font-family-base');
+  const measure = (text) => Math.ceil(ctx.measureText(text).width);
+
+  function wrap(text, max) {
+    const words = text.split(' '); const lines = [''];
+    for (const w of words) {
+      const next = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w;
+      if (measure(next) <= max || !lines[lines.length - 1]) lines[lines.length - 1] = next; else lines.push(w);
+    }
+    return lines;
+  }
+
+  function layout(flow, available) {
+    const n = flow.participants.length;
+    const even = n > 1 ? (available - L.headerW - 2 * L.edge) / (n - 1) : 0;
+    const gaps = Array(Math.max(n - 1, 0)).fill(Math.min(L.maxGap, Math.max(L.minGap, even)));
+    const labels = flow.steps.map((s) => wrap(s.label, L.labelMax));
+    // A message label must fit between its number badge and the arrow tip; widen the last gap it spans.
+    flow.steps.forEach((s, i) => {
+      if (s.from === s.to) return;
+      const lo = Math.min(s.from, s.to), hi = Math.max(s.from, s.to);
+      const width = Math.max(...labels[i].map(measure)) + L.circleOffset + L.circleR + 2 * L.edge;
+      const span = gaps.slice(lo, hi).reduce((a, b) => a + b, 0);
+      if (span < width) gaps[hi - 1] += width - span;
+    });
+    const xs = [L.edge + L.headerW / 2];
+    gaps.forEach((g) => xs.push(xs[xs.length - 1] + g));
+    let y = L.bandTop + L.headerH + L.notePad;
+    const note = { y, h: L.noteH }; y += L.noteH + 20;
+    const rows = flow.steps.map((s, i) => {
+      const lines = labels[i];
+      if (s.from === s.to) { const top = y; y += Math.max(L.loopH, lines.length * L.lineH) + 26; return { s, lines, top }; }
+      const lineY = y + lines.length * L.lineH + 6; y = lineY + 26; return { s, lines, lineY };
+    });
+    const width = xs[n - 1] + L.headerW / 2 + L.edge;
+    return { xs, note, rows, width, height: y + 8 };
+  }
+
+  // --- Drawing (the component template). ---
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+  const personIcon = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="4" r="3" fill="currentColor"/><path d="M1.5 13.5c0-3.2 2.5-5 5.5-5s5.5 1.8 5.5 5z" fill="currentColor"/></svg>';
+  // The preview opens as if the user had selected Backend API, to show the selected header and row.
+  let selectedLayer = 'Backend API';
+
+  function label(svg, lines, cx, bottom, anchor) {
+    lines.forEach((line, k) => {
+      const y = bottom - (lines.length - 1 - k) * L.lineH;
+      const w = measure(line);
+      const x = anchor === 'start' ? cx : cx - w / 2;
+      el('rect', { class: 'label-halo', x: x - 3, y: y - 12, width: w + 6, height: 16, rx: 3 }, svg);
+      el('text', { class: 'label', x, y }, svg).textContent = line;
+    });
+  }
+  function badge(svg, cx, cy, n) {
+    el('circle', { class: 'badge', cx, cy, r: L.circleR }, svg);
+    el('text', { class: 'badge-text', x: cx, y: cy + 4, 'text-anchor': 'middle' }, svg).textContent = n;
+  }
+
+  function draw(flow, index) {
+    const canvas = document.getElementById('canvas');
+    canvas.innerHTML = '';
+    const available = document.getElementById('scroll').clientWidth - 4;
+    const g = layout(flow, available);
+    canvas.style.width = g.width + 'px'; canvas.style.height = g.height + 'px';
+    const svg = el('svg', { class: 'lines', width: g.width, height: g.height, 'aria-hidden': 'true' }, canvas);
+    const parts = flow.participants;
+
+    // Our parts sit inside the dashed boundary; people and external systems stay outside it.
+    const inside = parts.map((p, i) => (p.type === 'Container' ? i : -1)).filter((i) => i >= 0);
+    if (inside.length) {
+      const left = g.xs[inside[0]] - L.headerW / 2 - 8, right = g.xs[inside[inside.length - 1]] + L.headerW / 2 + 8;
+      el('rect', { class: 'boundary', x: left, y: 2, width: right - left, height: g.height - 4, rx: 12 }, svg);
+      const b = document.createElement('span'); b.className = 'boundary-label'; b.textContent = 'Proposed solution';
+      b.style.left = left + 12 + 'px'; b.style.top = '5px'; canvas.appendChild(b);
+    }
+    const top = L.bandTop + L.headerH;
+    parts.forEach((p, i) => el('line', { class: 'lifeline', x1: g.xs[i], y1: top, x2: g.xs[i], y2: g.height - 8 }, svg));
+
+    // Flow-title note spanning all lifelines, as in the reference.
+    const nx = g.xs[0] - 40, nw = g.xs[parts.length - 1] - g.xs[0] + 80;
+    el('path', { class: 'note', d: `M${nx} ${g.note.y} H${nx + nw - 12} L${nx + nw} ${g.note.y + 12} V${g.note.y + g.note.h} H${nx} Z` }, svg);
+    el('path', { class: 'note-fold', d: `M${nx + nw - 12} ${g.note.y} V${g.note.y + 12} H${nx + nw} Z` }, svg);
+    el('text', { class: 'note-text', x: nx + nw / 2, y: g.note.y + 23, 'text-anchor': 'middle' }, svg).textContent = `Flow ${index + 1} · ${flow.name}`;
+
+    for (const r of g.rows) {
+      const { s } = r; const x1 = g.xs[s.from], x2 = g.xs[s.to];
+      if (s.from === s.to) {
+        const y = r.top + 6, w = L.loopW;
+        el('path', { class: 'msg', d: `M${x1} ${y} H${x1 + w} V${y + L.loopH} H${x1 + 9}` }, svg);
+        el('path', { class: 'head-filled', d: `M${x1 + 1} ${y + L.loopH} L${x1 + 11} ${y + L.loopH - 5} L${x1 + 11} ${y + L.loopH + 5} Z` }, svg);
+        badge(svg, x1 - L.circleOffset, y, s.number);
+        label(svg, r.lines, x1 + w + 8, y + 4 + (r.lines.length > 1 ? 0 : 7), 'start');
+        continue;
+      }
+      const dir = Math.sign(x2 - x1), y = r.lineY;
+      const tip = x2 - dir * 1;
+      el('line', { class: 'msg' + (s.kind === 'Reply' ? ' reply' : ''), x1, y1: y, x2: tip - dir * (s.kind === 'Reply' ? 2 : 9), y2: y }, svg);
+      if (s.kind === 'Reply') el('path', { class: 'head-open', d: `M${tip - dir * 9} ${y - 5} L${tip} ${y} L${tip - dir * 9} ${y + 5}` }, svg);
+      else el('path', { class: 'head-filled', d: `M${tip} ${y} L${tip - dir * 10} ${y - 5} L${tip - dir * 10} ${y + 5} Z` }, svg);
+      badge(svg, x1 + dir * L.circleOffset, y, s.number);
+      const start = x1 + dir * (L.circleOffset + L.circleR), centre = (start + tip) / 2;
+      label(svg, r.lines, centre, y - 7, 'middle');
+    }
+
+    // Participant headers: HTML on top of the SVG; only our parts are buttons.
+    parts.forEach((p, i) => {
+      const isContainer = p.type === 'Container';
+      const h = document.createElement(isContainer ? 'button' : 'div');
+      h.className = 'participant ' + (p.type === 'Person' ? 'person' : isContainer ? 'container' : 'external');
+      if (isContainer) { h.type = 'button'; if (p.layer === selectedLayer) h.classList.add('selected'); h.setAttribute('aria-label', `${p.name}, ${tech[p.layer]}. Find in choices`); }
+      const name = p.type === 'Person' ? `<span class="name">${personIcon}${p.name}</span>` : `<span class="name">${p.name}</span>`;
+      const kind = p.type === 'Person' ? 'Person' : isContainer ? tech[p.layer] : 'External system';
+      h.innerHTML = `${name}<span class="kind">${kind}</span>`;
+      Object.assign(h.style, { left: g.xs[i] - L.headerW / 2 + 'px', top: L.bandTop + 'px', width: L.headerW + 'px', height: L.headerH + 'px' });
+      if (isContainer) h.addEventListener('click', () => { selectedLayer = p.layer; render(); });
+      canvas.appendChild(h);
+    });
+  }
+
+  function steps(flow) {
+    const who = (i) => flow.participants[i].name;
+    document.getElementById('source').innerHTML = `<q>${flow.evidence.quote}</q><span class="where">${flow.evidence.where}</span>`;
+    document.getElementById('steps').innerHTML = flow.steps.map((s) => {
+      const meta = s.kind === 'Self' ? `${who(s.from)}, self-call` : `${who(s.from)} to ${who(s.to)} · ${s.kind === 'Reply' ? 'reply' : 'call'}`;
+      return `<li><span class="num" aria-hidden="true">${s.number}</span><span><span class="sr-only">Step ${s.number}: </span><span class="what">${s.label}</span><span class="who">${meta}</span></span></li>`;
+    }).join('');
+  }
+
+  let current = 1;
+  function render() {
+    const flow = flows[current];
+    document.getElementById('picker').innerHTML = flows.map((f, i) =>
+      `<li><button type="button" aria-pressed="${i === current}" data-i="${i}"><span class="name">${f.name}</span><span class="meta">${f.steps.length} steps</span></button></li>`).join('');
+    document.querySelectorAll('#picker button').forEach((b) => b.addEventListener('click', () => { current = +b.dataset.i; render(); }));
+    document.getElementById('diagram-title').textContent = flow.name;
+    draw(flow, current); steps(flow);
+    document.getElementById('choices').innerHTML = choices.map(([layer, t, why]) =>
+      `<tr class="${layer === selectedLayer ? 'selected' : ''}"><td>${layer}</td><td>${t}</td><td>${why}</td></tr>`).join('');
+  }
+  render();
+  addEventListener('resize', render);
+</script>
+</body>
+</html>

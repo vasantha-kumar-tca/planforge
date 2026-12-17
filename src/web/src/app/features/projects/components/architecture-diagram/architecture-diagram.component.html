@@ -1,0 +1,179 @@
+<figure class="figure">
+  <details class="details" open>
+    <summary class="toggle">
+      <rm-icon class="marker" name="chevron-right" />
+      <h2 class="title">Solution view</h2>
+      <span class="hint">· {{ hint() }}</span>
+    </summary>
+    <div class="body">
+      <div class="heading">
+        <p class="subtitle">
+          Proposed containers, people and connections. Numbers give the order of the flow. Select a
+          part to see its row.
+        </p>
+        @if (view().legacy) {
+          <p class="note">{{ legacyNote }}</p>
+        }
+      </div>
+
+      <div class="scroll" role="region" tabindex="0" aria-label="Architecture diagram">
+        @if (scene(); as drawn) {
+          <div class="canvas" [style.width.px]="canvasWidth()" [style.height.px]="canvasHeight()">
+            <svg
+              class="lines"
+              aria-hidden="true"
+              focusable="false"
+              [attr.viewBox]="'0 0 ' + canvasWidth() + ' ' + canvasHeight()"
+              [attr.width]="canvasWidth()"
+              [attr.height]="canvasHeight()"
+            >
+              @if (drawn.boundary; as boundary) {
+                <rect
+                  class="boundary"
+                  rx="14"
+                  [attr.x]="boundary.x"
+                  [attr.y]="boundary.y"
+                  [attr.width]="boundary.width"
+                  [attr.height]="boundary.height"
+                />
+              }
+              @for (tier of drawn.tiers; track tier.band) {
+                <rect
+                  class="tier"
+                  rx="10"
+                  [attr.x]="tier.box.x"
+                  [attr.y]="tier.box.y"
+                  [attr.width]="tier.box.width"
+                  [attr.height]="tier.box.height"
+                />
+              }
+              @for (arrow of drawn.arrows; track arrow.step) {
+                <polyline class="line" [attr.points]="arrow.pointsText" />
+                <path class="head" [attr.d]="arrow.head" />
+                <circle
+                  class="step-dot"
+                  r="10"
+                  [attr.cx]="arrow.marker.x"
+                  [attr.cy]="arrow.marker.y"
+                />
+                <text
+                  class="step-number"
+                  text-anchor="middle"
+                  dominant-baseline="central"
+                  [attr.x]="arrow.marker.x"
+                  [attr.y]="arrow.marker.y"
+                >
+                  {{ arrow.step }}
+                </text>
+              }
+            </svg>
+
+            @if (drawn.boundary; as boundary) {
+              <span
+                class="group-label is-boundary"
+                aria-hidden="true"
+                [style.left.px]="boundary.x + 14"
+                [style.top.px]="boundary.y + 9"
+                >Proposed solution</span
+              >
+            }
+            @for (tier of drawn.tiers; track tier.band) {
+              <span
+                class="group-label"
+                aria-hidden="true"
+                [style.left.px]="tier.box.x + 10"
+                [style.top.px]="tier.box.y + 9"
+                ><rm-diagram-icon [name]="tier.icon" [size]="15" />{{ tier.title }}</span
+              >
+            }
+
+            @for (item of tiles(); track item.tile.id) {
+              @if (item.part.node.type === 'Container') {
+                <button
+                  type="button"
+                  class="node"
+                  [attr.aria-label]="item.accessibleName"
+                  [attr.aria-pressed]="item.highlighted"
+                  [style.left.px]="item.box.left"
+                  [style.top.px]="item.box.top"
+                  [style.width.px]="item.tile.label.width"
+                  [style.height.px]="item.box.height"
+                  (click)="activate(item)"
+                >
+                  <span class="tile">
+                    <rm-tech-logo
+                      [technology]="item.caption"
+                      [fallback]="item.kindIcon"
+                      [size]="40"
+                    />
+                    @if (item.origin; as origin) {
+                      <span class="badge" [class]="origin.icon" [attr.title]="origin.word"
+                        ><rm-diagram-icon [name]="origin.icon" [size]="13"
+                      /></span>
+                    }
+                  </span>
+                  <span class="name">{{ item.part.node.name }}</span>&ngsp;
+                  <span class="caption">{{ item.caption }}</span>&ngsp;
+                  @if (item.part.hasGap) {
+                    <span class="gap-pill"><rm-diagram-icon name="Gap" [size]="12" />Gap</span>
+                  }
+                </button>
+              } @else {
+                <div
+                  class="node"
+                  [style.left.px]="item.box.left"
+                  [style.top.px]="item.box.top"
+                  [style.width.px]="item.tile.label.width"
+                  [style.height.px]="item.box.height"
+                >
+                  @if (item.part.node.type === 'Person') {
+                    <span class="person"><rm-diagram-icon name="Person" [size]="46" /></span>
+                  } @else {
+                    <span class="tile is-external"
+                      ><rm-diagram-icon name="External" [size]="34"
+                    /></span>
+                  }
+                  <span class="name">{{ item.part.node.name }}</span>&ngsp;
+                  <span class="caption">{{ item.caption }}</span>
+                </div>
+              }
+            }
+          </div>
+        } @else if (failed()) {
+          <p class="state" role="alert">{{ errorText }}</p>
+        } @else {
+          <p class="state" role="status">{{ loadingText }}</p>
+        }
+      </div>
+
+      <ul class="key" aria-label="Key">
+        @for (origin of keyOrigins; track origin.icon) {
+          <li>
+            <span class="badge is-key" [class]="origin.icon"
+              ><rm-diagram-icon [name]="origin.icon" [size]="13"
+            /></span>
+            {{ origin.word }}
+          </li>
+        }
+        <li>
+          <span class="gap-pill"><rm-diagram-icon name="Gap" [size]="12" />Gap</span>
+          Potential skill gap
+        </li>
+        <li>
+          <span class="key-step">1</span>
+          Step in the flow list
+        </li>
+      </ul>
+
+      <p class="caption-text">{{ summary() }}</p>
+
+      <rm-architecture-flow-list
+        [steps]="steps()"
+        [people]="people()"
+        [externalSystems]="externalSystems()"
+      />
+    </div>
+  </details>
+
+  <p class="visually-hidden" role="status">{{ announcement() }}</p>
+</figure>

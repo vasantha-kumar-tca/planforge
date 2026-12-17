@@ -71,3 +71,7 @@ Why the codebase is the way it is. New ADRs: use the `write-adr` skill and
 | 0064 | [PDF preview renders with pdf.js (pdfjs-dist)](0064-pdf-preview-with-pdfjs.md) (extends 0063) | Accepted |
 | 0065 | [Rename the product to PlanForge](0065-rename-the-product-to-planforge.md) (extends 0019, 0020, 0027) | Accepted |
 | 0066 | [Intake check also judges one product and conflicts between documents](0066-intake-check-judges-one-product-and-cross-document-conflicts.md) (extends 0053) | Accepted |
+| 0067 | [Hand-built C4 container diagram with a banded layout](0067-hand-built-c4-container-diagram-with-banded-layout.md) (extends 0014, 0040; revisions 2-3: C4 shapes, numbered steps, grid A* routing, delivery band) | Superseded in part by 0069 |
+| 0068 | [Scaled external call budget and configured citation limits](0068-scaled-external-call-budget-and-configured-citation-limits.md) (extends 0015, 0047) | Proposed |
+| 0069 | [ELK layered layout and cloud reference style for the C4 container diagram](0069-elk-layered-layout-for-the-c4-container-diagram.md) (supersedes in part 0067; revision 5: tier partitions, vendored logos) | Accepted |
+| 0070 | [Sequence flows in the blueprint, verified in C#](0070-sequence-flows-in-the-blueprint-verified-in-csharp.md) (extends 0014, 0067; replaces item B) | Accepted |

@@ -142,42 +142,183 @@ function externalCalls(agentName, agentDisplayName, stage) {
   ];
 }
 
-const origins = ['Mandated', 'Preferred', 'PoolAligned', 'Recommended'];
-const layers = ['Frontend', 'Backend', 'Database', 'Messaging', 'Hosting', 'Testing', 'Security', 'Observability'];
+// The blueprint of a grocery ordering system: ten runtime parts (the diagram's containers) and twenty delivery and
+// operations choices, so the Blueprint table keeps 30 rows. [layer, technology, skill, containerKind, origin, holders,
+// responsibility]. Mirrors the server: kind Other is a tooling choice and goes in the Delivery band.
+const blueprintRows = [
+  ['Frontend', 'Angular', 'Angular', 'WebApp', 'Mandated', 4, 'Shop pages, basket and checkout for customers and stock screens for staff.'],
+  ['Mobile app', 'Ionic with Angular', 'Angular', 'MobileApp', 'PoolAligned', 2, 'Lets customers reorder favourites and follow a delivery.'],
+  ['Backend API', 'ASP.NET Core', '.NET', 'Api', 'Preferred', 5, 'Order rules, stock levels and payments.'],
+  ['Notifications', 'Azure Functions', 'Azure', 'Service', 'Recommended', 0, 'Turns order events into customer emails.'],
+  ['Background worker', '.NET Worker Service', '.NET', 'Service', 'PoolAligned', 3, 'Updates stock and builds invoices from order events.'],
+  ['Identity', 'Microsoft Entra ID', 'Azure', 'Identity', 'Mandated', 2, 'Signs in customers and staff and issues tokens.'],
+  ['Database', 'PostgreSQL', 'PostgreSQL', 'Database', 'PoolAligned', 3, 'Orders, products, stock and customers.'],
+  ['Messaging', 'RabbitMQ', 'RabbitMQ', 'Queue', 'Recommended', 1, 'Carries order events to the worker and notifications.'],
+  ['Cache', 'Redis', 'Redis', 'Cache', 'Preferred', 2, 'Keeps product pages and baskets close to the API.'],
+  ['File storage', 'Azure Blob Storage', 'Azure', 'FileStorage', 'Recommended', 0, 'Product photos and invoice PDFs.'],
+  ['Source control', 'GitHub', 'Git', 'Other', 'PoolAligned', 5, 'Holds the code and the review history.'],
+  ['CI/CD', 'GitHub Actions', 'GitHub Actions', 'Other', 'Preferred', 3, 'Builds, tests and deploys every merge.'],
+  ['Hosting', 'Azure App Service', 'Azure', 'Other', 'Mandated', 3, 'Runs the web app and the API.'],
+  ['Container registry', 'Azure Container Registry', 'Azure', 'Other', 'Recommended', 2, 'Stores the images the worker runs from.'],
+  ['Infrastructure as code', 'Bicep', 'Azure', 'Other', 'Recommended', 1, 'Describes the cloud resources in code.'],
+  ['Unit testing', 'xUnit', '.NET', 'Other', 'PoolAligned', 5, 'Tests the backend rules.'],
+  ['Frontend testing', 'Vitest', 'TypeScript', 'Other', 'PoolAligned', 4, 'Tests the Angular components.'],
+  ['End-to-end testing', 'Playwright', 'Playwright', 'Other', 'Recommended', 1, 'Walks through ordering in a browser.'],
+  ['Load testing', 'k6', 'k6', 'Other', 'Recommended', 0, 'Checks checkout under peak load.'],
+  ['Observability', 'OpenTelemetry', 'OpenTelemetry', 'Other', 'Preferred', 2, 'Traces and metrics from every part.'],
+  ['Logging', 'Serilog', '.NET', 'Other', 'PoolAligned', 4, 'Structured logs from the API and worker.'],
+  ['Monitoring and alerts', 'Azure Monitor', 'Azure', 'Other', 'PoolAligned', 3, 'Dashboards and alerts for the team on call.'],
+  ['Code quality', 'SonarCloud', 'SonarCloud', 'Other', 'Recommended', 0, 'Flags bugs and smells in every pull request.'],
+  ['Dependency updates', 'Dependabot', 'GitHub', 'Other', 'Recommended', 3, 'Opens pull requests for outdated packages.'],
+  ['Security scanning', 'CodeQL', 'GitHub', 'Other', 'Recommended', 1, 'Scans the code for vulnerabilities.'],
+  ['Secrets management', 'Azure Key Vault', 'Azure', 'Other', 'Preferred', 2, 'Keeps connection strings and keys out of the code.'],
+  ['Feature flags', 'Azure App Configuration', 'Azure', 'Other', 'Recommended', 1, 'Turns features on for a few shops first.'],
+  ['API documentation', 'OpenAPI with Swagger UI', '.NET', 'Other', 'PoolAligned', 4, 'Documents the API for the mobile team.'],
+  ['Build tooling', 'Nx', 'TypeScript', 'Other', 'Recommended', 0, 'Builds and caches the Angular workspace.'],
+  ['Release management', 'GitHub Releases', 'GitHub', 'Other', 'Recommended', 2, 'Tags each release and keeps its notes.'],
+];
 
-/** 30 technology rows, with every origin, a gap row, and one row that replaces another choice. */
+/** 30 technology rows, with every origin, gap rows, and one row that replaces another choice. */
 export function blueprintChoices() {
-  return Array.from({ length: 30 }, (_, i) => {
-    const technology = `Technology ${String(i + 1).padStart(2, '0')} with a longer product name`;
-    const origin = origins[i % origins.length];
-    return {
-      layer: `${layers[i % layers.length]} ${Math.floor(i / layers.length) + 1}`,
-      technology,
-      skillName: `Skill ${String(i + 1).padStart(2, '0')}`,
-      origin,
-      poolHolderCount: i % 5 === 4 ? 0 : (i % 4) + 1,
-      potentialGap: i % 5 === 4,
-      rationale: `Chosen because the requirements ask for it (item ${i + 1}).`,
-      evidence: [
-        {
-          evidenceId: `e${i + 1}`,
-          quote: `The system shall support capability ${i + 1}.`,
-          documentName: document.fileName,
-          location: `Section ${Math.floor(i / 3) + 1}`,
-        },
-      ],
-      replaces:
-        i === 7 ? { technology: 'Previous choice', origin: 'Recommended', mandatedSwapConfirmed: false } : null,
-      references: i % 6 === 0 ? [references[0]] : [],
-    };
-  });
+  return blueprintRows.map(([layer, technology, skillName, , origin, poolHolderCount], i) => ({
+    layer,
+    technology,
+    skillName,
+    origin,
+    poolHolderCount,
+    potentialGap: poolHolderCount === 0,
+    rationale: `Chosen because the requirements ask for it (item ${i + 1}).`,
+    evidence: [
+      {
+        evidenceId: `e${i + 1}`,
+        quote: `The system shall support capability ${i + 1}.`,
+        documentName: document.fileName,
+        location: `Section ${Math.floor(i / 3) + 1}`,
+      },
+    ],
+    replaces: layer === 'Cache' ? { technology: 'Memcached', origin: 'Recommended', mandatedSwapConfirmed: false } : null,
+    references: i % 6 === 0 ? [references[0]] : [],
+  }));
 }
+
+const blueprintCards = blueprintChoices();
+
+const idOf = (layer) => `C${blueprintRows.findIndex((row) => row[0] === layer) + 1}`;
+const bandOf = (kind) =>
+  ['WebApp', 'MobileApp'].includes(kind) ? 'Front' : ['Database', 'FileStorage', 'Cache'].includes(kind) ? 'Data' : kind === 'Other' ? 'Delivery' : 'Services';
+
+// Mirrors DeliveryGroupClassifier: the first rule whose keyword is in the lower-cased layer wins.
+const deliveryGroupRules = [
+  ['Security', ['secur', 'secret', 'vault', 'dependency update', 'scan']],
+  ['Testing', ['test', 'quality']],
+  ['SourceAndCiCd', ['source', 'version control', 'ci/cd', 'cicd', 'pipeline', 'infrastructure as code', 'build', 'release']],
+  ['HostingAndOps', ['hosting', 'deploy', 'registry', 'monitor', 'observab', 'logging', 'feature flag', 'configuration']],
+];
+const deliveryGroupOf = (layer) =>
+  (deliveryGroupRules.find(([, words]) => words.some((word) => layer.toLowerCase().includes(word))) ?? ['OtherTooling'])[0];
+
+const people = [
+  { id: 'P1', name: 'Customer', description: 'Orders groceries online.' },
+  { id: 'P2', name: 'Store manager', description: 'Keeps stock levels up to date.' },
+];
+const externalSystems = [
+  { id: 'X1', name: 'Payment gateway', description: 'Takes card payments.' },
+  { id: 'X2', name: 'Email provider', description: 'Delivers order emails.' },
+];
+const arrowRows = [
+  ['P1', 'Frontend', 'Places orders'],
+  ['P2', 'Frontend', 'Manages stock levels'],
+  ['P1', 'Mobile app', 'Reorders on the go'],
+  ['Frontend', 'Identity', 'Signs users in'],
+  ['Frontend', 'Backend API', 'Sends orders (JSON/HTTPS)'],
+  ['Mobile app', 'Backend API', 'Calls (JSON/HTTPS)'],
+  ['Backend API', 'Database', 'Reads and writes'],
+  ['Backend API', 'Cache', 'Caches product pages'],
+  ['Backend API', 'Messaging', 'Publishes events'],
+  ['Backend API', 'X1', 'Charges cards'],
+  ['Messaging', 'Notifications', 'Delivers events'],
+  ['Messaging', 'Background worker', 'Delivers events'],
+  ['Notifications', 'X2', 'Sends emails'],
+  ['Background worker', 'File storage', 'Stores invoices'],
+];
+const endpointId = (name) => (/^[PX]\d$/.test(name) ? name : idOf(name));
+
+const bandOrders = {};
+const nextOrder = (band) => (bandOrders[band] = (bandOrders[band] ?? -1) + 1);
+
+const participant = (type, name, layer = null) => ({ type, name, layer, containerKind: layer === null ? null : blueprintRows.find((row) => row[0] === layer)[3] });
+const person = (name) => participant('Person', name);
+const part = (layer) => participant('Container', layer, layer);
+const external = (name) => participant('ExternalSystem', name);
+const step = (number, from, to, label, kind) => ({ number, from, to, label, kind });
+const flowEvidence = (quote, location) => [{ evidenceId: 'f1', quote, documentName: document.fileName, location }];
+
+// Five verified user flows, as FlowViewBuilder returns them (participants by index, steps numbered by the server).
+const flows = {
+  madeBeforeFlows: false,
+  items: [
+    {
+      name: 'Customer signs in',
+      participants: [person('Customer'), part('Frontend'), part('Identity')],
+      evidence: flowEvidence('Customers sign in with their company account through single sign-on before they order.', 'Page 2'),
+      steps: [step(1, 0, 1, 'Select sign in', 'Call'), step(2, 1, 2, 'Redirect to sign-in page', 'Call'), step(3, 2, 2, 'Check credentials', 'Self'), step(4, 2, 1, 'Return ID token', 'Reply'), step(5, 1, 0, 'Show account', 'Reply')],
+    },
+    {
+      name: 'Customer places an order',
+      participants: [person('Customer'), part('Frontend'), part('Backend API'), part('Database'), part('Messaging'), external('Payment gateway')],
+      evidence: flowEvidence('A customer places an order for the items in the basket and pays by card; the order is confirmed on screen.', 'Page 3'),
+      steps: [step(1, 0, 1, 'Submit order', 'Call'), step(2, 1, 2, 'Send order', 'Call'), step(3, 2, 2, 'Check stock and prices', 'Self'), step(4, 2, 3, 'Save order', 'Call'), step(5, 2, 5, 'Request card payment', 'Call'), step(6, 5, 2, 'Payment authorised', 'Reply'), step(7, 2, 4, 'Publish order placed', 'Call'), step(8, 2, 1, 'Order confirmed', 'Reply'), step(9, 1, 0, 'Show confirmation', 'Reply')],
+    },
+    {
+      name: 'Store manager updates stock',
+      participants: [person('Store manager'), part('Frontend'), part('Backend API'), part('Database')],
+      evidence: flowEvidence('The store manager updates stock levels for each product during the day.', 'Page 4'),
+      steps: [step(1, 0, 1, 'Edit stock level', 'Call'), step(2, 1, 2, 'Send stock change', 'Call'), step(3, 2, 2, 'Validate quantity', 'Self'), step(4, 2, 3, 'Update stock', 'Call'), step(5, 2, 1, 'Stock saved', 'Reply'), step(6, 1, 0, 'Show new level', 'Reply')],
+    },
+    {
+      name: 'Customer gets an order email',
+      participants: [person('Customer'), part('Backend API'), part('Messaging'), part('Notifications'), part('Database'), external('Email provider')],
+      evidence: flowEvidence('The customer receives an email that confirms the order and its delivery slot.', 'Page 3'),
+      steps: [step(1, 1, 2, 'Publish order placed', 'Call'), step(2, 2, 3, 'Deliver order event', 'Call'), step(3, 3, 4, 'Read order details', 'Call'), step(4, 4, 3, 'Order details', 'Reply'), step(5, 3, 5, 'Send confirmation email', 'Call'), step(6, 5, 3, 'Accepted', 'Reply'), step(7, 5, 0, 'Deliver email', 'Call')],
+    },
+    {
+      name: 'Customer signs out',
+      participants: [person('Customer'), part('Frontend'), part('Identity')],
+      evidence: flowEvidence('Customers can sign out; the site then returns to the public start page.', 'Page 2'),
+      steps: [step(1, 0, 1, 'Select sign out', 'Call'), step(2, 1, 1, 'Clear client-side tokens', 'Self'), step(3, 1, 1, 'Reset signed-in state', 'Self'), step(4, 1, 2, 'End Entra ID session', 'Call'), step(5, 2, 1, 'Sign-out complete', 'Reply'), step(6, 1, 0, 'Show public page', 'Reply')],
+    },
+  ],
+};
 
 const blueprint = {
   runId,
   status: 'AwaitingBlueprintReview',
   approvedAt: null,
-  choices: blueprintChoices(),
+  choices: blueprintCards,
+  architecture: {
+    legacy: false,
+    relationships: arrowRows.map(([from, to, label], i) => ({ fromId: endpointId(from), toId: endpointId(to), label, step: i + 1 })),
+    nodes: [
+      ...people.map((person) => ({ ...person, order: nextOrder('People'), type: 'Person', layer: null, band: 'People', containerKind: null, evidence: [] })),
+      ...blueprintRows.map(([layer, , , containerKind, , , responsibility], i) => {
+        const band = bandOf(containerKind);
+        return {
+          id: `C${i + 1}`,
+          order: nextOrder(band),
+          type: 'Container',
+          name: layer,
+          description: responsibility,
+          layer,
+          band,
+          containerKind,
+          ...(band === 'Delivery' ? { deliveryGroup: deliveryGroupOf(layer) } : {}),
+          evidence: [],
+        };
+      }),
+      ...externalSystems.map((external) => ({ ...external, order: nextOrder('External'), type: 'ExternalSystem', layer: null, band: 'External', containerKind: null, evidence: [] })),
+    ],
+  },
+  flows,
   discussionLimits: { maxTurns: 8, maxMessageCharacters: 500 },
   externalTools: usage('SolutionArchitect', 'Solution Architect'),
   citedPages: references,
@@ -268,7 +409,7 @@ function runEvents(scenario) {
 }
 
 // The swap dialog (ADR 0054): the layer opened, and a reply that uses up the last turn of the conversation.
-export const swapLayer = 'Backend 1';
+export const swapLayer = 'Backend API';
 const swapSuggestions = {
   suggestions: [
     {
@@ -292,7 +433,7 @@ const swapSuggestions = {
 // The discussion dialog (ADR 0055), shapes from plan §3.4 and §3.6 (not yet in planning.model.ts when written):
 // two proposed changes (one with 0 holders and a gap), one Mandated layer left out, and the last turn used up.
 export const discussionMessage = 'Why was this technology chosen? We cannot use it, so what else would fit our team?';
-const discussionLayers = blueprint.choices.filter((choice) => ['Backend 1', 'Messaging 1'].includes(choice.layer));
+const discussionLayers = blueprint.choices.filter((choice) => ['Backend API', 'Messaging'].includes(choice.layer));
 const discussionCurrent = (layer) => discussionLayers.find((choice) => choice.layer === layer).technology;
 const blueprintDiscussion = {
   answer:
@@ -300,8 +441,8 @@ const blueprintDiscussion = {
     'Two alternatives are below; the Frontend choice is Mandated by your requirements, so it is left as it is.',
   proposedChanges: [
     {
-      layer: 'Backend 1',
-      currentTechnology: discussionCurrent('Backend 1'),
+      layer: 'Backend API',
+      currentTechnology: discussionCurrent('Backend API'),
       technology: 'Azure Container Apps with a managed ingress and revision based rollouts',
       skillName: 'Azure',
       reason: 'Runs containers without managing a cluster, and three people in the pool already hold the skill.',
@@ -310,8 +451,8 @@ const blueprintDiscussion = {
       potentialGap: false,
     },
     {
-      layer: 'Messaging 1',
-      currentTechnology: discussionCurrent('Messaging 1'),
+      layer: 'Messaging',
+      currentTechnology: discussionCurrent('Messaging'),
       technology: 'Apache Pulsar with geo-replication across the regional offices',
       skillName: 'Pulsar',
       reason: 'Fits the multi-region onboarding events, but nobody in the pool holds it yet.',
@@ -320,7 +461,7 @@ const blueprintDiscussion = {
       potentialGap: true,
     },
   ],
-  mandatedLayersLeftOut: ['Frontend 1'],
+  mandatedLayersLeftOut: ['Frontend'],
   remainingTurns: 0,
   maxMessageCharacters: 500,
 };

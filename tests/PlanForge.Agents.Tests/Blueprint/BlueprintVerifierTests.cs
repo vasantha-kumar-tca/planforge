@@ -1,6 +1,7 @@
 using PlanForge.Agents.Abstractions.Planning;
 using PlanForge.Agents.Agents.SolutionArchitect;
 using PlanForge.Agents.Blueprint;
+using PlanForge.Agents.ExternalTools;
 using PlanForge.Agents.Tests.TestData;
 using PlanForge.Agents.Tests.TestDoubles;
 
@@ -11,15 +12,17 @@ public sealed class BlueprintVerifierTests
     private static readonly PoolSkillIndex _pool = new(
         PoolBuilder.DemoTeam.Snapshot, [PoolBuilder.DemoTeam.DotNetFamily], new UpperCaseSkillNameNormaliser());
 
+    private const int MaxReferences = 3;
+
     private static ProposedChoice MandatedHosting => Choice("Hosting", "Azure App Service", "Azure", "T1", 1);
 
     private static ProposedChoice Choice(string layer, string technology, string skill, string? reference = null, params int[] evidence) =>
-        new(layer, technology, skill, reference, "Because.", evidence, []);
+        new(layer, technology, skill, reference, "Because.", evidence, [], "Other", "");
 
-    private static BlueprintProposal Proposal(params ProposedChoice[] choices) => new(choices);
+    private static BlueprintProposal Proposal(params ProposedChoice[] choices) => new(choices, [], [], [], []);
 
     private static BlueprintVerification Verify(BlueprintProposal proposal, RequirementsDigest? digest = null) =>
-        BlueprintVerifier.Verify(proposal, digest ?? DigestBuilder.Sample, _pool);
+        BlueprintVerifier.Verify(proposal, digest ?? DigestBuilder.Sample, _pool, MaxReferences);
 
     [Fact]
     public void A_choice_that_points_at_a_mandated_technology_is_mandated_with_its_quote_from_the_digest()
@@ -29,6 +32,18 @@ public sealed class BlueprintVerifierTests
         choice.Origin.ShouldBe(OriginTag.Mandated);
         choice.PoolHolderCount.ShouldBe(1);
         choice.Evidence.ShouldHaveSingleItem().Quote.ShouldBe(DigestBuilder.MandatedQuote);
+    }
+
+    [Fact]
+    public void A_choice_keeps_no_more_cited_pages_than_the_configured_limit()
+    {
+        Uri[] pages = [new("https://learn.microsoft.com/a"), new("https://learn.microsoft.com/b")];
+        ProposedChoice choice = MandatedHosting with { ExternalReferences = [.. pages.Select(page => new ProposedExternalReference(page.AbsoluteUri, "Page"))] };
+        ExternalToolCallRecord call = new("MicrosoftLearn", "docs_search", ExternalCallOutcome.Succeeded, pages);
+
+        BlueprintVerification result = BlueprintVerifier.Verify(Proposal(choice), DigestBuilder.Sample, _pool, maxReferencesPerChoice: 1, [call]);
+
+        result.Blueprint.ShouldNotBeNull().Choices.ShouldHaveSingleItem().ExternalReferences.ShouldHaveSingleItem().Url.ShouldBe(pages[0]);
     }
 
     [Fact]
@@ -175,7 +190,7 @@ public sealed class BlueprintVerifierTests
     [Fact]
     public void A_missing_choice_in_the_list_rejects_the_proposal_instead_of_failing()
     {
-        BlueprintProposal proposal = new(new ProposedChoice?[] { MandatedHosting, null }.Cast<ProposedChoice>().ToList());
+        BlueprintProposal proposal = Proposal([.. new ProposedChoice?[] { MandatedHosting, null }.Cast<ProposedChoice>()]);
 
         Verify(proposal).Errors.ShouldHaveSingleItem().ShouldContain("Choice 2 is missing");
     }
@@ -202,5 +217,79 @@ public sealed class BlueprintVerifierTests
         BlueprintProposal proposal = Proposal(Choice("Hosting", "Go", "", "T9", 42));
 
         Verify(proposal).Errors.Count.ShouldBeGreaterThan(2);
+    }
+
+    [Theory]
+    [InlineData("Database", ContainerKind.Database)]
+    [InlineData(" webapp ", ContainerKind.WebApp)]
+    [InlineData("Cache", ContainerKind.Cache)]
+    [InlineData("identity", ContainerKind.Identity)]
+    [InlineData("Spaceship", ContainerKind.Other)]
+    [InlineData("99", ContainerKind.Other)]
+    [InlineData("", ContainerKind.Other)]
+    public void The_container_kind_is_parsed_and_an_unknown_one_becomes_other(string text, ContainerKind expected)
+    {
+        BlueprintProposal proposal = Proposal(MandatedHosting with { ContainerKind = text });
+
+        Verify(proposal).Blueprint.ShouldNotBeNull().Choices.ShouldHaveSingleItem().Kind.ShouldBe(expected);
+    }
+
+    [Fact]
+    public void A_responsibility_is_trimmed_and_one_over_one_hundred_and_twenty_characters_becomes_empty()
+    {
+        string atLimit = new('r', SystemContextVerifier.MaxDescriptionLength);
+        BlueprintProposal proposal = Proposal(
+            MandatedHosting with { Responsibility = $"  {atLimit} " },
+            Choice("Backend", "Go", "Go") with { Responsibility = atLimit + "r" },
+            Choice("Frontend", "Vue", "Vue") with { Responsibility = "   " });
+
+        IReadOnlyList<TechChoice> choices = Verify(proposal).Blueprint.ShouldNotBeNull().Choices;
+
+        choices[0].Responsibility.ShouldBe(atLimit);
+        choices[1].Responsibility.ShouldBe("");
+        choices[2].Responsibility.ShouldBe("");
+    }
+
+    [Fact]
+    public void A_bad_person_or_arrow_never_rejects_the_proposal()
+    {
+        ProposedContextItem ghost = new("Ghost", "Not in any quote.", [99]);
+        ProposedRelationship loose = new("Container", "Nowhere", "Container", "Hosting", "Uses");
+        BlueprintProposal proposal = new([MandatedHosting], [ghost], [ghost], [loose], []);
+
+        BlueprintVerification result = Verify(proposal);
+
+        result.Errors.ShouldBeEmpty();
+        SystemContext context = result.Blueprint.ShouldNotBeNull().Context.ShouldNotBeNull();
+        context.People.ShouldBeEmpty();
+        context.ExternalSystems.ShouldBeEmpty();
+        context.Relationships.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_flow_of_a_kept_person_is_attached_and_a_bad_flow_never_rejects_the_proposal()
+    {
+        RequirementsDigest digest = DigestBuilder.WithQuote("Customers place orders.");
+        ProposedChoice frontend = Choice("Frontend", "Vue", "Vue");
+        ProposedFlowStep ask = new("Person", "Customers", "Container", "Frontend", "Order", "Call");
+        ProposedFlowStep answer = new("Container", "Frontend", "Person", "Customers", "Confirm", "Reply");
+        ProposedFlow good = new("Customer orders", "Person", "Customers", [1], [ask, answer]);
+        ProposedFlow ghost = new("Ghost journey", "Person", "Ghost", [99], [ask, answer]);
+        BlueprintProposal proposal = new([frontend], [new ProposedContextItem("Customers", "Buys.", [1])], [], [], [ghost, good]);
+
+        BlueprintVerification result = BlueprintVerifier.Verify(proposal, digest, _pool, MaxReferences);
+
+        result.Errors.ShouldBeEmpty();
+        SequenceFlow flow = result.Blueprint.ShouldNotBeNull().Context.ShouldNotBeNull().Flows.ShouldNotBeNull().ShouldHaveSingleItem();
+        flow.Steps.Select(step => step.Number).ShouldBe([1, 2]);
+    }
+
+    [Fact]
+    public void A_person_named_in_a_verified_quote_ends_up_in_the_blueprint_context()
+    {
+        ProposedContextItem owner = new("Azure App Service", "The host.", [1]);
+        BlueprintProposal proposal = new([MandatedHosting], [], [owner], [], []);
+
+        Verify(proposal).Blueprint.ShouldNotBeNull().Context.ShouldNotBeNull().ExternalSystems.ShouldHaveSingleItem().Name.ShouldBe("Azure App Service");
     }
 }

@@ -241,6 +241,24 @@ public sealed class RegistrationTests
     }
 
     [Theory]
+    [InlineData(nameof(ExternalToolLimitsOptions.CallsPerExpectedChoice), -1)]
+    [InlineData(nameof(ExternalToolLimitsOptions.CallsPerExpectedChoice), 4)]
+    [InlineData(nameof(ExternalToolLimitsOptions.MaxCallsPerStepCeiling), 4)]
+    [InlineData(nameof(ExternalToolLimitsOptions.MaxCallsPerStepCeiling), 31)]
+    [InlineData(nameof(ExternalToolLimitsOptions.MaxReferencesPerChoice), 0)]
+    [InlineData(nameof(ExternalToolLimitsOptions.MaxReferencesPerChoice), 6)]
+    [InlineData(nameof(ExternalToolLimitsOptions.MaxReferencesPerNarrative), 0)]
+    [InlineData(nameof(ExternalToolLimitsOptions.MaxReferencesPerNarrative), 6)]
+    public void Startup_fails_when_a_citation_or_budget_limit_is_out_of_range(string property, int value)
+    {
+        ServiceCollection services = AgentServices.Host();
+        services.Configure<PlanForgeAgentsOptions>(options => typeof(ExternalToolLimitsOptions).GetProperty(property).ShouldNotBeNull().SetValue(options.ExternalTools, value));
+        services.AddPlanForgeAgents();
+
+        Should.Throw<OptionsValidationException>(() => OptionsOf(services)).Message.ShouldContain(property);
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(1)]
     public void Startup_fails_when_the_display_target_length_is_too_small_to_show_anything(int length)
@@ -265,6 +283,10 @@ public sealed class RegistrationTests
         limits.MaxResultCharacters.ShouldBe(8000);
         limits.CallTimeout.ShouldBe(TimeSpan.FromSeconds(20));
         limits.MaxDisplayTargetLength.ShouldBe(80);
+        limits.CallsPerExpectedChoice.ShouldBe(1);
+        limits.MaxCallsPerStepCeiling.ShouldBe(15);
+        limits.MaxReferencesPerChoice.ShouldBe(3);
+        limits.MaxReferencesPerNarrative.ShouldBe(2);
     }
 
     [Fact]

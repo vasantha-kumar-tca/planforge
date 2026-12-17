@@ -26,6 +26,22 @@ if (typeof Element.prototype.scrollIntoView !== 'function') {
   };
 }
 
+// jsdom does not implement `ResizeObserver` (it does no layout). This stand-in never reports a size;
+// a spec that checks fit-to-width stubs its own.
+if (typeof globalThis.ResizeObserver !== 'function') {
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe(): void {
+      // No layout, nothing to measure.
+    }
+    unobserve(): void {
+      // No layout, nothing to measure.
+    }
+    disconnect(): void {
+      // Nothing was observed.
+    }
+  };
+}
+
 // jsdom does not implement `checkVisibility` (it does no layout). This stand-in treats an element
 // as hidden when it or an ancestor has `display: none`, which is what the specs hide with.
 if (typeof Element.prototype.checkVisibility !== 'function') {

@@ -97,7 +97,7 @@ internal sealed class SolutionArchitectExecutor(
                 continue;
             }
 
-            BlueprintVerification verification = BlueprintVerifier.Verify(proposal, digest, pool, result.ExternalCalls, usage);
+            BlueprintVerification verification = BlueprintVerifier.Verify(proposal, digest, pool, step.MaxReferencesPerChoice, result.ExternalCalls, usage);
             if (verification.Blueprint is { } blueprint)
             {
                 return BlueprintAttempt.Success(blueprint) with { ExternalToolsUnavailable = externalToolsUnavailable };

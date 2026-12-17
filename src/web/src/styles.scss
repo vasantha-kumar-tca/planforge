@@ -163,6 +163,28 @@
   --shadow-raised: 0 1px 2px rgb(15 13 23 / 6%);
   --shadow-focus-field: 0 0 6px 1px rgb(124 58 237 / 28%);
   --shadow-dialog: 0 16px 40px rgb(15 13 23 / 30%);
+  // Solution view, cloud style (docs/ux/design-system.md): tiles stay light in both themes so brand colours keep their meaning.
+  --color-diagram-tier-fill: #f6f6f8;
+  --color-diagram-tier-border: #c9c8d1;
+  --color-diagram-tier-label: #3b3848;
+  --color-diagram-boundary: #1f5fa8;
+  --color-diagram-line: #4b4a55;
+  --color-diagram-step: #1a1a1f;
+  --color-on-diagram-step: #ffffff;
+  --color-diagram-tile: #ffffff;
+  --color-diagram-tile-border: #c9c8d1;
+  --color-diagram-generic: #5d5a6b;
+  --color-diagram-external-tile: #ececf0;
+  // C4 colours (docs/ux/design-system.md, "C4 diagram colours"), now used by the flow sequence diagram.
+  --color-c4-person: #0b3d73;
+  --color-c4-container: #1f5fa8;
+  --color-c4-external: #6b6b6b;
+  --color-on-c4: #ffffff;
+  --color-c4-outline: transparent;
+  --color-c4-boundary: #1f5fa8;
+  --color-c4-boundary-fill: #f1f6fc;
+  --color-c4-arrow: #475569;
+  --color-on-c4-arrow: #ffffff;
 
   // Motion
   --motion-duration-fast: 140ms;
@@ -218,6 +240,25 @@
   --shadow-raised: none;
   --shadow-focus-field: 0 0 8px 1px rgb(196 181 253 / 30%);
   --shadow-dialog: 0 0 0 1px rgb(238 235 248 / 12%), 0 16px 40px rgb(0 0 0 / 55%);
+  --color-diagram-tier-fill: #1c1928;
+  --color-diagram-tier-border: #3f3a55;
+  --color-diagram-tier-label: #d9d5e6;
+  --color-diagram-boundary: #8fb3e0;
+  --color-diagram-line: #b4b0c4;
+  --color-diagram-step: #eeebf8;
+  --color-on-diagram-step: #16131f;
+  --color-diagram-tile: #f4f3f8;
+  --color-diagram-tile-border: #57516f;
+  --color-diagram-generic: #4a4658;
+  --color-diagram-external-tile: #d9d7e2;
+  --color-c4-person: #2b5c99;
+  --color-c4-container: #2e6db4;
+  --color-c4-external: #5e5e66;
+  --color-c4-outline: #8095b5;
+  --color-c4-boundary: #8fb3e0;
+  --color-c4-boundary-fill: #121a29;
+  --color-c4-arrow: #a9b4c4;
+  --color-on-c4-arrow: #16131f;
 }
 
 :root[data-theme='dark'] {

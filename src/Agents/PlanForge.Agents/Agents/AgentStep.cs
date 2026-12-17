@@ -44,6 +44,9 @@ internal sealed record AgentStep<TOutput>(
     /// the calls of the rounds before, so a call number stays unique for the agent within the stage.
     /// </summary>
     public int FirstCallNumber { get; init; } = 1;
+
+    /// <summary>How many external tool calls the step may make. <see langword="null"/> means the configured base (<c>MaxCallsPerStep</c>); the Solution Architect sets a scaled number (ADR 0068).</summary>
+    public int? ExternalCallBudget { get; init; }
 }
 
 /// <summary>What an agent step produced.</summary>

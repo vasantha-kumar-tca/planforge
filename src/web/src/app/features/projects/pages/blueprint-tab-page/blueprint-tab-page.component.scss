@@ -47,3 +47,17 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
+
+// The diagram, then the delivery tooling below it: collapsed, the tooling is one line, so beside the
+// diagram it would only leave a gap.
+.solution {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.choices-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-lg);
+}

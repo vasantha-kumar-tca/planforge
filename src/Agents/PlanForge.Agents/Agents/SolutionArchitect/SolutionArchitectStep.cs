@@ -1,11 +1,13 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Options;
 using PlanForge.Agents.Abstractions;
 using PlanForge.Agents.Abstractions.Matching;
 using PlanForge.Agents.Abstractions.Planning;
 using PlanForge.Agents.Abstractions.Streaming;
 using PlanForge.Agents.Blueprint;
+using PlanForge.Agents.ExternalTools;
 using PlanForge.Agents.Prompts;
 using PlanForge.Agents.Tools;
 
@@ -17,7 +19,7 @@ namespace PlanForge.Agents.Agents.SolutionArchitect;
 /// keeps a quote from closing the block. The agent gets the two pool tools, and nothing else, unless the run ignores the pool's skills
 /// (<see cref="BlueprintStrategy.BestTechnicalFit"/>): then it gets no pool tool and its prompt says nothing about the pool.
 /// </summary>
-internal sealed class SolutionArchitectStep(PromptLibrary prompts, AgentStepRunner runner)
+internal sealed class SolutionArchitectStep(PromptLibrary prompts, AgentStepRunner runner, IOptions<PlanForgeAgentsOptions> options)
 {
     private const string DigestBlockName = "requirements_digest";
     private const string ErrorsBlockName = "verification_errors";
@@ -47,6 +49,9 @@ internal sealed class SolutionArchitectStep(PromptLibrary prompts, AgentStepRunn
     /// <summary>The readable fields of a choice that stream as draft text: the layer, the technology and the rationale.</summary>
     private static readonly string[] _streamedFields = ["choices.layer", "choices.technology", "choices.rationale"];
 
+    /// <summary>The most documentation pages one choice keeps, from configuration (ADR 0068).</summary>
+    public int MaxReferencesPerChoice => options.Value.ExternalTools.MaxReferencesPerChoice;
+
     /// <summary>
     /// Asks the model for a blueprint. <paramref name="previousErrors"/> is empty on the first round; on the repair round
     /// it lists what the verifier found wrong. <paramref name="textSink"/> receives the draft text, and <paramref name="callSink"/> one report per external tool call; each is <see langword="null"/> for none.
@@ -68,10 +73,11 @@ internal sealed class SolutionArchitectStep(PromptLibrary prompts, AgentStepRunn
         ArgumentNullException.ThrowIfNull(pool);
         ArgumentNullException.ThrowIfNull(previousErrors);
 
+        int externalCallBudget = ExternalCallBudget.For(options.Value.ExternalTools, digest.Capabilities.Count, BlueprintVerifier.MaxChoices);
         AgentStep<BlueprintProposal> step = new(
             AgentNames.SolutionArchitect,
             client,
-            Instructions(pool.Strategy),
+            Instructions(pool.Strategy, externalCallBudget),
             UserMessage(digest, previousErrors),
             AgentsJsonContext.Default.BlueprintProposal)
         {
@@ -82,12 +88,13 @@ internal sealed class SolutionArchitectStep(PromptLibrary prompts, AgentStepRunn
             TextSink = textSink,
             CallSink = callSink,
             FirstCallNumber = firstCallNumber,
+            ExternalCallBudget = externalCallBudget,
         };
 
         return runner.RunAsync(step, cancellationToken);
     }
 
-    private string Instructions(BlueprintStrategy strategy) =>
+    private string Instructions(BlueprintStrategy strategy, int externalCallBudget) =>
         prompts.Render(
             AgentNames.SolutionArchitect,
             new Dictionary<string, string>
@@ -97,6 +104,13 @@ internal sealed class SolutionArchitectStep(PromptLibrary prompts, AgentStepRunn
                 ["pool_tools"] = strategy == BlueprintStrategy.PreferPoolSkills ? PoolToolsText : NoPoolToolsText,
                 ["open_layer_rule"] = strategy == BlueprintStrategy.PreferPoolSkills ? PoolOpenLayerRule : BestFitOpenLayerRule,
                 ["skill_name_rule"] = strategy == BlueprintStrategy.PreferPoolSkills ? PoolSkillNameRule : BestFitSkillNameRule,
+                ["max_description_characters"] = SystemContextVerifier.MaxDescriptionLength.ToString(CultureInfo.InvariantCulture),
+                ["max_label_characters"] = SystemContextVerifier.MaxLabelLength.ToString(CultureInfo.InvariantCulture),
+                ["max_relationships"] = SystemContextVerifier.MaxRelationships.ToString(CultureInfo.InvariantCulture),
+                ["max_flows"] = SequenceFlowVerifier.MaxFlows.ToString(CultureInfo.InvariantCulture),
+                ["max_steps_per_flow"] = SequenceFlowVerifier.MaxStepsPerFlow.ToString(CultureInfo.InvariantCulture),
+                ["external_call_budget"] = externalCallBudget.ToString(CultureInfo.InvariantCulture),
+                ["max_references_per_choice"] = MaxReferencesPerChoice.ToString(CultureInfo.InvariantCulture),
             });
 
     internal static string UserMessage(RequirementsDigest digest, IReadOnlyList<string> previousErrors)

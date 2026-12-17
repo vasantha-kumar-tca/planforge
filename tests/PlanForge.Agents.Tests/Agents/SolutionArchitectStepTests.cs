@@ -70,6 +70,26 @@ public sealed class SolutionArchitectStepTests
     }
 
     [Fact]
+    public async Task The_prompt_names_the_scaled_call_budget_the_reference_limit_and_the_new_kinds()
+    {
+        (ChatRequest request, _) = await AskAsync(DigestBuilder.Sample);
+
+        int capabilities = DigestBuilder.Sample.Capabilities.Count;
+        request.SystemText.ShouldContain($"at most {5 + capabilities} calls");
+        request.SystemText.ShouldContain("Cite up to 3 returned pages per choice");
+        request.SystemText.ShouldContain("`Cache`");
+        request.SystemText.ShouldContain("`Identity`");
+    }
+
+    [Fact]
+    public async Task A_document_naming_no_technology_still_gets_the_base_budget_plus_one_call_per_capability()
+    {
+        (ChatRequest request, _) = await AskAsync(DigestBuilder.WithCapabilities(4));
+
+        request.SystemText.ShouldContain("at most 9 calls");
+    }
+
+    [Fact]
     public async Task The_repair_round_lists_what_was_wrong_in_its_own_block()
     {
         (ChatRequest request, _) = await AskAsync(DigestBuilder.Sample, ["Choice 1 repeats the layer 'Hosting'."]);

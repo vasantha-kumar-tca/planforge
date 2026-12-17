@@ -1,5 +1,6 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using PlanForge.Agents.Abstractions;
 using PlanForge.Agents.Abstractions.Risk;
 using PlanForge.Agents.Abstractions.Streaming;
@@ -17,12 +18,14 @@ public sealed partial class RiskReviewer : IRiskReviewer
 {
     private readonly AgentChatClientResolver _resolver;
     private readonly GapRiskReviewerStep _step;
+    private readonly IOptions<PlanForgeAgentsOptions> _options;
     private readonly ILogger<RiskReviewer> _logger;
 
-    internal RiskReviewer(AgentChatClientResolver resolver, GapRiskReviewerStep step, ILogger<RiskReviewer> logger)
+    internal RiskReviewer(AgentChatClientResolver resolver, GapRiskReviewerStep step, IOptions<PlanForgeAgentsOptions> options, ILogger<RiskReviewer> logger)
     {
         _resolver = resolver;
         _step = step;
+        _options = options;
         _logger = logger;
     }
 
@@ -63,7 +66,7 @@ public sealed partial class RiskReviewer : IRiskReviewer
 
     private RiskReviewResult Verify(RiskReviewProposal proposal, RiskReviewRequest request, AgentStepResult<RiskReviewProposal> step)
     {
-        IReadOnlyList<RiskNarrative> narratives = RiskReviewVerifier.Verify(proposal.Narratives, request, step.ExternalCalls);
+        IReadOnlyList<RiskNarrative> narratives = RiskReviewVerifier.Verify(proposal.Narratives, request, _options.Value.ExternalTools.MaxReferencesPerNarrative, step.ExternalCalls);
         if (narratives.Count < proposal.Narratives.Count)
         {
             LogNarrativesDropped(proposal.Narratives.Count - narratives.Count);

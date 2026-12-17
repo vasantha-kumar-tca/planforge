@@ -1,0 +1,64 @@
+<section class="flow" [attr.aria-labelledby]="headingId">
+  <h3 class="title" [id]="headingId">{{ heading() }}</h3>
+  @if (steps().length === 0) {
+    <p class="empty">No connections were proposed.</p>
+  } @else {
+    <ol class="steps">
+      @for (line of steps(); track line.step) {
+        <li>
+          <span class="number">{{ line.step }}</span>&ngsp;
+          <span
+            ><span class="who">{{ line.from }}</span> → <span class="who">{{ line.to }}</span><span
+              class="what"
+              >: {{ line.label }}</span
+            ></span
+          >
+        </li>
+      }
+    </ol>
+  }
+
+  @if (hasContext()) {
+    <button
+      type="button"
+      class="toggle"
+      [attr.aria-expanded]="isOpen()"
+      [attr.aria-controls]="contextId"
+      (click)="toggle()"
+    >
+      {{ toggleText() }}
+    </button>
+    <div [id]="contextId" [hidden]="!isOpen()">
+      @if (people().length > 0) {
+        <h4 class="list-title">People</h4>
+        <ul class="list">
+          @for (person of people(); track person.id) {
+            <li>
+              <span class="who">{{ person.name }}</span>: {{ person.description }}
+              @for (evidence of person.evidence; track evidence.evidenceId) {
+                <blockquote class="quote">
+                  “{{ evidence.quote }}” ({{ evidence.documentName }})
+                </blockquote>
+              }
+            </li>
+          }
+        </ul>
+      }
+      @if (externalSystems().length > 0) {
+        <h4 class="list-title">External systems</h4>
+        <ul class="list">
+          @for (system of externalSystems(); track system.id) {
+            <li>
+              <span class="who">{{ system.name }}</span>: {{ system.description }}
+              @for (evidence of system.evidence; track evidence.evidenceId) {
+                <blockquote class="quote">
+                  “{{ evidence.quote }}” ({{ evidence.documentName }})
+                </blockquote>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+</section>

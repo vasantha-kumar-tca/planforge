@@ -106,6 +106,26 @@ describe('BlueprintPanelStore', () => {
     expect(panel.selectedLayer()).toBeNull();
   });
 
+  it('highlights a layer without opening the details dialog, and starts again with another blueprint', async () => {
+    await load();
+
+    panel.highlight('Database');
+
+    expect(panel.highlightedLayer()).toBe('Database');
+    expect(panel.selectedLayer()).toBeNull();
+    expect(panel.selectedChoice()).toBeNull();
+  });
+
+  it('clears the diagram highlight when a row is opened, so only one layer is marked', async () => {
+    await load();
+    panel.highlight('Database');
+
+    panel.select('Hosting');
+
+    expect(panel.highlightedLayer()).toBeNull();
+    expect(panel.selectedLayer()).toBe('Hosting');
+  });
+
   it('knows whether the open layer is reviewed and whether it has a pending swap', async () => {
     await load();
     panel.select('Hosting');

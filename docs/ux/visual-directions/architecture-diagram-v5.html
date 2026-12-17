@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Preview: Solution view v5 (cloud reference diagram style)</title>
+<!--
+  Revision 5 of the architecture diagram (docs/plans/architecture-diagram.md §13, ADR 0069 rev. 5).
+  Style: Azure / AWS Architecture Center reference diagrams (docs/ux/research/c4-diagram-rendering.md §5).
+  Data: the audit fixture blueprint (.claude/tools/preview-shots/audit-fixtures.mjs).
+  Self-contained, no network. Coordinates are written by hand to mirror ELK layered with
+  direction RIGHT and one partition per tier (ADR 0069 rev. 5); step 1 of the plan replaces them
+  with real ELK output.
+  Logos: brand marks from simple-icons 16.41.0 (CC0 SVG data; trademarks stay with their owners)
+  and Azure service icons from Microsoft's Azure architecture icon set (preview copy taken from a
+  public mirror; the build vendors the official V25 download). Technologies with no logo use a
+  generic outline icon by kind or delivery group.
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --color-background: #f5f3ff;
+    --color-surface: #ffffff;
+    --color-surface-muted: #f8f7fd;
+    --color-row-selected: #ede9fe;
+    --color-text: #1a1530;
+    --color-text-muted: #57536b;
+    --color-border: #e6e3f2;
+    --color-divider: #d4cfe8;
+    --color-primary: #7c3aed;
+    --color-focus-ring: #7c3aed;
+    --color-success: #15803d;
+    --color-status-gap: #9a3412;
+    --color-status-gap-surface: #ffedd5;
+
+    /* New diagram tokens (design-system.md, "Solution view, cloud style"). */
+    --color-diagram-tier-fill: #f6f6f8;
+    --color-diagram-tier-border: #c9c8d1;
+    --color-diagram-tier-label: #3b3848;
+    --color-diagram-boundary: #1f5fa8;
+    --color-diagram-line: #4b4a55;
+    --color-diagram-step: #1a1a1f;
+    --color-on-diagram-step: #ffffff;
+    --color-diagram-tile: #ffffff;
+    --color-diagram-tile-border: #c9c8d1;
+    --color-diagram-generic: #5d5a6b;
+    --color-diagram-external-tile: #ececf0;
+
+    --font-family-base: 'Source Sans 3', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+    --font-size-sm: 0.8125rem;
+    --font-size-md: 0.9375rem;
+    --font-size-lg: 1.125rem;
+    --radius-sm: 10px;
+    --radius-md: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-background: #0f0d17;
+      --color-surface: #16131f;
+      --color-surface-muted: #1e1a2b;
+      --color-row-selected: #2a2245;
+      --color-text: #eeebf8;
+      --color-text-muted: #a9a3bf;
+      --color-border: #2a2539;
+      --color-divider: #3a3450;
+      --color-primary: #c4b5fd;
+      --color-focus-ring: #c4b5fd;
+      --color-success: #4ade80;
+      --color-status-gap: #fdba74;
+      --color-status-gap-surface: #431407;
+
+      --color-diagram-tier-fill: #1c1928;
+      --color-diagram-tier-border: #3f3a55;
+      --color-diagram-tier-label: #d9d5e6;
+      --color-diagram-boundary: #8fb3e0;
+      --color-diagram-line: #b4b0c4;
+      --color-diagram-step: #eeebf8;
+      --color-on-diagram-step: #16131f;
+      --color-diagram-tile: #f4f3f8;
+      --color-diagram-tile-border: #57516f;
+      --color-diagram-generic: #4a4658;
+      --color-diagram-external-tile: #d9d7e2;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: var(--font-family-base); font-size: var(--font-size-md); line-height: 1.5;
+    color: var(--color-text); background: var(--color-background);
+    display: grid; grid-template-columns: 240px minmax(0, 1fr);
+  }
+  .app-nav { background: var(--color-surface); border-right: 1px solid var(--color-divider); padding: 20px 16px; }
+  .app-nav .brand { font-weight: 600; margin: 0 0 16px; }
+  .app-nav p { margin: 0; padding: 6px 10px; border-radius: var(--radius-sm); color: var(--color-text-muted); }
+  .app-nav p.current { background: var(--color-row-selected); color: var(--color-text); font-weight: 600; }
+  main { height: 100%; overflow-y: auto; padding: 24px; }
+  .sheet { background: var(--color-surface); border: 1px solid var(--color-divider);
+    border-radius: var(--radius-md); padding: 20px; container-type: inline-size; }
+  .crumb { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+  h1 { margin: 0 0 2px; font-size: var(--font-size-lg); font-weight: 600; }
+  h2 { margin: 0 0 8px; font-size: var(--font-size-md); font-weight: 600; }
+  h3 { margin: 0 0 6px; font-size: var(--font-size-sm); font-weight: 600; color: var(--color-text-muted); }
+  .subtitle { margin: 0 0 16px; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+
+  .solution { display: grid; gap: 28px 40px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @container (min-width: 1500px) {
+    .solution { grid-template-columns: 936px minmax(420px, 1fr); }
+    .side { grid-column: 2; grid-row: 1 / span 2; }
+  }
+
+  /* ---------- Diagram ---------- */
+  .scroll { overflow-x: auto; }
+  .scroll:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+  .canvas { position: relative; width: 936px; height: 784px; font-size: var(--font-size-sm); }
+  svg.lines { position: absolute; inset: 0; overflow: visible; }
+
+  .boundary { fill: none; stroke: var(--color-diagram-boundary); stroke-width: 1; stroke-dasharray: 6 4; }
+  .tier { fill: var(--color-diagram-tier-fill); stroke: var(--color-diagram-tier-border); stroke-width: 1; }
+  .line { fill: none; stroke: var(--color-diagram-line); stroke-width: 1.25; stroke-linejoin: round; }
+  .head { fill: none; stroke: var(--color-diagram-line); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+  .step-dot { fill: var(--color-diagram-step); }
+  .step-num { fill: var(--color-on-diagram-step); font: 600 12px/1 var(--font-family-base);
+    font-variant-numeric: tabular-nums; }
+
+  .group-label { position: absolute; display: flex; align-items: center; gap: 6px; font-weight: 600;
+    color: var(--color-diagram-tier-label); line-height: 1; white-space: nowrap; }
+  .group-label .ico { width: 15px; height: 15px; }
+  .group-label.boundary-label { color: var(--color-diagram-boundary); }
+
+  .node { position: absolute; width: 96px; padding: 0; border: 0; margin: 0; background: transparent;
+    color: var(--color-text); font: inherit; font-size: var(--font-size-sm); line-height: 16px;
+    text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0; }
+  button.node { cursor: pointer; border-radius: 12px; }
+  button.node:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 4px; }
+  .tile { position: relative; width: 64px; height: 64px; flex: none; display: grid; place-items: center;
+    background: var(--color-diagram-tile); border: 1px solid var(--color-diagram-tile-border); border-radius: 12px; }
+  .tile .logo { width: 40px; height: 40px; }
+  .tile .generic { width: 34px; height: 34px; fill: none; stroke: var(--color-diagram-generic); stroke-width: 1.6;
+    stroke-linecap: round; stroke-linejoin: round; }
+  button.node:hover .tile { border-color: var(--color-primary); }
+  button.node[aria-pressed="true"] .tile { box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-primary); }
+  button.node[aria-pressed="true"] .name { color: var(--color-primary); }
+  .tile.external { background: var(--color-diagram-external-tile); border-style: dashed; }
+  .person-ico { width: 52px; height: 64px; display: grid; place-items: center; }
+  .person-ico svg { width: 46px; height: 46px; fill: var(--color-diagram-tier-label); }
+
+  .badge { position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--color-surface); border: 1px solid var(--color-diagram-tier-border); }
+  .badge .ico { width: 13px; height: 13px; }
+  .o-mandated, .o-preferred { color: var(--color-primary); }
+  .o-pool { color: var(--color-success); }
+  .o-recommended { color: var(--color-text-muted); }
+
+  .name { margin-top: 6px; font-weight: 600; max-width: 96px; }
+  .tech { color: var(--color-text-muted); max-width: 96px; }
+  .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .gap-pill { margin-top: 4px; display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; min-height: 20px;
+    border-radius: 6px; background: var(--color-status-gap-surface); color: var(--color-status-gap); font-weight: 600; }
+  .gap-pill .ico { width: 12px; height: 12px; }
+
+  .ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- Key ---------- */
+  .key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; padding: 10px 0 0; list-style: none;
+    border-top: 1px solid var(--color-border); font-size: var(--font-size-sm); color: var(--color-text-muted); }
+  .key li { display: inline-flex; align-items: center; gap: 6px; }
+  .key .sw { width: 22px; height: 16px; }
+
+  /* ---------- Flow list (text alternative, always visible) ---------- */
+  .flow ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px 28px;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); font-size: var(--font-size-sm); }
+  .flow li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; }
+  .flow .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--color-diagram-step); color: var(--color-on-diagram-step); font-weight: 600; font-size: 12px;
+    font-variant-numeric: tabular-nums; }
+  .flow .who { font-weight: 600; }
+  .flow .what { color: var(--color-text-muted); }
+
+  /* ---------- Built and run with ---------- */
+  .tooling .groups { display: grid; gap: 16px 14px; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+  @container (min-width: 1500px) { .tooling .groups { grid-template-columns: repeat(3, minmax(0, 340px)); } }
+  .tooling ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .tool { width: 100%; min-height: 44px; display: grid; grid-template-columns: 32px minmax(0, 1fr) 16px; gap: 8px;
+    align-items: center; padding: 4px 6px; border: 0; border-radius: 8px; background: transparent; color: var(--color-text);
+    font: inherit; font-size: var(--font-size-sm); line-height: 16px; text-align: left; cursor: pointer; }
+  .tool:hover { background: var(--color-surface-muted); }
+  .tool:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+  .tool .tile { width: 32px; height: 32px; border-radius: 8px; }
+  .tool .tile .logo { width: 20px; height: 20px; }
+  .tool .tile .generic { width: 18px; height: 18px; stroke-width: 1.8; }
+  .tool .t { font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tool .l { display: block; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tool .l .g { color: var(--color-status-gap); font-weight: 600; }
+  .tool .ico.o { width: 15px; height: 15px; }
+
+  .toggle { margin-top: 14px; min-height: 32px; padding: 4px 12px; border-radius: 999px;
+    border: 1px solid var(--color-divider); background: var(--color-surface); color: var(--color-primary);
+    font: inherit; font-size: var(--font-size-sm); font-weight: 600; cursor: pointer; }
+  .toggle:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
+  @media (max-width: 900px) { body { grid-template-columns: 1fr; } .app-nav { display: none; }
+    main { padding: 8px; } .sheet { padding: 14px; } }
+  @media (prefers-reduced-motion: no-preference) { .tile, .tool { transition: border-color 140ms, background 140ms; } }
+</style>
+</head>
+<body>
+<nav class="app-nav" aria-label="Main">
+  <p class="brand">PlanForge</p>
+  <p class="current">Projects</p>
+  <p>Resource pool</p>
+  <p>Settings</p>
+</nav>
+<main data-scroll-root>
+  <div class="sheet">
+    <p class="crumb">Projects / Online grocery ordering / Blueprint</p>
+    <h1>Solution view</h1>
+    <p class="subtitle">How the proposed parts connect. Numbers follow the flow. Select a part to see its row in the blueprint.</p>
+
+    <div class="solution">
+      <figure style="margin: 0">
+        <div class="scroll" role="region" tabindex="0" aria-label="Architecture diagram">
+          <div class="canvas" id="canvas"></div>
+        </div>
+        <ul class="key" aria-label="Key" id="key"></ul>
+      </figure>
+
+      <section class="flow" aria-labelledby="flow-h">
+        <h2 id="flow-h">Flow (14 connections)</h2>
+        <ol id="flow"></ol>
+        <button type="button" class="toggle" aria-expanded="false" aria-controls="who">People and external systems (2 people, 2 external systems)</button>
+        <div id="who" hidden></div>
+      </section>
+
+      <section class="tooling side" aria-labelledby="tool-h">
+        <h2 id="tool-h">Built and run with (20)</h2>
+        <div class="groups" id="tooling"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+  // ---- Generic outline icons (Lucide paths), used when a technology has no logo. ----
+  const ICON = {
+    WebApp: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 8h20M6 4v4M10 4v4"/>',
+    MobileApp: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
+    Api: '<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/>',
+    Service: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9zM9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>',
+    Database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+    Queue: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+    Cache: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
+    Identity: '<path d="M2.6 17.4A2 2 0 0 0 2 18.8V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.2a2 2 0 0 0 1.4-.6l.8-.8a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
+    FileStorage: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+    External: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/>',
+    // Delivery group fallbacks.
+    SourceAndCiCd: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="9" r="3"/><path d="M6 9v6M18 12c0 4-6 3-9 5"/>',
+    Testing: '<path d="M9 3h6M10 3v6.5L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9.5V3M7 15h10"/>',
+    HostingAndOps: '<rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/>',
+    Security: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    OtherTooling: '<path d="M14.7 6.3a4 4 0 0 0 5 5L22 14l-8 8-2.3-2.3a4 4 0 0 0-5-5L2 10l8-8z"/>',
+    Server: '<rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/>',
+    Monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    Cylinder: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/>',
+    Box: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/>',
+  };
+  const PERSON = '<circle cx="12" cy="7" r="4.2"/><path d="M3.5 21.5c0-4.7 3.8-8 8.5-8s8.5 3.3 8.5 8z"/>';
+  const ORIGIN = {
+    Mandated: ['o-mandated', '<rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>', 'Mandated'],
+    Preferred: ['o-preferred', '<path d="M12 3l2.7 5.5 6 .9-4.4 4.2 1 6L12 16.8 6.7 19.6l1-6L3.3 9.4l6-.9z"/>', 'Preferred'],
+    PoolAligned: ['o-pool', '<path d="M4.5 12.5l4.8 4.8L19.5 7"/>', 'Pool-aligned'],
+    Recommended: ['o-recommended', '<path d="M9 18h6M10 21h4M12 3a6.5 6.5 0 0 0-3.7 11.8c.4.4.7 1 .7 1.7h6c0-.7.3-1.3.7-1.7A6.5 6.5 0 0 0 12 3z"/>', 'Recommended'],
+  };
+  const GAP = '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>';
+
+  // ---- Logos. simple-icons 16.41.0 (CC0): one path, viewBox 0 0 24 24, brand hex. ----
+  const SI = {
+    angular: ['0F0F11', 'M16.712 17.711H7.288l-1.204 2.916L12 24l5.916-3.373-1.204-2.916ZM14.692 0l7.832 16.855.814-12.856L14.692 0ZM9.308 0 .662 3.999l.814 12.856L9.308 0Zm-.405 13.93h6.198L12 6.396 8.903 13.93Z'],
+    ionic: ['3880FF', 'M22.922 7.027l-.103-.23-.169.188c-.408.464-.928.82-1.505 1.036l-.159.061.066.155a9.745 9.745 0 0 1 .75 3.759c0 5.405-4.397 9.806-9.806 9.806-5.409 0-9.802-4.397-9.802-9.802 0-5.405 4.402-9.806 9.806-9.806 1.467 0 2.883.319 4.2.947l.155.075.066-.155a3.767 3.767 0 0 1 1.106-1.453l.197-.159-.225-.117A11.905 11.905 0 0 0 12.001.001c-6.619 0-12 5.381-12 12s5.381 12 12 12 12-5.381 12-12c0-1.73-.361-3.403-1.078-4.973zM12 6.53A5.476 5.476 0 0 0 6.53 12 5.476 5.476 0 0 0 12 17.47 5.476 5.476 0 0 0 17.47 12 5.479 5.479 0 0 0 12 6.53zm10.345-2.007a2.494 2.494 0 1 1-4.988 0 2.494 2.494 0 0 1 4.988 0z'],
+    dotnet: ['512BD4', 'M24 8.77h-2.468v7.565h-1.425V8.77h-2.462V7.53H24zm-6.852 7.565h-4.821V7.53h4.63v1.24h-3.205v2.494h2.953v1.234h-2.953v2.604h3.396zm-6.708 0H8.882L4.78 9.863a2.896 2.896 0 0 1-.258-.51h-.036c.032.189.048.592.048 1.21v5.772H3.157V7.53h1.659l3.965 6.32c.167.261.275.442.323.54h.024c-.04-.233-.06-.629-.06-1.185V7.529h1.372zm-8.703-.693a.868.829 0 0 1-.869.829.868.829 0 0 1-.868-.83.868.829 0 0 1 .868-.828.868.829 0 0 1 .869.829Z'],
+    postgresql: ['4169E1', 'M23.5594 14.7228a.5269.5269 0 0 0-.0563-.1191c-.139-.2632-.4768-.3418-1.0074-.2321-1.6533.3411-2.2935.1312-2.5256-.0191 1.342-2.0482 2.445-4.522 3.0411-6.8297.2714-1.0507.7982-3.5237.1222-4.7316a1.5641 1.5641 0 0 0-.1509-.235C21.6931.9086 19.8007.0248 17.5099.0005c-1.4947-.0158-2.7705.3461-3.1161.4794a9.449 9.449 0 0 0-.5159-.0816 8.044 8.044 0 0 0-1.3114-.1278c-1.1822-.0184-2.2038.2642-3.0498.8406-.8573-.3211-4.7888-1.645-7.2219.0788C.9359 2.1526.3086 3.8733.4302 6.3043c.0409.818.5069 3.334 1.2423 5.7436.4598 1.5065.9387 2.7019 1.4334 3.582.553.9942 1.1259 1.5933 1.7143 1.7895.4474.1491 1.1327.1441 1.8581-.7279.8012-.9635 1.5903-1.8258 1.9446-2.2069.4351.2355.9064.3625 1.39.3772a.0569.0569 0 0 0 .0004.0041 11.0312 11.0312 0 0 0-.2472.3054c-.3389.4302-.4094.5197-1.5002.7443-.3102.064-1.1344.2339-1.1464.8115-.0025.1224.0329.2309.0919.3268.2269.4231.9216.6097 1.015.6331 1.3345.3335 2.5044.092 3.3714-.6787-.017 2.231.0775 4.4174.3454 5.0874.2212.5529.7618 1.9045 2.4692 1.9043.2505 0 .5263-.0291.8296-.0941 1.7819-.3821 2.5557-1.1696 2.855-2.9059.1503-.8707.4016-2.8753.5388-4.1012.0169-.0703.0357-.1207.057-.1362.0007-.0005.0697-.0471.4272.0307a.3673.3673 0 0 0 .0443.0068l.2539.0223.0149.001c.8468.0384 1.9114-.1426 2.5312-.4308.6438-.2988 1.8057-1.0323 1.5951-1.6698zM2.371 11.8765c-.7435-2.4358-1.1779-4.8851-1.2123-5.5719-.1086-2.1714.4171-3.6829 1.5623-4.4927 1.8367-1.2986 4.8398-.5408 6.108-.13-.0032.0032-.0066.0061-.0098.0094-2.0238 2.044-1.9758 5.536-1.9708 5.7495-.0002.0823.0066.1989.0162.3593.0348.5873.0996 1.6804-.0735 2.9184-.1609 1.1504.1937 2.2764.9728 3.0892.0806.0841.1648.1631.2518.2374-.3468.3714-1.1004 1.1926-1.9025 2.1576-.5677.6825-.9597.5517-1.0886.5087-.3919-.1307-.813-.5871-1.2381-1.3223-.4796-.839-.9635-2.0317-1.4155-3.5126zm6.0072 5.0871c-.1711-.0428-.3271-.1132-.4322-.1772.0889-.0394.2374-.0902.4833-.1409 1.2833-.2641 1.4815-.4506 1.9143-1.0002.0992-.126.2116-.2687.3673-.4426a.3549.3549 0 0 0 .0737-.1298c.1708-.1513.2724-.1099.4369-.0417.156.0646.3078.26.3695.4752.0291.1016.0619.2945-.0452.4444-.9043 1.2658-2.2216 1.2494-3.1676 1.0128zm2.094-3.988-.0525.141c-.133.3566-.2567.6881-.3334 1.003-.6674-.0021-1.3168-.2872-1.8105-.8024-.6279-.6551-.9131-1.5664-.7825-2.5004.1828-1.3079.1153-2.4468.079-3.0586-.005-.0857-.0095-.1607-.0122-.2199.2957-.2621 1.6659-.9962 2.6429-.7724.4459.1022.7176.4057.8305.928.5846 2.7038.0774 3.8307-.3302 4.7363-.084.1866-.1633.3629-.2311.5454zm7.3637 4.5725c-.0169.1768-.0358.376-.0618.5959l-.146.4383a.3547.3547 0 0 0-.0182.1077c-.0059.4747-.054.6489-.115.8693-.0634.2292-.1353.4891-.1794 1.0575-.11 1.4143-.8782 2.2267-2.4172 2.5565-1.5155.3251-1.7843-.4968-2.0212-1.2217a6.5824 6.5824 0 0 0-.0769-.2266c-.2154-.5858-.1911-1.4119-.1574-2.5551.0165-.5612-.0249-1.9013-.3302-2.6462.0044-.2932.0106-.5909.019-.8918a.3529.3529 0 0 0-.0153-.1126 1.4927 1.4927 0 0 0-.0439-.208c-.1226-.4283-.4213-.7866-.7797-.9351-.1424-.059-.4038-.1672-.7178-.0869.067-.276.1831-.5875.309-.9249l.0529-.142c.0595-.16.134-.3257.213-.5012.4265-.9476 1.0106-2.2453.3766-5.1772-.2374-1.0981-1.0304-1.6343-2.2324-1.5098-.7207.0746-1.3799.3654-1.7088.5321a5.6716 5.6716 0 0 0-.1958.1041c.0918-1.1064.4386-3.1741 1.7357-4.4823a4.0306 4.0306 0 0 1 .3033-.276.3532.3532 0 0 0 .1447-.0644c.7524-.5706 1.6945-.8506 2.802-.8325.4091.0067.8017.0339 1.1742.081 1.939.3544 3.2439 1.4468 4.0359 2.3827.8143.9623 1.2552 1.9315 1.4312 2.4543-1.3232-.1346-2.2234.1268-2.6797.779-.9926 1.4189.543 4.1729 1.2811 5.4964.1353.2426.2522.4522.2889.5413.2403.5825.5515.9713.7787 1.2552.0696.087.1372.1714.1885.245-.4008.1155-1.1208.3825-1.0552 1.717-.0123.1563-.0423.4469-.0834.8148-.0461.2077-.0702.4603-.0994.7662zm.8905-1.6211c-.0405-.8316.2691-.9185.5967-1.0105a2.8566 2.8566 0 0 0 .135-.0406 1.202 1.202 0 0 0 .1342.103c.5703.3765 1.5823.4213 3.0068.1344-.2016.1769-.5189.3994-.9533.6011-.4098.1903-1.0957.333-1.7473.3636-.7197.0336-1.0859-.0807-1.1721-.151zm.5695-9.2712c-.0059.3508-.0542.6692-.1054 1.0017-.055.3576-.112.7274-.1264 1.1762-.0142.4368.0404.8909.0932 1.3301.1066.887.216 1.8003-.2075 2.7014a3.5272 3.5272 0 0 1-.1876-.3856c-.0527-.1276-.1669-.3326-.3251-.6162-.6156-1.1041-2.0574-3.6896-1.3193-4.7446.3795-.5427 1.3408-.5661 2.1781-.463zm.2284 7.0137a12.3762 12.3762 0 0 0-.0853-.1074l-.0355-.0444c.7262-1.1995.5842-2.3862.4578-3.4385-.0519-.4318-.1009-.8396-.0885-1.2226.0129-.4061.0666-.7543.1185-1.0911.0639-.415.1288-.8443.1109-1.3505.0134-.0531.0188-.1158.0118-.1902-.0457-.4855-.5999-1.938-1.7294-3.253-.6076-.7073-1.4896-1.4972-2.6889-2.0395.5251-.1066 1.2328-.2035 2.0244-.1859 2.0515.0456 3.6746.8135 4.8242 2.2824a.908.908 0 0 1 .0667.1002c.7231 1.3556-.2762 6.2751-2.9867 10.5405zm-8.8166-6.1162c-.025.1794-.3089.4225-.6211.4225a.5821.5821 0 0 1-.0809-.0056c-.1873-.026-.3765-.144-.5059-.3156-.0458-.0605-.1203-.178-.1055-.2844.0055-.0401.0261-.0985.0925-.1488.1182-.0894.3518-.1226.6096-.0867.3163.0441.6426.1938.6113.4186zm7.9305-.4114c.0111.0792-.049.201-.1531.3102-.0683.0717-.212.1961-.4079.2232a.5456.5456 0 0 1-.075.0052c-.2935 0-.5414-.2344-.5607-.3717-.024-.1765.2641-.3106.5611-.352.297-.0414.6111.0088.6356.1851z'],
+    rabbitmq: ['FF6600', 'M23.035 9.601h-7.677a.956.956 0 01-.962-.962V.962a.956.956 0 00-.962-.956H10.56a.956.956 0 00-.962.956V8.64a.956.956 0 01-.962.962H5.762a.956.956 0 01-.961-.962V.962A.956.956 0 003.839 0H.959a.956.956 0 00-.956.962v22.076A.956.956 0 00.965 24h22.07a.956.956 0 00.962-.962V10.58a.956.956 0 00-.962-.98zm-3.86 8.152a1.437 1.437 0 01-1.437 1.443h-1.924a1.437 1.437 0 01-1.436-1.443v-1.917a1.437 1.437 0 011.436-1.443h1.924a1.437 1.437 0 011.437 1.443z'],
+    redis: ['FF4438', 'M22.71 13.145c-1.66 2.092-3.452 4.483-7.038 4.483-3.203 0-4.397-2.825-4.48-5.12.701 1.484 2.073 2.685 4.214 2.63 4.117-.133 6.94-3.852 6.94-7.239 0-4.05-3.022-6.972-8.268-6.972-3.752 0-8.4 1.428-11.455 3.685C2.59 6.937 3.885 9.958 4.35 9.626c2.648-1.904 4.748-3.13 6.784-3.744C8.12 9.244.886 17.05 0 18.425c.1 1.261 1.66 4.648 2.424 4.648.232 0 .431-.133.664-.365a100.49 100.49 0 0 0 5.54-6.765c.222 3.104 1.748 6.898 6.014 6.898 3.819 0 7.604-2.756 9.33-8.965.2-.764-.73-1.361-1.261-.73zm-4.349-5.013c0 1.959-1.926 2.922-3.685 2.922-.941 0-1.664-.247-2.235-.568 1.051-1.592 2.092-3.225 3.21-4.973 1.972.334 2.71 1.43 2.71 2.619z'],
+    github: ['181717', 'M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12'],
+    githubactions: ['2088FF', 'M10.984 13.836a.5.5 0 0 1-.353-.146l-.745-.743a.5.5 0 1 1 .706-.708l.392.391 1.181-1.18a.5.5 0 0 1 .708.707l-1.535 1.533a.504.504 0 0 1-.354.146zm9.353-.147l1.534-1.532a.5.5 0 0 0-.707-.707l-1.181 1.18-.392-.391a.5.5 0 1 0-.706.708l.746.743a.497.497 0 0 0 .706-.001zM4.527 7.452l2.557-1.585A1 1 0 0 0 7.09 4.17L4.533 2.56A1 1 0 0 0 3 3.406v3.196a1.001 1.001 0 0 0 1.527.85zm2.03-2.436L4 6.602V3.406l2.557 1.61zM24 12.5c0 1.93-1.57 3.5-3.5 3.5a3.503 3.503 0 0 1-3.46-3h-2.08a3.503 3.503 0 0 1-3.46 3 3.502 3.502 0 0 1-3.46-3h-.558c-.972 0-1.85-.399-2.482-1.042V17c0 1.654 1.346 3 3 3h.04c.244-1.693 1.7-3 3.46-3 1.93 0 3.5 1.57 3.5 3.5S13.43 24 11.5 24a3.502 3.502 0 0 1-3.46-3H8c-2.206 0-4-1.794-4-4V9.899A5.008 5.008 0 0 1 0 5c0-2.757 2.243-5 5-5s5 2.243 5 5a5.005 5.005 0 0 1-4.952 4.998A2.482 2.482 0 0 0 7.482 12h.558c.244-1.693 1.7-3 3.46-3a3.502 3.502 0 0 1 3.46 3h2.08a3.503 3.503 0 0 1 3.46-3c1.93 0 3.5 1.57 3.5 3.5zm-15 8c0 1.378 1.122 2.5 2.5 2.5s2.5-1.122 2.5-2.5-1.122-2.5-2.5-2.5S9 19.122 9 20.5zM5 9c2.206 0 4-1.794 4-4S7.206 1 5 1 1 2.794 1 5s1.794 4 4 4zm9 3.5c0-1.378-1.122-2.5-2.5-2.5S9 11.122 9 12.5s1.122 2.5 2.5 2.5 2.5-1.122 2.5-2.5zm9 0c0-1.378-1.122-2.5-2.5-2.5S18 11.122 18 12.5s1.122 2.5 2.5 2.5 2.5-1.122 2.5-2.5zm-13 8a.5.5 0 1 0 1 0 .5.5 0 0 0-1 0zm2 0a.5.5 0 1 0 1 0 .5.5 0 0 0-1 0zm12 0c0 1.93-1.57 3.5-3.5 3.5a3.503 3.503 0 0 1-3.46-3.002c-.007.001-.013.005-.021.005l-.506.017h-.017a.5.5 0 0 1-.016-.999l.506-.017c.018-.002.035.006.052.007A3.503 3.503 0 0 1 20.5 17c1.93 0 3.5 1.57 3.5 3.5zm-1 0c0-1.378-1.122-2.5-2.5-2.5S18 19.122 18 20.5s1.122 2.5 2.5 2.5 2.5-1.122 2.5-2.5z'],
+    dependabot: ['025E8C', 'M10.949.3136a1.918 1.918 0 012.102 0l9.3334 6.1182c.541.354.866.957.866 1.604v7.9283c0 .647-.326 1.25-.866 1.604l-9.3334 6.1183a1.918 1.918 0 01-2.102 0l-9.3334-6.1182a1.916 1.916 0 01-.866-1.604V8.0358c0-.647.326-1.25.866-1.604zm1.801 7.1862v.75H6.7498a.75.75 0 00-.75.7501V12h-.5a.25.25 0 00-.25.25v2.5c0 .1381.112.2501.25.2501h.5v1.5c0 .415.336.75.75.75h10.5004a.75.75 0 00.75-.75v-1.5h.5a.25.25 0 00.25-.25v-2.5a.25.25 0 00-.25-.2501h-.5V8.9999a.75.75 0 00-.75-.75H13.5V5.4998a.25.25 0 00-.25-.25H11.5a.25.25 0 00-.25.25v1.75c0 .138.112.25.25.25zm3.2861 5.0892l-1.572 1.572a.303.303 0 01-.428 0l-.947-.947a.303.303 0 010-.428l.322-.322a.303.303 0 01.428 0l.41.411 1.037-1.036a.303.303 0 01.428 0l.322.322a.303.303 0 010 .428zM9.464 14.16v.001a.303.303 0 01-.428 0l-.948-.947a.302.302 0 010-.428l.323-.322a.303.303 0 01.427 0l.412.411 1.036-1.037a.303.303 0 01.427 0l.323.322a.303.303 0 010 .428z'],
+    k6: ['7D64FF', 'M24 23.646H0L7.99 6.603l4.813 3.538L19.08.354Zm-8.8-3.681h.052a2.292 2.292 0 0 0 1.593-.64 2.088 2.088 0 0 0 .685-1.576 1.912 1.912 0 0 0-.66-1.511 2.008 2.008 0 0 0-1.37-.59h-.04a.716.716 0 0 0-.199.027l1.267-1.883-1.01-.705-.477.705-1.22 1.864c-.21.31-.386.582-.495.77-.112.2-.21.41-.29.625a1.942 1.942 0 0 0-.138.719 2.086 2.086 0 0 0 .676 1.558c.422.411.989.641 1.578.64Zm-5.365-2.027 1.398 1.978h1.496l-1.645-2.295 1.46-2.029-.97-.671-.427.565-1.314 1.853v-3.725l-1.31-1.068v7.37h1.31v-1.98Zm5.367.792a.963.963 0 1 1 0-1.927h.009a.941.941 0 0 1 .679.29.897.897 0 0 1 .29.668.978.978 0 0 1-.977.967Z'],
+    nx: ['0C0C0D', 'M12.672 5.399h2.904c.229 0 .401.211.355.435l-2.104 10.321a3.057 3.057 0 0 1-5.788.629l-2.266-5.105a.362.362 0 0 0-.685.068l-1.468 6.57a.36.36 0 0 1-.354.284H.363a.364.364 0 0 1-.356-.435L2.104 7.85a3.061 3.061 0 0 1 5.797-.632l2.271 5.113c.142.32.61.273.685-.068l1.461-6.58a.36.36 0 0 1 .354-.284m6.297 6.597h-1.787a.363.363 0 0 1-.282-.591l1.982-2.459a.36.36 0 0 0 .002-.453l-1.992-2.505a.363.363 0 0 1 .284-.589h1.721c.11 0 .214.05.283.136l.941 1.173c.145.181.42.181.565.001l.947-1.175a.36.36 0 0 1 .282-.135h1.722c.303 0 .472.351.284.589l-1.992 2.505a.36.36 0 0 0 .001.453l1.982 2.459a.363.363 0 0 1-.282.591h-1.786a.36.36 0 0 1-.284-.137l-.87-1.094a.362.362 0 0 0-.568 0l-.869 1.094a.37.37 0 0 1-.284.137'],
+    opentelemetry: ['000000', 'M12.6974 13.1173c-1.0224 1.0224-1.0224 2.68 0 3.7024 1.0224 1.0224 2.68 1.0224 3.7024 0 1.0224-1.0223 1.0224-2.68 0-3.7024-1.0223-1.0223-2.68-1.0223-3.7024 0zm2.7677 2.7701c-.5063.5063-1.3267.5063-1.833 0s-.5063-1.3266 0-1.833c.5063-.5062 1.3267-.5062 1.833 0 .5063.504.5063 1.3267 0 1.833zM16.356.2355l-1.6041 1.6042c-.314.314-.314.83 0 1.144L21.015 9.247c.314.314.83.314 1.144 0l1.6042-1.6041c.314-.314.314-.83 0-1.144L17.4976.2354c-.314-.314-.8276-.314-1.1416 0zM5.1173 20.734c.2848-.2848.2848-.7497 0-1.0345l-.8155-.8155c-.2848-.2848-.7497-.2848-1.0345 0l-1.6845 1.6845-.0024.0024-.4625-.4625c-.2556-.2556-.6718-.2556-.925 0-.2556.2556-.2556.6718 0 .925l2.775 2.775c.2556.2556.6718.2556.925 0 .2532-.2556.2556-.6718 0-.925l-.4625-.4625.0024-.0024zm8.4856-15.893-3.5637 3.5637c-.3164.3164-.3164.8374 0 1.1538l2.2006 2.2005c1.5554-1.1197 3.7365-.981 5.1361.4187l1.7819-1.7818c.3164-.3165.3164-.8374 0-1.1538l-4.401-4.401c-.3165-.319-.8374-.319-1.1539 0zm-2.2881 7.8455-1.2999-1.2999c-.3043-.3043-.8033-.3043-1.1076 0l-4.5836 4.586c-.3042.3043-.3042.8033 0 1.1076l2.5973 2.5973c.3043.3043.8033.3043 1.1076 0l2.9478-2.9527c-.6231-1.2877-.5112-2.8431.3384-4.0383z'],
+    swagger: ['85EA2D', 'M12 0C5.383 0 0 5.383 0 12s5.383 12 12 12c6.616 0 12-5.383 12-12S18.616 0 12 0zm0 1.144c5.995 0 10.856 4.86 10.856 10.856 0 5.995-4.86 10.856-10.856 10.856-5.996 0-10.856-4.86-10.856-10.856C1.144 6.004 6.004 1.144 12 1.144zM8.37 5.868a6.707 6.707 0 0 0-.423.005c-.983.056-1.573.517-1.735 1.472-.115.665-.096 1.348-.143 2.017-.013.35-.05.697-.115 1.038-.134.609-.397.798-1.016.83a2.65 2.65 0 0 0-.244.042v1.463c1.126.055 1.278.452 1.37 1.629.033.429-.013.858.015 1.287.018.406.073.808.156 1.2.259 1.075 1.307 1.435 2.575 1.218v-1.283c-.203 0-.383.005-.558 0-.43-.013-.591-.12-.632-.535-.056-.535-.042-1.08-.075-1.62-.064-1.001-.175-1.988-1.153-2.625.503-.37.868-.812.983-1.398.083-.41.134-.821.166-1.237.028-.415-.023-.84.014-1.25.06-.665.102-.937.9-.91.12 0 .235-.017.369-.027v-1.31c-.16 0-.31-.004-.454-.006zm7.593.009a4.247 4.247 0 0 0-.813.06v1.274c.245 0 .434 0 .623.005.328.004.577.13.61.494.032.332.031.669.064 1.006.065.669.101 1.347.217 2.007.102.544.475.95.941 1.283-.817.549-1.057 1.333-1.098 2.215-.023.604-.037 1.213-.069 1.822-.028.554-.222.734-.78.748-.157.004-.31.018-.484.028v1.305c.327 0 .627.019.927 0 .932-.055 1.495-.507 1.68-1.412.078-.498.124-1 .138-1.504.032-.461.028-.927.074-1.384.069-.715.397-1.01 1.112-1.057a.972.972 0 0 0 .199-.046v-1.463c-.12-.014-.204-.027-.291-.032-.536-.023-.804-.203-.937-.71a5.146 5.146 0 0 1-.152-.993c-.037-.618-.033-1.241-.074-1.86-.08-1.192-.794-1.753-1.887-1.786zm-6.89 5.28a.844.844 0 0 0-.083 1.684h.055a.83.83 0 0 0 .877-.78v-.046a.845.845 0 0 0-.83-.858zm2.911 0a.808.808 0 0 0-.834.78c0 .027 0 .05.004.078 0 .503.342.826.859.826.507 0 .826-.332.826-.853-.005-.503-.342-.836-.855-.831zm2.963 0a.861.861 0 0 0-.876.835c0 .47.378.849.849.849h.009c.425.074.853-.337.881-.83.023-.457-.392-.854-.863-.854z'],
+    sonarqubecloud: ['126ED3', 'M12.2656.168c-.4273 0-.7676.3551-.7676.7773 0 .4222.3513.7676.7735.7676.0268-.0144.062-.004.0918-.0059 3.9749 0 7.3782 2.9452 7.9394 6.879.0567.3861.3859.664.7618.664.4676 0 .8328-.4084.7636-.8809C21.1588 3.6786 17.0963.168 12.3594.168Zm-.3027 3.0566c-1.7538 0-3.5063.6678-4.8399 2.004-1.3747 1.3747-2.0765 3.2193-1.994 5.1347-1.1431.2935-2.2292.8795-3.125 1.7754-2.6723 2.6722-2.6723 7.0184 0 9.6855 1.3335 1.3336 3.0899 2.002 4.8456 2.002 1.7558 0 3.505-.6684 4.8438-2.002.108-.1081.2075-.2266.3105-.3398 1.2563 1.4365 3.094 2.3476 5.1484 2.3476 3.7793 0 6.8477-3.0735 6.8477-6.8476 0-3.1511-2.1943-5.9-5.2012-6.6465.0721-1.8433-.5865-3.7089-1.9922-5.1094-1.336-1.3361-3.0899-2.0039-4.8437-2.0039Zm3.752 3.1074c2.0698 2.0699 2.0698 5.4354 0 7.5-.3038.3038-.3038.7932 0 1.0918.2973.2974.7873.3045 1.0918 0 .8753-.8753 1.4572-1.925 1.7558-3.037 2.2552.628 3.8926 2.7183 3.8926 5.1073 0 2.9246-2.3782 5.3028-5.3027 5.3008-2.9245-.002-5.3027-2.382-5.3027-5.3066 0-.4274-.3461-.7715-.7735-.7715a.7699.7699 0 0 0-.7715.7715c0 1.1482.2877 2.231.7871 3.1836-.1493.2008-.308.39-.4882.5703-2.0699 2.0698-5.4373 2.0698-7.502 0-2.0698-2.0698-2.0698-5.4321 0-7.502 2.0698-2.0698 5.4321-2.0698 7.502 0 .3037.3038.7912.3038 1.0898 0 .2986-.3037.3038-.7931 0-1.0918-1.385-1.385-3.2177-2.0436-5.0352-1.9922-.0206-1.4313.525-2.7996 1.5547-3.8242 1.035-1.0349 2.394-1.5527 3.752-1.5527 1.358 0 2.715.5178 3.75 1.5527zm-3.5566.0508c-.4274 0-.7676.3552-.7676.7774 0 .4388.3555.7675.7988.7675 1.0452 0 1.9038.8494 1.914 1.8946 0 .4222.3513.7675.778.7675s.767-.3551.767-.7773c-.0103-.9216-.3761-1.792-1.0352-2.441-.659-.6492-1.5231-.999-2.455-.9887Z'],
+    vitest: ['00FF74', 'M11.545 23.3a.613.613 0 0 1-.895.197L.252 15.936A.61.61 0 0 1 0 15.439V6.325c0-.502.569-.792.975-.497l6.358 4.624c.594.433 1.432.25 1.793-.39L14.393.7a.62.62 0 0 1 .535-.314h8.455a.613.613 0 0 1 .537.916z'],
+  };
+
+  // ---- Azure architecture icons (Microsoft; viewBox 0 0 18 18; ids made unique per icon). ----
+  const AZ = {
+    functions: '<defs><linearGradient id="az-fn-a" x1="-175.993" y1="-343.723" x2="-175.993" y2="-359.232" gradientTransform="matrix(1.156 0 0 1.029 212.573 370.548)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fea11b"/><stop offset=".284" stop-color="#fea51a"/><stop offset=".547" stop-color="#feb018"/><stop offset=".8" stop-color="#ffc314"/><stop offset="1" stop-color="#ffd70f"/></linearGradient></defs><path d="M5.54 13.105l-.586.588a.267.267 0 01-.377 0L.223 9.353a.533.533 0 010-.755l.588-.59 4.732 4.718a.267.267 0 010 .378z" fill="#50e6ff"/><path d="M4.863 4.305l.59.588a.267.267 0 010 .378L.806 9.932l-.59-.589a.533.533 0 01-.001-.754l4.273-4.285a.267.267 0 01.376 0z" fill="#1490df"/><path d="M17.19 8.012l.588.59a.533.533 0 01-.001.754l-4.354 4.34a.267.267 0 01-.377 0l-.586-.587a.267.267 0 010-.377l4.732-4.718z" fill="#50e6ff"/><path d="M17.782 9.34l-.59.589-4.648-4.662a.267.267 0 010-.377l.59-.588a.267.267 0 01.378 0l4.273 4.286a.533.533 0 010 .753z" fill="#1490df"/><path d="M8.459 9.9H4.87a.193.193 0 01-.2-.181.166.166 0 01.018-.075L8.991 1.13a.206.206 0 01.186-.106h4.245a.193.193 0 01.2.181.165.165 0 01-.035.1L8.534 7.966h4.928a.193.193 0 01.2.181.176.176 0 01-.052.122l-8.189 8.519c-.077.046-.624.5-.356-.189z" fill="url(#az-fn-a)"/>',
+    entra: '<defs><linearGradient id="az-id-a" x1="13.25" y1="13.02" x2="8.62" y2="4.25" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1988d9"/><stop offset=".9" stop-color="#54aef0"/></linearGradient><linearGradient id="az-id-b" x1="11.26" y1="10.47" x2="14.46" y2="15.99" gradientUnits="userSpaceOnUse"><stop offset=".1" stop-color="#54aef0"/><stop offset=".29" stop-color="#4fabee"/><stop offset=".51" stop-color="#41a2e9"/><stop offset=".74" stop-color="#2a93e0"/><stop offset=".88" stop-color="#1988d9"/></linearGradient></defs><path fill="#50e6ff" d="M1.01 10.19l7.92 5.14 8.06-5.16L18 11.35l-9.07 5.84L0 11.35l1.01-1.16z"/><path fill="#fff" d="M1.61 9.53L8.93.81l7.47 8.73-7.47 4.72-7.32-4.73z"/><path fill="#50e6ff" d="M8.93.81v13.45L1.61 9.53 8.93.81z"/><path fill="url(#az-id-a)" d="M8.93.81v13.45l7.47-4.72L8.93.81z"/><path fill="#53b1e0" d="M8.93 7.76l7.47 1.78-7.47 4.72v-6.5z"/><path fill="#9cebff" d="M8.93 14.26L1.61 9.53l7.32-1.77v6.5z"/><path fill="url(#az-id-b)" d="M8.93 17.19L18 11.35l-1.01-1.18-8.06 5.16v1.86z"/>',
+    storage: '<defs><linearGradient id="az-st-a" x1="9" y1="15.83" x2="9" y2="5.79" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b3b3b3"/><stop offset=".26" stop-color="#c1c1c1"/><stop offset="1" stop-color="#e6e6e6"/></linearGradient></defs><path d="M.5 5.79h17v9.48a.57.57 0 01-.57.57H1.07a.57.57 0 01-.57-.57V5.79z" fill="url(#az-st-a)"/><path d="M1.07 2.17h15.86a.57.57 0 01.57.57v3.05H.5V2.73a.57.57 0 01.57-.56z" fill="#37c2b1"/><path d="M2.81 6.89h12.37a.27.27 0 01.26.27v1.4a.27.27 0 01-.26.27H2.81a.27.27 0 01-.26-.27v-1.4a.27.27 0 01.26-.27z" fill="#fff"/><path d="M2.82 9.68h12.37a.27.27 0 01.26.27v1.41a.27.27 0 01-.26.27H2.82a.27.27 0 01-.26-.27V10a.27.27 0 01.26-.32z" fill="#37c2b1"/><path d="M2.82 12.5h12.37a.27.27 0 01.26.27v1.41a.27.27 0 01-.26.27H2.82a.27.27 0 01-.26-.27v-1.41a.27.27 0 01.26-.27z" fill="#258277"/>',
+    appservice: '<defs><linearGradient id="az-as-b" x1="4.4" y1="11.48" x2="4.37" y2="7.53" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ccc"/><stop offset="1" stop-color="#fcfcfc"/></linearGradient><linearGradient id="az-as-c" x1="10.13" y1="15.45" x2="10.13" y2="11.9" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ccc"/><stop offset="1" stop-color="#fcfcfc"/></linearGradient><linearGradient id="az-as-d" x1="14.18" y1="11.15" x2="14.18" y2="7.38" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ccc"/><stop offset="1" stop-color="#fcfcfc"/></linearGradient><radialGradient id="az-as-a" cx="13428.81" cy="3518.86" r="56.67" gradientTransform="matrix(.15 0 0 .15 -2005.33 -518.83)" gradientUnits="userSpaceOnUse"><stop offset=".18" stop-color="#5ea0ef"/><stop offset="1" stop-color="#0078d4"/></radialGradient></defs><path d="M14.21 15.72A8.5 8.5 0 013.79 2.28l.09-.06a8.5 8.5 0 0110.33 13.5" fill="url(#az-as-a)"/><path d="M6.69 7.23a13 13 0 018.91-3.58 8.47 8.47 0 00-1.49-1.44 14.34 14.34 0 00-4.69 1.1 12.54 12.54 0 00-4.08 2.82 2.76 2.76 0 011.35 1.1zM2.48 10.65a17.860 17.86 0 00-.83 2.62 7.82 7.82 0 00.62.92c.18.23.35.44.55.65a17.94 17.94 0 011.080-3.47 2.76 2.76 0 01-1.42-.72z" fill="#fff" opacity=".6"/><path d="M3.46 6.11a12 12 0 01-.69-2.94 8.15 8.15 0 00-1.1 1.45A12.69 12.69 0 002.24 7a2.69 2.69 0 011.22-.89z" fill="#f2f2f2" opacity=".55"/><circle cx="4.38" cy="8.68" r="2.73" fill="url(#az-as-b)"/><path d="M8.36 13.67a1.77 1.77 0 01.54-1.27 11.88 11.88 0 01-2.53-1.86 2.74 2.74 0 01-1.49.83 13.1 13.1 0 001.45 1.28 12.12 12.12 0 002.05 1.25 1.79 1.79 0 01-.02-.23zM14.66 13.88a12 12 0 01-2.76-.32.41.41 0 010 .11 1.75 1.75 0 01-.51 1.24 13.69 13.69 0 003.42.24A8.21 8.21 0 0016 13.81a11.5 11.5 0 01-1.34.07z" fill="#f2f2f2" opacity=".55"/><circle cx="10.13" cy="13.67" r="1.78" fill="url(#az-as-c)"/><path d="M12.32 8.93a1.83 1.83 0 01.61-1 25.5 25.5 0 01-4.46-4.140 16.910 16.91 0 01-2-2.92 7.64 7.64 0 00-1.09.42 18.14 18.14 0 002.15 3.18 26.44 26.44 0 004.79 4.46z" fill="#f2f2f2" opacity=".7"/><circle cx="14.18" cy="9.27" r="1.89" fill="url(#az-as-d)"/>',
+    keyvault: '<defs><radialGradient id="az-kv-a" cx="9" cy="9" r="8.5" gradientUnits="userSpaceOnUse"><stop offset=".18" stop-color="#5ea0ef"/><stop offset="1" stop-color="#0078d4"/></radialGradient><radialGradient id="az-kv-b" cx="38.95" cy="182.07" r="9.88" gradientTransform="matrix(.94 0 0 .94 -28.71 -163.24)" gradientUnits="userSpaceOnUse"><stop offset=".27" stop-color="#ffd70f"/><stop offset=".49" stop-color="#ffcb12"/><stop offset=".88" stop-color="#feac19"/><stop offset="1" stop-color="#fea11b"/></radialGradient></defs><path d="M9 .5A8.5 8.5 0 1017.5 9 8.51 8.51 0 009 .5zm0 15.84A7.34 7.34 0 1116.34 9 7.34 7.34 0 019 16.34z" fill="url(#az-kv-a)"/><circle cx="9" cy="9" r="7.34" fill="#fff"/><path d="M13.44 7.33a1.84 1.84 0 000-2.59l-3.15-3.16a1.83 1.83 0 00-2.580 0L4.56 4.74a1.84 1.84 0 000 2.59L7.18 10a.51.51 0 01.15.36v4.88a.63.63 0 00.18.44l1.2 1.2a.41.41 0 00.58 0l1.16-1.16.68-.68a.25.25 0 000-.34l-.49-.49a.27.27 0 010-.37l.49-.49a.25.25 0 000-.34l-.49-.49a.27.27 0 010-.37l.49-.49a.25.25 0 000-.34l-.68-.69v-.25zM9 2.35a1 1 0 010 2.07 1 1 0 110-2.07z" fill="url(#az-kv-b)"/><rect x="6.48" y="5.79" width="5.17" height=".61" rx=".28" fill="#ff9300" opacity=".75"/><rect x="6.48" y="6.78" width="5.17" height=".61" rx=".28" fill="#ff9300" opacity=".75"/>',
+    registry: '<defs><linearGradient id="az-cr-a" x1="8.637" y1="-1.991" x2="8.637" y2="16.739" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5ea0ef"/><stop offset="1" stop-color="#0078d4"/></linearGradient><linearGradient id="az-cr-b" x1="12.96" y1="8.561" x2="12.96" y2="6.141" gradientTransform="matrix(1 0 0 -1 0 20)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#333132"/><stop offset="1" stop-color="#5b5a5c"/></linearGradient></defs><path d="M7.43 8.178l2.589-1.573 7.255 2.731A3.664 3.664 0 0016.23 7.49l-.01-.05A4.194 4.194 0 0014 6.32a4.91 4.91 0 00-5.1-4.7 5.071 5.071 0 00-4.84 3.29A4.621 4.621 0 000 9.39a4.73 4.73 0 004.89 4.54h2.54z" fill="url(#az-cr-a)"/><path fill="#767676" d="M10.07 7.159l.01 4.28 7.91 1.68v-2.98l-7.92-2.98z"/><path fill="#999" d="M10.07 7.159l-2.14 1.3v3.98l2.15-1"/><path fill="url(#az-cr-b)" d="M17.99 13.119l-2.16.74-7.9-1.42 2.15-1 7.91 1.68z"/><path fill="#767676" d="M17.99 16.169l-7.95 1.51.04-5.59 7.91 1.47v2.61z"/><path d="M7.93 16.4v-3.26l2.16-1v5.6z" fill="#999"/>',
+    monitor: '<defs><radialGradient id="az-mo-a" cx="5.72" cy="7.45" r="8.42" gradientTransform="matrix(1.01 0 0 1.01 3.23 1.51)" gradientUnits="userSpaceOnUse"><stop offset=".18" stop-color="#5ea0ef"/><stop offset="1" stop-color="#0078d4"/></radialGradient><radialGradient id="az-mo-b" cx="28.18" cy="202.29" r="2.7" gradientTransform="matrix(.95 0 0 .95 -17.77 -185.01)" gradientUnits="userSpaceOnUse"><stop offset=".19" stop-color="#8c8e90"/><stop offset="1" stop-color="#3e3f3f"/></radialGradient></defs><ellipse cx="9" cy="9" rx="8.5" ry="8.47" fill="url(#az-mo-a)"/><ellipse cx="9" cy="9" rx="7.4" ry="7.37" fill="#fff"/><path d="M2.72 9.44a6.24 6.24 0 001.82 4l2-2a3.53 3.53 0 01-1-2z" fill="#9cebff"/><path d="M13.13 4.27a6.25 6.25 0 00-3.69-1.53v2.79a3.41 3.41 0 011.71.7zM4.87 4.27l2 2a3.41 3.41 0 011.71-.7V2.74a6.25 6.25 0 00-3.71 1.53zM11.78 6.85a3.6 3.6 0 01.71 1.71h2.79a6.16 6.16 0 00-1.53-3.67z" fill="#32bedd"/><path d="M6.22 6.85l-2-2a6.16 6.16 0 00-1.5 3.71h2.79a3.6 3.6 0 01.71-1.71z" fill="#50e6ff"/><path d="M14.14 7a.45.45 0 00-.57-.25L9.45 8.41l.32.81 4.12-1.63a.44.44 0 00.25-.59z" fill="#f04049"/><circle cx="9" cy="9" fill="url(#az-mo-b)" r="1.2"/>',
+  };
+
+  // ---- Technology -> logo lookup (mirrors tech-logos.ts): normalised name or alias, then a whole-word
+  //      token match (leftmost wins), then the kind or delivery-group fallback. Never the LLM. ----
+  const TABLE = [
+    { keys: ['angular'], si: 'angular' }, { keys: ['ionic'], si: 'ionic' },
+    { keys: ['asp.net core', '.net', 'dotnet', 'asp.net'], si: 'dotnet' },
+    { keys: ['postgresql', 'postgres'], si: 'postgresql' }, { keys: ['rabbitmq'], si: 'rabbitmq' },
+    { keys: ['redis'], si: 'redis' }, { keys: ['github actions'], si: 'githubactions' }, { keys: ['github'], si: 'github' },
+    { keys: ['dependabot'], si: 'dependabot' }, { keys: ['k6'], si: 'k6' }, { keys: ['nx'], si: 'nx' },
+    { keys: ['opentelemetry'], si: 'opentelemetry' }, { keys: ['swagger', 'swagger ui'], si: 'swagger' },
+    { keys: ['sonarcloud', 'sonarqube cloud'], si: 'sonarqubecloud' }, { keys: ['vitest'], si: 'vitest' },
+    { keys: ['azure functions'], az: 'functions' }, { keys: ['microsoft entra id', 'entra id', 'azure ad'], az: 'entra' },
+    { keys: ['azure blob storage', 'azure storage'], az: 'storage' }, { keys: ['azure app service'], az: 'appservice' },
+    { keys: ['azure key vault'], az: 'keyvault' }, { keys: ['azure container registry'], az: 'registry' },
+    { keys: ['azure monitor'], az: 'monitor' },
+  ];
+  const norm = (s) => s.toLowerCase().replace(/[^a-z0-9.+# ]/g, ' ').replace(/\s+/g, ' ').trim();
+  function lookup(tech) {
+    const n = norm(tech);
+    const exact = TABLE.find((e) => e.keys.includes(n));
+    if (exact) return exact;
+    const words = n.split(' ');
+    for (let i = 0; i < words.length; i++) {
+      for (let j = words.length; j > i; j--) {
+        const hit = TABLE.find((e) => e.keys.includes(words.slice(i, j).join(' ')));
+        if (hit) return hit;
+      }
+    }
+    return null;
+  }
+  // Logos only decorate the name (the name is always shown), so WCAG 1.4.11 does not apply; we still
+  // draw a brand colour fainter than 2:1 on the tile in the text colour so the mark stays visible.
+  function lum(hex) {
+    const c = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  const visibleOnTile = (hex) => 1.05 / (lum(hex) + 0.05) >= 2 ? `#${hex}` : '#1a1530';
+  function logo(tech, fallbackKey, cls = 'logo') {
+    const hit = lookup(tech);
+    if (hit && hit.si) { const [hex, d] = SI[hit.si];
+      return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path fill="${visibleOnTile(hex)}" d="${d}"/></svg>`; }
+    if (hit && hit.az) return `<svg class="${cls}" viewBox="0 0 18 18" aria-hidden="true">${AZ[hit.az]}</svg>`;
+    return `<svg class="generic" viewBox="0 0 24 24" aria-hidden="true">${ICON[fallbackKey]}</svg>`;
+  }
+  const ico = (paths, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+
+  // ---- Layout: tier columns (ELK layered, direction RIGHT, one partition per tier). ----
+  const COL = [0, 152, 288, 416, 544, 680, 840];   // layer x; nodes are 96 wide, tiles 64 centred
+  const ROW = { A: 72, lane: 180, B: 248, C: 424, D: 600 }; // tile top
+  const CANVAS_H = 784;
+  const boundary = { x: 128, y: 0, w: 672, h: 776 };
+  const tiers = [
+    { label: 'Clients', icon: 'Monitor', x: 140, w: 116 },
+    { label: 'Application', icon: 'Server', x: 272, w: 380 },
+    { label: 'Data', icon: 'Cylinder', x: 668, w: 120 },
+  ].map((t) => ({ ...t, y: 32, h: 732 }));
+
+  const people = [
+    { id: 'P2', name: 'Store manager', desc: 'Keeps stock levels up to date.', col: 0, row: 'B' },
+    { id: 'P1', name: 'Customer', desc: 'Orders groceries online.', col: 0, row: 'C' },
+  ];
+  const containers = [
+    { name: 'Frontend', kind: 'WebApp', tech: 'Angular', origin: 'Mandated', gap: false, col: 1, row: 'B' },
+    { name: 'Mobile app', kind: 'MobileApp', tech: 'Ionic with Angular', origin: 'PoolAligned', gap: false, col: 1, row: 'C' },
+    { name: 'Identity', kind: 'Identity', tech: 'Microsoft Entra ID', origin: 'Mandated', gap: false, col: 2, row: 'A' },
+    { name: 'Backend API', kind: 'Api', tech: 'ASP.NET Core', origin: 'Preferred', gap: false, col: 2, row: 'B', selected: true },
+    { name: 'Messaging', kind: 'Queue', tech: 'RabbitMQ', origin: 'Recommended', gap: false, col: 3, row: 'C' },
+    { name: 'Notifications', kind: 'Service', tech: 'Azure Functions', origin: 'Recommended', gap: true, col: 4, row: 'C' },
+    { name: 'Background worker', kind: 'Service', tech: '.NET Worker Service', origin: 'PoolAligned', gap: false, col: 4, row: 'D' },
+    { name: 'Cache', kind: 'Cache', tech: 'Redis', origin: 'Preferred', gap: false, col: 5, row: 'A' },
+    { name: 'Database', kind: 'Database', tech: 'PostgreSQL', origin: 'PoolAligned', gap: false, col: 5, row: 'B' },
+    { name: 'File storage', kind: 'FileStorage', tech: 'Azure Blob Storage', origin: 'Recommended', gap: true, col: 5, row: 'D' },
+  ];
+  const externals = [
+    { id: 'X1', name: 'Payment gateway', desc: 'Takes card payments.', col: 6, row: 'lane' },
+    { id: 'X2', name: 'Email provider', desc: 'Delivers order emails.', col: 6, row: 'C' },
+  ];
+  // Orthogonal routes as ELK returns them (start on the source tile side, end on the target tile side).
+  const arrows = [
+    { step: 1, from: 'Customer', to: 'Frontend', label: 'Places orders', pts: [[80, 444], [116, 444], [116, 292], [168, 292]] },
+    { step: 2, from: 'Store manager', to: 'Frontend', label: 'Manages stock levels', pts: [[80, 272], [168, 272]] },
+    { step: 3, from: 'Customer', to: 'Mobile app', label: 'Reorders on the go', pts: [[80, 464], [168, 464]] },
+    { step: 4, from: 'Frontend', to: 'Identity', label: 'Signs users in', pts: [[232, 266], [246, 266], [246, 104], [304, 104]] },
+    { step: 5, from: 'Frontend', to: 'Backend API', label: 'Sends orders (JSON/HTTPS)', pts: [[232, 284], [304, 284]] },
+    { step: 6, from: 'Mobile app', to: 'Backend API', label: 'Calls (JSON/HTTPS)', pts: [[232, 456], [284, 456], [284, 300], [304, 300]] },
+    { step: 7, from: 'Backend API', to: 'Database', label: 'Reads and writes', pts: [[368, 290], [696, 290]] },
+    { step: 8, from: 'Backend API', to: 'Cache', label: 'Caches product pages', pts: [[368, 268], [388, 268], [388, 104], [696, 104]] },
+    { step: 9, from: 'Backend API', to: 'Messaging', label: 'Publishes events', pts: [[368, 304], [412, 304], [412, 456], [432, 456]] },
+    { step: 10, from: 'Backend API', to: 'Payment gateway', label: 'Charges cards', pts: [[368, 278], [400, 278], [400, 212], [856, 212]] },
+    { step: 11, from: 'Messaging', to: 'Notifications', label: 'Delivers events', pts: [[496, 448], [560, 448]] },
+    { step: 12, from: 'Messaging', to: 'Background worker', label: 'Delivers events', pts: [[496, 468], [528, 468], [528, 632], [560, 632]] },
+    { step: 13, from: 'Notifications', to: 'Email provider', label: 'Sends emails', pts: [[624, 456], [856, 456]] },
+    { step: 14, from: 'Background worker', to: 'File storage', label: 'Stores invoices', pts: [[624, 632], [696, 632]] },
+  ];
+
+  const tooling = [
+    ['Source control', 'GitHub', 'PoolAligned', 5], ['CI/CD', 'GitHub Actions', 'Preferred', 3],
+    ['Hosting', 'Azure App Service', 'Mandated', 3], ['Container registry', 'Azure Container Registry', 'Recommended', 2],
+    ['Infrastructure as code', 'Bicep', 'Recommended', 1], ['Unit testing', 'xUnit', 'PoolAligned', 5],
+    ['Frontend testing', 'Vitest', 'PoolAligned', 4], ['End-to-end testing', 'Playwright', 'Recommended', 1],
+    ['Load testing', 'k6', 'Recommended', 0], ['Observability', 'OpenTelemetry', 'Preferred', 2],
+    ['Logging', 'Serilog', 'PoolAligned', 4], ['Monitoring and alerts', 'Azure Monitor', 'PoolAligned', 3],
+    ['Code quality', 'SonarCloud', 'Recommended', 0], ['Dependency updates', 'Dependabot', 'Recommended', 3],
+    ['Security scanning', 'CodeQL', 'Recommended', 1], ['Secrets management', 'Azure Key Vault', 'Preferred', 2],
+    ['Feature flags', 'Azure App Configuration', 'Recommended', 1], ['API documentation', 'OpenAPI with Swagger UI', 'PoolAligned', 4],
+    ['Build tooling', 'Nx', 'Recommended', 0], ['Release management', 'GitHub Releases', 'Recommended', 2],
+  ];
+  // DeliveryGroup comes from C# (DeliveryGroupClassifier, first matching rule wins); mirrored here.
+  const GROUP_RULES = [
+    ['Security', ['secur', 'secret', 'vault', 'dependency update', 'scan']],
+    ['Testing', ['test', 'quality']],
+    ['SourceAndCiCd', ['source', 'version control', 'ci/cd', 'cicd', 'pipeline', 'infrastructure as code', 'build', 'release']],
+    ['HostingAndOps', ['hosting', 'deploy', 'registry', 'monitor', 'observab', 'logging', 'feature flag', 'configuration']],
+  ];
+  const GROUP_TEXT = { SourceAndCiCd: 'Source and CI/CD', Testing: 'Testing', HostingAndOps: 'Hosting and operations',
+    Security: 'Security', OtherTooling: 'Other tooling' };
+  const groupOf = (layer) => (GROUP_RULES.find(([, words]) => words.some((w) => layer.toLowerCase().includes(w))) || ['OtherTooling'])[0];
+
+  // ---- Render diagram ----
+  const canvas = document.getElementById('canvas');
+  let svg = `<svg class="lines" width="936" height="${CANVAS_H}" viewBox="0 0 936 ${CANVAS_H}" aria-hidden="true">`;
+  svg += `<rect class="boundary" x="${boundary.x + 0.5}" y="${boundary.y + 0.5}" width="${boundary.w}" height="${boundary.h}" rx="6"/>`;
+  for (const t of tiers) svg += `<rect class="tier" x="${t.x + 0.5}" y="${t.y + 0.5}" width="${t.w}" height="${t.h}" rx="3"/>`;
+  for (const a of arrows) {
+    svg += `<path class="line" d="M${a.pts.map((p) => p.join(' ')).join(' L')}"/>`;
+    const [px, py] = a.pts[a.pts.length - 2], [ex, ey] = a.pts[a.pts.length - 1];
+    const dx = Math.sign(ex - px), dy = Math.sign(ey - py);
+    const bx = ex - dx * 7, by = ey - dy * 7, nx = -dy * 4.5, ny = dx * 4.5;
+    svg += `<path class="head" d="M${bx + nx} ${by + ny} L${ex} ${ey} L${bx - nx} ${by - ny}"/>`;
+  }
+  for (const a of arrows) {
+    let best = 0, mid = a.pts[0];
+    for (let i = 1; i < a.pts.length; i++) {
+      const [x1, y1] = a.pts[i - 1], [x2, y2] = a.pts[i], len = Math.abs(x2 - x1) + Math.abs(y2 - y1);
+      if (len > best) { best = len; mid = [(x1 + x2) / 2, (y1 + y2) / 2]; }
+    }
+    svg += `<circle class="step-dot" cx="${mid[0]}" cy="${mid[1]}" r="10"/><text class="step-num" x="${mid[0]}" y="${mid[1] + 4.2}" text-anchor="middle">${a.step}</text>`;
+  }
+  svg += '</svg>';
+
+  let html = svg;
+  html += `<div class="group-label boundary-label" style="left:${boundary.x + 12}px;top:${boundary.y + 10}px">${ico('<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="4 3"/>')}Proposed solution</div>`;
+  for (const t of tiers) html += `<div class="group-label" style="left:${t.x + 10}px;top:${t.y + 10}px">${ico(ICON[t.icon])}${t.label}</div>`;
+
+  for (const p of people) {
+    html += `<div class="node" style="left:${COL[p.col]}px;top:${ROW[p.row]}px"><span class="person-ico"><svg viewBox="0 0 24 24" aria-hidden="true">${PERSON}</svg></span><span class="name">${p.name}</span><span class="tech">Person</span></div>`;
+  }
+  for (const c of containers) {
+    const [ocls, opath, otext] = ORIGIN[c.origin];
+    const aria = `${c.name}, ${c.tech}, ${otext}${c.gap ? ', potential skill gap' : ''}`;
+    html += `<button type="button" class="node" aria-pressed="${c.selected ? 'true' : 'false'}" aria-label="${aria}" style="left:${COL[c.col]}px;top:${ROW[c.row]}px">`
+      + `<span class="tile">${logo(c.tech, c.kind)}<span class="badge ${ocls}" title="${otext}">${ico(opath)}</span></span>`
+      + `<span class="name clamp">${c.name}</span><span class="tech clamp">${c.tech}</span>`
+      + (c.gap ? `<span class="gap-pill">${ico(GAP)}Gap</span>` : '') + '</button>';
+  }
+  for (const x of externals) {
+    html += `<div class="node" style="left:${COL[x.col]}px;top:${ROW[x.row]}px"><span class="tile external"><svg class="generic" viewBox="0 0 24 24" aria-hidden="true">${ICON.External}</svg></span><span class="name">${x.name}</span><span class="tech">External system</span></div>`;
+  }
+  canvas.innerHTML = html;
+
+  // ---- Key ----
+  const key = [
+    ...Object.values(ORIGIN).map(([cls, path, text]) => `<li><span class="${cls}">${ico(path)}</span>${text}</li>`),
+    `<li><span class="gap-pill" style="margin:0">${ico(GAP)}Gap</span>nobody in the pool has the skill</li>`,
+    `<li><svg class="sw" viewBox="0 0 22 16" aria-hidden="true"><circle cx="11" cy="8" r="7.5" fill="var(--color-diagram-step)"/><text x="11" y="11.5" text-anchor="middle" font-size="10" font-weight="600" fill="var(--color-on-diagram-step)">1</text></svg>Step in the flow</li>`,
+    `<li><svg class="sw" viewBox="0 0 22 16" aria-hidden="true"><rect x="1" y="2" width="20" height="12" rx="2" fill="none" stroke="var(--color-diagram-boundary)" stroke-dasharray="4 3"/></svg>Proposed solution</li>`,
+    `<li><svg class="sw" viewBox="0 0 22 16" aria-hidden="true"><rect x="3" y="1" width="16" height="14" rx="3" fill="var(--color-diagram-external-tile)" stroke="var(--color-diagram-tile-border)" stroke-dasharray="3 2"/></svg>Outside the solution</li>`,
+  ];
+  document.getElementById('key').innerHTML = key.join('');
+
+  // ---- Flow list ----
+  document.getElementById('flow').innerHTML = arrows.map((a) =>
+    `<li><span class="n" aria-hidden="true">${a.step}</span><span><span class="who">${a.from} → ${a.to}</span><span class="what">: ${a.label}</span></span></li>`).join('');
+  const who = document.getElementById('who');
+  who.innerHTML = `<ul style="margin:8px 0 0;padding-left:18px;font-size:var(--font-size-sm)">${[...people, ...externals]
+    .map((n) => `<li><strong>${n.name}</strong> (${n.id.startsWith('P') ? 'person' : 'external system'}): ${n.desc}</li>`).join('')}</ul>`;
+  document.querySelector('.toggle').addEventListener('click', (e) => {
+    const open = e.currentTarget.getAttribute('aria-expanded') === 'true';
+    e.currentTarget.setAttribute('aria-expanded', String(!open)); who.hidden = open;
+  });
+
+  // ---- Built and run with ----
+  const groups = {};
+  for (const [layer, tech, origin, holders] of tooling) (groups[groupOf(layer)] ||= []).push({ layer, tech, origin, gap: holders === 0 });
+  const order = ['SourceAndCiCd', 'Testing', 'HostingAndOps', 'Security', 'OtherTooling'];
+  document.getElementById('tooling').innerHTML = order.filter((g) => groups[g]).map((g) => {
+    const items = groups[g].map((t) => {
+      const [ocls, opath, otext] = ORIGIN[t.origin];
+      return `<li><button type="button" class="tool" aria-label="${t.tech}, ${t.layer}, ${otext}${t.gap ? ', potential skill gap' : ''}">`
+        + `<span class="tile">${logo(t.tech, g)}</span>`
+        + `<span><span class="t">${t.tech}</span><span class="l">${t.gap ? `<span class="g">Gap</span> · ` : ''}${t.layer}</span></span>`
+        + `<span class="${ocls}" title="${otext}">${ico(opath, 'ico o')}</span></button></li>`;
+    }).join('');
+    return `<section aria-label="${GROUP_TEXT[g]}"><h3>${GROUP_TEXT[g]} (${groups[g].length})</h3><ul>${items}</ul></section>`;
+  }).join('');
+</script>
+</body>
+</html>
